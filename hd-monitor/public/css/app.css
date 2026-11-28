@@ -311,8 +311,9 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .kpi .k-val small { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 2px; }
 .kpi .k-delta { font-size: 12px; font-weight: 700; position: relative; z-index: 1; }
 .kpi .k-delta small { font-weight: 500; color: var(--text-3); margin-left: 4px; }
-.kpi .k-delta.up { color: var(--neg); } .kpi .k-delta.down { color: var(--ok); } .kpi .k-delta.flat { color: var(--text-3); }
-.kpi .k-delta.good.up { color: var(--ok); } .kpi .k-delta.good.down { color: var(--neg); }
+/* 증감: 상승 = 진한 빨강 · 하락 = 밝은 파랑 · 보합 = 녹색 (모든 카드 같은 색) */
+.kpi .k-delta.up { color: #e5383b; } .kpi .k-delta.down { color: #4cc3ff; } .kpi .k-delta.flat { color: #2fbf71; }
+:root[data-theme="light"] .kpi .k-delta.up { color: #c1121f; } :root[data-theme="light"] .kpi .k-delta.down { color: #0a84d6; } :root[data-theme="light"] .kpi .k-delta.flat { color: #1f8f4e; }
 .kpi svg.spark { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 40px; opacity: .9; }
 .kpi::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120px 80px at 100% 0%, color-mix(in srgb, var(--accent, var(--brand)) 22%, transparent), transparent); pointer-events: none; }
 .dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
