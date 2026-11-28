@@ -75,7 +75,7 @@ export async function render(root, store) {
   const byCount = (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:${period}`;
+    const ck = `${key}${byPosted ? ":posted" : ""}:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
     const show = (entries) => rank(el, entries.slice(0, 7), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(byCount);
@@ -96,9 +96,9 @@ export async function render(root, store) {
         cnt.set(n, c);
       }
       const entries = [...cnt.values()].sort(byCount); // 같은 수면 이름순 — 새로고침할 때마다 순서가 바뀌지 않게
-      if (entries.length || !favCache[ck]?.length) { favCache[ck] = entries.slice(0, 7); save(); show(entries); }
+      favCache[ck] = entries.slice(0, 7); save(); show(entries); // 0건이어도 그대로 보여 줌 (예전 순위를 남기지 않음)
     }).catch(() => {});
-    function save() { try { localStorage.setItem("hdmon-favtop", JSON.stringify(favCache)); } catch {} }
+    function save() { for (const k of Object.keys(favCache)) if (!k.endsWith(`:${dayKey()}`)) delete favCache[k]; try { localStorage.setItem("hdmon-favtop", JSON.stringify(favCache)); } catch {} }
   }
 
   // ── 조회수 TOP · 댓글수 TOP (카테고리 탭) ─────────────────────────
@@ -274,7 +274,7 @@ export async function render(root, store) {
     // 키워드
     const kws = Object.entries(A.kw).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const kmax = kws[0]?.[1] || 1;
-    $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?q=${encodeURIComponent(k.replace(/\*/g, " "))}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">아직 데이터가 없습니다</div>`;
+    $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?q=${encodeURIComponent(k.replace(/\*/g, " "))}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
 
     // 부정 비율
     const labels = data.inPeriod.map((k) => k.slice(5).replace("-", "/"));
@@ -296,7 +296,7 @@ export async function render(root, store) {
     // 채널·관심
     const rank = (el, entries, nameOf, hrefOf, icon) => {
       const max = entries[0]?.[1] || 1;
-      const html = entries.length ? entries.map(([k, v, sh], i) => `<a class="r" href="${hrefOf(k)}"><span class="n">${icon ? icon(k) : i + 1}</span><span class="name">${esc(nameOf(k))}</span><b>${sh != null ? `<small class="r-sh">숏츠 ${fmtNum(sh)} · 제외 ${fmtNum(Math.max(0, v - sh))}</small>` : ""}${fmtNum(v)}</b><span class="track"><div style="width:${(v / max) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">아직 데이터가 없습니다</div>`;
+      const html = entries.length ? entries.map(([k, v, sh], i) => `<a class="r" href="${hrefOf(k)}"><span class="n">${icon ? icon(k) : i + 1}</span><span class="name">${esc(nameOf(k))}</span><b>${sh != null ? `<small class="r-sh">숏츠 ${fmtNum(sh)} · 제외 ${fmtNum(Math.max(0, v - sh))}</small>` : ""}${fmtNum(v)}</b><span class="track"><div style="width:${(v / max) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
       // 내용이 그대로면 다시 그리지 않음 (깜빡임 방지)
       if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
     };
