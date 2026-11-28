@@ -1,14 +1,12 @@
-// 점검(읽기 전용): 오늘(KST) 작성된 글 vs 오늘 수집된 글
+// 1회 작업: 설정에 '카톡 발송 제외어' 그룹 추가 (제외어 그룹 바로 뒤 · 이미 있으면 그대로)
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 const db = getFirestore(initializeApp(), "hdmon");
-const kst = (d) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
-const now = new Date(); const day = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10);
-const from = new Date(`${day}T00:00:00+09:00`);
-console.log("지금", kst(now), "| 오늘 0시", from.toISOString());
-const byTime = await db.collection("posts").where("time", ">=", from).count().get();
-const byCol = await db.collection("posts").where("collectedAt", ">=", from).get();
-console.log("오늘 작성(time):", byTime.data().count, "| 오늘 수집:", byCol.size);
-const ch = {}; for (const d of byCol.docs) { const p = d.data(); const t = p.time?.toDate?.(); const k = `${p.channel}:${t && t >= from ? "오늘작성" : "이전작성"}`; ch[k] = (ch[k] || 0) + 1; }
-console.log(ch);
-byCol.docs.slice(0, 8).forEach((d) => { const p = d.data(); console.log(" ·", p.channel, "작성", p.time ? kst(p.time.toDate()) : "-", "postedAt", p.postedAt ? kst(p.postedAt.toDate()) : "-", "| 수집", kst(p.collectedAt.toDate()), "|", (p.title || "").slice(0, 30)); });
+const ref = db.doc("settings/main");
+const gs = (await ref.get()).data().keywordGroups || [];
+if (!gs.some((g) => g.role === "noalert")) {
+  const at = gs.findIndex((g) => g.role === "exclude");
+  gs.splice(at < 0 ? gs.length : at + 1, 0, { id: "noalert", name: "카톡 발송 제외어 (저장은 하고 알림만 안 보냄)", role: "noalert", collect: false, issue: false, alert: false, requireTarget: false, rules: "" });
+  await ref.update({ keywordGroups: gs });
+}
+console.log((await ref.get()).data().keywordGroups.map((g) => `${g.id}:${g.role}`).join(" | "));

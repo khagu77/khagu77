@@ -27,7 +27,9 @@ export function compileGroups(settings) {
   const groups = (settings.keywordGroups || []).map((g) => ({ ...g, parsed: parseRules(g.rules) }));
   const target = groups.filter((g) => g.role === "target").flatMap((g) => g.parsed);
   const exclude = groups.filter((g) => g.role === "exclude").flatMap((g) => g.parsed);
-  return { groups, target, exclude };
+  // 카톡 발송 제외어: 글은 그대로 저장·분류하고 카톡 알림만 보내지 않음
+  const noalert = groups.filter((g) => g.role === "noalert").flatMap((g) => g.parsed);
+  return { groups, target, exclude, noalert };
 }
 
 // 수집 검색어 목록 (collect 가 켜진 그룹의 규칙, 중복 제거)
@@ -35,7 +37,7 @@ export function collectQueries(compiled) {
   const seen = new Set();
   const out = [];
   for (const g of compiled.groups) {
-    if (!g.collect || g.role === "exclude") continue;
+    if (!g.collect || g.role === "exclude" || g.role === "noalert") continue;
     for (const r of g.parsed) {
       const k = r.all.join(" ");
       if (seen.has(k)) continue;

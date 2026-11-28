@@ -330,3 +330,19 @@ test("관심 유튜브 채널·관심 동호회 이름이 나오는 게시판 �
   assert.ok(r.targets.includes("관심: 모트라인"));
   assert.equal(classify({ channel: "ppomppu", title: "오늘 점심 뭐 먹지", requireMatch: true }, ctx), null);
 });
+
+test("카톡 발송 제외어: 저장·이슈 분류는 그대로, 알림만 끔 · 제외어는 뉴스·커뮤니티에 적용 안 함", () => {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups.find((g) => g.role === "noalert").rules = "광고*촬영";
+  s.keywordGroups.find((g) => g.role === "exclude").rules += " + 시승기";
+  const ctx = buildContext(s);
+  const a = classify({ channel: "news", title: "현대차 아이오닉5 ICCU 결함 리콜", desc: "" }, ctx);
+  const b = classify({ channel: "news", title: "현대차 아이오닉5 ICCU 결함 리콜 광고 촬영 현장", desc: "" }, ctx);
+  assert.equal(a.alert, true);
+  assert.ok(b && b.isIssue);
+  assert.equal(b.alert, false);
+  assert.equal(classify({ channel: "blog", title: "아이오닉5 시승기", desc: "" }, ctx), null);
+  assert.ok(classify({ channel: "news", title: "아이오닉5 시승기", desc: "" }, ctx));
+  assert.ok(classify({ channel: "clien", title: "아이오닉5 시승기", desc: "" }, ctx));
+  assert.deepEqual(collectQueries(compileGroups({ keywordGroups: [{ role: "noalert", collect: true, rules: "광고" }] })), []);
+});

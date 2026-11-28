@@ -7,7 +7,7 @@ const TABS = [
   ["keywords", "🔑 키워드"], ["categories", "🗂 카테고리"], ["cafes", "☕ 관심 동호회"], ["youtube", "▶️ 관심 유튜브"],
   ["boards", "🚗 커뮤니티 게시판"], ["lexicon", "🎭 성향 사전"], ["collect", "⚙️ 수집·알림·AI"], ["keys", "🔐 API 키"], ["status", "🛰 수집 현황"],
 ];
-const ROLES = { target: "현대차 관련 기본어", issue: "이슈 키워드", other: "참고(분류 안 함)", exclude: "제외어" };
+const ROLES = { target: "현대차 관련 기본어", issue: "이슈 키워드", other: "참고(분류 안 함)", exclude: "제외어", noalert: "카톡 발송 제외어" };
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 export async function render(root, store, { arg }) {
@@ -79,7 +79,7 @@ export async function render(root, store, { arg }) {
       const c = classify({ channel: v.querySelector("#tch").value, title: t, desc: "", sourceId: "" }, ctxOf());
       const names = Object.fromEntries((draft.categories || []).map((x) => [x.id, x.name]));
       v.querySelector("#tres").innerHTML = !c ? `<span class="badge b-abuse">제외어에 걸려 저장 안 함</span>`
-        : `${sentBadge(c.sentiment)} ${c.isIssue ? `<span class="badge b-warn">이슈</span>` : `<span class="badge b-neu">가비지</span>`} ${c.alert ? `<span class="badge b-info">🔔 카톡 알림</span>` : ""}
+        : `${sentBadge(c.sentiment)} ${c.isIssue ? `<span class="badge b-warn">이슈</span>` : `<span class="badge b-neu">가비지</span>`} ${c.alert ? `<span class="badge b-info">🔔 카톡 알림</span>` : ""}${c.noAlert ? `<span class="badge b-neu">🔕 카톡 발송 제외: ${esc(c.noAlert.join(", "))}</span>` : ""}
           ${c.targets.map((k) => `<span class="badge b-kw">현대차: ${esc(k)}</span>`).join("")} ${c.kw.map((k) => `<span class="badge b-kw">#${esc(k)}</span>`).join("")}
           <span class="hint">→ 카테고리: ${c.cats.map((x) => esc(names[x] || x)).join(", ")}</span>`;
       v.querySelector("#qcount").textContent = `수집 검색어 ${collectQueries(compileGroups(draft)).length}개`;
@@ -94,7 +94,7 @@ export async function render(root, store, { arg }) {
             <select class="input" data-f="role">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${g.role === k ? "selected" : ""}>${l}</option>`).join("")}</select>
             <button class="btn sm ghost danger" data-del title="그룹 삭제">✕</button></div>
           <div class="flags">
-            <label class="toggle-row" title="이 그룹의 단어로 네이버 검색을 해서 글을 모읍니다"><span class="switch"><input type="checkbox" data-f="collect" ${g.collect ? "checked" : ""}><span></span></span>수집 검색어</label>
+            ${g.role === "noalert" ? `<span class="hint">이 단어가 제목·내용에 있으면 글은 그대로 저장·분류하고 <b>카톡 알림만</b> 보내지 않습니다</span>` : g.role === "exclude" ? `<span class="hint">이 단어가 있으면 글을 저장하지 않습니다 (뉴스·관심 채널·관심 동호회·자동차 커뮤니티는 예외)</span>` : `<label class="toggle-row" title="이 그룹의 단어로 네이버 검색을 해서 글을 모읍니다"><span class="switch"><input type="checkbox" data-f="collect" ${g.collect ? "checked" : ""}><span></span></span>수집 검색어</label>`}
             ${g.role === "issue" ? `<label class="toggle-row"><span class="switch"><input type="checkbox" data-f="alert" ${g.alert ? "checked" : ""}><span></span></span>카톡 알림</label>
             <label class="toggle-row" title="현대차 관련 기본어가 함께 있을 때만 걸림"><span class="switch"><input type="checkbox" data-f="requireTarget" ${g.requireTarget ? "checked" : ""}><span></span></span>현대차 단어 필요</label>` : ""}
           </div>

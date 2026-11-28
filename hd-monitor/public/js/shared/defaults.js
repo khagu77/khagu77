@@ -85,6 +85,7 @@ export const DEFAULT_KEYWORD_GROUPS = [
   { id: "compare", name: "비교 차종(기아·타사)", role: "other", collect: false, issue: false, alert: false, requireTarget: false, rules: COMPARE },
   { id: "exclude", name: "제외어 (걸리면 저장 안 함)", role: "exclude", collect: false, issue: false, alert: false, requireTarget: false,
     rules: j(["팝니다", "삽니다", "판매합니다", "공동구매", "렌트*특가", "장기렌트*견적", "리스*견적", "신차*할인*견적"]) },
+  { id: "noalert", name: "카톡 발송 제외어 (저장은 하고 알림만 안 보냄)", role: "noalert", collect: false, issue: false, alert: false, requireTarget: false, rules: "" },
 ];
 
 // 카테고리: filter = all(전체) | issue(이슈 키워드 걸린 글 + 필수 수집) | garbage(이슈 키워드 없는 글)

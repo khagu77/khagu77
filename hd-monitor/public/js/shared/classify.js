@@ -77,16 +77,19 @@ export function classify(item, ctx) {
   // 게시판 목록·관심 유튜브처럼 검색어 없이 가져온 글은 현대차 관련어·이슈어·관심 이름이 있어야 저장
   if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
 
+  // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
+  const noAlert = matchRules(text, compiled.noalert || []);
   const out = {
     targets: [...targets, ...favMentions.filter((m) => !targets.includes(m)).map((m) => `관심: ${m}`)].slice(0, 10),
     kw: kw.slice(0, 20),
     kwGroups,
     isIssue,
-    alert: alert || must,
+    alert: (alert || must) && !noAlert.length,
     fav,
     must,
     sentiment: ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex),
     sentimentBy: "rule",
+    ...(noAlert.length ? { noAlert: noAlert.slice(0, 3) } : {}),
   };
   out.cats = categoriesFor({ ...out, channel: item.channel }, ctx.categories);
   return out;
