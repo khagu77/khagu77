@@ -7,13 +7,13 @@ const add = (into, o) => { for (const [k, v] of Object.entries(o || {})) into[k]
 const days = (n, end = new Date()) => Array.from({ length: n }, (_, i) => dayKey(new Date(end.getTime() - (n - 1 - i) * 86400e3)));
 
 export async function render(root, store) {
-  let period = 7;
+  let period = 1; // 기본: 오늘
   root.innerHTML = `
     <div class="page-head">
       <div><h1>모니터링 <span class="grad">대시보드</span></h1><p id="sub">현대차·제네시스 온라인 이슈 현황</p></div>
       <div class="actions dash-actions">
         <div class="now-clock" id="nowClock"></div>
-        <div class="dash-btns"><div class="seg" id="period"><button data-v="1">오늘</button><button data-v="7" class="on">7일</button><button data-v="30">30일</button></div>
+        <div class="dash-btns"><div class="seg" id="period"><button data-v="1" class="on">오늘</button><button data-v="7">7일</button><button data-v="30">30일</button></div>
         ${store.isAdmin() ? `<button class="btn" id="runNow">⚡ 지금 수집</button>` : ""}</div>
       </div>
     </div>
