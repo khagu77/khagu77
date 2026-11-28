@@ -33,10 +33,16 @@ export async function updateTop(posts) {
     }
     if (!touched) return;
     const all = [...by.values()].filter((x) => x.time >= cut);
+    // 화면에서 '오늘 · 7일 · 30일'로 거르므로 기간마다 상위 글이 남아 있어야 함
+    // (30일 상위만 남기면 오늘 올라온 글은 숫자가 작아 빠져서 '오늘' TOP 이 비었음)
     const keep = new Map();
+    const now = Date.now();
     for (const g of new Set(Object.values(GROUP))) {
       const inG = all.filter((x) => (GROUP[x.channel] || x.channel) === g);
-      for (const k of ["views", "comments"]) inG.filter((x) => typeof x[k] === "number").sort((a, b) => b[k] - a[k]).slice(0, PER_GROUP).forEach((x) => keep.set(x.id, x));
+      for (const [days, n] of [[30, PER_GROUP], [7, PER_GROUP], [2, PER_GROUP]]) {
+        const inP = inG.filter((x) => x.time >= now - days * 86400e3);
+        for (const k of ["views", "comments"]) inP.filter((x) => typeof x[k] === "number" && x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n).forEach((x) => keep.set(x.id, x));
+      }
     }
     tx.set(db.doc(REF), { items: [...keep.values()], at: new Date() });
   });
