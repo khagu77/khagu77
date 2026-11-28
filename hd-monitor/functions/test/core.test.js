@@ -346,3 +346,18 @@ test("카톡 발송 제외어: 저장·이슈 분류는 그대로, 알림만 끔
   assert.ok(classify({ channel: "clien", title: "아이오닉5 시승기", desc: "" }, ctx));
   assert.deepEqual(collectQueries(compileGroups({ keywordGroups: [{ role: "noalert", collect: true, rules: "광고" }] })), []);
 });
+
+test("카톡 알림: 현대차 관련어가 없는 글은 보내지 않음 (설정으로 끌 수 있음)", () => {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  const g = s.keywordGroups.find((x) => x.id === "accident");
+  const ctx = buildContext(s);
+  const t = "고속도로 터널 화재 차량 전소";
+  if (g) {
+    const r = classify({ channel: "news", title: t, desc: "" }, ctx);
+    assert.ok(r && r.isIssue);
+    assert.equal(r.alert, false);
+    s.alert = { ...s.alert, requireTarget: false };
+    assert.equal(classify({ channel: "news", title: t, desc: "" }, buildContext(s)).alert, true);
+  }
+  assert.equal(classify({ channel: "news", title: "현대차 아이오닉5 ICCU 결함 리콜", desc: "" }, ctx).alert, true);
+});

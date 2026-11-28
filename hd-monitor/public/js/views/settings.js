@@ -261,6 +261,7 @@ export async function render(root, store, { arg }) {
       </div></div>
       <div class="card span-6"><h3>🔔 카카오톡 알림</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">알림 제목 유사도 기준 (이 이상 비슷하면 대표 1건만)<input class="input" type="number" step="0.05" min="0.5" max="1" data-a="dupThreshold" value="${draft.alert.dupThreshold}"></label>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" data-a="requireTarget" ${draft.alert.requireTarget !== false ? "checked" : ""}><span></span></span><b>현대차 관련 기본어</b>가 있는 글만 알림 (관심 채널·동호회 이름 포함 · 일반 차량 사고·타사 글은 목록에만 저장)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-fav="cafe" ${draft.alert.favOnly?.cafe !== false ? "checked" : ""}><span></span></span>동호회는 <b>관심 동호회</b> 글만 알림</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-fav="youtube" ${draft.alert.favOnly?.youtube !== false ? "checked" : ""}><span></span></span>유튜브는 <b>관심 유튜브</b> 영상만 알림</label>
         <label class="field">알림 보내지 않을 제목 단어 (가입인사·등업 신청 등 · 글은 목록에 그대로 저장)<textarea class="input" data-a="excludeTitle" rows="3">${esc(draft.alert.excludeTitle ?? "")}</textarea></label>

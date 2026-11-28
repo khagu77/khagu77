@@ -84,7 +84,8 @@ export function classify(item, ctx) {
     kw: kw.slice(0, 20),
     kwGroups,
     isIssue,
-    alert: (alert || must) && !noAlert.length,
+    // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
+    alert: (alert || must) && !noAlert.length && (must || ctx.settings?.alert?.requireTarget === false || targets.length > 0 || favMentions.length > 0),
     fav,
     must,
     sentiment: ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex),
