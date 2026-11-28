@@ -114,7 +114,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand-text b { display: block; font-size: 14px; letter-spacing: -.4px; white-space: nowrap; }
 .brand-text span { font-size: 11px; color: var(--text-3); letter-spacing: .5px; }
 .nav-sec { font-size: 11px; color: var(--text-3); letter-spacing: 1.2px; text-transform: uppercase; padding: 8px 10px 3px; }
-.nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.nav { position: relative; display: flex; flex-direction: column; gap: 2px; letter-spacing: -.03em; }
 .nav-indicator {
   position: absolute; left: 0; right: 0; height: 38px; border-radius: 11px; z-index: 0;
   background: linear-gradient(90deg, rgba(0, 170, 210, .22), rgba(47, 123, 255, .10));
