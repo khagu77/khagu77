@@ -291,8 +291,8 @@ export async function render(root, store) {
     // 숫자 기준 안내: '찾아온 날' vs '올라온 날' 두 가지로 쉽게
     const pl = period === 1 ? "오늘" : `최근 ${period}일`;
     $q("#basisNote").innerHTML = `
-      <div class="bn"><span class="bn-tag bn-c">📥 찾아온 날 기준</span><span><b>위 숫자 카드 · 그래프</b> — ${pl} 시스템이 <b>새로 찾아온</b> 글 수<small>어제 올라온 글도 ${period === 1 ? "오늘" : "이 기간에"} 처음 찾았으면 포함</small></span></div>
-      <div class="bn"><span class="bn-tag bn-p">✍️ 올라온 날 기준</span><span><b>TOP 순위 · 왼쪽 메뉴 숫자 · 게시물 목록</b> — ${pl} 실제로 <b>올라온</b> 글 수<small>그래서 위 카드 숫자와 다를 수 있어요</small></span></div>`;
+      <div class="bn"><span class="bn-tag bn-c">📥 찾아온 날 기준</span><span><b>바로 아래 숫자 카드</b>(전체 수집·이슈·부정·가비지·관심 동호회·관심 유튜브)<b>와 그래프</b> — ${pl} 시스템이 <b>새로 찾아온</b> 글 수<small>어제 올라온 글도 ${period === 1 ? "오늘" : "이 기간에"} 처음 찾았으면 포함</small></span></div>
+      <div class="bn"><span class="bn-tag bn-p">✍️ 올라온 날 기준</span><span><b>조회수·댓글수 TOP, 관심 동호회·유튜브 TOP, 왼쪽 메뉴 숫자, 게시물 목록</b> — ${pl} 실제로 <b>올라온</b> 글 수<small>그래서 숫자 카드와 다를 수 있어요</small></span></div>`;
     const issueN = A.total - A.garbage, gp = A.total ? (A.garbage / A.total) * 100 : 0;
     $q("#garbage").innerHTML = `<div class="ig-bar"><i style="width:${100 - gp}%;background:var(--grad)"></i><i style="width:${gp}%;background:var(--s7);opacity:.55;animation-delay:.3s"></i></div>
       <div class="ig-legend"><span>전체 <b>${fmtNum(A.total)}</b></span><span style="color:var(--brand)">이슈 <b style="color:var(--brand)">${fmtNum(issueN)}</b></span><span>가비지 <b>${fmtNum(A.garbage)}</b> (${Math.round(gp)}%)</span></div>`;
