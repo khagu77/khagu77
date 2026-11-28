@@ -89,7 +89,7 @@ export async function render(root, store, { arg }) {
     const box = v.querySelector("#groups");
     const drawGroups = () => {
       box.innerHTML = draft.keywordGroups.map((g, i) => `
-        <div class="card group-card" data-i="${i}" style="animation:rise .5s ${i * 40}ms var(--ease) both">
+        <div class="card group-card${g.role === "noalert" ? " g-noalert" : ""}" data-i="${i}" style="animation:rise .5s ${i * 40}ms var(--ease) both">
           <div class="gh"><input class="input" data-f="name" value="${esc(g.name)}">
             <select class="input" data-f="role">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${g.role === k ? "selected" : ""}>${l}</option>`).join("")}</select>
             <button class="btn sm ghost danger" data-del title="그룹 삭제">✕</button></div>

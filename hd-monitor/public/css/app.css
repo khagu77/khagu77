@@ -768,3 +768,9 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 @keyframes sufIn { from { opacity: 0; transform: translateY(10px) scale(.5); } }
 @keyframes pctGlow { 0% { box-shadow: 0 0 0 0 rgba(239, 74, 74, .7), 0 2px 8px rgba(217, 38, 43, .35); } 100% { box-shadow: 0 0 0 10px rgba(239, 74, 74, 0), 0 2px 8px rgba(217, 38, 43, .35); } }
 @media (prefers-reduced-motion: reduce) { .kpi .k-suf.in { animation: none; } }
+/* 카톡 발송 제외어 그룹: 카카오 노란색으로 구분 */
+.group-card.g-noalert { background: linear-gradient(135deg, rgba(254, 229, 0, .16), rgba(254, 229, 0, .05)); border: 1.5px solid rgba(254, 229, 0, .65); box-shadow: 0 0 0 1px rgba(254, 229, 0, .15), 0 6px 20px rgba(254, 229, 0, .10); }
+.group-card.g-noalert .gh .input:first-child { color: #fee500; }
+.group-card.g-noalert .hint b { color: #fee500; }
+.group-card.g-noalert textarea { border-color: rgba(254, 229, 0, .45); }
+:root[data-theme="light"] .group-card.g-noalert .gh .input:first-child, :root[data-theme="light"] .group-card.g-noalert .hint b { color: #8a6d00; }
