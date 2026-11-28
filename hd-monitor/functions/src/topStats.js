@@ -39,8 +39,11 @@ export async function updateTop(posts) {
     const now = Date.now();
     for (const g of new Set(Object.values(GROUP))) {
       const inG = all.filter((x) => (GROUP[x.channel] || x.channel) === g);
-      for (const [days, n] of [[30, PER_GROUP], [7, PER_GROUP], [2, PER_GROUP]]) {
-        const inP = inG.filter((x) => x.time >= now - days * 86400e3);
+      // 오늘(한국 0시부터) · 7일 · 30일 — '오늘'을 이틀로 잡으면 어제 글 숫자에 밀려 오늘 글이 빠짐
+      const todayStart = Date.parse(`${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}T00:00:00+09:00`);
+      for (const since of [todayStart, now - 7 * 86400e3, now - 30 * 86400e3]) {
+        const n = PER_GROUP;
+        const inP = inG.filter((x) => x.time >= since);
         for (const k of ["views", "comments"]) inP.filter((x) => typeof x[k] === "number" && x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n).forEach((x) => keep.set(x.id, x));
       }
     }
