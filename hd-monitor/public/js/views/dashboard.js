@@ -288,7 +288,11 @@ export async function render(root, store) {
     $q("#heatSub").textContent = period === 1 ? "오늘 수집" : `최근 ${period}일 수집 합계`;
     root.querySelectorAll(".basis-sub").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집 · ${e.dataset.what}`));
     root.querySelectorAll(".k-basis").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집`));
-    $q("#basisNote").innerHTML = `ⓘ <b>숫자 기준</b> 위 카드·그래프 = ${period === 1 ? "오늘" : `최근 ${period}일`} <b>수집된</b> 글 (예전에 쓰였지만 이번에 처음 수집된 글 포함) <span>·</span> 조회수·댓글수 TOP·관심 유튜브 TOP = <b>작성일</b> 기준 <span>·</span> 사이드바·게시물 목록 = <b>작성일</b> 기준`;
+    // 숫자 기준 안내: '찾아온 날' vs '올라온 날' 두 가지로 쉽게
+    const pl = period === 1 ? "오늘" : `최근 ${period}일`;
+    $q("#basisNote").innerHTML = `
+      <div class="bn"><span class="bn-tag bn-c">📥 찾아온 날 기준</span><span><b>위 숫자 카드 · 그래프</b> — ${pl} 시스템이 <b>새로 찾아온</b> 글 수<small>어제 올라온 글도 ${period === 1 ? "오늘" : "이 기간에"} 처음 찾았으면 포함</small></span></div>
+      <div class="bn"><span class="bn-tag bn-p">✍️ 올라온 날 기준</span><span><b>TOP 순위 · 왼쪽 메뉴 숫자 · 게시물 목록</b> — ${pl} 실제로 <b>올라온</b> 글 수<small>그래서 위 카드 숫자와 다를 수 있어요</small></span></div>`;
     const issueN = A.total - A.garbage, gp = A.total ? (A.garbage / A.total) * 100 : 0;
     $q("#garbage").innerHTML = `<div class="ig-bar"><i style="width:${100 - gp}%;background:var(--grad)"></i><i style="width:${gp}%;background:var(--s7);opacity:.55;animation-delay:.3s"></i></div>
       <div class="ig-legend"><span>전체 <b>${fmtNum(A.total)}</b></span><span style="color:var(--brand)">이슈 <b style="color:var(--brand)">${fmtNum(issueN)}</b></span><span>가비지 <b>${fmtNum(A.garbage)}</b> (${Math.round(gp)}%)</span></div>`;
