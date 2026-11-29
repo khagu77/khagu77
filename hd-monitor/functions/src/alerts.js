@@ -79,7 +79,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const skipRules = parseRules(ctx.settings.alert?.excludeTitle ?? DEFAULT_SETTINGS.alert.excludeTitle);
   const maxAgeMs = (Number(ctx.settings.alert?.maxAgeHours) || 3) * 3600e3;
   const fresh = (p) => !p.time?.toMillis || Date.now() - p.time.toMillis() <= maxAgeMs;
-  const cand = created.filter((p) => p.alert && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && !matchRules(norm(p.title), skipRules).length).sort((a, b) => a.time.toMillis() - b.time.toMillis());
+  const cand = created.filter((p) => p.alert && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => a.time.toMillis() - b.time.toMillis());
   if (!cand.length) return;
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }
   const cfg = ctx.settings.alert || {};

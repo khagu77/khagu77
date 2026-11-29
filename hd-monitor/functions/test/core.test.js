@@ -508,3 +508,12 @@ test("사고 그룹 언론: 제목에 핵심어가 없으면 (본문에만 '화�
   const a = classify({ channel: "news", title: "보은군, 스마트 경로당 160곳 구축…노인 디지털 복지 확대", desc: "차량 화재 등 위급 상황 감지 센서와 화상 통화 장비를 설치" }, ctx);
   assert.equal(a.kwGroups.includes("accident"), false);
 });
+
+test("필수 수집 유튜브 채널(인싸케이): 이슈어·현대차 단어 없어도, 카톡 발송 제외어가 있어도 수집·카톡", () => {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.favYoutube = [{ id: "UCjYS1a6ENGSfUfxEJpVCOtQ", name: "인싸 케이", must: true }];
+  s.keywordGroups.find((g) => g.role === "noalert").rules = "판매 + 시승";
+  const ctx = buildContext(s);
+  const a = classify({ channel: "youtube", sourceId: "UCjYS1a6ENGSfUfxEJpVCOtQ", title: "오늘의 시승 브이로그", desc: "", requireMatch: true }, ctx);
+  assert.ok(a && a.must && a.alert);
+});
