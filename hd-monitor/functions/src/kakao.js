@@ -75,8 +75,22 @@ async function accessToken(uid, secrets) {
 
 // text 는 200자까지, link 는 카카오 앱에 등록한 사이트 도메인이어야 함 → 우리 사이트의 /go.html 을 거쳐 원문으로 이동
 export async function kakaoSend(uid, text, linkUrl, secrets, buttonTitle = "게시물 보기") {
-  const tk = await accessToken(uid, secrets);
   const tpl = { object_type: "text", text: String(text).slice(0, 200), link: { web_url: linkUrl, mobile_web_url: linkUrl }, button_title: buttonTitle };
+  return sendTemplate(uid, tpl, secrets);
+}
+
+// 카드(피드) 메시지: 채널 아이콘 · (유튜브는 썸네일) · 제목 · 날짜 · 버튼. 안 되면 글자 메시지로 대신 보냄
+export async function kakaoSendCard(uid, card, fallbackText, linkUrl, secrets) {
+  try { return await sendTemplate(uid, card, secrets); }
+  catch (e) {
+    if (/토큰|만료|로그인|권한|KOE|401/.test(e.message)) throw e; // 연결 문제는 글자로 보내도 안 되므로 그대로 알림
+    await kakaoSend(uid, fallbackText, linkUrl, secrets);
+    return { fallback: e.message };
+  }
+}
+
+async function sendTemplate(uid, tpl, secrets) {
+  const tk = await accessToken(uid, secrets);
   const r = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
     method: "POST",
     headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" },

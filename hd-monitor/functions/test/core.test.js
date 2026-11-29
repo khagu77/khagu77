@@ -476,3 +476,15 @@ test("사고 그룹: 차종미상 언론 기사는 카톡 (블로그는 안 보�
   assert.ok(n.isIssue && n.unknownModel && n.alert);
   assert.equal(classify({ channel: "blog", title: t, desc: "" }, ctx).alert, false);
 });
+
+test("카톡 카드: 유튜브는 썸네일 + 채널 아이콘, 언론은 아이콘만 · 날짜 표기", async () => {
+  const { alertCard } = await import("../src/alerts.js");
+  const y = alertCard({ channel: "youtube", title: "GV90 급가속", url: "https://www.youtube.com/watch?v=IoAbvF2Q0rY", source: "미디어오토", postedAt: new Date("2026-11-29T04:19:00Z") }, "https://x/go");
+  assert.equal(y.object_type, "feed");
+  assert.ok(y.content.image_url.includes("IoAbvF2Q0rY"));
+  assert.ok(y.item_content.profile_image_url.endsWith("/img/ch-youtube.png"));
+  assert.ok(y.content.description.includes("[ 날짜 : 2026/11/29 13:19 ]"));
+  const n = alertCard({ channel: "ppomppu", title: "시동꺼짐", url: "https://www.ppomppu.co.kr/a", source: "뽐뿌", unknownModel: true }, "https://x/go");
+  assert.ok(!n.content.image_url);
+  assert.ok(n.item_content.profile_image_url.includes("ppomppu.co.kr"));
+});

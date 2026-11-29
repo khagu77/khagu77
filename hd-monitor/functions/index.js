@@ -13,11 +13,11 @@ import { cleanupOldGarbage } from "./src/cleanup.js";
 import { analyzePosts } from "./src/ai.js";
 import { applySentiment } from "./src/sentimentApply.js";
 const SENT_LABELS = ["pos", "neu", "neg", "abuse"];
-import { kakaoExchange, kakaoSend, kakaoDisconnect } from "./src/kakao.js";
+import { kakaoExchange, kakaoSend, kakaoSendCard, kakaoDisconnect } from "./src/kakao.js";
 import { buildContext, classify, categoriesFor } from "./src/classify.js";
 import { statsDelta } from "./src/store.js";
 import { kstParts } from "./src/util.js";
-import { SITE_URL, formatAlert } from "./src/alerts.js";
+import { SITE_URL, formatAlert, alertCard } from "./src/alerts.js";
 
 setGlobalOptions({ region: "asia-northeast3", maxInstances: 5 });
 
@@ -166,8 +166,20 @@ export const kakaoConnect = onCall(wrap(async (req) => {
 export const kakaoTest = onCall(wrap(async (req) => {
   const u = await requireUser(req);
   const s = await getSettings();
-  await kakaoSend(u.uid, `🔔 [테스트] 현대차 온라인 이슈 모니터링\n\n알림이 잘 연결되었습니다.\n이슈 게시물이 수집되면 이렇게 알려 드립니다.`, `${s.siteUrl || SITE_URL}/#/posts`, await getSecrets(), "시스템 열기");
-  return { ok: true };
+  const site = s.siteUrl || SITE_URL;
+  const secrets = await getSecrets();
+  await kakaoSend(u.uid, `🔔 [테스트] 현대차 온라인 이슈 모니터링\n\n알림이 잘 연결되었습니다.\n이슈 게시물이 수집되면 아래처럼 카드로 알려 드립니다.`, `${site}/#/posts`, secrets, "시스템 열기");
+  // 카드 모양 미리보기: 최근 카톡 발송된 유튜브 1건 + 그 밖의 채널 1건 (없으면 최근 이슈 글)
+  const recent = await db.collection("posts").orderBy("alertedAt", "desc").limit(30).get().catch(() => null);
+  const list = (recent?.docs || []).map((d) => ({ id: d.id, ...d.data() }));
+  const pick = [list.find((p) => p.channel === "youtube"), list.find((p) => p.channel !== "youtube")].filter(Boolean);
+  const notes = [];
+  for (const p of pick) {
+    const link = `${site}/go.html?u=${encodeURIComponent(p.url)}`;
+    const r = await kakaoSendCard(u.uid, alertCard(p, link, site, "[테스트]"), `[테스트]\n${formatAlert(p)}`.slice(0, 200), link, secrets);
+    if (r?.fallback) notes.push(r.fallback);
+  }
+  return { ok: true, cards: pick.length, fallback: notes[0] || "" };
 }));
 // 담당자가 고른 글을 카톡으로 바로 보내기 (나에게 · 알림 받는 모든 담당자)
 export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
@@ -194,7 +206,8 @@ export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
   for (const p of people.filter((x) => x.kakaoConnected)) {
     try {
       for (const post of posts) {
-        await kakaoSend(p.uid, `📢 ${who} 공유\n${formatAlert(post)}`.slice(0, 200), `${site}/go.html?u=${encodeURIComponent(post.url)}`, secrets);
+        const link = `${site}/go.html?u=${encodeURIComponent(post.url)}`;
+        await kakaoSendCard(p.uid, alertCard(post, link, site, `📢 ${who} 공유`), `📢 ${who} 공유\n${formatAlert(post)}`.slice(0, 200), link, secrets);
         sent++;
       }
       got.push(p.name || p.email || p.uid);

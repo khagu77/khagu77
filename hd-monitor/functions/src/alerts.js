@@ -2,21 +2,51 @@
 import { db, getState, setState } from "./db.js";
 import { CHANNELS, DEFAULT_SETTINGS } from "./defaults.js";
 import { parseRules, matchRules, norm } from "./keywords.js";
-import { kakaoSend } from "./kakao.js";
+import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
 
 export const SITE_URL = "https://hd-issue-monitor.web.app";
 const goLink = (site, url) => `${site}/go.html?u=${encodeURIComponent(url)}`;
 
+// 작성 일시 '2026/11/29 13:19' (한국 시각) — 작성 시각을 모르면 수집 시각
+export function alertWhen(p) {
+  const toD = (v) => (v?.toDate ? v.toDate() : v instanceof Date ? v : v ? new Date(v) : null);
+  const d = toD(p.postedAt) || toD(p.time) || toD(p.collectedAt);
+  if (!d || isNaN(d)) return "";
+  const k = new Date(d.getTime() + 9 * 3600e3).toISOString();
+  return `${k.slice(0, 10).replace(/-/g, "/")} ${k.slice(11, 16)}`;
+}
+
+// 카드 맨 위 작은 채널 아이콘 (사이트에서 쓰는 아이콘과 같게: 보배·클리앙·뽐뿌는 사이트 파비콘)
+const FAVICON = (d) => `https://www.google.com/s2/favicons?domain=${d}&sz=128`;
+export function channelIcon(ch, site = SITE_URL) {
+  const own = { youtube: "ch-youtube", cafe: "ch-cafe", news: "ch-news", blog: "ch-blog", post: "ch-post", instagram: "ch-instagram" };
+  if (own[ch]) return `${site}/img/${own[ch]}.png`;
+  return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
+}
+
+// 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [ 날짜 : … ] / 게시물 보기
+export function alertCard(p, link, site = SITE_URL, note = "") {
+  const ch = CHANNELS[p.channel] || { name: p.channel };
+  const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
+  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb) : null;
+  const when = alertWhen(p);
+  const desc = [note, when ? `[ 날짜 : ${when} ]` : "", p.unknownModel ? "차종미상" : ""].filter(Boolean).join(" · ");
+  const l = { web_url: link, mobile_web_url: link };
+  return {
+    object_type: "feed",
+    content: { title: String(p.title || "").slice(0, 120), description: desc.slice(0, 120), link: l, ...(img ? { image_url: img, image_width: 640, image_height: 360 } : {}) },
+    item_content: { profile_text: `${ch.name}${p.source ? ` · ${p.source}` : ""}`.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
+    buttons: [{ title: "게시물 보기", link: l }],
+  };
+}
+
 // 카톡 메시지: 채널 / 제목 / 링크를 한 줄씩 띄워서 (카카오 '나에게 보내기' 글자 수 200자 제한)
 export function formatAlert(p) {
   const ch = CHANNELS[p.channel] || { name: p.channel, icon: "🔔" };
   const head = `${ch.icon} [${ch.name}]${p.source ? ` ${p.source}` : ""}`.slice(0, 50);
-  // 작성 일시 (한국 시각) — 작성 시각을 모르면 수집 시각
-  const toD = (v) => (v?.toDate ? v.toDate() : v instanceof Date ? v : v ? new Date(v) : null);
-  const d = toD(p.postedAt) || toD(p.time) || toD(p.collectedAt);
-  const k = d && !isNaN(d) ? new Date(d.getTime() + 9 * 3600e3).toISOString() : "";
-  const when = k ? `\n[ 날짜 : ${k.slice(0, 10).replace(/-/g, "/")} ${k.slice(11, 16)} ]` : "";
+  const w = alertWhen(p);
+  const when = w ? `\n[ 날짜 : ${w} ]` : "";
   const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
   const title = p.title.length > room ? `${p.title.slice(0, room - 1)}…` : p.title;
@@ -53,6 +83,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
   let failed = 0;
   let notConnected = 0;
   let noChannel = 0;
+  let cardFail = "";
   for (const u of users.docs) {
     const prof = u.data();
     if (!prof.kakaoConnected) { notConnected++; continue; }
@@ -61,7 +92,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     if (!mine.length) noChannel++;
     const max = Number(cfg.maxPerRun) || 15;
     try {
-      for (const p of mine.slice(0, max)) { await kakaoSend(u.id, formatAlert(p), goLink(site, p.url), secrets); sent++; perPost.set(p.id, [...(perPost.get(p.id) || []), prof.name || prof.email || u.id]); }
+      for (const p of mine.slice(0, max)) { const link = goLink(site, p.url); const r = await kakaoSendCard(u.id, alertCard(p, link, site), formatAlert(p), link, secrets); if (r?.fallback && !cardFail) cardFail = r.fallback; sent++; perPost.set(p.id, [...(perPost.get(p.id) || []), prof.name || prof.email || u.id]); }
       if (mine.length > max) {
         await kakaoSend(u.id, `🔔 새 이슈 게시물 ${mine.length - max}건이 더 있습니다.\n모니터링 시스템에서 확인해 주세요.`, `${site}/#/posts`, secrets, "시스템 열기");
         sent++;
@@ -78,5 +109,6 @@ export async function sendAlerts(created, ctx, secrets, log) {
     await batch.commit().catch((e) => log.push(`발송 표시 실패: ${e.message}`));
   }
   await db.collection("alerts").add({ at: new Date(), posts: picked.map((p) => ({ id: p.id, title: p.title, channel: p.channel, url: p.url })), sent, failed });
+  if (cardFail) log.push(`카톡 카드 실패 → 글자 메시지로 보냄: ${cardFail}`.slice(0, 160));
   log.push(`알림: ${picked.length}건 (메시지 ${sent}통${failed ? `, 실패 ${failed}명` : ""})${sent ? "" : ` — 알림 켠 사용자 ${users.size}명${notConnected ? `, 카톡 미연결 ${notConnected}명` : ""}${noChannel ? `, 받을 채널 아님 ${noChannel}명` : ""}`}`);
 }

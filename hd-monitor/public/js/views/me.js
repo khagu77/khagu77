@@ -51,6 +51,6 @@ https://n.news.naver.com/mnews/article/001/0000000001<div style="margin-top:8px;
     const redirect = `${location.origin}/kakao.html`;
     location.href = `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ client_id: kakaoId, redirect_uri: redirect, response_type: "code", scope: "talk_message" })}`;
   });
-  $q("#test")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { try { await store.be.kakaoTest(); toast("카카오톡을 확인해 보세요 📨"); } catch (err) { toast(err.message, "err", 6000); } }));
+  $q("#test")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { try { const r = await store.be.kakaoTest(); toast(r?.fallback ? `카드 모양이 안 돼 글자로 보냈습니다: ${r.fallback}` : `카카오톡을 확인해 보세요 📨${r?.cards ? ` (알림 카드 예시 ${r.cards}건 포함)` : ""}`, r?.fallback ? "err" : undefined, 6000); } catch (err) { toast(err.message, "err", 6000); } }));
   $q("#unlink")?.addEventListener("click", async () => { await store.be.kakaoUnlink(); me.kakaoConnected = false; toast("연결을 끊었습니다"); render(root, store); });
 }
