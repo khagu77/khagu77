@@ -41,7 +41,9 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb) : null;
   const when = alertWhen(p);
-  const desc = [note, when ? `[ 날짜 : ${when} ]` : "", p.unknownModel ? "차종미상" : ""].filter(Boolean).join(" · ");
+  // 공유 표시는 첫 줄, 날짜·차종미상은 둘째 줄 (날짜가 중간에서 잘리지 않게)
+  const line2 = [when ? `[ 날짜 : ${when} ]` : "", p.unknownModel ? "차종미상" : ""].filter(Boolean).join(" · ");
+  const desc = [note, line2].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
