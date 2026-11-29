@@ -843,3 +843,13 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .group-card .g-ctx i { font-style: normal; color: var(--text-3); }
 .group-card .g-num { width: 58px; padding: 3px 6px; margin: 0 4px; text-align: right; }
 @media (max-width: 720px) { .group-card .g-ctx { grid-template-columns: 1fr; } }
+
+/* 사이드바 건수: 바뀐 숫자만 반사광이 위에서부터 차례대로 지나감 */
+.nav a .cnt { position: relative; overflow: hidden; isolation: isolate; }
+.nav a .cnt.shine::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, .75) 48%, rgba(255, 255, 255, .95) 50%, rgba(255, 255, 255, .75) 52%, transparent 75%);
+  transform: translateX(-120%); animation: cntShine .9s ease-out var(--shine-delay, 0ms) both;
+}
+@keyframes cntShine { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .nav a .cnt.shine::after { animation: none; opacity: 0; } }

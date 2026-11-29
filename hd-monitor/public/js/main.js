@@ -197,6 +197,7 @@ async function refreshToday(bump = false) {
   }));
   if (seq !== todaySeq) return;
   store.today = { ...t, cat, shortCat };
+  let shineN = 0;
   for (const a of $$("#nav a[data-cat]")) {
     const c = a.querySelector(".cnt");
     const v = store.today.cat?.[a.dataset.cat] || 0;
@@ -205,6 +206,8 @@ async function refreshToday(bump = false) {
     if (c.textContent !== fmtN(v)) {
       c.textContent = fmtN(v);
       if (bump && v > (prev[a.dataset.cat] || 0)) { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
+      // 바뀐 숫자만 반사광: 위에서부터 차례대로 지나감
+      if (bump) { c.classList.remove("shine"); void c.offsetWidth; c.style.setProperty("--shine-delay", `${shineN++ * 110}ms`); c.classList.add("shine"); }
     }
   }
 }
