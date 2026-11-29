@@ -445,11 +445,16 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .post .pbody { min-width: 0; display: flex; align-items: center; gap: 12px; }
 .post .ptext { min-width: 0; flex: 1; }
 .post .thumb { flex: none; position: relative; display: block; width: 112px; height: 63px; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); isolation: isolate; }
-.post .thumb img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: cover; }
+.post .thumb img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: cover; }
 /* 숏츠: 같은 그림을 크게 흐리고 어둡게 깔고, 세로 원본은 가운데에 또렷하게 */
 .post .thumb-s::before { content: ""; position: absolute; inset: -12px; background: var(--tb) center / cover no-repeat; filter: blur(12px) brightness(.45) saturate(1.1); }
 .post .thumb-s img { object-fit: contain; }
-@media (max-width: 720px) { .post .thumb { width: 84px; height: 47px; } }
+/* 모바일: 썸네일을 글 위에 올려 글자 칸을 넓게 */
+@media (max-width: 720px) {
+  .post .pbody { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .post .ptext { width: 100%; }
+  .post .thumb { width: 160px; height: 90px; max-width: 100%; }
+}
 .post .more { grid-column: 3 / 6; display: none; gap: 10px; flex-wrap: wrap; align-items: flex-start; padding-top: 6px; animation: rise .35s var(--ease); }
 .post.open .more { display: flex; }
 .post.open .desc { -webkit-line-clamp: 6; }
