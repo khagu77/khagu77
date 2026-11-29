@@ -73,8 +73,8 @@ export async function render(root, store) {
   const favFetchedAt = {};
   // byPosted: 수집일이 아니라 작성일(실제로 올라온 날) 기준으로 게시물에서 직접 셈 (유튜브: 지난 영상이 한꺼번에 수집돼 순위가 틀어지던 문제)
   const byCount = (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
-  // 관심 유튜브: 숏츠를 뺀 영상('제외') 수가 많은 순 → 같으면 전체 수 → 이름순
-  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
+  // 관심 유튜브 (작성일 기준 영상 수): 제외(숏츠 아닌 영상) 많은 순 → 숏츠 많은 순 → 같으면 가나다순
+  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
     const ck = `${key}${byPosted ? ":posted" : ""}:v2:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
