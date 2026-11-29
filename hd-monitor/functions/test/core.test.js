@@ -387,7 +387,7 @@ test("정밀 이슈 판단: 차종미상 · 예외 문맥어 · 현대차 단어
   const ctx = buildContext(s);
   const c = (title, channel = "cafe") => classify({ channel, title, desc: "" }, ctx);
   const fire = c("부산서 도로 달리던 승용차 엔진룸 화재", "news");
-  assert.ok(fire.isIssue && fire.unknownModel && !fire.alert);
+  assert.ok(fire.isIssue && fire.unknownModel && fire.alert); // 차종미상 언론 기사는 카톡
   assert.equal(c("남친이 갑자기 감정 급발진해서 ㅋㅋ").isIssue, false);
   assert.equal(c("아파트 화재로 주민 대피").isIssue, false);
   assert.equal(c("신곡 차트 역주행").isIssue, false);
@@ -464,4 +464,15 @@ test("카톡 알림: 작성 일시 '[ 날짜 : YYYY/MM/DD HH:mm ]' (한국 시�
   const t = formatAlert({ channel: "news", title: "그랜저 리콜", url: "https://n.news.naver.com/a", source: "연합뉴스", postedAt: new Date("2026-11-29T04:19:00Z") });
   assert.ok(t.includes("[ 날짜 : 2026/11/29 13:19 ]"), t);
   assert.ok(t.endsWith("https://n.news.naver.com/a"));
+});
+
+test("사고 그룹: 차종미상 언론 기사는 카톡 (블로그는 안 보냄)", async () => {
+  const { applyPrecise } = await import("../src/precise.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups = applyPrecise(s.keywordGroups);
+  const ctx = buildContext(s);
+  const t = "70대 운전자 몰던 차량 왕십리 카페로 돌진…운전자만 경상";
+  const n = classify({ channel: "news", title: t, desc: "" }, ctx);
+  assert.ok(n.isIssue && n.unknownModel && n.alert);
+  assert.equal(classify({ channel: "blog", title: t, desc: "" }, ctx).alert, false);
 });

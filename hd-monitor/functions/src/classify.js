@@ -112,7 +112,8 @@ export function classify(item, ctx) {
     for (const h of hits) if (!kw.includes(h)) kw.push(h);
     if (g.issue) isIssue = true;
     if (g.alert) alert = true;
-    if (g.alert && g.alertNoTarget) alertAny = true;
+    // 차종미상도 카톡: true = 모든 채널 · ["news"] 처럼 채널 목록 = 그 채널만
+    if (g.alert && (g.alertNoTarget === true || (Array.isArray(g.alertNoTarget) && g.alertNoTarget.includes(item.channel)))) alertAny = true;
     if (g.unknownModel) unknownModel = true;
   }
 

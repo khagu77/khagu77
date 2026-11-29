@@ -99,7 +99,7 @@ export async function render(root, store, { arg }) {
             <label class="toggle-row" title="현대차 관련 기본어가 함께 있을 때만 걸림"><span class="switch"><input type="checkbox" data-f="requireTarget" ${g.requireTarget ? "checked" : ""}><span></span></span>현대차 단어 필요</label>
             <label class="toggle-row" title="이슈어가 현대차 단어(차종명 등)와 이 글자 수 안에 붙어 있을 때만 걸림 · 0 = 상관없음">현대차 단어 가까이 <input class="input g-num" type="number" min="0" max="200" data-f="nearTarget" value="${Number(g.nearTarget) || 0}">글자</label>
             <label class="toggle-row" title="사고·화재처럼 차종이 안 나오는 글에 '차종미상' 표시 (현대차 차종이 나오면 차량 이야기로 인정)"><span class="switch"><input type="checkbox" data-f="unknownModel" ${g.unknownModel ? "checked" : ""}><span></span></span>차종미상 표시</label>
-            ${g.unknownModel ? `<label class="toggle-row" title="끄면 현대차 단어가 있는 글만 카톡"><span class="switch"><input type="checkbox" data-f="alertNoTarget" ${g.alertNoTarget ? "checked" : ""}><span></span></span>차종미상도 카톡</label>` : ""}` : ""}
+            ${g.unknownModel ? `<label class="toggle-row" title="끄면 현대차 단어가 있는 글만 카톡"><span class="switch"><input type="checkbox" data-f="alertNoTarget" ${g.alertNoTarget ? "checked" : ""}><span></span></span>차종미상도 카톡${Array.isArray(g.alertNoTarget) ? ` (${g.alertNoTarget.map((c) => CH[c]?.name || c).join("·")}만)` : ""}</label>` : ""}` : ""}
           </div>
           ${g.role === "issue" ? `<div class="g-chs"><span class="hint">적용 채널</span>${CH_ORDER.map((c) => `<button type="button" class="chip sm ${(g.channels || []).includes(c) ? "on" : ""}" data-gch="${c}">${esc(CH[c].name)}</button>`).join("")}<span class="hint">${(g.channels || []).length ? "고른 채널에만" : "안 고르면 모든 채널"}</span></div>` : ""}
           <textarea class="input" data-f="rules" rows="6">${esc(g.rules)}</textarea>
