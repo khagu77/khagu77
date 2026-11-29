@@ -1,9 +1,6 @@
-// 점검(읽기 전용): 인싸 케이 관심 유튜브 설정 상태
+// 점검(읽기 전용): 관심 유튜브 필수 수집·카톡 설정
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 const db = getFirestore(initializeApp(), "hdmon");
-const ref = db.doc("settings/main");
-const snap = await ref.get();
-const s = snap.data();
-console.log("설정 마지막 저장", new Date(snap.updateTime.toDate().getTime() + 9 * 3600e3).toISOString().slice(0, 19));
-console.log(JSON.stringify((s.favYoutube || []).filter((c) => c.id === "UCjYS1a6ENGSfUfxEJpVCOtQ" || /인싸/.test(c.name))));
+const d = (await db.doc("settings/main").get()).data();
+for (const c of d.favYoutube || []) if (c.must || c.noAlert) console.log(" ", c.name, c.must ? "필수" : "", c.noAlert ? "카톡안보냄" : "");
