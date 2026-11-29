@@ -932,3 +932,9 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .now-clock .day-pill { display: inline-flex; align-items: center; margin-right: 7px; padding: 1px 8px; border-radius: 999px; background: #1f5fd6; color: #fff; font-size: .82em; font-weight: 800; letter-spacing: -.03em; line-height: 1.5; }
 .now-clock .day-pill.off { background: #e0322f; }
 @media (max-width: 900px) { .now-clock .day-pill { margin-right: 4px; padding: 0 6px; } }
+
+/* 게시물 목록: 조건에 맞는 글 수 강조 */
+.cnt-hit { display: inline-flex; align-items: baseline; gap: 3px; padding: 2px 10px; border-radius: 999px; font-size: 13px; color: #ffd84d; background: rgba(255, 216, 77, .12); border: 1px solid rgba(255, 216, 77, .35); }
+.cnt-hit b { font-size: 17px; font-weight: 800; color: #ffd84d; font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .cnt-hit, :root[data-theme="light"] .cnt-hit b { color: #b25e00; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .cnt-hit, :root:not([data-theme="dark"]) .cnt-hit b { color: #b25e00; } }
