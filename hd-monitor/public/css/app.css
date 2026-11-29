@@ -984,5 +984,5 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 @media (prefers-reduced-motion: reduce) { .spike-card, .spike-card::after, .spike-card .sp-ico { animation: none; } }
 
 /* 급증 알림이 떠 있을 때 뒤 화면 살짝 어둡게 */
-body:has(.spike-float)::after { content: ""; position: fixed; inset: 0; z-index: 190; background: rgba(5, 8, 18, .45); backdrop-filter: blur(2px); animation: fadeIn .3s both; pointer-events: none; }
-@keyframes fadeIn { from { opacity: 0; } }
+body:has(.spike-float)::after { content: ""; position: fixed; inset: 0; z-index: 190; background: rgba(5, 8, 18, .45); backdrop-filter: blur(2px); animation: spikeDim .3s both; pointer-events: none; }
+@keyframes spikeDim { from { opacity: 0; } }
