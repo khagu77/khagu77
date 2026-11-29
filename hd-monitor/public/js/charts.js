@@ -204,7 +204,7 @@ export function negGauge(el, { neg = 0, abuse = 0, issue = 0, prevPct = null, da
   const pn = issue ? (neg / issue) * 100 : 0;
   const R = 78, cx = 100, cy = 92, A0 = Math.PI, span = Math.PI;
   const at = (p) => A0 + (span * Math.min(100, p)) / 100;
-  const delta = prevPct == null ? "" : (() => { const d = pct - prevPct; return `<span class="g-delta ${d > 0.5 ? "up" : d < -0.5 ? "down" : ""}">${d > 0.5 ? "▲" : d < -0.5 ? "▼" : "–"} ${Math.abs(d).toFixed(1)}%p</span>`; })();
+  const delta = prevPct == null ? "" : (() => { const d = pct - prevPct; return `<span class="g-delta ${d > 0.5 ? "up" : d < -0.5 ? "down" : "flat"}">${d > 0.5 ? "▲" : d < -0.5 ? "▼" : "–"} ${Math.abs(d).toFixed(1)}%p</span>`; })();
   const maxDay = Math.max(10, ...days.map((d) => d.pct));
   const showLbl = days.length <= 10;
   el.innerHTML = `<div class="gauge">
