@@ -1,6 +1,7 @@
 // 현대차 온라인 이슈 모니터링 — Firebase Functions (codebase: hdmon, 서울 리전)
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import crypto from "node:crypto";
 import { ingestFromExtension, extensionConfig } from "./src/external.js";
@@ -51,6 +52,27 @@ export const cleanupGarbage = onSchedule(
   { schedule: "10 4 * * *", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "512MiB", maxInstances: 1, retryCount: 0 },
   async () => { await cleanupOldGarbage(); },
 );
+
+// 키워드 자동 고도화 (매일 아침 6시 40분): 신차명·코드명 자동 추가 · 안 쓰는 자동 단어 정리 · 삭제 추천
+export const autoTuneDaily = onSchedule(
+  { schedule: "40 6 * * *", timeZone: "Asia/Seoul", timeoutSeconds: 300, memory: "256MiB", maxInstances: 1, retryCount: 0 },
+  async () => { const { runAutoTune } = await import("./src/autotune.js"); await runAutoTune(); },
+);
+export const autoTuneRun = onCall({ timeoutSeconds: 300 }, wrap(async (req) => {
+  await requireUser(req, "admin");
+  const { runAutoTune } = await import("./src/autotune.js");
+  const log = [];
+  const r = await runAutoTune({ log, force: true });
+  return { ...r, log };
+}));
+export const autoTuneAct = onCall(wrap(async (req) => {
+  const u = await requireUser(req, "admin");
+  const { applyKwLog } = await import("./src/autotune.js");
+  const id = String(req.data?.id || "");
+  const op = req.data?.op === "apply" ? "apply" : "undo";
+  if (!id) throw new HttpsError("invalid-argument", "기록 ID 가 없습니다");
+  try { return await applyKwLog(id, op, u.name || u.email || u.uid); } catch (e) { throw new HttpsError("failed-precondition", e.message); }
+}));
 
 export const runNow = onCall({ timeoutSeconds: 300, memory: "512MiB" }, wrap(async (req) => {
   await requireUser(req, "admin");
@@ -354,9 +376,8 @@ export const setSentiment = onCall(wrap(async (req) => {
 }));
 
 // ── 키워드·카테고리를 바꾼 뒤 최근 글 다시 분류 + 통계 다시 계산 ─────────
-export const reclassify = onCall({ timeoutSeconds: 540, memory: "1GiB" }, wrap(async (req) => {
-  await requireUser(req, "admin");
-  const days = Math.min(31, Math.max(1, Number(req.data?.days) || 3));
+// 최근 N일 글을 지금 설정으로 다시 분류 + 일별 통계 다시 계산
+async function reclassifyRange(days) {
   const ctx = buildContext(await getSettings(true));
   const { day: today } = kstParts();
   const start = new Date(Date.parse(`${today}T00:00:00+09:00`) - (days - 1) * 86400e3);
@@ -383,7 +404,79 @@ export const reclassify = onCall({ timeoutSeconds: 540, memory: "1GiB" }, wrap(a
   for (const [k, list] of byDay) writer.set(db.doc(`stats/${k}`), { day: k, ...statsDelta(list), rebuiltAt: new Date() });
   await writer.close();
   return { scanned: snap.size, changed, days };
+}
+
+export const reclassify = onCall({ timeoutSeconds: 540, memory: "2GiB" }, wrap(async (req) => {
+  await requireUser(req, "admin");
+  const days = Math.min(31, Math.max(1, Number(req.data?.days) || 3));
+  return reclassifyRange(days);
 }));
+
+// 키워드 그룹 바뀐 점 요약 (그룹별 추가·삭제된 규칙)
+function kwDiff(before, after) {
+  const split = (r) => String(r || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean);
+  const bm = new Map(before.map((g) => [g.id, g])), out = [];
+  for (const g of after) {
+    const o = bm.get(g.id);
+    if (!o) { out.push(`그룹 추가: ${g.name}`); continue; }
+    const bs = new Set(split(o.rules)), as = new Set(split(g.rules));
+    const add = [...as].filter((x) => !bs.has(x)), del = [...bs].filter((x) => !as.has(x));
+    if (add.length) out.push(`${g.name} ➕ ${add.slice(0, 8).join(", ")}${add.length > 8 ? ` 외 ${add.length - 8}` : ""}`);
+    if (del.length) out.push(`${g.name} ➖ ${del.slice(0, 8).join(", ")}${del.length > 8 ? ` 외 ${del.length - 8}` : ""}`);
+    if (JSON.stringify({ ...o, rules: 0 }) !== JSON.stringify({ ...g, rules: 0 }) && !add.length && !del.length) out.push(`${g.name}: 옵션 변경`);
+  }
+  for (const g of before) if (!after.some((x) => x.id === g.id)) out.push(`그룹 삭제: ${g.name}`);
+  return out;
+}
+
+// 설정 변경 기록에서 '이 시점으로 되돌리기' (관리자)
+export const restoreSettings = onCall(wrap(async (req) => {
+  const u = await requireUser(req, "admin");
+  const d = await db.doc(`settingsHistory/${String(req.data?.id || "")}`).get();
+  if (!d.exists) throw new HttpsError("not-found", "기록을 찾을 수 없습니다");
+  const h = d.data();
+  const patch = {};
+  for (const k of h.keys || []) if (h.before?.[k] !== undefined && h.before[k] !== null) patch[k] = h.before[k];
+  if (!Object.keys(patch).length) throw new HttpsError("failed-precondition", "되돌릴 값이 없습니다");
+  await SETTINGS_REF().update({ ...patch, lastEditBy: `되돌리기: ${u.name || u.email || u.uid}`, updatedAt: FieldValue.serverTimestamp() });
+  await d.ref.update({ restoredAt: new Date(), restoredBy: u.name || u.email || u.uid });
+  return { ok: true, keys: Object.keys(patch) };
+}));
+
+// 설정(키워드·카테고리·관심 동호회·관심 유튜브)이 바뀌면 최근 31일 글을 자동으로 다시 분류
+//  여러 번 연달아 저장해도 한 번에 몰아서: 실행 중이면 '대기'만 표시하고, 끝난 뒤 한 번 더 돌림
+export const autoReclassify = onDocumentUpdated(
+  { document: "settings/main", database: "hdmon", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retry: false },
+  async (event) => {
+    const b = event.data?.before?.data() || {}, a = event.data?.after?.data() || {};
+    const keys = ["keywordGroups", "categories", "favCafes", "favYoutube"];
+    const changedKeys = keys.filter((k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null));
+    if (!changedKeys.length) return;
+    // 설정 변경 기록: 바뀌기 전 값을 남겨 두어 '이 시점으로 되돌리기' 가능 (최근 60개)
+    try {
+      const NAMES = { keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브" };
+      const diff = changedKeys.includes("keywordGroups") ? kwDiff(b.keywordGroups || [], a.keywordGroups || []) : [];
+      await db.collection("settingsHistory").add({ at: new Date(), keys: changedKeys, names: changedKeys.map((k) => NAMES[k]), diff: diff.slice(0, 30), before: Object.fromEntries(changedKeys.map((k) => [k, b[k] ?? null])), by: a.lastEditBy || "" });
+      const old = await db.collection("settingsHistory").orderBy("at", "desc").offset(60).limit(40).get();
+      await Promise.all(old.docs.map((d) => d.ref.delete()));
+    } catch (e) { console.error("settingsHistory", e); }
+    const lockRef = db.doc("state/reclassify_lock");
+    const now = Date.now();
+    const lock = (await lockRef.get()).data() || {};
+    if (lock.runningSince && now - lock.runningSince < 9 * 60e3) { await lockRef.set({ ...lock, pending: now }); return; }
+    for (let i = 0; i < 3; i++) {
+      const startedAt = Date.now();
+      await lockRef.set({ runningSince: startedAt, pending: 0 });
+      await db.doc("status/main").set({ reclassify: { running: true, startedAt: new Date(startedAt) } }, { merge: true });
+      let r = null;
+      try { r = await reclassifyRange(31); } catch (e) { r = { error: e.message }; }
+      await db.doc("status/main").set({ reclassify: { running: false, startedAt: new Date(startedAt), at: new Date(), ...r } }, { merge: true });
+      const l = (await lockRef.get()).data() || {};
+      await lockRef.set({ runningSince: 0, pending: 0 });
+      if (!(l.pending > startedAt)) break;
+    }
+  },
+);
 
 // ── 크롬 확장(수집 도우미)이 보내는 글 받기: 사이트가 서버 접속을 막는 곳(뽐뿌 등)을 담당자 PC 크롬이 읽어 보냄 ──
 export const ingestExternal = onRequest({ timeoutSeconds: 120, memory: "512MiB", invoker: "public" }, async (req, res) => {

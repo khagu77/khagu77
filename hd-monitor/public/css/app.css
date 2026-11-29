@@ -916,3 +916,11 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 }
 @keyframes nvShine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .nv-n::after { animation: none; opacity: 0; } }
+
+/* 설정 → 키워드: 자동 고도화 기록 · 설정 변경 기록 */
+.kwlog { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow: auto; padding-right: 4px; }
+.kwlog .kl-row { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: rgba(127, 150, 220, .04); }
+.kwlog .kl-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kwlog .kl-top b { font-size: 13.5px; }
+.kwlog .kl-act { margin-left: auto; }
+.kwlog .kl-sm { margin-top: 5px; font-size: 11.5px; color: var(--text-3); line-height: 1.5; }

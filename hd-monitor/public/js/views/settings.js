@@ -16,7 +16,7 @@ export async function render(root, store, { arg }) {
   const dirty = new Set();
 
   root.innerHTML = `
-    <div class="page-head"><div><h1>설정</h1><p>바꾼 내용은 다음 수집(5분 이내)부터 적용됩니다. 키워드·카테고리를 바꾼 뒤에는 '최근 글 다시 분류'로 지난 글에도 적용할 수 있어요.</p></div></div>
+    <div class="page-head"><div><h1>설정</h1><p>바꾼 내용은 다음 수집(5분 이내)부터 적용됩니다. 키워드·카테고리·관심 채널을 저장하면 최근 31일 글도 서버가 자동으로 다시 분류합니다.</p></div></div>
     <div class="tabs" id="tabs">${TABS.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}${k === "status" ? `<span class="tab-alert" id="statusAlert" hidden></span>` : ""}</button>`).join("")}</div>
     <div id="pane"></div>
     <div class="savebar" id="savebar"><span class="hint" id="dirtyTxt"></span><button class="btn" id="discard">되돌리기</button><button class="btn primary" id="save">💾 저장</button></div>`;
@@ -36,23 +36,20 @@ export async function render(root, store, { arg }) {
   const mark = (key) => {
     dirty.add(key);
     $q("#savebar").classList.add("on");
-    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
+    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
   };
   $q("#discard").onclick = () => { draft = structuredClone(store.settings); dirty.clear(); $q("#savebar").classList.remove("on"); draw(); };
   $q("#save").onclick = (e) => busy(e.currentTarget, async () => {
     const patch = {};
     for (const k of dirty) patch[k] = draft[k];
     try {
-      await store.be.saveSettings(patch);
+      await store.be.saveSettings(patch, store.me?.name || store.me?.email || "");
       Object.assign(store.settings, patch);
       const needRe = dirty.has("keywordGroups") || dirty.has("categories") || dirty.has("favCafes") || dirty.has("favYoutube");
       dirty.clear();
       $q("#savebar").classList.remove("on");
-      toast("저장했습니다");
-      if (needRe && (await confirmBox("최근 3일 글을 바뀐 키워드·카테고리로 다시 분류할까요? (통계도 다시 계산)", "다시 분류"))) {
-        const r = await store.be.reclassify(3);
-        toast(`다시 분류: ${fmtNum(r.scanned)}건 확인, ${fmtNum(r.changed)}건 바뀜`);
-      }
+      // 키워드·카테고리·관심 채널이 바뀌면 서버가 알아서 최근 31일 글을 다시 분류 (1~3분)
+      toast(needRe ? "저장했습니다 · 최근 31일 글을 서버에서 자동으로 다시 분류합니다 (1~3분)" : "저장했습니다", undefined, needRe ? 5000 : 2500);
     } catch (err) { toast(err.message, "err", 6000); }
   });
 
@@ -71,9 +68,65 @@ export async function render(root, store, { arg }) {
       <div class="card" style="margin-bottom:14px"><h3>🧪 키워드 시험해 보기 <span class="sub">제목을 넣으면 어떻게 분류되는지 바로 보여 줍니다 (저장 전 설정 기준)</span></h3>
         <div class="tester"><div class="frow"><select class="input" id="tch">${CH_ORDER.map((c) => `<option value="${c}">${CH[c].name}</option>`).join("")}</select>
         <input class="input" id="tt" style="flex:1" placeholder="예) 팰리세이드 2열 전동시트 끼임 사고 무섭네요" value="현대차 아이오닉5 ICCU 결함 무상수리 확대"></div><div class="res" id="tres"></div></div></div>
+      <div class="dash-grid" style="margin-bottom:14px">
+        <div class="card span-6"><h3>🤖 키워드 자동 고도화 <span class="sub">매일 아침 6:40 · 신차명·코드명 자동 추가 · 안 쓰는 단어 정리</span></h3>
+          <div class="flags" style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+            <label class="toggle-row"><span class="switch"><input type="checkbox" id="atOn" ${draft.autoTune?.on !== false ? "checked" : ""}><span></span></span>자동 고도화</label>
+            <label class="toggle-row" title="키워드를 추가·삭제·추천하면 관리자 카톡으로 알림"><span class="switch"><input type="checkbox" id="atKakao" ${draft.autoTune?.kakao !== false ? "checked" : ""}><span></span></span>바뀌면 카톡 알림</label>
+            <button class="btn sm" id="atRun">지금 실행</button>
+          </div>
+          <div class="kwlog" id="kwlog"><div class="skeleton" style="height:80px"></div></div></div>
+        <div class="card span-6"><h3>🕘 설정 변경 기록 <span class="sub">키워드·카테고리·관심 채널 · 바뀌기 전으로 되돌리기</span></h3>
+          <div class="kwlog" id="shist"><div class="skeleton" style="height:80px"></div></div></div>
+      </div>
       <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · <b>!</b> = 이 단어 있으면 제외 (예: <code>급발진*!감정</code>) · <b>~</b> = 20글자 안에 붙어 있을 때 (예: <code>차량~화재</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
       <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))"></div>
       <div style="margin-top:14px"><button class="btn" id="addG">＋ 키워드 그룹 추가</button> <button class="btn ghost" id="resetG">기본값으로</button></div>`;
+    // ── 자동 고도화 기록 · 설정 변경 기록 ──
+    const ACT = { add: ["➕ 추가", "b-info"], remove: ["➖ 삭제", "b-warn"], suggest_remove: ["💡 삭제 추천", "b-neu"] };
+    const drawKw = async () => {
+      const el = v.querySelector("#kwlog");
+      try {
+        const list = await store.be.listKwLog();
+        el.innerHTML = list.length ? list.map((e) => `<div class="kl-row">
+          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b><span class="hint">${esc(fmtTime(e.at, true))}</span>
+            <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
+              : e.action === "suggest_remove" ? `<button class="btn sm" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
+          <div class="hint">${esc(e.reason || "")}</div>
+          ${(e.samples || []).length ? `<div class="kl-sm">${e.samples.map((t) => `<div>· ${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
+          : `<div class="hint">아직 자동으로 바꾼 키워드가 없습니다. 새 차명·코드명이 여러 매체에서 반복되면 여기에 기록됩니다.</div>`;
+      } catch (err) { el.innerHTML = `<div class="hint err">${esc(err.message)}</div>`; }
+    };
+    const drawHist = async () => {
+      const el = v.querySelector("#shist");
+      try {
+        const list = await store.be.listSettingsHistory();
+        el.innerHTML = list.length ? list.map((h, i) => `<div class="kl-row">
+          <div class="kl-top"><b>${esc((h.names || []).join(" · ") || "설정")}</b><span class="hint">${esc(fmtTime(h.at, true))}${h.by ? ` · ${esc(h.by)}` : ""}</span>
+            <span class="kl-act">${h.restoredAt ? `<span class="hint">되돌림 · ${esc(h.restoredBy || "")}</span>` : `<button class="btn sm ghost" data-rs="${esc(h.id)}" title="이 변경이 있기 전 상태로">이 변경 전으로</button>`}</span></div>
+          ${(h.diff || []).length ? `<div class="kl-sm">${h.diff.map((t) => `<div>${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
+          : `<div class="hint">아직 기록이 없습니다. 키워드·카테고리·관심 채널을 저장하면 바뀌기 전 상태가 여기에 남습니다.</div>`;
+      } catch (err) { el.innerHTML = `<div class="hint err">${esc(err.message)}</div>`; }
+    };
+    drawKw(); drawHist();
+    v.querySelector("#atOn").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), on: e.target.checked }; mark("autoTune"); };
+    v.querySelector("#atKakao").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), kakao: e.target.checked }; mark("autoTune"); };
+    v.querySelector("#atRun").onclick = (e) => busy(e.currentTarget, async () => {
+      try { const r = await store.be.autoTuneRun(); toast((r.log || [])[0] || "실행했습니다", undefined, 5000); drawKw(); drawHist(); } catch (err) { toast(err.message, "err", 6000); }
+    });
+    v.addEventListener("click", async (e) => {
+      const k = e.target.closest("[data-kl]");
+      const r = e.target.closest("[data-rs]");
+      if (k) {
+        const op = k.dataset.op;
+        if (!(await confirmBox(op === "apply" ? "이 단어를 키워드에서 지울까요?" : "이 자동 변경을 되돌릴까요? (되돌린 단어는 다시 자동으로 넣지 않습니다)", op === "apply" ? "삭제" : "되돌리기", op === "apply"))) return;
+        busy(k, async () => { try { await store.be.autoTuneAct(k.dataset.kl, op); toast("반영했습니다 · 31일 다시 분류도 자동으로 진행합니다"); drawKw(); setTimeout(drawHist, 2500); } catch (err) { toast(err.message, "err", 6000); } });
+      }
+      if (r) {
+        if (!(await confirmBox("이 변경이 있기 전 상태로 되돌릴까요? (그 뒤에 바꾼 같은 항목도 함께 되돌아갑니다)", "되돌리기", true))) return;
+        busy(r, async () => { try { await store.be.restoreSettings(r.dataset.rs); toast("되돌렸습니다 · 31일 다시 분류도 자동으로 진행합니다", undefined, 5000); setTimeout(drawHist, 2500); } catch (err) { toast(err.message, "err", 6000); } });
+      }
+    });
     const test = () => {
       const t = v.querySelector("#tt").value;
       const c = classify({ channel: v.querySelector("#tch").value, title: t, desc: "", sourceId: "" }, ctxOf());

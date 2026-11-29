@@ -38,7 +38,7 @@ export async function createBackend() {
 
     getSettings: async () => (await getDoc(doc(db, "settings/main"))).data(),
     watchSettings: (cb) => onSnapshot(doc(db, "settings/main"), (s) => cb(s.data())),
-    saveSettings: (patch) => setDoc(doc(db, "settings/main"), { ...patch, updatedAt: serverTimestamp() }, { merge: true }),
+    saveSettings: (patch, who) => setDoc(doc(db, "settings/main"), { ...patch, ...(who ? { lastEditBy: who } : {}), updatedAt: serverTimestamp() }, { merge: true }),
     resetSettings: (key) => call("resetSettings", { key }),
 
     // sents: 성향으로 서버에서 거름 (화면에서 3,000건만 읽고 거르면 적은 성향 글을 못 찾음)
@@ -81,6 +81,12 @@ export async function createBackend() {
     setSentiment: (ids, sentiment) => call("setSentiment", { ids, sentiment }),
     runNow: (parts) => call("runNow", { parts }),
     reclassify: (days) => call("reclassify", { days }),
+    // 키워드 자동 고도화 기록 · 설정 변경 기록 (관리자)
+    listKwLog: async () => (await getDocs(query(collection(db, "kwlog"), orderBy("at", "desc"), limit(40)))).docs.map((d) => ({ id: d.id, ...d.data() })),
+    listSettingsHistory: async () => (await getDocs(query(collection(db, "settingsHistory"), orderBy("at", "desc"), limit(30)))).docs.map((d) => ({ id: d.id, ...d.data(), before: undefined })),
+    autoTuneRun: () => call("autoTuneRun"),
+    autoTuneAct: (id, op) => call("autoTuneAct", { id, op }),
+    restoreSettings: (id) => call("restoreSettings", { id }),
 
     listUsers: async () => (await getDocs(collection(db, "users"))).docs.map((d) => ({ uid: d.id, ...d.data() })),
     updateUser: (uid, patch) => updateDoc(doc(db, "users", uid), patch),

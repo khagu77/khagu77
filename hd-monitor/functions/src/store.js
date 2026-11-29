@@ -133,6 +133,8 @@ export async function ingest(items, ctx, log) {
   await setState("news_recent", { items: recent.slice(-700) });
 
   if (created.length) await updateStats(created, now);
+  // 키워드 자동 고도화: 새 글 제목에서 신차명·코드명 후보를 셈 (실패해도 수집에는 영향 없음)
+  if (created.length) { try { const { tallyAutoTune } = await import("./autotune.js"); await tallyAutoTune(created); } catch (e) { log.push(`자동 고도화 집계 오류: ${e.message}`.slice(0, 120)); } }
   log.push(`저장: 후보 ${docs.length}건 중 새 글 ${created.length}건`);
   return created;
 }

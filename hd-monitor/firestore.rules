@@ -29,6 +29,9 @@ service cloud.firestore {
     match /stats/{day} { allow read: if active(); allow write: if false; }
     match /status/{doc} { allow read: if active(); allow write: if false; }
     match /alerts/{id} { allow read: if admin(); allow write: if false; }
+    // 키워드 자동 고도화 기록 · 설정 변경 기록 (서버만 씀)
+    match /kwlog/{id} { allow read: if admin(); allow write: if false; }
+    match /settingsHistory/{id} { allow read: if admin(); allow write: if false; }
     // 서버 전용 (API 키 · 카카오 토큰 · 수집 상태)
     match /secrets/{doc} { allow read, write: if false; }
     match /kakao/{uid} { allow read, write: if false; }

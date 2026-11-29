@@ -527,3 +527,13 @@ test("네이버 카페 검색: 제목이 짧은 글('출석합니다')도 읽음
   assert.equal(rows.length, 1);
   assert.equal(rows[0].title, "출석합니다");
 });
+
+test("자동 고도화: 신차 제목에서 차명·코드명 후보 뽑기", async () => {
+  const { extractCandidates } = await import("../src/autotune.js");
+  const ks = (t) => extractCandidates(t).map((x) => x.w);
+  assert.deepEqual(ks("현대차, 中 전용 전기 SUV '아이오닉 M' 최초 공개"), ["아이오닉 M"]);
+  assert.ok(ks("제네시스 GV90 다음은 코드명 JX1…신형 대형 세단 출시 임박").includes("JX1"));
+  assert.deepEqual(ks("현대차 주가 '역대급' 하락"), []); // 신차 단서 없음
+  assert.deepEqual(ks("기아 EV5 신차 공개"), []); // 현대차·제네시스 아님
+  assert.deepEqual(ks("현대차 신형 출시에 \"이걸 한국에 내주지\" 반응"), []); // 말 인용은 제외
+});
