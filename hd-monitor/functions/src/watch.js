@@ -131,7 +131,7 @@ export async function runWatch(log = []) {
       const text = `⚠️ 이슈 급증: ${s.label}\n최근 2시간 ${s.recent}건 (평소 2시간 ${s.base}건)\n매체: ${s.srcs.join(", ")}\n${s.titles.map((t) => `· ${t}`).join("\n")}`;
       // 화면 플로팅 알림용 (최근 24시간 · 10건까지)
       const sp = { id: `${s.k}@${now}`, label: s.label, recent: s.recent, base: s.base, srcs: s.srcs, titles: s.titles, q: s.label.replace(" + ", " "), at: new Date(now) };
-      const cur = ((await db.doc("status/main").get()).data()?.spikes || []).filter((x) => now - (x.at?.toMillis?.() || +new Date(x.at)) < 24 * 3600e3);
+      const cur = ((await db.doc("status/main").get()).data()?.spikes || []).filter((x) => /^sk?:/.test(String(x.id)) && now - (x.at?.toMillis?.() || +new Date(x.at)) < 24 * 3600e3);
       await db.doc("status/main").set({ spikes: [sp, ...cur].slice(0, 10) }, { merge: true });
       const link = `${site}/#/posts/all?q=${encodeURIComponent(sp.q)}&period=24h&sort=collectedAt&issue=1`;
       const c = card(site, "spike", `⚠️ ${s.label}`, [`최근 2시간 ${s.recent}건 · 평소 2시간 ${s.base}건`, `매체: ${s.srcs.join(", ")}`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), link, "관련 글 보기");

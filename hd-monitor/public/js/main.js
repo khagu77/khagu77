@@ -367,7 +367,8 @@ function avatarChar(name) {
   window.__playSpikeSound = beep;
   const draw = () => {
     const ack = acked();
-    const list = (store.status?.spikes || []).filter((s) => !ack.has(s.id) && Date.now() - (toMs(s.at)) < 24 * 3600e3);
+    // 새 기준(현대차·제네시스 + 품질·안전) 알림만 · 예전 기준(아무 단어 급증) 알림은 안 보임
+    const list = (store.status?.spikes || []).filter((s) => /^sk?:/.test(String(s.id)) && !ack.has(s.id) && Date.now() - (toMs(s.at)) < 24 * 3600e3);
     if (!list.length) { box?.remove(); box = null; return; }
     if (!box) { box = document.createElement("div"); box.className = "spike-float"; document.body.appendChild(box); }
     box.innerHTML = list.slice(0, 3).map((s) => `<div class="spike-card" data-id="${esc(s.id)}">
