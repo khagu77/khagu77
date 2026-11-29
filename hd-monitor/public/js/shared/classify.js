@@ -2,6 +2,8 @@
 import { norm, matchRules, compileGroups, ruleHit, nearHit, ruleWords } from "./keywords.js";
 import { compileLexicon, ruleSentiment } from "./sentiment.js";
 
+// '무사고'·'사고 없는'·'사고이력 없음'은 사고가 아님 → 지우고 비교 (중고차 매물 글이 '사고'로 걸리던 문제)
+const NO_ACCIDENT = /무사고|사고(이력|기록|경력|내역)?(없|무)|단순교환|완전무사고/g;
 const INSURER_FIRE = /(삼성|메리츠|흥국|한화|롯데|db|mg|엠지|농협|kb|현대해상)화재(해상)?(보험)?|현대해상|화재보험|화재해상|화재손해|화재보장|화재특약/g;
 
 export function buildContext(settings) {
@@ -40,8 +42,8 @@ export function categoriesFor(p, categories) {
 // 반환: 저장할 필드(분류 결과 포함) 또는 null(제외)
 export function classify(item, ctx) {
   // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
-  const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ");
-  const titleText = norm(item.title).replace(INSURER_FIRE, " ");
+  const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
+  const titleText = norm(item.title).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
   const { compiled } = ctx;
   let fav = false;
   let chNoAlert = false; // 관심 유튜브 채널에서 '카톡 안 보냄'을 켠 채널

@@ -429,3 +429,10 @@ test("사고 그룹: 블로그는 제목에 사고 이야기가 있어야 (본�
   assert.ok(classify({ channel: "blog", title: "고속도로 달리던 승용차 엔진룸 화재", desc: "" }, ctx).isIssue);
   assert.ok(classify({ channel: "news", title: "경북 곳곳서 사고 잇따라", desc: "주행 중이던 승용차에서 화재가 발생" }, ctx).isIssue);
 });
+
+test("'무사고'·'사고 없는'은 사고로 안 봄", () => {
+  const ctx = buildContext(DEFAULT_SETTINGS);
+  const a = classify({ channel: "cafe", title: "그랜저 GN7 무사고 1인 신조 차량", desc: "사고 없는 차량입니다" }, ctx);
+  assert.ok(!a.kw.includes("사고"));
+  assert.ok(classify({ channel: "cafe", title: "그랜저 GN7 고속도로 사고 났습니다", desc: "" }, ctx).kw.includes("사고"));
+});
