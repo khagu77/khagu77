@@ -101,9 +101,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 :root[data-theme="light"] .sidebar { background: rgba(255, 255, 255, .78); }
 /* 로고·타이틀: 오른쪽 위 검색줄과 같은 높이 띠 안에서 좌우 여백이 같게 가운데 */
-/* 메뉴 시작선(95px)까지의 공간 가운데에 오도록 */
-.brand { display: flex; align-items: center; justify-content: center; gap: 14px; height: 92px; margin: -14px 0 0; padding: 0 4px; }
-.brand + .nav { margin-top: 1px; }
+/* 사이드바 윗끝 ~ '메뉴' 글자 윗끝(107px) 사이 가운데에 오도록 (메뉴 위치는 그대로 대시보드 제목 높이) */
+.brand { display: flex; align-items: center; justify-content: center; gap: 14px; height: 108px; margin: -14px 0 0; padding: 0 4px; }
+.brand + .nav { margin-top: -15px; }
 .brand-logo { height: 40px; width: auto; flex: none; display: block; filter: drop-shadow(0 2px 8px rgba(0, 170, 210, .25)); }
 :root[data-theme="light"] .brand-logo { filter: brightness(0) saturate(100%) invert(12%) sepia(64%) saturate(3200%) hue-rotate(214deg) brightness(88%); }
 .brand-mark {
