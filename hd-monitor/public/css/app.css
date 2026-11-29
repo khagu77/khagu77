@@ -821,3 +821,10 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .side-link i { font-style: normal; color: rgba(255, 255, 255, .85); font-size: 10.5px; transition: transform .2s; }
 .side-link:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 8px 22px rgba(255, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .25); }
 .side-link:hover i { transform: translate(2px, -2px); color: #fff; }
+/* 유튜브 '어제 11시~오늘 11시' 버튼: 천천히 번쩍임 (고른 뒤에는 멈춤) */
+.seg button[data-v="y11"]:not(.on) { animation: y11Glow 2.8s ease-in-out infinite; }
+@keyframes y11Glow {
+  0%, 100% { background: transparent; color: var(--text-2); box-shadow: none; }
+  50% { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--text); box-shadow: 0 0 14px color-mix(in srgb, var(--brand) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .seg button[data-v="y11"]:not(.on) { animation: none; } }
