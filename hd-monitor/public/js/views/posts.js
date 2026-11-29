@@ -245,7 +245,8 @@ export async function render(root, store, { arg, qs }) {
       if (st.ch.size && !st.ch.has(p.channel)) return false;
       if (st.sent.size && !st.sent.has(p.sentiment)) return false;
       if (st.grp && !(p.kwGroups || []).includes(st.grp)) return false;
-      if (st.kw && !(p.kw || []).includes(st.kw)) return false;
+      // 통계 키는 ~ * . / [ ] 를 띄어쓰기로 바꿔 저장되므로 같은 방식으로 맞춰 비교 (예: '역주행~고속도로' = '역주행 고속도로')
+      if (st.kw && !(p.kw || []).some((k) => kwKey(k) === kwKey(st.kw))) return false;
       return true;
     });
     // 검색 단계마다 앞 단계 결과 안에서 다시 거름 · 단계별 남은 건수 표시
@@ -301,6 +302,7 @@ export async function render(root, store, { arg, qs }) {
     }
     return `<span class="thumb"><img loading="lazy" src="${esc(base)}" alt=""></span>`;
   }
+  function kwKey(k) { return String(k || "").replace(/[.~*/[\]]/g, " ").replace(/\s+/g, " ").trim(); }
   function rowHtml(p, i) {
     const cafeJoined = p.channel === "cafe" && (store.settings.favCafes || []).some((c) => c.id.toLowerCase() === String(p.sourceId).toLowerCase() && c.joined);
     const badges = [
