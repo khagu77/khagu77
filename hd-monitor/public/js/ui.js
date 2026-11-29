@@ -57,12 +57,18 @@ export const chIcon = (ch, small = false, p = null) => {
 const PILL_CH = new Set(["news", "cafe", "youtube", "bobae", "clien", "ppomppu", "instagram"]);
 let cafeNames = new Map();
 let bookNames = new Map(); // 시스템 카페 이름 장부 (관심 동호회가 아닌 카페 포함)
-export const setCafeNames = (list) => { cafeNames = new Map((list || []).map((c) => [String(c.id).toLowerCase(), c.name])); };
+// 관심 유튜브 채널: 설정에서 정한 이름으로 보이게 (예: '인싸 케이k彡')
+let ytNames = new Map();
+export const setCafeNames = (list, yt) => {
+  cafeNames = new Map((list || []).map((c) => [String(c.id).toLowerCase(), c.name]));
+  if (yt) ytNames = new Map(yt.filter((c) => c.id && c.name).map((c) => [c.id, c.name]));
+};
 export const setCafeBook = (obj) => { bookNames = new Map(Object.entries(obj || {}).map(([k, v]) => [k.toLowerCase(), v])); };
 const cafeNameOf = (club) => cafeNames.get(club.toLowerCase()) || bookNames.get(club.toLowerCase()) || "";
 const clubFromUrl = (u) => (String(u || "").match(/cafe\.naver\.com\/(?!f-e\/|ca-fe\/)([\w-]+)\/\d+/) || [])[1] || "";
 // 매체명: 저장된 이름 → 관심 동호회 이름(카페 주소 ID) → 카페 주소 ID
 export const sourceName = (p) => {
+  if (p.channel === "youtube") return ytNames.get(p.sourceId) || p.source || "";
   if (p.channel !== "cafe") return p.source || "";
   const club = (p.sourceId && !String(p.sourceId).startsWith("#") ? p.sourceId : "") || clubFromUrl(p.url);
   // 이름 대신 카페 주소 ID 가 저장된 글도 장부의 카페 이름으로

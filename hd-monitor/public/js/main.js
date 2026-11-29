@@ -56,7 +56,7 @@ function cleanupShell() {
 
 async function startShell() {
   store.settings = await store.be.getSettings();
-  setCafeNames(store.settings.favCafes);
+  setCafeNames(store.settings.favCafes, store.settings.favYoutube);
   await store.be.getCafeBook?.().then(setCafeBook).catch(() => {});
   const app = h(`<div class="app">
     <aside class="sidebar">
@@ -100,7 +100,7 @@ async function startShell() {
     if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); $("#gsearch input")?.focus(); }
   });
 
-  shellSubs.push(store.be.watchSettings((s) => { if (s) { store.settings = s; setCafeNames(s.favCafes); buildNav(); store.emit({ type: "settings" }); } }));
+  shellSubs.push(store.be.watchSettings((s) => { if (s) { store.settings = s; setCafeNames(s.favCafes, s.favYoutube); buildNav(); store.emit({ type: "settings" }); } }));
   shellSubs.push(store.be.watchLive((l) => {
     const prevTop = store.live.items?.[0]?.id;
     const sig = (x) => (x.items || []).map((p) => `${p.id}:${p.sentiment}:${p.isIssue ? 1 : 0}`).join("|");
