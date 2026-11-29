@@ -677,8 +677,9 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .rh-bar:hover { stroke-width: 10; }
 .rh-bar.peak { filter: drop-shadow(0 0 6px var(--brand)); }
 .rh-lbl { font-size: 10px; fill: var(--text-3); text-anchor: middle; }
-.rh-big { font-size: 22px; font-weight: 800; fill: var(--text); text-anchor: middle; }
-.rh-sub { font-size: 10px; fill: var(--text-3); text-anchor: middle; }
+/* 큰 숫자(예: 10시)를 원 정가운데에, 설명은 그 아래 */
+.rh-big { font-size: 22px; font-weight: 800; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+.rh-sub { font-size: 10px; fill: var(--text-3); text-anchor: middle; dominant-baseline: central; }
 .calm .g-arc, .calm .rh-bar { animation: none; stroke-dashoffset: 0; }
 .calm .g-col span { animation: none; }
 /* 전체 = 이슈 + 가비지 막대 */

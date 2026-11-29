@@ -241,7 +241,7 @@ export function radialHours(el, values) {
   el.innerHTML = `<svg viewBox="0 0 240 240" class="rh-svg">
       <circle cx="${cx}" cy="${cy}" r="${r0 + len + 3}" class="rh-ring"/><circle cx="${cx}" cy="${cy}" r="${r0 - 4}" class="rh-core"/>
       ${bars}${lbl}
-      <text x="${cx}" y="${cy - 4}" class="rh-big">${total ? `${peak}시` : "-"}</text><text x="${cx}" y="${cy + 14}" class="rh-sub">${total ? "가장 많음" : "기록 없음"}</text>
+      <text x="${cx}" y="${cy}" class="rh-big">${total ? `${peak}시` : "-"}</text><text x="${cx}" y="${cy + 21}" class="rh-sub">${total ? "가장 많음" : "기록 없음"}</text>
     </svg>`;
   el.querySelectorAll("[data-h]").forEach((c) => {
     c.addEventListener("mousemove", (e) => showTip(e, `<b>${c.dataset.h}시</b>${fmtNum(c.dataset.v)}건 (${total ? Math.round((c.dataset.v / total) * 100) : 0}%)`));
