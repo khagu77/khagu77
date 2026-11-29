@@ -361,3 +361,12 @@ test("카톡 알림: 현대차 관련어가 없는 글은 보내지 않음 (설�
   }
   assert.equal(classify({ channel: "news", title: "현대차 아이오닉5 ICCU 결함 리콜", desc: "" }, ctx).alert, true);
 });
+
+test("키워드 그룹 적용 채널: 유튜브만으로 정하면 다른 채널 글에는 안 걸림", () => {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups.push({ id: "ev", name: "ev", role: "issue", issue: true, alert: false, collect: false, requireTarget: false, channels: ["youtube"], rules: "FSD + BYD" });
+  const ctx = buildContext(s);
+  assert.ok(classify({ channel: "youtube", title: "테슬라 FSD 국내 도입", desc: "", requireMatch: true }, ctx)?.isIssue);
+  const b = classify({ channel: "blog", title: "테슬라 FSD 국내 도입", desc: "" }, ctx);
+  assert.ok(!b || !b.kwGroups.includes("ev"));
+});

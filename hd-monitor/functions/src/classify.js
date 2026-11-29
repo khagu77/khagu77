@@ -63,6 +63,8 @@ export function classify(item, ctx) {
   let alert = false;
   for (const g of compiled.groups) {
     if (g.role !== "issue") continue;
+    // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
+    if (Array.isArray(g.channels) && g.channels.length && !g.channels.includes(item.channel)) continue;
     if (g.requireTarget && !targets.length) continue;
     const hits = matchRules(text, g.parsed);
     if (!hits.length) continue;

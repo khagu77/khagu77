@@ -98,11 +98,23 @@ export async function render(root, store, { arg }) {
             ${g.role === "issue" ? `<label class="toggle-row"><span class="switch"><input type="checkbox" data-f="alert" ${g.alert ? "checked" : ""}><span></span></span>카톡 알림</label>
             <label class="toggle-row" title="현대차 관련 기본어가 함께 있을 때만 걸림"><span class="switch"><input type="checkbox" data-f="requireTarget" ${g.requireTarget ? "checked" : ""}><span></span></span>현대차 단어 필요</label>` : ""}
           </div>
+          ${g.role === "issue" ? `<div class="g-chs"><span class="hint">적용 채널</span>${CH_ORDER.map((c) => `<button type="button" class="chip sm ${(g.channels || []).includes(c) ? "on" : ""}" data-gch="${c}">${esc(CH[c].name)}</button>`).join("")}<span class="hint">${(g.channels || []).length ? "고른 채널에만" : "안 고르면 모든 채널"}</span></div>` : ""}
           <textarea class="input" data-f="rules" rows="6">${esc(g.rules)}</textarea>
           <span class="kw-count">${parseRules(g.rules).length}개 규칙</span>
         </div>`).join("");
     };
     drawGroups();
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-gch]");
+      const c = b?.closest("[data-i]");
+      if (!b || !c) return;
+      const g = draft.keywordGroups[+c.dataset.i];
+      const set = new Set(g.channels || []);
+      set.has(b.dataset.gch) ? set.delete(b.dataset.gch) : set.add(b.dataset.gch);
+      g.channels = CH_ORDER.filter((x) => set.has(x));
+      if (!g.channels.length) delete g.channels;
+      mark("keywordGroups"); drawGroups(); test();
+    });
     box.addEventListener("input", (e) => {
       const c = e.target.closest("[data-i]");
       const f = e.target.dataset.f;
