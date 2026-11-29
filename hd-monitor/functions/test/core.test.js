@@ -488,3 +488,12 @@ test("카톡 카드: 유튜브는 썸네일 + 채널 아이콘, 언론은 아이
   assert.ok(!n.content.image_url);
   assert.ok(n.item_content.profile_image_url.includes("ppomppu.co.kr"));
 });
+
+test("카톡: 사고 종류 아이콘 (화재 🔥 · 돌진 💥🚘 · 급발진 🚙💨💨)", async () => {
+  const { issueEmoji, alertCard } = await import("../src/alerts.js");
+  assert.equal(issueEmoji({ title: "승용차 엔진룸 화재", kwGroups: ["accident"] }), "🔥");
+  assert.equal(issueEmoji({ title: "차량 카페로 돌진", kwGroups: ["acc_crash"] }), "💥🚘");
+  assert.equal(issueEmoji({ title: "급발진 주장 상가 돌진", kwGroups: ["acc_sudden", "acc_crash"] }), "🚙💨💨");
+  assert.equal(issueEmoji({ title: "그랜저 리콜", kwGroups: ["quality"] }), "");
+  assert.ok(alertCard({ channel: "news", title: "차량 카페로 돌진", url: "https://a", kwGroups: ["acc_crash"] }, "https://x").content.title.startsWith("💥🚘 "));
+});

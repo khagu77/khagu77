@@ -17,6 +17,16 @@ export function alertWhen(p) {
   return `${k.slice(0, 10).replace(/-/g, "/")} ${k.slice(11, 16)}`;
 }
 
+// 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 돌진·역주행 💥🚘 · 화재 🔥
+export function issueEmoji(p) {
+  const g = p.kwGroups || [];
+  const t = `${p.title || ""} ${(p.kw || []).join(" ")}`;
+  if (g.includes("acc_sudden") || /급발진/.test(t)) return "🚙💨💨";
+  if (g.includes("acc_crash") || /돌진|역주행/.test(t)) return "💥🚘";
+  if (g.includes("accident") || ((g.includes("yt_accident") || g.includes("quality")) && /화재|불이|불길|불타|불났|전소/.test(t))) return "🔥";
+  return "";
+}
+
 // 카드 맨 위 작은 채널 아이콘 (사이트에서 쓰는 아이콘과 같게: 보배·클리앙·뽐뿌는 사이트 파비콘)
 const FAVICON = (d) => `https://www.google.com/s2/favicons?domain=${d}&sz=128`;
 export function channelIcon(ch, site = SITE_URL) {
@@ -35,7 +45,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
-    content: { title: String(p.title || "").slice(0, 120), description: desc.slice(0, 120), link: l, ...(img ? { image_url: img, image_width: 640, image_height: 360 } : {}) },
+    content: { title: `${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 120), link: l, ...(img ? { image_url: img, image_width: 640, image_height: 360 } : {}) },
     item_content: { profile_text: `${ch.name}${p.source ? ` · ${p.source}` : ""}`.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
     buttons: [{ title: "게시물 보기", link: l }],
   };
@@ -49,7 +59,9 @@ export function formatAlert(p) {
   const when = w ? `\n[ 날짜 : ${w} ]` : "";
   const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
-  const title = p.title.length > room ? `${p.title.slice(0, room - 1)}…` : p.title;
+  const em = issueEmoji(p);
+  const raw = `${em ? `${em} ` : ""}${p.title}`;
+  const title = raw.length > room ? `${raw.slice(0, room - 1)}…` : raw;
   return `${head}\n\n${title}${tail}`.slice(0, 200);
 }
 
