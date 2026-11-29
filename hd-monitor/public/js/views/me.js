@@ -24,17 +24,17 @@ export async function render(root, store) {
         <p class="hint" style="margin-top:8px">${favOnly.cafe || favOnly.youtube ? `동호회·유튜브는 <b>관심 동호회·관심 유튜브</b>에서 나온 글만 보냅니다 (네이버 전체·유튜브 전체 검색으로 찾은 글은 목록에서만 확인).` : ""}</p>
         <div class="card" style="margin-top:16px;background:var(--panel-2);box-shadow:none"><div class="hint" style="margin-bottom:8px">이런 모양으로 옵니다</div>
           <div class="kprev-wrap">
-            <div class="kprev"><img class="kp-band" src="/img/kakao/news.jpg" alt="">
+            <div class="kprev"><div class="kp-band" style="background-image:url(/img/kakao/news.jpg)"></div>
               <div class="kp-prof"><img src="/img/ch-news.png" alt="">언론 · 연합뉴스</div>
               <div class="kp-t">현대차 아이오닉5 ICCU 결함 무상수리 확대…12만대 대상</div>
               <div class="kp-d">[ 날짜 : 2026/11/29 13:19 ]</div>
               <div class="kp-btn">게시물 보기</div></div>
-            <div class="kprev"><img class="kp-band" src="/img/kakao/fire.jpg" alt="">
+            <div class="kprev"><div class="kp-band" style="background-image:url(/img/kakao/fire.jpg)"></div>
               <div class="kp-prof"><img src="/img/ch-news.png" alt="">언론 · 채널A</div>
               <div class="kp-t">🔥 부산서 도로 달리던 승용차 엔진룸 화재</div>
               <div class="kp-d">[ 날짜 : 2026/11/29 10:02 ] · 차종미상</div>
               <div class="kp-btn">게시물 보기</div></div>
-            <div class="kprev"><img class="kp-band kp-yt" src="https://i.ytimg.com/vi/IoAbvF2Q0rY/mqdefault.jpg" alt="" onerror="this.src='/img/kakao/youtube.jpg'">
+            <div class="kprev"><div class="kp-band kp-yt" style="background-image:url(https://i.ytimg.com/vi/IoAbvF2Q0rY/mqdefault.jpg),url(/img/kakao/youtube.jpg)"></div>
               <div class="kp-prof"><img src="/img/ch-youtube.png" alt="">유튜브 · 왜있슈TV</div>
               <div class="kp-t">성로야!! 우린 그차의 소비자가 아니야....</div>
               <div class="kp-d">[ 날짜 : 2026/11/29 02:33 ]</div>

@@ -891,8 +891,8 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 
 /* 내 알림: 카톡 카드 미리보기 */
 .kprev-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; background: #b2c7da; border-radius: 14px; padding: 12px; align-items: start; }
-.kprev { width: 100%; max-width: 240px; background: #fff; color: #111; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-.kprev .kp-band { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+.kprev { width: 100%; max-width: 240px; justify-self: center; background: #fff; color: #111; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.kprev .kp-band { display: block; width: 100%; aspect-ratio: 2 / 1; background: #ddd center / cover no-repeat; }
 .kprev .kp-yt { aspect-ratio: 16 / 9; }
 .kprev .kp-prof { display: flex; align-items: center; gap: 6px; padding: 7px 11px; font-size: 11px; color: #333; border-bottom: 1px solid #eee; }
 .kprev .kp-prof img { width: 17px; height: 17px; border-radius: 6px; }
