@@ -36,7 +36,7 @@ export async function render(root, store, { arg }) {
   const mark = (key) => {
     dirty.add(key);
     $q("#savebar").classList.add("on");
-    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
+    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ watch: "감시", autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
   };
   $q("#discard").onclick = () => { draft = structuredClone(store.settings); dirty.clear(); $q("#savebar").classList.remove("on"); draw(); };
   $q("#save").onclick = (e) => busy(e.currentTarget, async () => {
@@ -360,6 +360,10 @@ export async function render(root, store, { arg }) {
       </div></div>
       <div class="card span-6"><h3>🔔 카카오톡 알림</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">알림 제목 유사도 기준 (이 이상 비슷하면 대표 1건만)<input class="input" type="number" step="0.05" min="0.5" max="1" data-a="dupThreshold" value="${draft.alert.dupThreshold}"></label>
+        <div class="hint" style="margin:6px 0 2px"><b>🛡 감시 (15분마다)</b></div>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="spike" ${draft.watch?.spike !== false ? "checked" : ""}><span></span></span><b>이슈 급증 알림</b> — 같은 차종·이슈어 글이 최근 2시간에 평소의 4배 이상(6건 이상 · 매체 3곳 이상)이면 알림 받는 담당자 모두에게 카톡 (같은 급증은 12시간에 한 번)</label>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="health" ${draft.watch?.health !== false ? "checked" : ""}><span></span></span><b>수집 멈춤 감시</b> — 서버 수집 30분 · 언론 3시간 · 동호회·블로그 6시간 · 유튜브·커뮤니티 8시간 동안 새 글이 없으면 관리자에게 카톡 (새벽 1~7시는 채널 감시 쉼 · 다시 들어오면 '정상' 카톡)</label>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="ext" ${draft.watch?.ext !== false ? "checked" : ""}><span></span></span><b>PC 수집 도우미 감시</b> — 1시간 동안 보고가 없으면 관리자에게 카톡 (PC를 끄는 시간이 길면 꺼 두세요)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-a="requireTarget" ${draft.alert.requireTarget !== false ? "checked" : ""}><span></span></span><b>현대차 관련 기본어</b>가 있는 글만 알림 (관심 채널·동호회 이름 포함 · 일반 차량 사고·타사 글은 목록에만 저장)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-fav="cafe" ${draft.alert.favOnly?.cafe !== false ? "checked" : ""}><span></span></span>동호회는 <b>관심 동호회</b> 글만 알림</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-fav="youtube" ${draft.alert.favOnly?.youtube !== false ? "checked" : ""}><span></span></span>유튜브는 <b>관심 유튜브</b> 영상만 알림</label>
@@ -401,6 +405,7 @@ export async function render(root, store, { arg }) {
       if (t.dataset.a) { draft.alert[t.dataset.a] = val; mark("alert"); }
       if (t.dataset.fav) { draft.alert.favOnly = { cafe: true, youtube: true, ...(draft.alert.favOnly || {}), [t.dataset.fav]: t.checked }; mark("alert"); }
       if (t.dataset.ai) { draft.ai[t.dataset.ai] = val; mark("ai"); }
+      if (t.dataset.w) { draft.watch = { ...(draft.watch || {}), [t.dataset.w]: t.checked }; mark("watch"); }
       est();
     });
   }

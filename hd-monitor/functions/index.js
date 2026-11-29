@@ -52,6 +52,12 @@ export const cleanupGarbage = onSchedule(
   async () => { await cleanupOldGarbage(); },
 );
 
+// 감시 (15분마다): 이슈 급증 카톡 · 수집 멈춤/복구 관리자 카톡
+export const watchTick = onSchedule(
+  { schedule: "every 15 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 120, memory: "256MiB", maxInstances: 1, retryCount: 0 },
+  async () => { const { runWatch } = await import("./src/watch.js"); const log = await runWatch(); if (log.length) console.log(log.join(" / ")); },
+);
+
 // 키워드 자동 고도화 (매일 아침 6시 40분): 신차명·코드명 자동 추가 · 안 쓰는 자동 단어 정리 · 삭제 추천
 export const autoTuneDaily = onSchedule(
   { schedule: "40 6 * * *", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retryCount: 0 },

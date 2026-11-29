@@ -554,3 +554,17 @@ test("예외어는 해시태그 빼고: '#중고차' 태그가 붙은 쏘나타 
   assert.ok(c.isIssue);
   assert.equal(classify({ channel: "cafe", title: "쏘나타 중고차 매물 불량 없음", desc: "" }, ctx).isIssue, false);
 });
+
+test("이슈 급증: 최근 2시간이 평소보다 크게 많고 매체 3곳 이상일 때만", async () => {
+  const { findSpikes } = await import("../src/watch.js");
+  const now = Date.parse("2026-11-29T05:30:00Z"); // KST 14:30
+  const hk = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 13).replace(/[-T]/g, "");
+  const dk = (t) => hk(t).slice(0, 8);
+  const mk = (recent, srcN, pastPerDay) => {
+    const e = { h: { [hk(now)]: recent }, d: { [dk(now)]: recent }, src: { [hk(now)]: Array.from({ length: srcN }, (_, i) => `매체${i}`) }, t: ["팰리세이드 2열 시트 끼임"] };
+    for (let i = 1; i <= 7; i++) e.d[dk(now - i * 86400e3)] = pastPerDay;
+    return e;
+  };
+  const s = findSpikes({ "mk:팰리세이드|끼임": mk(12, 4, 2), "k:리콜": mk(12, 4, 120), "k:누수": mk(12, 2, 1) }, now);
+  assert.deepEqual(s.map((x) => x.label), ["팰리세이드 + 끼임"]);
+});

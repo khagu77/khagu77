@@ -1,0 +1,143 @@
+// 감시: ① 이슈 급증 알림 ② 수집 중단 감시 (15분마다)
+//  ① 수집할 때마다 이슈 글을 키(차종 · 이슈어 · 차종+이슈어)별로 시간·날짜 단위로 셈 → 최근 2시간이 평소보다 크게 많으면 카톡
+//  ② 서버 수집 · PC 수집 도우미 · 채널별 새 글이 오래 끊기면 관리자 카톡 (다시 들어오면 '복구' 카톡)
+import { db, getState, setState, getSettings, getSecrets } from "./db.js";
+import { norm } from "./keywords.js";
+
+const BRAND = new Set(["현대", "현대차", "현대자동차", "제네시스", "hyundai", "genesis", "현기", "현기차"]);
+const hourKey = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 13).replace(/[-T]/g, ""); // YYYYMMDDHH (KST)
+const dayKey = (t) => hourKey(t).slice(0, 8);
+const kst = (t) => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ").replace("-", "/");
+
+// 수집할 때마다: 채널별 마지막 새 글 시각 + 이슈 글 급증 집계
+export async function noteCreated(created) {
+  if (!created?.length) return;
+  const now = Date.now();
+  const st = await getState("watch");
+  const last = st.last || {};
+  for (const p of created) last[p.channel] = now;
+  const keys = st.keys || {};
+  const hk = hourKey(now), dk = dayKey(now);
+  for (const p of created) {
+    if (!(p.isIssue || p.must)) continue;
+    const model = (p.targets || []).map((t) => String(t)).find((t) => !t.startsWith("관심:") && !BRAND.has(norm(t)) && norm(t).length >= 2);
+    const kws = (p.kw || []).slice(0, 3).map((k) => String(k).replace(/[~*]/g, " "));
+    const ks = [...(model ? [`m:${model}`] : []), ...kws.map((k) => `k:${k}`), ...(model ? kws.map((k) => `mk:${model}|${k}`) : [])];
+    for (const k of new Set(ks)) {
+      const e = (keys[k] ||= { h: {}, d: {}, src: {} });
+      e.h[hk] = (e.h[hk] || 0) + 1;
+      e.d[dk] = (e.d[dk] || 0) + 1;
+      const src = String(p.source || p.channel).slice(0, 24);
+      e.src[hk] = [...new Set([...(e.src[hk] || []), src])].slice(0, 12);
+      if (!e.t || e.t.length < 3) (e.t ||= []).push(String(p.title).slice(0, 70));
+      e.last = now;
+    }
+  }
+  // 정리: 시간 단위는 6시간 · 날짜 단위는 8일만 · 키는 600개까지
+  const hCut = hourKey(now - 6 * 3600e3), dCut = dayKey(now - 8 * 86400e3);
+  for (const [k, e] of Object.entries(keys)) {
+    for (const h of Object.keys(e.h)) if (h < hCut) { delete e.h[h]; delete e.src[h]; }
+    for (const d of Object.keys(e.d)) if (d < dCut) delete e.d[d];
+    if (!Object.keys(e.d).length) delete keys[k];
+    else if (!Object.keys(e.h).length) e.t = [];
+  }
+  const ks = Object.keys(keys);
+  if (ks.length > 600) ks.sort((a, b) => (keys[a].last || 0) - (keys[b].last || 0)).slice(0, ks.length - 600).forEach((k) => delete keys[k]);
+  await setState("watch", { ...st, last, keys });
+}
+
+const label = (k) => (k.startsWith("mk:") ? k.slice(3).replace("|", " + ") : k.slice(2));
+
+// 급증 판단: 최근 2시간 건수가 평소(지난 7일 2시간 평균)의 4배 + 3건 이상이고, 6건 이상 · 매체 3곳 이상
+export function findSpikes(keys, now = Date.now(), cfg = {}) {
+  const minN = Number(cfg.spikeMin) || 6;
+  const h0 = hourKey(now), h1 = hourKey(now - 3600e3);
+  const today = dayKey(now);
+  const out = [];
+  for (const [k, e] of Object.entries(keys || {})) {
+    const recent = (e.h[h0] || 0) + (e.h[h1] || 0);
+    if (recent < minN) continue;
+    const srcs = new Set([...(e.src[h0] || []), ...(e.src[h1] || [])]);
+    if (srcs.size < 3) continue;
+    const pastDays = Object.entries(e.d).filter(([d]) => d < today);
+    const base = pastDays.reduce((a, [, n]) => a + n, 0) / (7 * 12); // 지난 7일 2시간 평균
+    if (recent < base * 4 + 3) continue;
+    out.push({ k, label: label(k), recent, base: Math.round(base * 10) / 10, srcs: [...srcs].slice(0, 5), titles: (e.t || []).slice(0, 3) });
+  }
+  // 차종+이슈어 조합을 먼저, 같은 내용은 하나만
+  return out.sort((a, b) => (b.k.startsWith("mk:") - a.k.startsWith("mk:")) || b.recent - a.recent).slice(0, 3);
+}
+
+async function sendTo(roleFilter, text, link, log) {
+  const { kakaoSend } = await import("./kakao.js");
+  const secrets = await getSecrets();
+  if (!secrets.kakaoRestKey) return 0;
+  const q = await db.collection("users").where("status", "==", "active").get();
+  let n = 0;
+  for (const d of q.docs) {
+    const u = d.data();
+    if (!u.kakaoConnected || !roleFilter(u)) continue;
+    try { await kakaoSend(d.id, text.slice(0, 200), link, secrets, "시스템 열기"); n++; } catch (e) { log.push(`감시 알림 실패 (${u.name || u.email}): ${e.message}`.slice(0, 120)); }
+  }
+  return n;
+}
+
+// 15분마다
+export async function runWatch(log = []) {
+  const settings = await getSettings();
+  const cfg = settings.watch || {};
+  const site = settings.siteUrl || "https://hd-issue-monitor.web.app";
+  const now = Date.now();
+  const st = await getState("watch");
+  const alerted = st.alerted || {};
+
+  // ① 이슈 급증
+  if (cfg.spike !== false) {
+    for (const s of findSpikes(st.keys, now, cfg)) {
+      const key = `spike:${s.k}`;
+      if (alerted[key] && now - alerted[key] < 12 * 3600e3) continue; // 같은 급증은 12시간에 한 번
+      alerted[key] = now;
+      const text = `⚠️ 이슈 급증: ${s.label}\n최근 2시간 ${s.recent}건 (평소 2시간 ${s.base}건)\n매체: ${s.srcs.join(", ")}\n${s.titles.map((t) => `· ${t}`).join("\n")}`;
+      const n = await sendTo((u) => u.alertOn !== false, text, `${site}/#/posts/all?period=24h&sort=collectedAt&issue=1`, log);
+      log.push(`이슈 급증 알림: ${s.label} ${s.recent}건 (평소 ${s.base}) → ${n}명`);
+    }
+  }
+
+  // ② 수집 중단 감시 (관리자에게)
+  if (cfg.health !== false) {
+    const status = (await db.doc("status/main").get()).data() || {};
+    const hourNow = new Date(now + 9 * 3600e3).getUTCHours();
+    const night = hourNow >= 1 && hourNow < 7; // 새벽엔 글이 적어 채널 0건 감시는 쉼
+    const toMs = (t) => (t?.toMillis ? t.toMillis() : t ? +new Date(t) : 0);
+    const checks = [];
+    const srv = toMs(status.lastRun?.at);
+    checks.push({ key: "server", name: "서버 수집(5분마다)", stale: !srv || now - srv > 30 * 60e3, since: srv });
+    const ext = toMs(status.extLast?.at);
+    if (cfg.ext !== false) checks.push({ key: "ext", name: "PC 수집 도우미", stale: !ext || now - ext > 60 * 60e3, since: ext });
+    const LIMIT = { news: 3, youtube: 8, cafe: 6, blog: 6, bobae: 8, clien: 8, ppomppu: 8 }; // 시간
+    for (const [ch, h] of Object.entries(LIMIT)) {
+      const t = (st.last || {})[ch];
+      if (!t) continue; // 한 번도 안 들어온 채널은 감시 안 함
+      checks.push({ key: `ch:${ch}`, name: `${{ news: "언론", youtube: "유튜브", cafe: "동호회", blog: "블로그", bobae: "보배드림", clien: "클리앙", ppomppu: "뽐뿌" }[ch]} 새 글`, stale: !night && now - t > h * 3600e3, since: t });
+    }
+    const down = [], up = [];
+    for (const c of checks) {
+      const key = `health:${c.key}`;
+      if (c.stale && !alerted[key]) { alerted[key] = now; down.push(c); }
+      else if (!c.stale && alerted[key]) { delete alerted[key]; up.push(c); }
+    }
+    if (down.length) {
+      const text = `🚨 수집 멈춤 감지\n${down.map((c) => `· ${c.name}: ${c.since ? `${kst(c.since)} 이후 없음` : "기록 없음"}`).join("\n")}${down.some((c) => c.key === "ext") ? "\nPC가 켜져 있고 크롬 수집 도우미가 켜져 있는지 확인해 주세요" : ""}`;
+      const n = await sendTo((u) => u.role === "admin", text, `${site}/#/settings/status`, log);
+      log.push(`수집 멈춤 알림: ${down.map((c) => c.name).join(", ")} → ${n}명`);
+    }
+    if (up.length) {
+      const text = `✅ 수집 다시 정상\n${up.map((c) => `· ${c.name}`).join("\n")}`;
+      await sendTo((u) => u.role === "admin", text, `${site}/#/settings/status`, log);
+      log.push(`수집 복구: ${up.map((c) => c.name).join(", ")}`);
+    }
+    await db.doc("status/main").set({ watch: { at: new Date(now), down: Object.keys(alerted).filter((k) => k.startsWith("health:")).map((k) => k.slice(7)) } }, { merge: true });
+  }
+  await setState("watch", { ...(await getState("watch")), alerted });
+  return log;
+}
