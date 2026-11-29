@@ -792,3 +792,21 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .group-card.g-noalert .hint b { color: #fee500; }
 .group-card.g-noalert textarea { border-color: rgba(254, 229, 0, .45); }
 :root[data-theme="light"] .group-card.g-noalert .gh .input:first-child, :root[data-theme="light"] .group-card.g-noalert .hint b { color: #8a6d00; }
+/* 로고·타이틀 반사광: 왼쪽에서 오른쪽으로 빛이 한 번 스치고 잠시 쉼 (로고 → 글자 순서) */
+.brand-logo-wrap { position: relative; display: block; flex: none; line-height: 0; }
+.brand-logo-wrap::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(120, 220, 255, .9) 47%, rgba(255, 255, 255, 1) 50%, rgba(120, 220, 255, .9) 53%, transparent 62%) no-repeat;
+  background-size: 250% 100%; background-position: 150% 0;
+  -webkit-mask: url(/img/hyundai-logo-white.png) center / contain no-repeat; mask: url(/img/hyundai-logo-white.png) center / contain no-repeat;
+  animation: brandShine 5.5s ease-in-out infinite;
+}
+.brand-text b {
+  background: linear-gradient(105deg, var(--text) 40%, #9ee8ff 48%, #ffffff 50%, #9ee8ff 52%, var(--text) 60%) no-repeat, var(--text);
+  background-size: 250% 100%; background-position: 150% 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: brandShine 5.5s ease-in-out infinite; animation-delay: .35s;
+}
+:root[data-theme="light"] .brand-text b { background-image: linear-gradient(105deg, var(--text) 40%, #3aa6ff 48%, #7fd0ff 50%, #3aa6ff 52%, var(--text) 60%); }
+@keyframes brandShine { 0% { background-position: 150% 0; } 30%, 100% { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .brand-logo-wrap::after, .brand-text b { animation: none; } }
