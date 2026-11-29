@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
+import { XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
@@ -50,7 +50,7 @@ export async function render(root, store, { arg, qs }) {
   root.innerHTML = `
     <div class="page-head">
       <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
-      <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll">📥 보이는 목록 엑셀</button></div>
+      <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll">${XLS_ICON} 보이는 목록 엑셀</button></div>
     </div>
     <div class="card filters">
       <div class="frow"><span class="lbl">기간</span>
@@ -87,7 +87,7 @@ export async function render(root, store, { arg, qs }) {
       <div class="loadmore" id="more"></div>
     </div>
     <div class="bulkbar" id="bulk"><span class="n" id="bn">0개 선택</span>
-      <button class="btn sm primary" data-a="xls">📥 엑셀</button>
+      <button class="btn sm primary" data-a="xls">${XLS_ICON} 엑셀</button>
       ${store.isEditor() ? `<button class="btn sm kakao" data-a="kakao">💬 카톡 발송</button>` : ""}
       ${store.isEditor() ? `<button class="btn sm" data-a="ai">🤖 AI 성향 재분석</button>
       <select class="input" data-a="sent" style="height:30px"><option value="">성향 지정…</option>${SENT_ORDER.map((s) => `<option value="${s}">${SENT[s].name}</option>`).join("")}</select>

@@ -938,3 +938,6 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .cnt-hit b { font-size: 17px; font-weight: 800; color: #ffd84d; font-variant-numeric: tabular-nums; }
 :root[data-theme="light"] .cnt-hit, :root[data-theme="light"] .cnt-hit b { color: #b25e00; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .cnt-hit, :root:not([data-theme="dark"]) .cnt-hit b { color: #b25e00; } }
+
+/* 엑셀 아이콘 */
+.xls-ico { display: inline-block; vertical-align: -6px; margin-right: 2px; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
