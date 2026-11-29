@@ -32,13 +32,4 @@ const line = (p) => ` [${p.channel}]${p._b?.alert ? "🔔" : ""}${p._b?.unknownM
 const pick = (arr, k) => { const out = []; const step = Math.max(1, Math.floor(arr.length / k)); for (let i = 0; i < arr.length && out.length < k; i += step) out.push(arr[i]); return out; };
 for (const [g, arr] of Object.entries(samples)) { console.log(`\n=== 후 ${g} ${arr.length}`); for (const p of pick(arr, 30)) console.log(line(p)); }
 console.log(`\n=== 이슈→가비지 ${lost.length}+ (표본)`); for (const p of pick(lost, 50)) console.log(line(p), "| 전kw:", (p.kw || []).slice(0, 3).join(","));
-console.log(`\n=== 후 카톡 ${newAlerts.length} (표본)`); for (const { p } of pick(newAlerts, 60)) console.log(line(p));
-// 네이버 카페 'grandeur' 화면
-try {
-  const r = await fetch(searchUrl("cafe", "grandeur", 1), { headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "ko-KR,ko;q=0.9" } });
-  const h = await r.text();
-  const v = h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  console.log("\n카페 grandeur", r.status, h.length, "empty?", isEmptyPage(h), "rows", parseSearchPage(h, "cafe").length);
-  for (const kw of ["검색결과", "없습니다", "결과가"]) { const i = v.indexOf(kw); if (i >= 0) console.log(kw, "→", v.slice(Math.max(0, i - 150), i + 150)); }
-  console.log("본문 앞", v.slice(0, 600));
-} catch (e) { console.log("fetch 실패", e.message); }
+console.log(`\n=== 후 카톡 ${newAlerts.length} (표본)`); for (const { p } of pick(newAlerts, 90)) console.log(line(p));

@@ -370,3 +370,34 @@ test("키워드 그룹 적용 채널: 유튜브만으로 정하면 다른 채널
   const b = classify({ channel: "blog", title: "테슬라 FSD 국내 도입", desc: "" }, ctx);
   assert.ok(!b || !b.kwGroups.includes("ev"));
 });
+
+test("정밀 문법: '!제외' · 'A~B 가까이'", () => {
+  const r = parseRules("급발진*!감정 + 차량~화재");
+  assert.deepEqual(r.map((x) => x.query), ["급발진", "차량 화재"]);
+  assert.deepEqual(matchRules(norm("감정 급발진 ㅋㅋ"), r), []);
+  assert.deepEqual(matchRules(norm("70대 운전자 급발진 주장"), r), ["급발진"]);
+  assert.deepEqual(matchRules(norm("도로 달리던 차량 엔진룸 화재"), r), ["차량~화재"]);
+  assert.deepEqual(matchRules(norm("차량 정체가 심했던 날입니다. 오늘 저녁 뉴스에서는 서울 어느 아파트 단지 공사장에서 큰 화재"), r), []);
+});
+
+test("정밀 이슈 판단: 차종미상 · 예외 문맥어 · 현대차 단어 가까이", async () => {
+  const { applyPrecise } = await import("../src/precise.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups = applyPrecise(s.keywordGroups);
+  const ctx = buildContext(s);
+  const c = (title, channel = "cafe") => classify({ channel, title, desc: "" }, ctx);
+  const fire = c("부산서 도로 달리던 승용차 엔진룸 화재", "news");
+  assert.ok(fire.isIssue && fire.unknownModel && !fire.alert);
+  assert.equal(c("남친이 갑자기 감정 급발진해서 ㅋㅋ").isIssue, false);
+  assert.equal(c("아파트 화재로 주민 대피").isIssue, false);
+  assert.equal(c("신곡 차트 역주행").isIssue, false);
+  const cas = c("화성서 캐스퍼가 오토바이 들이받고 인도 돌진", "news");
+  assert.ok(cas.isIssue && cas.alert && !cas.unknownModel);
+  assert.equal(c("창원 자동차유리복원 아반떼 CN7 돌빵 유리").isIssue, false);
+  assert.equal(c("중고차 g80 무사고 매물 사고 없는").isIssue, false);
+  assert.ok(c("팰리세이드 2열 시트에 아이 손가락 끼임").alert);
+  // 차종명이 멀리 떨어져 스치듯 나오면 품질 이슈 아님
+  assert.equal(c("그랜저 타고 가족 여행 다녀왔어요 바다도 보고 맛집도 가고 정말 좋았는데 숙소 보일러가 고장").kwGroups.includes("q_symptom"), false);
+  // 수집 검색어는 그대로 (사고 검색어는 수집용 그룹에 남음)
+  assert.ok(collectQueries(compileGroups(s)).includes("급발진"));
+});

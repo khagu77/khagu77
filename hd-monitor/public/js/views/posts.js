@@ -291,6 +291,7 @@ export async function render(root, store, { arg, qs }) {
       sentBadge(p.sentiment, p.sentimentBy),
       isShorts(p) ? `<span class="badge b-shorts">숏츠</span>` : "",
       p.must ? `<span class="badge b-info">필수 수집</span>` : "",
+      p.unknownModel ? `<span class="badge b-neu" title="차량 사고·화재 글인데 현대차 차종이 안 나옴">차종미상</span>` : "",
       p.fav ? `<span class="badge b-info">⭐ 관심</span>` : "",
       p.dupCount ? `<span class="badge b-warn">유사 ${p.dupCount}건</span>` : "",
       p.channel === "cafe" && !cafeJoined ? `<a class="badge b-search" href="${esc(cafeSearchUrl(p.title))}" target="_blank" rel="noopener" title="가입하지 않은 카페 글은 네이버 검색으로 열어 보세요">🔍 검색</a>` : "",

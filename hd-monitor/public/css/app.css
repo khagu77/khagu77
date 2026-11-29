@@ -836,3 +836,10 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
   50% { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--text); box-shadow: 0 0 14px color-mix(in srgb, var(--brand) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .seg button[data-v="y11"]:not(.on) { animation: none; } }
+
+/* 키워드 그룹: 필수/예외 문맥어 · 글자 수 입력 */
+.group-card .g-ctx { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.group-card .g-ctx label { display: flex; flex-direction: column; gap: 4px; }
+.group-card .g-ctx i { font-style: normal; color: var(--text-3); }
+.group-card .g-num { width: 58px; padding: 3px 6px; margin: 0 4px; text-align: right; }
+@media (max-width: 720px) { .group-card .g-ctx { grid-template-columns: 1fr; } }

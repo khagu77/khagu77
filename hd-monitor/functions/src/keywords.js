@@ -27,7 +27,9 @@ export function parseRules(text) {
     if (seen.has(key)) continue;
     seen.add(key);
     const words = [...near.flat(), ...all];
-    out.push({ raw, all, neg, near, query: [...new Set(words)].join(" ") });
+    // 화면에 보일 이름: '!제외어'는 빼고 (예: '현대*!현대인*!현대카드' → '현대')
+    const label = raw.split("*").map((x) => x.trim()).filter((x) => x && !x.startsWith("!")).join("*") || raw;
+    out.push({ raw, label, all, neg, near, query: [...new Set(words)].join(" ") });
   }
   return out;
 }
@@ -43,7 +45,8 @@ export function nearHit(t, ws, gap = NEAR) {
 }
 
 export const ruleHit = (t, r) => r.all.every((w) => t.includes(w)) && !(r.neg || []).some((w) => t.includes(w)) && (r.near || []).every((ws) => nearHit(t, ws));
-export const matchRules = (t, rules) => rules.filter((r) => ruleHit(t, r)).map((r) => r.raw);
+export const matchRules = (t, rules) => rules.filter((r) => ruleHit(t, r)).map((r) => r.label || r.raw);
+export const ruleWords = (r) => [...r.all, ...(r.near || []).flat()];
 
 // 설정의 키워드 그룹을 한 번만 해석해 둔다
 export function compileGroups(settings) {

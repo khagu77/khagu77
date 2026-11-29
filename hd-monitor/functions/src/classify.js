@@ -1,5 +1,5 @@
 // 게시물 분류: 키워드 매칭 → 이슈 여부 · 알림 여부 · 카테고리 · 기본 성향
-import { norm, matchRules, compileGroups, ruleHit, nearHit } from "./keywords.js";
+import { norm, matchRules, compileGroups, ruleHit, nearHit, ruleWords } from "./keywords.js";
 import { compileLexicon, ruleSentiment } from "./sentiment.js";
 
 export function buildContext(settings) {
@@ -64,7 +64,9 @@ export function classify(item, ctx) {
     ...compiled.target.filter((r) => ruleHit(text, r)).flatMap((r) => [...r.all, ...(r.near || []).flat()]),
     ...(ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.n),
   ])];
-  const nearTarget = (r, gap) => [...r.all, ...(r.near || []).flat()].some((w) => tWords.some((tw) => nearHit(text, [w, tw], gap)));
+  // '현대'·'JG'처럼 2글자 이하 단어는 뜻이 여러 개라(현대캐피탈·현대그룹…) 가까이 판단·카톡 판단에는 안 씀
+  const tStrong = tWords.filter((w) => w.length >= 3);
+  const nearTarget = (r, gap) => ruleWords(r).some((w) => tStrong.some((tw) => nearHit(text, [w, tw], gap)));
   const kw = [];
   const kwGroups = [];
   let isIssue = false;
@@ -79,14 +81,20 @@ export function classify(item, ctx) {
     let rules = g.parsed.filter((r) => ruleHit(text, r));
     // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
     const gap = Number(g.nearTarget) || 0;
-    if (gap > 0 && tWords.length) rules = rules.filter((r) => nearTarget(r, gap));
-    const hits = rules.map((r) => r.raw);
+    if (gap > 0) rules = rules.filter((r) => nearTarget(r, gap));
+    const hits = rules.map((r) => r.label || r.raw);
     if (!hits.length) continue;
     // 예외 문맥어가 있으면 (예: 급발진 → 감정·멘탈) 이 그룹은 안 걸림
     if (g.exc?.length && matchRules(text, g.exc).length) continue;
     // 필수 문맥어가 하나도 없으면 (예: 화재 → 차량·운전자·주차장) 이 그룹은 안 걸림
     //   (사고 그룹 = '차종미상' 켠 그룹은 현대차 차종이 나오면 차량 이야기로 보고 통과)
-    if (g.ctx?.length && !(g.unknownModel && targets.length) && !matchRules(text, g.ctx).length) continue;
+    //   (문맥어 거리를 정하면 걸린 단어와 그 글자 수 안에 있어야 함)
+    if (g.ctx?.length && !(g.unknownModel && tStrong.length)) {
+      const cr = g.ctx.filter((r) => ruleHit(text, r));
+      const cn = Number(g.contextNear) || 0;
+      const ok = cn > 0 ? cr.some((c) => rules.some((r) => ruleWords(r).some((w) => ruleWords(c).some((cw) => nearHit(text, [w, cw], cn))))) : cr.length > 0;
+      if (!ok) continue;
+    }
     kwGroups.push(g.id);
     for (const h of hits) if (!kw.includes(h)) kw.push(h);
     if (g.issue) isIssue = true;
@@ -107,9 +115,9 @@ export function classify(item, ctx) {
     isIssue,
     // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
     // 그룹에 '현대차 단어 없어도 카톡'을 켜 두면 차종미상 사고 글도 알림
-    alert: (alert || must) && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || targets.length > 0 || favMentions.length > 0),
+    alert: (alert || must) && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || favMentions.length > 0),
     // 사고·화재 그룹에 걸렸는데 현대차 차종이 안 나오면 '차종미상'
-    ...(unknownModel && !targets.length && !favMentions.length ? { unknownModel: true } : {}),
+    ...(unknownModel && !tStrong.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,
     must,
     sentiment: ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex),

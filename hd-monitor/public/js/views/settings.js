@@ -71,7 +71,7 @@ export async function render(root, store, { arg }) {
       <div class="card" style="margin-bottom:14px"><h3>🧪 키워드 시험해 보기 <span class="sub">제목을 넣으면 어떻게 분류되는지 바로 보여 줍니다 (저장 전 설정 기준)</span></h3>
         <div class="tester"><div class="frow"><select class="input" id="tch">${CH_ORDER.map((c) => `<option value="${c}">${CH[c].name}</option>`).join("")}</select>
         <input class="input" id="tt" style="flex:1" placeholder="예) 팰리세이드 2열 전동시트 끼임 사고 무섭네요" value="현대차 아이오닉5 ICCU 결함 무상수리 확대"></div><div class="res" id="tres"></div></div></div>
-      <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
+      <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · <b>!</b> = 이 단어 있으면 제외 (예: <code>급발진*!감정</code>) · <b>~</b> = 20글자 안에 붙어 있을 때 (예: <code>차량~화재</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
       <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))"></div>
       <div style="margin-top:14px"><button class="btn" id="addG">＋ 키워드 그룹 추가</button> <button class="btn ghost" id="resetG">기본값으로</button></div>`;
     const test = () => {
@@ -96,11 +96,18 @@ export async function render(root, store, { arg }) {
           <div class="flags">
             ${g.role === "noalert" ? `<span class="hint">이 단어가 제목·내용에 있으면 글은 그대로 저장·분류하고 <b>카톡 알림만</b> 보내지 않습니다</span>` : g.role === "exclude" ? `<span class="hint">이 단어가 있으면 글을 저장하지 않습니다 (뉴스·관심 채널·관심 동호회·자동차 커뮤니티는 예외)</span>` : `<label class="toggle-row" title="이 그룹의 단어로 네이버 검색을 해서 글을 모읍니다"><span class="switch"><input type="checkbox" data-f="collect" ${g.collect ? "checked" : ""}><span></span></span>수집 검색어</label>`}
             ${g.role === "issue" ? `<label class="toggle-row"><span class="switch"><input type="checkbox" data-f="alert" ${g.alert ? "checked" : ""}><span></span></span>카톡 알림</label>
-            <label class="toggle-row" title="현대차 관련 기본어가 함께 있을 때만 걸림"><span class="switch"><input type="checkbox" data-f="requireTarget" ${g.requireTarget ? "checked" : ""}><span></span></span>현대차 단어 필요</label>` : ""}
+            <label class="toggle-row" title="현대차 관련 기본어가 함께 있을 때만 걸림"><span class="switch"><input type="checkbox" data-f="requireTarget" ${g.requireTarget ? "checked" : ""}><span></span></span>현대차 단어 필요</label>
+            <label class="toggle-row" title="이슈어가 현대차 단어(차종명 등)와 이 글자 수 안에 붙어 있을 때만 걸림 · 0 = 상관없음">현대차 단어 가까이 <input class="input g-num" type="number" min="0" max="200" data-f="nearTarget" value="${Number(g.nearTarget) || 0}">글자</label>
+            <label class="toggle-row" title="사고·화재처럼 차종이 안 나오는 글에 '차종미상' 표시 (현대차 차종이 나오면 차량 이야기로 인정)"><span class="switch"><input type="checkbox" data-f="unknownModel" ${g.unknownModel ? "checked" : ""}><span></span></span>차종미상 표시</label>
+            ${g.unknownModel ? `<label class="toggle-row" title="끄면 현대차 단어가 있는 글만 카톡"><span class="switch"><input type="checkbox" data-f="alertNoTarget" ${g.alertNoTarget ? "checked" : ""}><span></span></span>차종미상도 카톡</label>` : ""}` : ""}
           </div>
           ${g.role === "issue" ? `<div class="g-chs"><span class="hint">적용 채널</span>${CH_ORDER.map((c) => `<button type="button" class="chip sm ${(g.channels || []).includes(c) ? "on" : ""}" data-gch="${c}">${esc(CH[c].name)}</button>`).join("")}<span class="hint">${(g.channels || []).length ? "고른 채널에만" : "안 고르면 모든 채널"}</span></div>` : ""}
           <textarea class="input" data-f="rules" rows="6">${esc(g.rules)}</textarea>
           <span class="kw-count">${parseRules(g.rules).length}개 규칙</span>
+          ${g.role === "issue" ? `<div class="g-ctx">
+            <label><span class="hint">필수 문맥어 <i>· 이 중 하나는 함께 있어야 (비우면 상관없음)</i></span><textarea class="input" data-f="context" rows="2" placeholder="예: 차량 + 운전자 + 주차장">${esc(g.context || "")}</textarea></label>
+            <label><span class="hint">예외 문맥어 <i>· 하나라도 있으면 이 그룹은 안 걸림 → 가비지</i></span><textarea class="input" data-f="except" rows="2" placeholder="예: 감정 + 멘탈 + 보험료">${esc(g.except || "")}</textarea></label>
+          </div>` : ""}
         </div>`).join("");
     };
     drawGroups();
@@ -120,8 +127,9 @@ export async function render(root, store, { arg }) {
       const f = e.target.dataset.f;
       if (!c || !f) return;
       const g = draft.keywordGroups[+c.dataset.i];
-      g[f] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+      g[f] = e.target.type === "checkbox" ? e.target.checked : e.target.type === "number" ? Math.max(0, Math.min(200, Number(e.target.value) || 0)) : e.target.value;
       if (f === "role") { g.issue = g.role === "issue"; drawGroups(); }
+      if (f === "unknownModel") drawGroups();
       if (f === "rules") c.querySelector(".kw-count").textContent = `${parseRules(g.rules).length}개 규칙`;
       mark("keywordGroups");
       test();

@@ -149,7 +149,8 @@ export function parseSearchPage(html, kind) {
 
 export function isEmptyPage(html) {
   const visible = String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ");
-  return /에\s*대한\s*검색결과가\s*없습니다/.test(visible);
+  // 문구가 조금씩 다름: '…에 대한 검색결과가 없습니다' · '…에 대한 카페 검색결과가 없습니다' · '검색 결과가 없습니다'
+  return /검색\s*결과가\s*없습니다|일치하는\s*(검색)?\s*결과가\s*없/.test(visible);
 }
 
 export function isBlockedPage(html, status) {
