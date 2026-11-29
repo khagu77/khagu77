@@ -1,26 +1,23 @@
-// 점검(읽기 전용): 유튜브 — 정밀 규칙 전(백업)/후 이슈 수 비교 + 빠진 영상 표본
+// 1회 적용: 유튜브는 원래(정밀 적용 전) 키워드 그룹으로, 정밀 그룹은 유튜브 빼고 나머지 채널에만
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { buildContext, classify } from "./src/classify.js";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { CHANNELS } from "./src/defaults.js";
 const db = getFirestore(initializeApp(), "hdmon");
-const s = (await db.doc("settings/main").get()).data();
+const ref = db.doc("settings/main");
+const s = (await ref.get()).data();
 const b = (await db.doc("settings/backup_precise_202611291130").get()).data();
-const nowCtx = buildContext(s), oldCtx = buildContext({ ...s, keywordGroups: b.keywordGroups });
-const snap = await db.collection("posts").where("channel", "==", "youtube").get();
-const since = Date.now() - 31 * 86400e3;
-let tot = 0, oi = 0, ni = 0, ofv = 0, nfv = 0, stored = 0;
-const lost = [];
-for (const d of snap.docs) {
-  const p = d.data();
-  if ((p.collectedAt?.toMillis?.() || 0) < since || p.manualGarbage) continue;
-  tot++; if (p.isIssue || p.must) stored++;
-  const it = { ...p, desc: p.descFull || p.desc, requireMatch: false };
-  const a = classify({ ...it }, oldCtx), c = classify({ ...it }, nowCtx);
-  const A = a && (a.isIssue || a.must), C = c && (c.isIssue || c.must);
-  oi += !!A; ni += !!C; if (p.fav) { ofv += !!A; nfv += !!C; }
-  if (A && !C) lost.push({ p, a });
+if (s.keywordGroups.some((g) => g.id.startsWith("yt_"))) { console.log("이미 적용됨"); process.exit(0); }
+await db.doc("settings/backup_before_yt_legacy").set({ keywordGroups: s.keywordGroups, savedAt: FieldValue.serverTimestamp() });
+const notYt = Object.keys(CHANNELS).filter((c) => c !== "youtube");
+const PRECISE = new Set(["accident", "acc_sudden", "acc_crash", "quality", "lx3", "q_symptom", "cs", "parts", "service", "newcar"]);
+const out = [];
+for (const g of s.keywordGroups) {
+  out.push(PRECISE.has(g.id) ? { ...g, channels: notYt } : g);
 }
-console.log(`유튜브 31일 ${tot} | 지금 저장된 이슈 ${stored} | 전 규칙 이슈 ${oi} (관심 ${ofv}) → 새 규칙 ${ni} (관심 ${nfv})`);
-const byG = {}; for (const { a } of lost) for (const g of a.kwGroups) byG[g] = (byG[g] || 0) + 1;
-console.log("빠진 영상의 전 그룹", JSON.stringify(byG));
-for (const { p, a } of lost.slice(0, 80)) console.log(` ${p.fav ? "⭐" : ""}${String(p.title).slice(0, 60)} | ${a.kwGroups.join(",")} | ${a.kw.slice(0, 4).join(",")}`);
+// 원래 이슈 그룹(유튜브 전용 아닌 것)을 유튜브 전용 사본으로 추가
+const legacy = b.keywordGroups.filter((g) => g.role === "issue" && !(Array.isArray(g.channels) && g.channels.length === 1 && g.channels[0] === "youtube"))
+  .map((g) => ({ ...g, id: `yt_${g.id}`, name: `[유튜브] ${g.name}`, channels: ["youtube"], collect: false }));
+const at = out.findIndex((g) => g.id === "ev_compare");
+out.splice(at < 0 ? out.length : at, 0, ...legacy);
+await ref.update({ keywordGroups: out, updatedAt: FieldValue.serverTimestamp() });
+for (const g of out) console.log(" ", g.id, g.role, (g.channels || ["전체"]).join(","), "|", g.name);
