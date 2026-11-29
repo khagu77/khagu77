@@ -927,3 +927,8 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 
 /* 카톡 발송 뱃지 안 발송 시각 */
 .b-kakao .k-at { font-size: .86em; font-weight: 600; opacity: .75; margin-left: 3px; font-variant-numeric: tabular-nums; }
+
+/* 대시보드 시계: 근무일(파랑) · 휴무일·공휴일(빨강) 표시 */
+.now-clock .day-pill { display: inline-flex; align-items: center; margin-right: 7px; padding: 1px 8px; border-radius: 999px; background: #1f5fd6; color: #fff; font-size: .82em; font-weight: 800; letter-spacing: -.03em; line-height: 1.5; }
+.now-clock .day-pill.off { background: #e0322f; }
+@media (max-width: 900px) { .now-clock .day-pill { margin-right: 4px; padding: 0 6px; } }

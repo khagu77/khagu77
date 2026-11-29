@@ -371,8 +371,10 @@ export async function render(root, store) {
     const d = new Date();
     const el = $q("#nowClock");
     const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const red = d.getDay() === 0 || HOLI.has(ymd);
-    if (el) el.innerHTML = `<span class="d${red ? " red" : ""}">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})</span><b>${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<span class="sec">:${String(d.getSeconds()).padStart(2, "0")}</span></b>`;
+    // 공휴일 · 휴무일(토·일) = 빨강 / 근무일 = 파랑
+    const kind = HOLI.has(ymd) ? "공휴일" : d.getDay() === 0 || d.getDay() === 6 ? "휴무일" : "근무일";
+    const red = kind !== "근무일";
+    if (el) el.innerHTML = `<span class="day-pill${red ? " off" : ""}">${kind}</span><span class="d${red ? " red" : ""}">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})</span><b>${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<span class="sec">:${String(d.getSeconds()).padStart(2, "0")}</span></b>`;
   };
   // 시계 상자 폭을 위 '모니터링 대시보드' 글자 폭에 맞춤
   const fitClock = () => {
