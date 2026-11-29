@@ -20,9 +20,16 @@ export async function noteCreated(created) {
   const hk = hourKey(now), dk = dayKey(now);
   for (const p of created) {
     if (!(p.isIssue || p.must)) continue;
-    const model = (p.targets || []).map((t) => String(t)).find((t) => !t.startsWith("관심:") && !BRAND.has(norm(t)) && norm(t).length >= 2);
-    const kws = (p.kw || []).slice(0, 3).map((k) => String(k).replace(/[~*]/g, " "));
-    const ks = [...(model ? [`m:${model}`] : []), ...kws.map((k) => `k:${k}`), ...(model ? kws.map((k) => `mk:${model}|${k}`) : [])];
+    // 현대차·제네시스가 확실한 글만: 차종명(3글자 이상) → 없으면 '현대차'·'제네시스'라고 적힌 글 ('현대'·'현기' 같은 애매한 말은 제외)
+    const ts = (p.targets || []).map((t) => String(t)).filter((t) => !t.startsWith("관심:"));
+    const model = ts.find((t) => !BRAND.has(norm(t)) && norm(t).length >= 3);
+    const brand = ts.some((t) => /^제네시스$|^genesis$/i.test(norm(t))) ? "제네시스" : ts.some((t) => ["현대차", "현대자동차", "hyundai"].includes(norm(t))) ? "현대차" : "";
+    const subject = model || brand;
+    if (!subject) continue;
+    // 품질·안전 이슈어만 (신차·서비스·역주행 같은 건 급증 알림 안 함)
+    const kinds = [...new Set((p.kw || []).map(safetyKind).filter(Boolean))];
+    if (!kinds.length) continue;
+    const ks = [`s:${subject}`, ...kinds.map((k) => `sk:${subject}|${k}`)];
     for (const k of new Set(ks)) {
       const e = (keys[k] ||= { h: {}, d: {}, src: {} });
       e.h[hk] = (e.h[hk] || 0) + 1;
@@ -46,7 +53,20 @@ export async function noteCreated(created) {
   await setState("watch", { ...st, last, keys });
 }
 
-const label = (k) => (k.startsWith("mk:") ? k.slice(3).replace("|", " + ") : k.slice(2));
+const label = (k) => (k.startsWith("sk:") ? k.slice(3).replace("|", " + ") : k.slice(2));
+
+// 품질·안전 이슈 종류 (급증 알림 대상) — 이슈어를 종류로 묶어 셈
+const SAFETY = [
+  ["화재", /화재|불이|불길|불타|불났|전소|폭발|연기/], ["급발진", /급발진|급가속|의도치/], ["돌진", /돌진/],
+  ["끼임", /끼임|끼어|손가락/], ["시동꺼짐", /시동.*꺼|꺼짐/], ["에어백", /에어백/], ["브레이크·제동", /브레이크|제동|밀림/],
+  ["리콜·결함", /리콜|결함|무상\s*수리|부품.*불량|불량.*부품|ICCU|레귤레이터|세타/i], ["누유·누수", /누유|누수/],
+  ["사망·부상", /사망|부상/], ["판매·출고 중단", /판매\s*중단|출고\s*중단|인도\s*중단|생산\s*중단/], ["소송", /소송|가처분/],
+];
+export function safetyKind(kw) {
+  const t = String(kw || "");
+  for (const [name, re] of SAFETY) if (re.test(t)) return name;
+  return "";
+}
 
 // 급증 판단: 최근 2시간 건수가 평소(지난 7일 2시간 평균)의 4배 + 3건 이상이고, 6건 이상 · 매체 3곳 이상
 export function findSpikes(keys, now = Date.now(), cfg = {}) {
@@ -55,6 +75,7 @@ export function findSpikes(keys, now = Date.now(), cfg = {}) {
   const today = dayKey(now);
   const out = [];
   for (const [k, e] of Object.entries(keys || {})) {
+    if (!k.startsWith("s:") && !k.startsWith("sk:")) continue; // 예전 방식(차종 없는 단어) 집계는 무시
     const recent = (e.h[h0] || 0) + (e.h[h1] || 0);
     if (recent < minN) continue;
     const srcs = new Set([...(e.src[h0] || []), ...(e.src[h1] || [])]);
@@ -65,7 +86,9 @@ export function findSpikes(keys, now = Date.now(), cfg = {}) {
     out.push({ k, label: label(k), recent, base: Math.round(base * 10) / 10, srcs: [...srcs].slice(0, 5), titles: (e.t || []).slice(0, 3) });
   }
   // 차종+이슈어 조합을 먼저, 같은 내용은 하나만
-  return out.sort((a, b) => (b.k.startsWith("mk:") - a.k.startsWith("mk:")) || b.recent - a.recent).slice(0, 3);
+  const seen = new Set();
+  return out.sort((a, b) => (b.k.startsWith("sk:") - a.k.startsWith("sk:")) || b.recent - a.recent)
+    .filter((x) => { const subj = x.k.slice(x.k.indexOf(":") + 1).split("|")[0]; if (seen.has(subj)) return false; seen.add(subj); return true; }).slice(0, 3);
 }
 
 // 카톡 카드: 맨 위 색 띠(이슈 급증 = 빨강 · 수집 상태 = 회색) + 제목 + 설명 + 버튼 (카드가 안 되면 글자 메시지)

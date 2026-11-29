@@ -361,7 +361,7 @@ export async function render(root, store, { arg }) {
       <div class="card span-6"><h3>🔔 카카오톡 알림</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">알림 제목 유사도 기준 (이 이상 비슷하면 대표 1건만)<input class="input" type="number" step="0.05" min="0.5" max="1" data-a="dupThreshold" value="${draft.alert.dupThreshold}"></label>
         <div class="hint" style="margin:6px 0 2px"><b>🛡 감시 (15분마다)</b></div>
-        <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="spike" ${draft.watch?.spike !== false ? "checked" : ""}><span></span></span><b>이슈 급증 알림</b> — 같은 차종·이슈어 글이 최근 2시간에 평소의 4배 이상(6건 이상 · 매체 3곳 이상)이면 알림 받는 담당자 모두에게 카톡 (같은 급증은 12시간에 한 번)</label>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="spike" ${draft.watch?.spike !== false ? "checked" : ""}><span></span></span><b>이슈 급증 알림</b> — <b>현대차·제네시스 차종(또는 브랜드)이 확실한 품질·안전 이슈</b>(화재·급발진·돌진·끼임·리콜·결함·시동꺼짐·에어백·제동 등)가 최근 2시간에 평소의 4배 이상(6건 이상 · 매체 3곳 이상)이면 카톡·화면 알림 (같은 차종은 12시간에 한 번 · 차종 모르는 사고·역주행·신차 소식은 제외)</label>
         <div class="frow" style="align-items:center;gap:8px;margin:2px 0 6px"><span class="hint">급증 알림음 (화면을 열어 둔 PC에서)</span>
           <select class="input" id="wSound" style="width:auto;height:30px">${[["siren", "🚨 사이렌"], ["beep", "🔔 경고음 (띵-똥-띵)"], ["off", "🔕 소리 끄기"]].map(([k, l]) => `<option value="${k}" ${(draft.watch?.sound || "siren") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
           <button type="button" class="btn sm" id="wSoundTest">▶ 미리 듣기</button></div>

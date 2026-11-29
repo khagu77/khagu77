@@ -565,6 +565,15 @@ test("이슈 급증: 최근 2시간이 평소보다 크게 많고 매체 3곳 �
     for (let i = 1; i <= 7; i++) e.d[dk(now - i * 86400e3)] = pastPerDay;
     return e;
   };
-  const s = findSpikes({ "mk:팰리세이드|끼임": mk(12, 4, 2), "k:리콜": mk(12, 4, 120), "k:누수": mk(12, 2, 1) }, now);
+  const s = findSpikes({ "sk:팰리세이드|끼임": mk(12, 4, 2), "sk:현대차|리콜·결함": mk(12, 4, 120), "sk:아반떼|누유·누수": mk(12, 2, 1), "k:역주행": mk(30, 6, 0) }, now);
   assert.deepEqual(s.map((x) => x.label), ["팰리세이드 + 끼임"]);
+});
+
+test("급증 집계 대상: 현대차·제네시스 확실 + 품질·안전 이슈어만", async () => {
+  const { safetyKind } = await import("../src/watch.js");
+  assert.equal(safetyKind("시트*끼임"), "끼임");
+  assert.equal(safetyKind("차량~화재"), "화재");
+  assert.equal(safetyKind("급발진"), "급발진");
+  assert.equal(safetyKind("페이스리프트"), "");
+  assert.equal(safetyKind("고속도로~역주행"), "");
 });
