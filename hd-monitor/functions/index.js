@@ -17,7 +17,7 @@ import { kakaoExchange, kakaoSend, kakaoSendCard, kakaoDisconnect } from "./src/
 import { buildContext, classify, categoriesFor } from "./src/classify.js";
 import { statsDelta } from "./src/store.js";
 import { kstParts } from "./src/util.js";
-import { SITE_URL, formatAlert, alertCard } from "./src/alerts.js";
+import { SITE_URL, formatAlert, alertCard, goLink } from "./src/alerts.js";
 
 setGlobalOptions({ region: "asia-northeast3", maxInstances: 5 });
 
@@ -175,7 +175,7 @@ export const kakaoTest = onCall(wrap(async (req) => {
   const pick = [list.find((p) => p.channel === "youtube"), list.find((p) => p.channel !== "youtube")].filter(Boolean);
   const notes = [];
   for (const p of pick) {
-    const link = `${site}/go.html?u=${encodeURIComponent(p.url)}`;
+    const link = goLink(site, p.url, p.id);
     const r = await kakaoSendCard(u.uid, alertCard(p, link, site, "[테스트]"), `[테스트]\n${formatAlert(p)}`.slice(0, 200), link, secrets);
     if (r?.fallback) notes.push(r.fallback);
   }
@@ -206,7 +206,7 @@ export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
   for (const p of people.filter((x) => x.kakaoConnected)) {
     try {
       for (const post of posts) {
-        const link = `${site}/go.html?u=${encodeURIComponent(post.url)}`;
+        const link = goLink(site, post.url, post.id);
         await kakaoSendCard(p.uid, alertCard(post, link, site, `📢 ${who} 공유`), `📢 ${who} 공유\n${formatAlert(post)}`.slice(0, 200), link, secrets);
         sent++;
       }
@@ -415,3 +415,14 @@ export const instagramConnect = onCall(wrap(async (req) => {
   if (!code || !redirectUri) throw new HttpsError("invalid-argument", "페이스북 로그인 코드가 없습니다");
   return igConnect(code, redirectUri, await getSecrets());
 }));
+
+// 카톡 '게시물 보기' → 저장된 글의 원문 주소로 바로 이동 (글 ID 로 찾음 · 저장된 주소로만 이동)
+export const openPost = onRequest({ timeoutSeconds: 20, memory: "256MiB", invoker: "public" }, async (req, res) => {
+  const id = String(req.query.id || "").replace(/[^\w-]/g, "").slice(0, 60);
+  try {
+    const d = id ? await db.doc(`posts/${id}`).get() : null;
+    const url = d?.exists ? String(d.data().url || "") : "";
+    if (/^https?:\/\//i.test(url)) { res.set("Cache-Control", "private, max-age=0"); return res.redirect(302, url); }
+  } catch {}
+  res.redirect(302, "/");
+});

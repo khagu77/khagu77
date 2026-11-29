@@ -24,7 +24,7 @@ const ACC_EXCEPT_COMMON = j([
 export const PRECISE_GROUPS = [
   {
     id: "accident", name: "차량 화재 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
-    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "post", "cafe", "instagram"],
+    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "post", "cafe", "instagram"], titleWordCh: ["news"],
     rules: j([
       "차량 화재", "차량화재", "차량~화재", "차량~불이", "차량~불길", "차량~불타", "차량~전소되", "차량~전소돼", "차량~전소됐", "차량~폭발",
       "승용차~화재", "승용차~불이", "승용차~불길", "자동차~화재", "자동차~불이", "전기차~화재", "전기차~불이", "전기차~불길", "전기차~전소되", "전기차~전소됐",
@@ -36,12 +36,12 @@ export const PRECISE_GROUPS = [
     context: CAR_CTX, contextNear: 30,
     except: j([
       ACC_EXCEPT_COMMON, "산불", "주택 화재", "주택화재", "공장 화재", "공장화재", "아파트 화재 대피", "화재경보", "화재 경보", "화재예방", "화재 예방",
-      "소방훈련", "소방 훈련", "훈련", "캠페인", "소화기 추천", "차량용 소화기", "소화기 판매", "방염", "난연",
+      "소방훈련", "소방 훈련", "훈련", "캠페인", "화재감지", "화재 감지", "감지 장비", "감지기", "감지 센서", "누출 감지", "소화기 추천", "차량용 소화기", "소화기 판매", "방염", "난연",
     ]),
   },
   {
     id: "acc_sudden", name: "급발진 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
-    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "post", "cafe", "instagram"],
+    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "post", "cafe", "instagram"], titleWordCh: ["news"],
     rules: j([
       "급발진", "급발진*주장", "급가속*사고", "의도치 않은 가속",
     ]),
@@ -55,7 +55,7 @@ export const PRECISE_GROUPS = [
   },
   {
     id: "acc_crash", name: "돌진·역주행 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
-    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "post", "cafe", "instagram"],
+    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "post", "cafe", "instagram"], titleWordCh: ["news"],
     rules: j([
       "차량~돌진", "승용차~돌진", "차가~돌진", "SUV~돌진", "택시~돌진", "버스~돌진", "트럭~돌진", "화물차~돌진", "운전자~돌진",
       "돌진~사고", "인도~돌진", "상가~돌진", "매장~돌진", "건물~돌진", "편의점~돌진", "식당~돌진", "시장~돌진", "인파~돌진", "보행자~돌진",

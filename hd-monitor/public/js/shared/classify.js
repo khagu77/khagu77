@@ -95,6 +95,8 @@ export function classify(item, ctx) {
     // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
     const gap = Number(g.nearTarget) || 0;
     if (gap > 0) rules = rules.filter((r) => nearTarget(r, gap));
+    // 제목에 핵심어가 있어야 하는 채널 (예: 사고 그룹의 언론 — 본문 요약에만 '화재 감지기' 같은 말이 스친 기사 거르기)
+    if (Array.isArray(g.titleWordCh) && g.titleWordCh.includes(item.channel)) rules = rules.filter((r) => ruleWords(r).some((w) => titleText.includes(w)));
     const hits = rules.map((r) => r.label || r.raw);
     if (!hits.length) continue;
     // 예외 문맥어가 있으면 (예: 급발진 → 감정·멘탈) 이 그룹은 안 걸림

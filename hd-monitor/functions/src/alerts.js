@@ -6,7 +6,8 @@ import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
 
 export const SITE_URL = "https://hd-issue-monitor.web.app";
-const goLink = (site, url) => `${site}/go.html?u=${encodeURIComponent(url)}`;
+// 카톡 '게시물 보기': 우리 사이트 /go?id=글ID → 서버가 저장된 원문 주소로 바로 이동 (아무 주소로나 넘기지 않음)
+export const goLink = (site, url, id) => (id ? `${site}/go?id=${encodeURIComponent(id)}` : `${site}/go.html?u=${encodeURIComponent(url)}`);
 
 // 작성 일시 '2026/11/29 13:19' (한국 시각) — 작성 시각을 모르면 수집 시각
 export function alertWhen(p) {
@@ -111,7 +112,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     if (!mine.length) noChannel++;
     const max = Number(cfg.maxPerRun) || 15;
     try {
-      for (const p of mine.slice(0, max)) { const link = goLink(site, p.url); const r = await kakaoSendCard(u.id, alertCard(p, link, site), formatAlert(p), link, secrets); if (r?.fallback && !cardFail) cardFail = r.fallback; sent++; perPost.set(p.id, [...(perPost.get(p.id) || []), prof.name || prof.email || u.id]); }
+      for (const p of mine.slice(0, max)) { const link = goLink(site, p.url, p.id); const r = await kakaoSendCard(u.id, alertCard(p, link, site), formatAlert(p), link, secrets); if (r?.fallback && !cardFail) cardFail = r.fallback; sent++; perPost.set(p.id, [...(perPost.get(p.id) || []), prof.name || prof.email || u.id]); }
       if (mine.length > max) {
         await kakaoSend(u.id, `🔔 새 이슈 게시물 ${mine.length - max}건이 더 있습니다.\n모니터링 시스템에서 확인해 주세요.`, `${site}/#/posts`, secrets, "시스템 열기");
         sent++;

@@ -427,7 +427,7 @@ test("사고 그룹: 블로그는 제목에 사고 이야기가 있어야 (본�
   const ad = classify({ channel: "blog", title: "아이나비 블랙박스 보조배터리 트렁크 매립 시공", desc: "주차 중 차량 화재 걱정 없는 보조배터리" }, ctx);
   assert.equal(ad.isIssue, false);
   assert.ok(classify({ channel: "blog", title: "고속도로 달리던 승용차 엔진룸 화재", desc: "" }, ctx).isIssue);
-  assert.ok(classify({ channel: "news", title: "경북 곳곳서 사고 잇따라", desc: "주행 중이던 승용차에서 화재가 발생" }, ctx).isIssue);
+  assert.ok(classify({ channel: "news", title: "경북 곳곳서 화재 잇따라", desc: "주행 중이던 승용차에서 화재가 발생" }, ctx).isIssue);
 });
 
 test("'무사고'·'사고 없는'은 사고로 안 봄", () => {
@@ -498,4 +498,13 @@ test("카톡: 사고 종류 아이콘 (화재 🔥 · 돌진 💥🚘 · 급발�
   assert.equal(issueEmoji({ title: "급발진 주장 상가 돌진", kwGroups: ["acc_sudden", "acc_crash"] }), "🚙💨💨");
   assert.equal(issueEmoji({ title: "그랜저 리콜", kwGroups: ["quality"] }), "");
   assert.ok(alertCard({ channel: "news", title: "차량 카페로 돌진", url: "https://a", kwGroups: ["acc_crash"] }, "https://x").content.title.startsWith("💥🚘 "));
+});
+
+test("사고 그룹 언론: 제목에 핵심어가 없으면 (본문에만 '화재 감지' 등) 안 걸림", async () => {
+  const { applyPrecise } = await import("../src/precise.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups = applyPrecise(s.keywordGroups);
+  const ctx = buildContext(s);
+  const a = classify({ channel: "news", title: "보은군, 스마트 경로당 160곳 구축…노인 디지털 복지 확대", desc: "차량 화재 등 위급 상황 감지 센서와 화상 통화 장비를 설치" }, ctx);
+  assert.equal(a.kwGroups.includes("accident"), false);
 });

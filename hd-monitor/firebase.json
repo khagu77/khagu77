@@ -46,6 +46,13 @@
           }
         },
         {
+          "source": "/go",
+          "function": {
+            "functionId": "openPost",
+            "region": "asia-northeast3"
+          }
+        },
+        {
           "source": "/",
           "destination": "/index.html"
         }
