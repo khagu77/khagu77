@@ -73,11 +73,11 @@ export async function render(root, store) {
   const favFetchedAt = {};
   // byPosted: 수집일이 아니라 작성일(실제로 올라온 날) 기준으로 게시물에서 직접 셈 (유튜브: 지난 영상이 한꺼번에 수집돼 순위가 틀어지던 문제)
   const byCount = (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
-  // 관심 유튜브: 가장 최근 영상 작성 일시 순 → 제외(숏츠 아닌 영상) 많은 순 → 숏츠 많은 순 → 같으면 가나다순
-  const byNonShort = (a, b) => (b[3] || 0) - (a[3] || 0) || (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
+  // 관심 유튜브: 제외(숏츠 아닌 영상) 많은 순 → 가장 최근 영상 작성 일시 순 → 숏츠 많은 순 → 같으면 가나다순
+  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || (b[3] || 0) - (a[3] || 0) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:v3:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
+    const ck = `${key}${byPosted ? ":posted" : ""}:v4:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
     const show = (entries) => rank(el, entries.slice(0, 7), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
