@@ -101,7 +101,7 @@ export function parseSearchPage(html, kind) {
     if (l.naver === false) it.extUrl ||= l.url; else it.url ||= l.url;
     if (l.club !== undefined && !it.meta.club) it.meta = l;
     const text = clean(l.a);
-    if (text.length >= 6 && !/^(네이버뉴스|언론사 선정|관련뉴스|더보기|카페 바로가기|블로그 바로가기)/.test(text)) it.texts.push({ text, sc: titleScore($, l.a, text) });
+    if (text.length >= 2 && !/^(네이버뉴스|언론사 선정|관련뉴스|더보기|카페 바로가기|블로그 바로가기)/.test(text)) it.texts.push({ text, sc: titleScore($, l.a, text) });
   }
   const out = [];
   const seen = new Set();

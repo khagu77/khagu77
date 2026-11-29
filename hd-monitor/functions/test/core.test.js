@@ -517,3 +517,13 @@ test("필수 수집 유튜브 채널(인싸케이): 이슈어·현대차 단어 
   const a = classify({ channel: "youtube", sourceId: "UCjYS1a6ENGSfUfxEJpVCOtQ", title: "오늘의 시승 브이로그", desc: "", requireMatch: true }, ctx);
   assert.ok(a && a.must && a.alert);
 });
+
+test("네이버 카페 검색: 제목이 짧은 글('출석합니다')도 읽음", async () => {
+  const { parseSearchPage } = await import("../src/collectors/naverweb.js");
+  const html = `<html><body><ul><li class="bx"><div class="user_box"><a href="https://cafe.naver.com/skybluekhnpw">IX member</a><span class="sub">9시간 전</span></div>
+    <div class="title_area"><a class="title_link" href="https://cafe.naver.com/skybluekhnpw/35500?art=x">출석합니다</a></div>
+    <div class="dsc_area"><a class="dsc_link" href="https://cafe.naver.com/skybluekhnpw/35500?art=x">출석합니다</a></div></li></ul></body></html>`;
+  const rows = parseSearchPage(html, "cafe");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, "출석합니다");
+});
