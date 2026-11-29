@@ -131,7 +131,7 @@ export async function render(root, store, { arg, qs }) {
   let qt;
   // 3단계 검색: 1차 검색 → 그 결과 안에서 2차 → 다시 그 안에서 3차
   st.qs = [st.q || ""];
-  const Q_PH = ["제목·내용 (쉼표, = 하나라도 · 띄어쓰기 = 모두 포함 · -단어 = 제외)", "1차 결과 안에서 다시 검색", "2차 결과 안에서 다시 검색"];
+  const Q_PH = ["제목·내용·채널명 (쉼표, = 하나라도 · 띄어쓰기 = 모두 포함 · -단어 = 제외)", "1차 결과 안에서 다시 검색", "2차 결과 안에서 다시 검색"];
   function drawQ() {
     $q("#qsteps").innerHTML = st.qs.map((v, i) => `${i ? `<span class="qarrow">›</span>` : ""}<div class="qstep" data-lv="${i}"><span class="qlv">${i + 1}차</span><input class="input" data-q="${i}" placeholder="${Q_PH[i]}" value="${esc(v)}">${i ? `<button type="button" class="qx" data-qx="${i}" title="이 단계 지우기">✕</button>` : ""}<span class="qcnt" data-qc="${i}"></span></div>`).join("")
       + (st.qs.length < 3 ? `<button type="button" class="btn sm" id="qAdd" ${st.qs[st.qs.length - 1].trim() ? "" : "disabled"} title="지금 결과 안에서 한 번 더 검색">＋ 결과 내 검색</button>` : "");
@@ -229,8 +229,9 @@ export async function render(root, store, { arg, qs }) {
     return { groups, exc, inc: groups.flat() };
   }
   const hit = (p, { groups, exc }) => {
-    // 제목·내용에서만 찾음 (카페·채널 이름은 매체 조건으로 따로 거름 — 이름에 '풀체인지'가 있는 동호회 일상 글이 걸리지 않게)
-    const t = norm(`${p.title} ${p.desc}`);
+    // 제목·내용 + 채널·매체 이름(설정에서 바꾼 이름 포함 · 예: '인싸' → 인싸 케이k彡 영상)
+    //  (대시보드 '많이 걸린 키워드' 클릭은 따로 '실제로 걸린 키워드'로만 거르므로 동호회 이름에 걸리지 않음)
+    const t = norm(`${p.title} ${p.desc} ${sourceName(p) || ""} ${p.source || ""}`);
     return (!groups.length || groups.some((g) => g.every((w) => t.includes(w)))) && !exc.some((w) => t.includes(w));
   };
   let drawn = []; // 지금 화면에 그려진 글 id (순서대로)
