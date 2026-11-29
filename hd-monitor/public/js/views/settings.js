@@ -193,13 +193,14 @@ export async function render(root, store, { arg }) {
   }
 
   // ── 관심 동호회 / 유튜브 (표 + 붙여넣기) ──
-  function listEditor(v, key, { title, idLabel, flag, flagLabel, flagHint, link }) {
+  function listEditor(v, key, { title, idLabel, flag, flagLabel, flagHint, flag2, flag2Label, flag2Hint, link }) {
     const drawL = () => {
       const list = draft[key];
       v.innerHTML = `<div class="dash-grid"><div class="card span-8"><h3>${title} <span class="sub">${list.length}곳</span></h3>
-        <div style="overflow-x:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>이름</th><th>${idLabel}</th><th title="${esc(flagHint)}">${flagLabel}</th><th></th></tr></thead><tbody>
+        <div style="overflow-x:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>이름</th><th>${idLabel}</th><th title="${esc(flagHint)}">${flagLabel}</th>${flag2 ? `<th title="${esc(flag2Hint)}">${flag2Label}</th>` : ""}<th></th></tr></thead><tbody>
         ${list.map((c, i) => `<tr data-i="${i}"><td class="hint">${i + 1}</td><td><input class="input" data-f="name" value="${esc(c.name)}"></td><td><input class="input" data-f="id" value="${esc(c.id)}"></td>
           <td><label class="switch"><input type="checkbox" data-f="${flag}" ${c[flag] ? "checked" : ""}><span></span></label></td>
+          ${flag2 ? `<td><label class="switch"><input type="checkbox" data-f="${flag2}" ${c[flag2] ? "checked" : ""}><span></span></label></td>` : ""}
           <td style="white-space:nowrap"><a class="btn sm ghost" href="${esc(link(c.id))}" target="_blank" rel="noopener">↗</a><button class="btn sm ghost danger" data-del>✕</button></td></tr>`).join("")}</tbody></table></div>
         <button class="btn" id="addL" style="margin-top:10px">＋ 추가</button></div>
         <div class="card span-4"><h3>📋 한꺼번에 넣기</h3><p class="hint">한 줄에 <b>이름:${idLabel}</b> 형식으로 붙여 넣으세요. 같은 ${idLabel}는 이름만 바뀝니다.</p>
@@ -229,7 +230,7 @@ export async function render(root, store, { arg }) {
     });
   }
   const cafes = (v) => listEditor(v, "favCafes", { title: "☕ 관심 동호회 (네이버 카페)", idLabel: "카페 주소 ID", flag: "joined", flagLabel: "가입됨", flagHint: "가입된 카페는 목록에서 '🔍 검색' 뱃지를 숨깁니다. 가입하지 않은 카페 글은 '검색' 뱃지로 네이버 검색 결과에서 열어 볼 수 있어요.", link: (id) => `https://cafe.naver.com/${id}` });
-  const youtube = (v) => listEditor(v, "favYoutube", { title: "▶️ 관심 유튜브 채널", idLabel: "채널 ID", flag: "must", flagLabel: "필수 수집", flagHint: "필수 수집을 켠 채널(예: 인싸케이)은 키워드와 관계없이 모든 새 영상을 수집하고 카톡 알림도 보냅니다. 채널 ID 는 UC 로 시작하는 24자입니다.", link: (id) => `https://www.youtube.com/channel/${id}` });
+  const youtube = (v) => listEditor(v, "favYoutube", { title: "▶️ 관심 유튜브 채널", idLabel: "채널 ID", flag: "must", flagLabel: "필수 수집", flagHint: "필수 수집을 켠 채널(예: 인싸케이)은 키워드와 관계없이 모든 새 영상을 수집하고 카톡 알림도 보냅니다. 채널 ID 는 UC 로 시작하는 24자입니다. '카톡 안 보냄'을 켠 채널(예: 한문철TV)은 영상은 그대로 수집·분류하고 카톡 알림만 보내지 않습니다.", flag2: "noAlert", flag2Label: "카톡 안 보냄", flag2Hint: "켜면 이 채널 영상은 카톡 알림을 보내지 않음 (수집·분류는 그대로)", link: (id) => `https://www.youtube.com/channel/${id}` });
 
   function boards(v) {
     const drawB = () => {

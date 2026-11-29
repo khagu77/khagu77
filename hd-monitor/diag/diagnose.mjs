@@ -1,6 +1,10 @@
-// 점검(읽기 전용): 키워드 그룹 요약
+// 1회 적용: 관심 유튜브 '한문철TV' 카톡 안 보냄
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
 const db = getFirestore(initializeApp(), "hdmon");
-const d = (await db.doc("settings/main").get()).data();
-for (const g of d.keywordGroups) console.log(" ", g.id, g.role, (g.channels || ["전체"]).join(","), g.name);
+const ref = db.doc("settings/main");
+const s = (await ref.get()).data();
+let n = 0;
+const fav = (s.favYoutube || []).map((c) => (c.id === "UCH5U89kvHrVxxS80xpoOydw" || /한문철/.test(c.name || "") ? (n++, { ...c, noAlert: true }) : c));
+if (n) await ref.update({ favYoutube: fav, updatedAt: FieldValue.serverTimestamp() });
+console.log("카톡 안 보냄 설정:", n, "곳", fav.filter((c) => c.noAlert).map((c) => c.name).join(", "));

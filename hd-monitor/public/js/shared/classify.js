@@ -39,6 +39,7 @@ export function classify(item, ctx) {
   const text = norm(`${item.title} ${item.desc || ""}`);
   const { compiled } = ctx;
   let fav = false;
+  let chNoAlert = false; // 관심 유튜브 채널에서 '카톡 안 보냄'을 켠 채널
   let must = false;
   if (item.channel === "cafe") {
     const byId = ctx.favCafes.get(String(item.sourceId || "").toLowerCase());
@@ -51,6 +52,7 @@ export function classify(item, ctx) {
     const y = ctx.favYoutube.get(item.sourceId);
     fav = !!y;
     must = !!(y && y.must);
+    chNoAlert = !!(y && y.noAlert);
   }
   // 제외어: 카페·블로그 잡글 거르기용 — 뉴스 · 관심 유튜브 채널 · 관심 동호회 · 자동차 커뮤니티(보배·클리앙·뽐뿌) 글에는 적용하지 않음
   const exempt = fav || ["news", "bobae", "clien", "ppomppu"].includes(item.channel);
@@ -115,7 +117,7 @@ export function classify(item, ctx) {
     isIssue,
     // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
     // 그룹에 '현대차 단어 없어도 카톡'을 켜 두면 차종미상 사고 글도 알림
-    alert: (alert || must) && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || favMentions.length > 0),
+    alert: (alert || must) && !chNoAlert && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || favMentions.length > 0),
     // 사고·화재 그룹에 걸렸는데 현대차 차종이 안 나오면 '차종미상'
     ...(unknownModel && !tStrong.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,

@@ -401,3 +401,13 @@ test("정밀 이슈 판단: 차종미상 · 예외 문맥어 · 현대차 단어
   // 수집 검색어는 그대로 (사고 검색어는 수집용 그룹에 남음)
   assert.ok(collectQueries(compileGroups(s)).includes("급발진"));
 });
+
+test("관심 유튜브 '카톡 안 보냄' 채널: 수집·이슈는 그대로, 카톡만 안 보냄", () => {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.favYoutube = [{ id: "UCH5U89kvHrVxxS80xpoOydw", name: "한문철TV", noAlert: true }, { id: "UCx", name: "다른채널" }];
+  const ctx = buildContext(s);
+  const it = { channel: "youtube", title: "현대차 아이오닉5 ICCU 결함 리콜", desc: "" };
+  const a = classify({ ...it, sourceId: "UCH5U89kvHrVxxS80xpoOydw" }, ctx);
+  assert.ok(a.isIssue && a.fav && !a.alert);
+  assert.ok(classify({ ...it, sourceId: "UCx" }, ctx).alert);
+});
