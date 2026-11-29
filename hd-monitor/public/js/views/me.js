@@ -34,6 +34,11 @@ export async function render(root, store) {
               <div class="kp-t">🔥 부산서 도로 달리던 승용차 엔진룸 화재</div>
               <div class="kp-d">[ 날짜 : 2026/11/29 10:02 ] · 차종미상</div>
               <div class="kp-btn">게시물 보기</div></div>
+            <div class="kprev"><img class="kp-band kp-yt" src="https://i.ytimg.com/vi/IoAbvF2Q0rY/mqdefault.jpg" alt="" onerror="this.src='/img/kakao/youtube.jpg'">
+              <div class="kp-prof"><img src="/img/ch-youtube.png" alt="">유튜브 · 왜있슈TV</div>
+              <div class="kp-t">성로야!! 우린 그차의 소비자가 아니야....</div>
+              <div class="kp-d">[ 날짜 : 2026/11/29 02:33 ]</div>
+              <div class="kp-btn">게시물 보기</div></div>
           </div>
           <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·급발진 🚙💨💨 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
       </div>

@@ -890,11 +890,12 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 @media (max-width: 720px) { .to-top { right: 14px; bottom: 16px; width: 40px; height: 40px; } }
 
 /* 내 알림: 카톡 카드 미리보기 */
-.kprev-wrap { display: flex; gap: 14px; flex-wrap: wrap; background: #b2c7da; border-radius: 14px; padding: 14px; }
-.kprev { width: 250px; max-width: 100%; background: #fff; color: #111; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.kprev-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; background: #b2c7da; border-radius: 14px; padding: 12px; align-items: start; }
+.kprev { width: 100%; max-width: 240px; background: #fff; color: #111; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 .kprev .kp-band { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
-.kprev .kp-prof { display: flex; align-items: center; gap: 7px; padding: 9px 12px; font-size: 12px; color: #333; border-bottom: 1px solid #eee; }
-.kprev .kp-prof img { width: 20px; height: 20px; border-radius: 6px; }
-.kprev .kp-t { padding: 9px 12px 0; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
-.kprev .kp-d { padding: 4px 12px 10px; font-size: 11.5px; color: #888; }
-.kprev .kp-btn { margin: 0 10px 10px; background: #f2f2f2; border-radius: 7px; text-align: center; padding: 8px; font-size: 12.5px; font-weight: 600; }
+.kprev .kp-yt { aspect-ratio: 16 / 9; }
+.kprev .kp-prof { display: flex; align-items: center; gap: 6px; padding: 7px 11px; font-size: 11px; color: #333; border-bottom: 1px solid #eee; }
+.kprev .kp-prof img { width: 17px; height: 17px; border-radius: 6px; }
+.kprev .kp-t { padding: 8px 11px 0; font-size: 12.5px; font-weight: 700; line-height: 1.4; }
+.kprev .kp-d { padding: 3px 11px 9px; font-size: 10.5px; color: #888; }
+.kprev .kp-btn { margin: 0 9px 9px; background: #f2f2f2; border-radius: 6px; text-align: center; padding: 7px; font-size: 11.5px; font-weight: 600; }
