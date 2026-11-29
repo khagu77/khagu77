@@ -73,12 +73,13 @@ export async function render(root, store) {
   const favFetchedAt = {};
   // byPosted: 수집일이 아니라 작성일(실제로 올라온 날) 기준으로 게시물에서 직접 셈 (유튜브: 지난 영상이 한꺼번에 수집돼 순위가 틀어지던 문제)
   const byCount = (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
-  // 관심 유튜브: 제외(숏츠 아닌 영상) 많은 순 → 영상을 먼저 올린 채널이 위(최근이 아래) → 숏츠 많은 순 → 같으면 가나다순
+  // 관심 유튜브: 제외(숏츠 아닌 영상) 많은 순 → 제외·숏츠 둘 다 있는 채널 먼저 → 영상을 먼저 올린 채널이 위(최근이 아래) → 숏츠 많은 순 → 같으면 가나다순
   const tOf = (e) => e[3] || Infinity;
-  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || (tOf(a) === tOf(b) ? 0 : tOf(a) < tOf(b) ? -1 : 1) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
+  const both = (e) => (e[1] - (e[2] || 0) > 0 && (e[2] || 0) > 0 ? 1 : 0);
+  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || both(b) - both(a) || (tOf(a) === tOf(b) ? 0 : tOf(a) < tOf(b) ? -1 : 1) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:v5:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
+    const ck = `${key}${byPosted ? ":posted" : ""}:v6:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
     const show = (entries) => rank(el, entries.slice(0, 7), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
