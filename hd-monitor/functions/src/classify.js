@@ -2,6 +2,8 @@
 import { norm, matchRules, compileGroups, ruleHit, nearHit, ruleWords } from "./keywords.js";
 import { compileLexicon, ruleSentiment } from "./sentiment.js";
 
+const INSURER_FIRE = /(삼성|메리츠|흥국|한화|롯데|db|mg|엠지|농협|kb|현대해상)화재(해상)?(보험)?|현대해상|화재보험|화재해상|화재손해|화재보장|화재특약/g;
+
 export function buildContext(settings) {
   return {
     settings,
@@ -37,7 +39,8 @@ export function categoriesFor(p, categories) {
 // item: { channel, title, desc, url, source, sourceId, postedAt, requireMatch }
 // 반환: 저장할 필드(분류 결과 포함) 또는 null(제외)
 export function classify(item, ctx) {
-  const text = norm(`${item.title} ${item.desc || ""}`);
+  // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
+  const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ");
   const { compiled } = ctx;
   let fav = false;
   let chNoAlert = false; // 관심 유튜브 채널에서 '카톡 안 보냄'을 켠 채널

@@ -1,15 +1,23 @@
-// 점검(읽기 전용): '삼성화재'가 들어간 이슈 글 — 어느 그룹·키워드로 걸렸는지, 지금 규칙으로는 어떻게 되는지
+// 점검(읽기 전용): 사고·화재 그룹으로 저장된 이슈 글 — 저장된 분류 vs 지금 규칙
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { buildContext, classify } from "./src/classify.js";
 const db = getFirestore(initializeApp(), "hdmon");
 const ctx = buildContext((await db.doc("settings/main").get()).data());
-const snap = await db.collection("posts").where("collectedAt", ">=", Timestamp.fromMillis(Date.now() - 7 * 86400e3)).get();
-let n = 0;
+const snap = await db.collection("posts").where("collectedAt", ">=", Timestamp.fromMillis(Date.now() - 2 * 86400e3)).get();
+const G = new Set(["accident", "acc_sudden", "acc_crash", "yt_accident"]);
+let n = 0, stale = 0; const byCh = {};
+const rows = [];
 for (const d of snap.docs) {
   const p = d.data();
-  if (!(p.isIssue || p.must) || !/삼성\s*화재/.test(`${p.title} ${p.desc}`)) continue;
+  if (!(p.kwGroups || []).some((g) => G.has(g))) continue;
+  n++;
   const c = classify({ ...p, desc: p.descFull || p.desc, requireMatch: false }, ctx);
-  if (n++ < 40) console.log(`[${p.channel}] ${String(p.title).slice(0, 50)} | 저장: ${(p.kwGroups || []).join(",")} / ${(p.kw || []).slice(0, 3).join(",")} | 지금: ${c ? (c.isIssue ? c.kwGroups.join(",") + " / " + c.kw.slice(0, 3).join(",") : "가비지") : "제외"}`);
+  const now = c ? c.kwGroups.filter((g) => G.has(g)) : [];
+  if (!now.length) stale++;
+  byCh[p.channel] = (byCh[p.channel] || 0) + 1;
+  rows.push(`${now.length ? "유지" : "빠짐"} [${p.channel}] ${String(p.title).slice(0, 45)} | 저장 ${(p.kwGroups || []).filter((g) => G.has(g))}:${(p.kw || []).slice(0, 2)} | 지금 ${now}:${c ? c.kw.slice(0, 2) : ""}`);
 }
-console.log("합계", n);
+console.log(`사고 그룹 글 ${n} | 지금 규칙이면 빠질 글 ${stale} | 채널`, JSON.stringify(byCh));
+for (const r of rows.filter((r) => r.startsWith("유지")).slice(0, 50)) console.log(r);
+console.log("--- 빠질 글 표본"); for (const r of rows.filter((r) => r.startsWith("빠짐")).slice(0, 25)) console.log(r);
