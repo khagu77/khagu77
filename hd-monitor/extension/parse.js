@@ -20,6 +20,18 @@
     return null;
   }
 
+  // 조회수: 새 화면(baseList-views 칸) → 예전 화면(list_vspace 칸들 중 '날짜 · 추천-비추 · 조회' 의 마지막 숫자 칸)
+  function rowViews(row) {
+    let m = row.match(/class=["'][^"']*baseList-views[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*([\d,]+)/);
+    if (m) return +m[1].replace(/,/g, "");
+    const cells = [...row.matchAll(/<td\b[^>]*class=["'][^"']*list_vspace[^"']*["'][^>]*>([\s\S]*?)<\/td>/gi)].map((c) => decode(c[1]));
+    // 날짜·시각 칸 뒤쪽에서만 찾음 (맨 앞의 글 번호를 조회수로 잘못 읽지 않게)
+    const di = cells.findIndex((c) => /^\d{1,2}:\d{2}(:\d{2})?$|^\d{2}[./]\d{1,2}[./]\d{1,2}$/.test(c));
+    if (di < 0) return null;
+    for (let i = cells.length - 1; i > di; i--) if (/^[\d,]+$/.test(cells[i])) return +cells[i].replace(/,/g, "");
+    return null;
+  }
+
   function parsePpomppuList(html, boardId, now = new Date()) {
     const best = new Map();
     const re = /<a\b[^>]*href=["']([^"']*view\.php\?[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
@@ -40,12 +52,11 @@
       const row = start >= 0 && end > m.index && m.index - start < 4000 ? html.slice(start, end) : html.slice(m.index, m.index + 800);
       // 댓글 수: 제목 옆 [3] 또는 baseList-c / list_comment2 · 조회수: baseList-views 칸
       const cm = rawTitle.match(/\[(\d{1,5})\]\s*$/) || row.match(/class=["'][^"']*(?:baseList-c|list_comment2)[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*(\d{1,5})/);
-      const vw = row.match(/class=["'][^"']*baseList-views[^"']*["'][^>]*>\s*([\d,]+)\s*</);
-      best.set(no, { no, title, date: rowDate(decode(row.replace(/<a\b[\s\S]*?<\/a>/i, " ")), now), comments: cm ? +cm[1] : null, views: vw ? +vw[1].replace(/,/g, "") : null });
+      best.set(no, { no, title, date: rowDate(decode(row.replace(/<a\b[\s\S]*?<\/a>/i, " ")), now), comments: cm ? +cm[1] : null, views: rowViews(row) });
     }
     return [...best.values()];
   }
 
-  root.HDParse = { parsePpomppuList, rowDate, decode };
+  root.HDParse = { parsePpomppuList, rowDate, rowViews, decode };
   if (typeof module !== "undefined") module.exports = root.HDParse;
 })(typeof self !== "undefined" ? self : globalThis);

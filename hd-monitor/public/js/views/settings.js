@@ -341,7 +341,7 @@ export async function render(root, store, { arg }) {
         <p class="hint">네이버 검색과 뽐뿌는 서버 접속을 막아서, 담당자 PC의 크롬이 5분마다 사람이 보는 속도로 읽어 이 시스템으로 보냅니다. <b>이미 설치했다면 새로 내려받아 폴더를 덮어쓰고 chrome://extensions 에서 새로고침(↻)</b> 해 주세요 (버전 1.1.0). 크롬이 켜져 있는 PC 한 대 이상에 설치해 두세요 (여러 대여도 같은 글은 한 번만 저장).</p>
         <ol class="hint" style="line-height:1.9;margin:0 0 12px;padding-left:18px">
           <li><b>토큰 만들기</b>로 수집 토큰을 만들고 복사합니다 (만들 때 한 번만 보입니다 · 다시 만들면 예전 토큰은 못 씀)</li>
-          <li><a class="btn sm" href="/download/hd-collector-extension.zip" download>📦 확장 내려받기</a> → 압축 풀기 → 크롬 <code>chrome://extensions</code> → 개발자 모드 켜기 → '압축해제된 확장 프로그램을 로드합니다' → 푼 폴더 선택</li>
+          <li><a class="btn sm" href="/download/hd-collector-extension.zip" download>📦 확장 내려받기</a> <b id="extVer" class="hint"></b> → 압축 풀기 → 크롬 <code>chrome://extensions</code> → 개발자 모드 켜기 → '압축해제된 확장 프로그램을 로드합니다' → 푼 폴더 선택</li>
           <li>크롬 오른쪽 위 퍼즐 아이콘 → 수집 도우미 → 토큰 붙여넣기 → 저장 → 지금 수집</li>
         </ol>
         <div class="frow"><button class="btn" id="mkToken">🔑 토큰 만들기</button><input class="input" id="tokenOut" readonly style="flex:1;font-family:ui-monospace,monospace" placeholder="토큰 만들기를 누르면 여기에 나옵니다"><button class="btn sm" id="copyToken">복사</button></div>
@@ -351,6 +351,7 @@ export async function render(root, store, { arg }) {
       store._naverKeys = s.naverKeys;
       const item = (ok, l) => `<span class="badge ${ok ? "b-pos" : "b-neu"}">${ok ? "✓" : "✕"} ${l}</span>`;
       v.querySelector("#extSt").textContent = s.ingestToken ? "토큰 있음" : "토큰 없음";
+      fetch("/download/extension-version.json", { cache: "no-store" }).then((r) => r.json()).then((j) => { const e = v.querySelector("#extVer"); if (e && j.version) e.textContent = `(최신 ${j.version} · 크롬 퍼즐 아이콘 → 수집 도우미 창 맨 아래에서 지금 버전 확인)`; }).catch(() => {});
       v.querySelector("#igSt").textContent = s.instagram ? `연결됨 · @${s.instagram.username} (${s.instagram.page})${s.instagram.expiresAt ? ` · 로그인 유효 ${new Date(s.instagram.expiresAt).toLocaleDateString("ko-KR")}까지(자동 연장)` : ""}` : s.metaAppId ? "앱 키 있음 · 연결 전" : "연결 전";
       v.querySelector("#ks").innerHTML = [item(s.naverKeys, `네이버 ${s.naverKeys}개`), item(s.youtubeKeys, `유튜브 ${s.youtubeKeys}개`), item(s.geminiKey, "Gemini"), item(s.claudeKey, "Claude"), item(s.kakaoRestKey, "카카오 REST"), item(s.kakaoSecret, "카카오 시크릿")].join("");
     };
