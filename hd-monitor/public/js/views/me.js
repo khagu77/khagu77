@@ -22,11 +22,20 @@ export async function render(root, store) {
         <div class="field" style="margin-bottom:8px">받을 채널</div>
         <div class="chips" id="chs">${CH_ORDER.map((c) => `<button class="chip ${chans.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${favOnly[c] ? `관심 ${CH[c].name}` : CH[c].name}</button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${favOnly.cafe || favOnly.youtube ? `동호회·유튜브는 <b>관심 동호회·관심 유튜브</b>에서 나온 글만 보냅니다 (네이버 전체·유튜브 전체 검색으로 찾은 글은 목록에서만 확인).` : ""}</p>
-        <div class="card" style="margin-top:16px;background:var(--panel-2);box-shadow:none"><div class="hint" style="margin-bottom:6px">이런 모양으로 옵니다</div>
-          <div style="background:#b2c7da;color:#111;border-radius:14px;padding:12px;max-width:320px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5"><div style="background:#fff;border-radius:10px;padding:10px">📰 [언론]
-현대차 아이오닉5 ICCU 결함 무상수리 확대…12만대 대상
-🔑 ICCU, 결함, 무상수리
-https://n.news.naver.com/mnews/article/001/0000000001<div style="margin-top:8px;border-top:1px solid #eee;padding-top:8px;text-align:center;font-weight:700">게시물 보기</div></div></div></div>
+        <div class="card" style="margin-top:16px;background:var(--panel-2);box-shadow:none"><div class="hint" style="margin-bottom:8px">이런 모양으로 옵니다</div>
+          <div class="kprev-wrap">
+            <div class="kprev"><img class="kp-band" src="/img/kakao/news.jpg" alt="">
+              <div class="kp-prof"><img src="/img/ch-news.png" alt="">언론 · 연합뉴스</div>
+              <div class="kp-t">현대차 아이오닉5 ICCU 결함 무상수리 확대…12만대 대상</div>
+              <div class="kp-d">[ 날짜 : 2026/11/29 13:19 ]</div>
+              <div class="kp-btn">게시물 보기</div></div>
+            <div class="kprev"><img class="kp-band" src="/img/kakao/fire.jpg" alt="">
+              <div class="kp-prof"><img src="/img/ch-news.png" alt="">언론 · 채널A</div>
+              <div class="kp-t">🔥 부산서 도로 달리던 승용차 엔진룸 화재</div>
+              <div class="kp-d">[ 날짜 : 2026/11/29 10:02 ] · 차종미상</div>
+              <div class="kp-btn">게시물 보기</div></div>
+          </div>
+          <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·급발진 🚙💨💨 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
       </div>
       <div class="card span-5" style="--i:1"><h3>👤 내 정보</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">이름<input class="input" id="name" value="${esc(me.name || "")}"></label>
