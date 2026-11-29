@@ -954,7 +954,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 #xlsAll:hover, .bulkbar [data-a="xls"]:hover { background: linear-gradient(135deg, #21a366, #107c41); border-color: #107c41; color: #fff; box-shadow: 0 6px 18px rgba(16, 124, 65, .4); }
 
 /* 이슈 급증 플로팅 알림 */
-.spike-float { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 10px; width: min(560px, calc(100vw - 24px)); pointer-events: none; }
+.spike-float { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 200; max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 10px; width: min(560px, calc(100vw - 24px)); pointer-events: none; }
 .spike-card {
   pointer-events: auto; position: relative; overflow: hidden; padding: 14px 16px 12px; border-radius: 16px; color: #fff;
   background: linear-gradient(135deg, #e0322f 0%, #b3121f 60%, #6d0610 100%); border: 1px solid rgba(255, 180, 180, .55);
@@ -976,9 +976,13 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .spike-card .sp-btns .btn { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); color: #fff; }
 .spike-card .sp-btns .sp-ok { background: #fff; color: #b3121f; font-weight: 800; border-color: #fff; padding: 0 18px; }
 .spike-float .sp-more { pointer-events: auto; align-self: center; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #b3121f; color: #fff; }
-@keyframes spikeIn { from { opacity: 0; transform: translateY(-24px) scale(.96); } }
-@keyframes spikeOut { to { opacity: 0; transform: translateY(-16px) scale(.96); } }
+@keyframes spikeIn { from { opacity: 0; transform: scale(.85); } }
+@keyframes spikeOut { to { opacity: 0; transform: scale(.9); } }
 @keyframes spikePulse { 0% { box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 0 rgba(255, 70, 70, .75); } 70% { box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 16px rgba(255, 70, 70, 0); } 100% { box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 0 rgba(255, 70, 70, 0); } }
 @keyframes spikeFlash { 0%, 50% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @keyframes spikeBlink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .spike-card, .spike-card::after, .spike-card .sp-ico { animation: none; } }
+
+/* 급증 알림이 떠 있을 때 뒤 화면 살짝 어둡게 */
+body:has(.spike-float)::after { content: ""; position: fixed; inset: 0; z-index: 190; background: rgba(5, 8, 18, .45); backdrop-filter: blur(2px); animation: fadeIn .3s both; pointer-events: none; }
+@keyframes fadeIn { from { opacity: 0; } }
