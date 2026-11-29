@@ -879,3 +879,34 @@ def test_gv90_youtube_comments_newest_retry(ext, tmp_path: Path):
     assert "댓글을 하나도 읽지 못함" in empty["error"] and "1,554" in empty["error"] and empty["asked"].count("FIRST") == 2, empty
     assert "일부만 읽고 끊김 (2개" in broken["error"] and broken["asked"].count("NEW2") == 3, broken
     assert zero.get("texts") == [], zero
+
+
+def test_gv90_undo_holiday_report(ext, tmp_path: Path):
+    """휴일에 실수로 엑셀을 만든 보고일 되돌리기: DB 게시물 빠짐 · 수집 회차는 다시 '아직 엑셀에 담지 않은 수집분'"""
+    ctx, sw, ext_id, requests = ext
+    page = ctx.new_page()
+    page.goto(f"chrome-extension://{ext_id}/db.html")
+    page.on("dialog", lambda d: d.accept())
+    page.evaluate(
+        """async () => {
+        const day = todayKey();
+        const now = Date.now();
+        await saveRun({ id: 'run-old', startedAt: now - 3 * 86400e3, finishedAt: now - 3 * 86400e3, reportedAt: now - 3 * 86400e3 + 1000, range: { start: now - 4 * 86400e3, end: now - 3 * 86400e3 }, items: [{ key: 'x:0' }] });
+        await saveRun({ id: 'run-sat', startedAt: now - 3600e3, finishedAt: now - 3000e3, range: { start: now - 86400e3, end: now - 3000e3 }, holiday: '토요일',
+          items: [{ key: 'cafe:a/7', channel: 'cafe', source: '카페', url: 'https://cafe.naver.com/a/7', title: 'GV90 토요일 글', summary: 'GV90 토요일 글', checked: true, related: true }] });
+        await markRunsReported(['run-sat']);
+        await chrome.storage.local.set({ gvLastReportAt: Date.now() });
+        await savePosts([{ key: 'cafe:a/7', url: 'https://cafe.naver.com/a/7', channel: 'cafe', media: '카페', title: 'GV90 토요일 글', summary: 'GV90 토요일 글', date: now - 7200e3, day }], day);
+        await refreshDay(day, { keepEmpty: true });
+      }"""
+    )
+    page.reload()
+    page.locator("button", has_text="휴일 수집분으로 되돌리기").first.click()
+    wait_js(page, "document.getElementById('info').textContent.includes('되돌렸습니다')")
+    st = page.evaluate(
+        """async () => {
+        const { gvLastReportAt } = await chrome.storage.local.get('gvLastReportAt');
+        return { posts: (await allPosts()).length, days: (await listDays()).length, pending: (await pendingRuns(gvLastReportAt)).map((r) => r.id) };
+      }"""
+    )
+    assert st == {"posts": 0, "days": 0, "pending": ["run-sat"]}, st

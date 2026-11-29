@@ -95,6 +95,26 @@ async function markRunsReported(ids, at = Date.now()) {
   await gvTx("runs", "readwrite", (s) => runs.filter((r) => ids.includes(r.id)).forEach((r) => s.put({ ...r, reportedAt: at })));
 }
 
+// 보고 되돌리기: 그날 '엑셀 만들기'로 DB 에 넣은 게시물·댓글을 지우고, 그때 엑셀에 담은 수집 회차를
+//  다시 '아직 엑셀에 담지 않은 수집분'으로 돌린다 (휴일에 실수로 엑셀을 만든 경우 → 다음 근무일 수집에 합쳐짐)
+async function undoReport(day) {
+  const y = +day.slice(0, 4), m = +day.slice(4, 6) - 1, d = +day.slice(6, 8);
+  const from = new Date(y, m, d).getTime();
+  const to = new Date(y, m, d + 1).getTime();
+  const runs = await getAll("runs");
+  const undo = runs.filter((r) => r.reportedAt && r.reportedAt >= from && r.reportedAt < to);
+  await gvTx("runs", "readwrite", (s) => undo.forEach((r) => {
+    const { reportedAt, ...rest } = r;
+    s.put(rest);
+  }));
+  const posts = (await postsOfDay(day)).length;
+  await deleteDay(day);
+  // 마지막 보고 시각을 그 전 보고로 (남은 회차 중 가장 늦게 보고된 때)
+  const lastAt = runs.filter((r) => r.reportedAt && !(r.reportedAt >= from && r.reportedAt < to)).reduce((t, r) => Math.max(t, r.reportedAt), 0);
+  await chrome.storage.local.set({ gvLastReportAt: lastAt }).catch(() => {});
+  return { posts, runs: undo.length };
+}
+
 const getAll = (store, index, value) => gvTx(store, "readonly", (s) => (index ? s.index(index).getAll(value) : s.getAll()));
 
 function todayKey(d = new Date()) {

@@ -156,6 +156,7 @@ async function render() {
           el("button", { class: "small", text: "💬 댓글 엑셀 저장", title: "그날까지의 댓글 raw data (누적)", onclick: (e) => downloadDayComments(d.day, e.currentTarget) }),
           el("button", { class: "small", text: "✏️ 게시글 수정본 올리기", title: "게시글 엑셀에서 고친 구분·주요 내용·성향을 반영", onclick: () => openFix(d.day, "post") }),
           el("button", { class: "small", text: "✏️ 댓글 수정본 올리기", title: "댓글 엑셀에서 고친 구분·성향을 반영", onclick: () => openFix(d.day, "comment") }),
+          el("button", { class: "small", text: "↩ 휴일 수집분으로 되돌리기", title: "휴일에 실수로 '엑셀 만들기'를 눌렀을 때: 그날 DB 에 넣은 게시물을 빼고, 그 수집분을 다음 근무일 수집에 합쳐지게 되돌림", onclick: () => revertDay(d.day) }),
           el("button", { class: "small danger", text: "삭제", onclick: () => removeDay(d.day) }),
         ),
       ),
@@ -192,6 +193,16 @@ async function downloadDayComments(day, btn) {
   setInfo(`✔ 댓글 ${comments.length.toLocaleString()}개를 ${where} 저장했습니다.`, "ok");
   markSaved(btn, "✔ 저장 완료!", where);
   celebrate(btn);
+}
+
+async function revertDay(day) {
+  const n = (await postsOfDay(day)).length;
+  if (!confirm(`${prettyDay(day)} 보고(게시물 ${n}건)를 휴일 수집분으로 되돌릴까요?\n\n· 그날 데일리 DB 에 들어간 게시물 ${n}건과 그 댓글을 DB 에서 뺍니다\n· 그날 수집한 내용(AI 분석 · 직접 고친 값 포함)은 '아직 엑셀에 담지 않은 수집분'으로 남아\n  수집 화면의 [🗂 휴일 수집분 미리 합쳐 보기] 또는 다음 근무일 수집에 합쳐집니다\n· 그날 모은 댓글은 지워지니, 합친 뒤 댓글을 다시 수집해 주세요`)) return;
+  const r = await undoReport(day);
+  if (openDay === day) openDay = null;
+  $("#dayBox").hidden = !openDay;
+  setInfo(`↩ ${prettyDay(day)} 보고를 되돌렸습니다 — 게시물 ${r.posts}건을 DB 에서 빼고, 수집분 ${r.runs}회를 휴일 수집분으로 돌렸습니다. 수집 화면에서 [🗂 휴일 수집분 미리 합쳐 보기]를 누르면 함께 보입니다.`, "ok");
+  render().then(renderFinal);
 }
 
 async function removeDay(day) {
