@@ -42,7 +42,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
   const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden" }[issueEmoji(p)];
   const BANDS = new Set(["news", "cafe", "blog", "post", "instagram", "bobae", "clien", "ppomppu"]);
-  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb)
+  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg`)
     : kind ? `${site}/img/kakao/${kind}.jpg` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
