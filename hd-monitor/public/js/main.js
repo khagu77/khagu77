@@ -62,6 +62,7 @@ async function startShell() {
     <aside class="sidebar">
       <div class="brand"><span class="brand-logo-wrap"><img class="brand-logo" src="/img/hyundai-logo-white.png" alt="HYUNDAI"></span><div class="brand-text"><b>온라인 이슈 모니터링</b><span>HYUNDAI · GENESIS</span></div></div>
       <nav class="nav" id="nav"><span class="nav-indicator"></span></nav>
+      <a class="side-link" href="https://linesquare--monitor.web.app/" target="_blank" rel="noopener" title="새 창으로 열기"><img src="/img/ch-youtube.png" alt=""><span>유튜브 영상 분석 시스템</span><i>↗</i></a>
       <div class="powered">Powered by <b>LINESQUARE</b></div>
       <div class="side-foot">
         <div class="live-pill"><span class="dot" id="liveDot"></span><span id="liveText">연결 중…</span></div>
