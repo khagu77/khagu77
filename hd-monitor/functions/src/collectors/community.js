@@ -110,6 +110,8 @@ export async function collectCommunity({ settings, log }) {
     const top = [];
     for (let p = 1; p <= 2; p++) {
       const rows = parseBoardList(await fetchHtml(b.ad.listUrl(p), { Referer: b.ad.listUrl(1) }), b.ad);
+      // 감시용: 게시판 목록을 제대로 읽은 마지막 시각 (새 글 저장 여부와 별개)
+      if (rows.length) (seenDoc._ok ||= {})[b.ad.channel] = Date.now();
       if (p === 1) top.push(...rows.map((r) => r.id));
       const fresh = rows.filter((r) => !seen.has(r.id));
       for (const r of fresh) {

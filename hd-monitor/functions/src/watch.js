@@ -151,7 +151,13 @@ export async function runWatch(log = []) {
     checks.push({ key: "server", name: "서버 수집(5분마다)", stale: !srv || now - srv > 30 * 60e3, since: srv });
     const ext = toMs(status.extLast?.at);
     if (cfg.ext !== false) checks.push({ key: "ext", name: "PC 수집 도우미", stale: !ext || now - ext > 60 * 60e3, since: ext });
-    const LIMIT = { news: 3, youtube: 8, cafe: 6, blog: 6, bobae: 8, clien: 8, ppomppu: 8 }; // 시간
+    // 새 글 '저장'이 끊긴 시간 기준 — 커뮤니티는 현대차 관련 글만 저장해서 밤에는 하루 가까이 없을 수 있어 넉넉하게
+    const LIMIT = { news: 3, youtube: 8, cafe: 6, blog: 6, bobae: 16, clien: 24, ppomppu: 16 }; // 시간
+    // 보배·클리앙은 서버가 게시판 목록을 '읽는 것' 자체가 1시간 넘게 실패하면 바로 알림 (진짜 고장)
+    const okAt = ((await db.doc("state/community_seen").get()).data() || {})._ok || {};
+    for (const [ch, nm] of [["bobae", "보배드림 게시판 읽기"], ["clien", "클리앙 게시판 읽기"]]) {
+      if (okAt[ch]) checks.push({ key: `read:${ch}`, name: nm, stale: now - okAt[ch] > 60 * 60e3, since: okAt[ch] });
+    }
     for (const [ch, h] of Object.entries(LIMIT)) {
       const t = (st.last || {})[ch];
       if (!t) continue; // 한 번도 안 들어온 채널은 감시 안 함
