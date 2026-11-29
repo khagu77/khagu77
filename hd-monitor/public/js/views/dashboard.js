@@ -203,7 +203,7 @@ export async function render(root, store) {
     const kEl = $q("#kpis");
     if (first || kEl.children.length !== kpis.length || kEl.querySelector(".skeleton")) {
       kEl.innerHTML = kpis.map((k, i) => `<a class="card kpi hover" style="--i:${i};--accent:var(${k.color})" href="${k.href || "#/dashboard"}">
-        <div class="k-label">${k.icon} ${esc(k.label)}<small class="k-basis">${period === 1 ? "오늘" : `최근 ${period}일`} 수집</small></div><div class="k-val"><span data-k="${i}">0</span><small class="k-suf" data-s="${i}"></small></div>
+        <div class="k-label"><span class="k-ttl">${k.icon} ${esc(k.label)}</span><small class="k-basis">${period === 1 ? "오늘" : `${period}일`} 수집</small></div><div class="k-val"><span data-k="${i}">0</span><small class="k-suf" data-s="${i}"></small></div>
         <div class="k-delta" data-d="${i}"></div>${sparkline(k.sp.slice(-Math.max(period, 7)), k.color)}</a>`).join("");
     }
     // 카드마다 무작위 순서로 차례차례 (동시에 떨어지지 않게)
