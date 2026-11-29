@@ -796,17 +796,17 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .brand-logo-wrap { position: relative; display: block; flex: none; line-height: 0; }
 .brand-logo-wrap::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(105deg, transparent 38%, rgba(120, 220, 255, .9) 47%, rgba(255, 255, 255, 1) 50%, rgba(120, 220, 255, .9) 53%, transparent 62%) no-repeat;
+  background: linear-gradient(105deg, transparent 34%, #00aad2 42%, #1c5fb4 47%, #002c5f 50%, #1c5fb4 53%, #00aad2 58%, transparent 66%) no-repeat;
   background-size: 250% 100%; background-position: 150% 0;
   -webkit-mask: url(/img/hyundai-logo-white.png) center / contain no-repeat; mask: url(/img/hyundai-logo-white.png) center / contain no-repeat;
   animation: brandShine 5.5s ease-in-out infinite;
 }
 .brand-text b {
-  background: linear-gradient(105deg, var(--text) 40%, #9ee8ff 48%, #ffffff 50%, #9ee8ff 52%, var(--text) 60%) no-repeat, var(--text);
+  background: linear-gradient(105deg, var(--text) 36%, #00aad2 43%, #1c6fd1 48%, #0a3d8f 50%, #1c6fd1 52%, #00aad2 57%, var(--text) 64%) no-repeat, var(--text);
   background-size: 250% 100%; background-position: 150% 0;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: brandShine 5.5s ease-in-out infinite; animation-delay: .35s;
 }
-:root[data-theme="light"] .brand-text b { background-image: linear-gradient(105deg, var(--text) 40%, #3aa6ff 48%, #7fd0ff 50%, #3aa6ff 52%, var(--text) 60%); }
+:root[data-theme="light"] .brand-text b { background-image: linear-gradient(105deg, var(--text) 36%, #00aad2 43%, #1c6fd1 48%, #4fa8ff 50%, #1c6fd1 52%, #00aad2 57%, var(--text) 64%); }
 @keyframes brandShine { 0% { background-position: 150% 0; } 30%, 100% { background-position: -60% 0; } }
 @media (prefers-reduced-motion: reduce) { .brand-logo-wrap::after, .brand-text b { animation: none; } }
