@@ -309,7 +309,7 @@ export async function render(root, store, { arg, qs }) {
   function rowHtml(p, i) {
     const cafeJoined = p.channel === "cafe" && (store.settings.favCafes || []).some((c) => c.id.toLowerCase() === String(p.sourceId).toLowerCase() && c.joined);
     const badges = [
-      p.alerted ? `<span class="badge b-kakao" title="${esc(`카톡 발송 ${fmtTime(p.alertedAt)} · ${(p.alertedTo || []).join(", ")}`)}">💬 카톡 발송</span>` : "",
+      p.alerted ? `<span class="badge b-kakao" title="${esc(`카톡 발송 ${fmtTime(p.alertedAt, true)} · ${(p.alertedTo || []).join(", ")}`)}">💬 카톡 발송${p.alertedAt ? ` <small class="k-at">${esc(fmtTime(p.alertedAt))}</small>` : ""}</span>` : "",
       sentBadge(p.sentiment, p.sentimentBy),
       p.must ? `<span class="badge b-info">필수 수집</span>` : "",
       p.unknownModel ? `<span class="badge b-neu" title="차량 사고·화재 글인데 현대차 차종이 안 나옴">차종미상</span>` : "",

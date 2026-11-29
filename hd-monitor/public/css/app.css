@@ -924,3 +924,6 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .kwlog .kl-top b { font-size: 13.5px; }
 .kwlog .kl-act { margin-left: auto; }
 .kwlog .kl-sm { margin-top: 5px; font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
+
+/* 카톡 발송 뱃지 안 발송 시각 */
+.b-kakao .k-at { font-size: .86em; font-weight: 600; opacity: .75; margin-left: 3px; font-variant-numeric: tabular-nums; }
