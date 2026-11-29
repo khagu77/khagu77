@@ -1,5 +1,5 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
-import { isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime } from "../ui.js";
+import { isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate } from "../ui.js";
 import { stackedBars, lineChart, donut, sparkline, heat, negGauge, radialHours, showTip, hideTip } from "../charts.js";
 
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -73,11 +73,11 @@ export async function render(root, store) {
   const favFetchedAt = {};
   // byPosted: 수집일이 아니라 작성일(실제로 올라온 날) 기준으로 게시물에서 직접 셈 (유튜브: 지난 영상이 한꺼번에 수집돼 순위가 틀어지던 문제)
   const byCount = (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
-  // 관심 유튜브 (작성일 기준 영상 수): 제외(숏츠 아닌 영상) 많은 순 → 숏츠 많은 순 → 같으면 가나다순
-  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
+  // 관심 유튜브: 가장 최근 영상 작성 일시 순 → 제외(숏츠 아닌 영상) 많은 순 → 숏츠 많은 순 → 같으면 가나다순
+  const byNonShort = (a, b) => (b[3] || 0) - (a[3] || 0) || (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:v2:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
+    const ck = `${key}${byPosted ? ":posted" : ""}:v3:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
     const show = (entries) => rank(el, entries.slice(0, 7), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
@@ -95,6 +95,7 @@ export async function render(root, store) {
         const c = cnt.get(n) || [n, 0, ...(shortMap ? [0] : [])];
         c[1]++;
         if (shortMap && isShorts(p)) c[2]++;
+        if (shortMap) { const t = toDate(p.postedAt || p.time)?.getTime() || 0; if (t > (c[3] || 0)) c[3] = t; }
         cnt.set(n, c);
       }
       const entries = [...cnt.values()].sort(shortMap ? byNonShort : byCount); // 같은 수면 이름순 — 새로고침할 때마다 순서가 바뀌지 않게
@@ -301,7 +302,7 @@ export async function render(root, store) {
 
     // 채널·관심
     const rank = (el, entries, nameOf, hrefOf, icon) => {
-      const max = entries[0]?.[1] || 1;
+      const max = Math.max(1, ...entries.map((e) => e[1] || 0)); // 순위가 수 순서가 아닐 수도 있어 가장 큰 수 기준
       const html = entries.length ? entries.map(([k, v, sh], i) => `<a class="r" href="${hrefOf(k)}"><span class="n">${icon ? icon(k) : i + 1}</span><span class="name">${esc(nameOf(k))}</span><b>${sh != null ? `<small class="r-sh">숏츠 ${fmtNum(sh)} · 제외 ${fmtNum(Math.max(0, v - sh))}</small>` : ""}${fmtNum(v)}</b><span class="track"><div style="width:${(v / max) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
       // 내용이 그대로면 다시 그리지 않음 (깜빡임 방지)
       if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
