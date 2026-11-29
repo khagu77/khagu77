@@ -226,7 +226,8 @@ export async function render(root, store, { arg, qs }) {
     return { groups, exc, inc: groups.flat() };
   }
   const hit = (p, { groups, exc }) => {
-    const t = norm(`${p.title} ${p.desc} ${p.source}`);
+    // 제목·내용에서만 찾음 (카페·채널 이름은 매체 조건으로 따로 거름 — 이름에 '풀체인지'가 있는 동호회 일상 글이 걸리지 않게)
+    const t = norm(`${p.title} ${p.desc}`);
     return (!groups.length || groups.some((g) => g.every((w) => t.includes(w)))) && !exc.some((w) => t.includes(w));
   };
   let drawn = []; // 지금 화면에 그려진 글 id (순서대로)
