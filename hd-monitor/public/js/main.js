@@ -75,7 +75,7 @@ async function startShell() {
         <form class="gsearch" id="gsearch"><input name="q" placeholder="전체 게시물 검색 (쉼표로 여러 개 = 하나라도 · -제외어)" autocomplete="off"/><kbd>/</kbd></form>
         <div class="top-right">
           <span class="hint" id="whoami"></span>
-          <div class="avatar" id="avatar" title="내 정보">${esc((store.me.name || store.me.email || "?").slice(0, 1))}</div>
+          <div class="avatar" id="avatar" title="내 정보">${esc(avatarChar(store.me.name || store.me.email))}</div>
         </div>
       </header>
       <main class="content" id="content"></main>
@@ -308,4 +308,11 @@ boot();
   const onScroll = () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { top.classList.toggle("show", window.scrollY > 400); ticking = false; }); };
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
+}
+
+// 아바타 글자: 한글 이름은 가운데 글자(김민수 → 민 · 김수 → 수) — 김씨가 많아도 구분되게 / 그 밖은 첫 글자
+function avatarChar(name) {
+  const n = String(name || "?").trim().replace(/\s+/g, "");
+  if (/^[가-힣]{2,}$/.test(n)) return n[Math.floor(n.length / 2)];
+  return (n[0] || "?").toUpperCase();
 }
