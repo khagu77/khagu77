@@ -203,7 +203,9 @@ export async function render(root, store, { arg, qs }) {
     const g = gen;
     searching = true;
     try {
-      while (g === gen && !done && view.length < 60 && all.length < 3000) {
+      // 검색어가 있으면 더 멀리까지 훑음 (30일이면 수만 건이라 3,000건에서 멈추면 오래된 글을 못 찾음)
+      const cap = st.qs.some((q) => q.trim()) ? 15000 : 3000;
+      while (g === gen && !done && view.length < 60 && all.length < cap) {
         const before = all.length;
         await fetchMore();
         if (g !== gen || all.length === before) break; // 더 늘지 않으면 멈춤
