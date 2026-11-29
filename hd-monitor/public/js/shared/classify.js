@@ -14,7 +14,8 @@ export function buildContext(settings) {
     // 관심 유튜브 채널 · 관심 동호회 이름: 제목·내용에 나오면 '현대차 관련' 글로 보고 수집 (3글자 이상만 — 너무 짧은 이름은 엉뚱한 글이 걸림)
     favNames: [...(settings.favYoutube || []), ...(settings.favCafes || [])]
       .map((c) => ({ raw: String(c.name || "").trim(), n: norm(c.name) }))
-      .filter((x) => x.n.length >= 3),
+      // 영문만 있는 짧은 이름(BPD 등)은 다른 글자 속에 섞여 걸리기 쉬워 5글자 이상만
+      .filter((x) => x.n.length >= 3 && (/[가-힣]/.test(x.n) || x.n.length >= 5)),
     categories: settings.categories || [],
   };
 }
