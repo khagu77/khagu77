@@ -10,6 +10,8 @@ function rangeOf(p, from, to) {
   const sod = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (p === "today") return [sod, null];
   if (p === "24h") return [new Date(now - 86400e3), null];
+  // 유튜브 전용: 어제 오전 11시 ~ 오늘 오전 11시 (11시 전이면 그 끝까지)
+  if (p === "y11") { const end = new Date(sod.getTime() + 11 * 3600e3); return [new Date(end - 86400e3), end]; }
   if (p === "3d") return [new Date(sod - 2 * 86400e3), null];
   if (p === "7d") return [new Date(sod - 6 * 86400e3), null];
   if (p === "30d") return [new Date(sod - 29 * 86400e3), null];
@@ -24,6 +26,7 @@ export async function render(root, store, { arg, qs }) {
   const chList = cat.channels?.includes("*") ? CH_ORDER : CH_ORDER.filter((c) => cat.channels.includes(c));
   const groups = (store.settings.keywordGroups || []).filter((g) => g.role === "issue");
   const hasYt = (cat.channels || []).includes("youtube") || (cat.channels || []).includes("*");
+  const ytOnly = (cat.channels || []).length > 0 && cat.channels.every((c) => c === "youtube"); // 유튜브 카테고리에만 '어제 11시~오늘 11시' 버튼
   const st = {
     period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: "", to: "", sort: qs.get("sort") === "collectedAt" ? "collectedAt" : "time", q: qs.get("q") || "", alertedOnly: false,
     issueOnly: qs.get("issue") === "1",
@@ -49,7 +52,7 @@ export async function render(root, store, { arg, qs }) {
     </div>
     <div class="card filters">
       <div class="frow"><span class="lbl">기간</span>
-        <div class="seg" id="period">${PERIODS.map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <div class="seg" id="period">${[...PERIODS.slice(0, 2), ...(ytOnly ? [["y11", "어제 11시~오늘 11시"]] : []), ...PERIODS.slice(2)].map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <span id="custom" style="display:none;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button></span>
         <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button></div>
       </div>
@@ -260,7 +263,7 @@ export async function render(root, store, { arg, qs }) {
     // 왼쪽: 기간 안 전체 건수(서버 집계) · 조건으로 거른 경우 그 건수 / 오른쪽: 불러온 글 수
     const total = totalCount ?? (done ? all.length : null);
     const filtered = view.length !== all.length;
-    const pName = st.period === "custom" ? "고른 기간에" : `${PERIODS.find(([v]) => v === st.period)?.[1] || ""}${st.period === "today" ? "" : " 동안"}`;
+    const pName = st.period === "y11" ? "어제 11시~오늘 11시에" : st.period === "custom" ? "고른 기간에" : `${PERIODS.find(([v]) => v === st.period)?.[1] || ""}${st.period === "today" ? "" : " 동안"}`;
     const basis = `<span class="basis" title="${st.sort === "time" ? "글이 실제로 쓰인 날짜 기준입니다. 예전에 쓰였지만 오늘 처음 수집된 글은 그 글이 쓰인 날짜에 들어갑니다." : "시스템이 수집한 날짜 기준입니다. 예전에 쓰인 글도 이번에 처음 수집됐으면 들어갑니다."}">ⓘ ${pName} ${st.sort === "time" ? "작성된" : "수집된"} 글</span>`;
     $q("#count").innerHTML = `${basis}<b>${total != null ? fmtNum(total) : `${fmtNum(all.length)}+`}</b>건${filtered ? ` <span class="hint">· 조건에 맞는 글 ${fmtNum(view.length)}건${done ? "" : " (불러온 글 중)"}</span>` : ""}`;
     $q("#loaded").textContent = `불러온 글 ${fmtNum(all.length)}건${done ? "" : " · 아래로 내리면 더 불러옴"}`;
@@ -536,7 +539,7 @@ export async function render(root, store, { arg, qs }) {
   // 새 글 알림 띠
   const matchCat = (it) => (cat.channels.includes("*") || cat.channels.includes(it.channel)) && (cat.filter !== "issue" || it.isIssue) && (cat.filter !== "garbage" || !it.isIssue);
   const onEv = (ev) => {
-    if (ev.type !== "live" || st.period === "custom") return;
+    if (ev.type !== "live" || st.period === "custom" || st.period === "y11") return;
     const n = (ev.live.items || []).filter((it) => matchCat(it) && (toDate(it.time)?.getTime() || 0) > newestMs).length;
     if (!n) return;
     $q("#banner").innerHTML = `<div class="new-banner">↑ 새 게시물 ${n}건 · 눌러서 보기</div>`;
