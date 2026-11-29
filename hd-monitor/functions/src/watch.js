@@ -68,8 +68,14 @@ export function findSpikes(keys, now = Date.now(), cfg = {}) {
   return out.sort((a, b) => (b.k.startsWith("mk:") - a.k.startsWith("mk:")) || b.recent - a.recent).slice(0, 3);
 }
 
-async function sendTo(roleFilter, text, link, log) {
-  const { kakaoSend } = await import("./kakao.js");
+// 카톡 카드: 맨 위 색 띠(이슈 급증 = 빨강 · 수집 상태 = 회색) + 제목 + 설명 + 버튼 (카드가 안 되면 글자 메시지)
+const card = (site, band, title, desc, link, btn) => ({
+  object_type: "feed",
+  content: { title: title.slice(0, 120), description: desc.slice(0, 200), image_url: `${site}/img/kakao/${band}.jpg`, image_width: 800, image_height: 400, link: { web_url: link, mobile_web_url: link } },
+  buttons: [{ title: btn, link: { web_url: link, mobile_web_url: link } }],
+});
+async function sendTo(roleFilter, text, link, log, cardObj = null) {
+  const { kakaoSend, kakaoSendCard } = await import("./kakao.js");
   const secrets = await getSecrets();
   if (!secrets.kakaoRestKey) return 0;
   const q = await db.collection("users").where("status", "==", "active").get();
@@ -77,7 +83,7 @@ async function sendTo(roleFilter, text, link, log) {
   for (const d of q.docs) {
     const u = d.data();
     if (!u.kakaoConnected || !roleFilter(u)) continue;
-    try { await kakaoSend(d.id, text.slice(0, 200), link, secrets, "시스템 열기"); n++; } catch (e) { log.push(`감시 알림 실패 (${u.name || u.email}): ${e.message}`.slice(0, 120)); }
+    try { if (cardObj) await kakaoSendCard(d.id, cardObj, text.slice(0, 200), link, secrets); else await kakaoSend(d.id, text.slice(0, 200), link, secrets, "시스템 열기"); n++; } catch (e) { log.push(`감시 알림 실패 (${u.name || u.email}): ${e.message}`.slice(0, 120)); }
   }
   return n;
 }
@@ -102,7 +108,9 @@ export async function runWatch(log = []) {
       const sp = { id: `${s.k}@${now}`, label: s.label, recent: s.recent, base: s.base, srcs: s.srcs, titles: s.titles, q: s.label.replace(" + ", " "), at: new Date(now) };
       const cur = ((await db.doc("status/main").get()).data()?.spikes || []).filter((x) => now - (x.at?.toMillis?.() || +new Date(x.at)) < 24 * 3600e3);
       await db.doc("status/main").set({ spikes: [sp, ...cur].slice(0, 10) }, { merge: true });
-      const n = await sendTo((u) => u.alertOn !== false, text, `${site}/#/posts/all?period=24h&sort=collectedAt&issue=1`, log);
+      const link = `${site}/#/posts/all?q=${encodeURIComponent(sp.q)}&period=24h&sort=collectedAt&issue=1`;
+      const c = card(site, "spike", `⚠️ ${s.label}`, [`최근 2시간 ${s.recent}건 · 평소 2시간 ${s.base}건`, `매체: ${s.srcs.join(", ")}`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), link, "관련 글 보기");
+      const n = await sendTo((u) => u.alertOn !== false, text, link, log, c);
       log.push(`이슈 급증 알림: ${s.label} ${s.recent}건 (평소 ${s.base}) → ${n}명`);
     }
   }
@@ -132,12 +140,13 @@ export async function runWatch(log = []) {
     }
     if (down.length) {
       const text = `🚨 수집 멈춤 감지\n${down.map((c) => `· ${c.name}: ${c.since ? `${kst(c.since)} 이후 없음` : "기록 없음"}`).join("\n")}${down.some((c) => c.key === "ext") ? "\nPC가 켜져 있고 크롬 수집 도우미가 켜져 있는지 확인해 주세요" : ""}`;
-      const n = await sendTo((u) => u.role === "admin", text, `${site}/#/settings/status`, log);
+      const c = card(site, "health", "🚨 수집 멈춤 감지", [...down.map((c) => `· ${c.name}: ${c.since ? `${kst(c.since)} 이후 없음` : "기록 없음"}`), ...(down.some((c) => c.key === "ext") ? ["PC · 크롬 수집 도우미가 켜져 있는지 확인해 주세요"] : [])].join("\n"), `${site}/#/settings/status`, "수집 현황 보기");
+      const n = await sendTo((u) => u.role === "admin", text, `${site}/#/settings/status`, log, c);
       log.push(`수집 멈춤 알림: ${down.map((c) => c.name).join(", ")} → ${n}명`);
     }
     if (up.length) {
       const text = `✅ 수집 다시 정상\n${up.map((c) => `· ${c.name}`).join("\n")}`;
-      await sendTo((u) => u.role === "admin", text, `${site}/#/settings/status`, log);
+      await sendTo((u) => u.role === "admin", text, `${site}/#/settings/status`, log, card(site, "health", "✅ 수집 다시 정상", up.map((c) => `· ${c.name}`).join("\n"), `${site}/#/settings/status`, "수집 현황 보기"));
       log.push(`수집 복구: ${up.map((c) => c.name).join(", ")}`);
     }
     await db.doc("status/main").set({ watch: { at: new Date(now), down: Object.keys(alerted).filter((k) => k.startsWith("health:")).map((k) => k.slice(7)) } }, { merge: true });
