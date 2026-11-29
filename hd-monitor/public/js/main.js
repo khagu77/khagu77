@@ -293,3 +293,19 @@ async function route() {
 }
 
 boot();
+
+// 오른쪽 아래 TOP 버튼: 조금 내려가면 나타나고, 누르면 맨 위로
+{
+  const top = document.createElement("button");
+  top.className = "to-top";
+  top.type = "button";
+  top.title = "맨 위로";
+  top.setAttribute("aria-label", "맨 위로");
+  top.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 5l-7 7m7-7l7 7M12 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TOP</span>`;
+  top.onclick = () => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  document.body.appendChild(top);
+  let ticking = false;
+  const onScroll = () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { top.classList.toggle("show", window.scrollY > 400); ticking = false; }); };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+}
