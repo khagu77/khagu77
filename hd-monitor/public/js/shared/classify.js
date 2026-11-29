@@ -1,5 +1,5 @@
 // 게시물 분류: 키워드 매칭 → 이슈 여부 · 알림 여부 · 카테고리 · 기본 성향
-import { norm, matchRules, compileGroups, ruleHit, nearHit, ruleWords } from "./keywords.js";
+import { norm, matchRules, compileGroups, ruleHit, nearHit, ruleWords, asciiTokens } from "./keywords.js";
 import { compileLexicon, ruleSentiment } from "./sentiment.js";
 
 // '무사고'·'사고 없는'·'사고이력 없음'은 사고가 아님 → 지우고 비교 (중고차 매물 글이 '사고'로 걸리던 문제)
@@ -44,6 +44,8 @@ export function classify(item, ctx) {
   // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
   const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
   const titleText = norm(item.title).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
+  const tk = asciiTokens(`${item.title} ${item.desc || ""}`);
+  const tkTitle = asciiTokens(item.title);
   const { compiled } = ctx;
   let fav = false;
   let chNoAlert = false; // 관심 유튜브 채널에서 '카톡 안 보냄'을 켠 채널
@@ -63,14 +65,14 @@ export function classify(item, ctx) {
   }
   // 제외어: 카페·블로그 잡글 거르기용 — 뉴스 · 관심 유튜브 채널 · 관심 동호회 · 자동차 커뮤니티(보배·클리앙·뽐뿌) 글에는 적용하지 않음
   const exempt = fav || ["news", "bobae", "clien", "ppomppu"].includes(item.channel);
-  if (!exempt && matchRules(text, compiled.exclude).length) return null;
+  if (!exempt && matchRules(text, compiled.exclude, tk).length) return null;
 
-  const targets = matchRules(text, compiled.target);
+  const targets = matchRules(text, compiled.target, tk);
   // 관심 채널·동호회 이름이 나오는 글 (예: '모트라인이랑 오토기어 영상들…')
   const favMentions = (ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.raw).slice(0, 5);
   // '현대차 단어 가까이' 판단용: 걸린 현대차 단어들(차종명 등)
   const tWords = [...new Set([
-    ...compiled.target.filter((r) => ruleHit(text, r)).flatMap((r) => [...r.all, ...(r.near || []).flat()]),
+    ...compiled.target.filter((r) => ruleHit(text, r, tk)).flatMap((r) => [...r.all, ...(r.near || []).flat()]),
     ...(ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.n),
   ])];
   // '현대'·'JG'처럼 2글자 이하 단어는 뜻이 여러 개라(현대캐피탈·현대그룹…) 가까이 판단·카톡 판단에는 안 씀
@@ -89,19 +91,19 @@ export function classify(item, ctx) {
     if (g.requireTarget && !targets.length) continue;
     // 제목에서만 보는 채널 (예: 사고·화재 그룹은 블로그·카페 글이면 제목에 사고 이야기가 있어야 — 정보글 본문 속 '차량 화재' 언급 거르기)
     const tOnly = Array.isArray(g.titleOnlyCh) && g.titleOnlyCh.includes(item.channel);
-    let rules = g.parsed.filter((r) => ruleHit(tOnly ? titleText : text, r));
+    let rules = g.parsed.filter((r) => ruleHit(tOnly ? titleText : text, r, tOnly ? tkTitle : tk));
     // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
     const gap = Number(g.nearTarget) || 0;
     if (gap > 0) rules = rules.filter((r) => nearTarget(r, gap));
     const hits = rules.map((r) => r.label || r.raw);
     if (!hits.length) continue;
     // 예외 문맥어가 있으면 (예: 급발진 → 감정·멘탈) 이 그룹은 안 걸림
-    if (g.exc?.length && matchRules(text, g.exc).length) continue;
+    if (g.exc?.length && matchRules(text, g.exc, tk).length) continue;
     // 필수 문맥어가 하나도 없으면 (예: 화재 → 차량·운전자·주차장) 이 그룹은 안 걸림
     //   (사고 그룹 = '차종미상' 켠 그룹은 현대차 차종이 나오면 차량 이야기로 보고 통과)
     //   (문맥어 거리를 정하면 걸린 단어와 그 글자 수 안에 있어야 함)
     if (g.ctx?.length && !(g.unknownModel && tStrong.length)) {
-      const cr = g.ctx.filter((r) => ruleHit(text, r));
+      const cr = g.ctx.filter((r) => ruleHit(text, r, tk));
       const cn = Number(g.contextNear) || 0;
       const ok = cn > 0 ? cr.some((c) => rules.some((r) => ruleWords(r).some((w) => ruleWords(c).some((cw) => nearHit(text, [w, cw], cn))))) : cr.length > 0;
       if (!ok) continue;
@@ -123,7 +125,7 @@ export function classify(item, ctx) {
   if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
 
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
-  const noAlert = matchRules(text, compiled.noalert || []);
+  const noAlert = matchRules(text, compiled.noalert || [], tk);
   const out = {
     targets: [...targets, ...favMentions.filter((m) => !targets.includes(m)).map((m) => `관심: ${m}`)].slice(0, 10),
     kw: kw.slice(0, 20),

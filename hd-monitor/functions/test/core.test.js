@@ -447,3 +447,15 @@ test("관심 유튜브 영상: 현대차 차종 이름만 있어도 이슈 (관�
   const b = classify({ channel: "youtube", sourceId: "UCx", title: "제네시스 GV90 시승", desc: "" }, ctx);
   assert.ok(!b.isIssue);
 });
+
+test("영문 단어(ECU 등)는 낱말로만: molecule 속 ecu는 안 걸림", () => {
+  const r = parseRules("ECU + gv80 + ptc");
+  const tk = (s) => new Set(String(s).toLowerCase().match(/[a-z0-9]+/g) || []);
+  const m = (s) => matchRules(norm(s), r, tk(s));
+  assert.deepEqual(m("Ionic and covalent bonding molecular shape"), []);
+  assert.deepEqual(m("Table Salt Not a Molecule"), []);
+  assert.deepEqual(m("그랜저 ECU 무상수리"), ["ECU"]);
+  assert.deepEqual(m("ECU결함 의심"), ["ECU"]);
+  assert.deepEqual(m("제네시스 GV80e 출시"), ["gv80"]);
+  assert.deepEqual(m("PTC히터 고장"), ["ptc"]);
+});

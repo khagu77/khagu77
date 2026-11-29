@@ -44,8 +44,18 @@ export function nearHit(t, ws, gap = NEAR) {
   return first.some((a) => rest.every((ps, k) => ps.some((b) => (b >= a ? b - (a + ws[0].length) : a - (b + ws[k + 1].length)) <= gap)));
 }
 
-export const ruleHit = (t, r) => r.all.every((w) => t.includes(w)) && !(r.neg || []).some((w) => t.includes(w)) && (r.near || []).every((ws) => nearHit(t, ws));
-export const matchRules = (t, rules) => rules.filter((r) => ruleHit(t, r)).map((r) => r.label || r.raw);
+// 영문·숫자로만 된 단어(ECU·PTC·GN7 등)는 다른 영어 단어 속에 섞여 걸리지 않게 '낱말'로만 비교
+//  (molecule 속 ecu ✕ · 'ECU 결함'·'ECU결함' ○ · 복수형·숫자 붙은 형태 ECUs·GV80e·ioniq5 ○)
+export const asciiTokens = (s) => new Set(String(s || "").toLowerCase().match(/[a-z0-9]+/g) || []);
+const ASCII_WORD = /^[a-z0-9]+$/;
+function asciiHit(tk, w) {
+  if (tk.has(w)) return true;
+  for (const x of tk) if (x.length > w.length && x.startsWith(w) && /^(s|es|e|\d+[a-z]?)$/.test(x.slice(w.length))) return true;
+  return false;
+}
+const has = (t, w, tk) => (tk && ASCII_WORD.test(w) ? asciiHit(tk, w) : t.includes(w));
+export const ruleHit = (t, r, tk) => r.all.every((w) => has(t, w, tk)) && !(r.neg || []).some((w) => has(t, w, tk)) && (r.near || []).every((ws) => nearHit(t, ws));
+export const matchRules = (t, rules, tk) => rules.filter((r) => ruleHit(t, r, tk)).map((r) => r.label || r.raw);
 export const ruleWords = (r) => [...r.all, ...(r.near || []).flat()];
 
 // 설정의 키워드 그룹을 한 번만 해석해 둔다
