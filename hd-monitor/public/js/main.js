@@ -115,10 +115,29 @@ async function startShell() {
   const dotTimer = setInterval(updateLiveDot, 30000);
   shellSubs.push(() => clearInterval(dotTimer));
   buildNav();
+  fitBrand();
   await refreshToday();
   window.addEventListener("hashchange", route);
   shellSubs.push(() => window.removeEventListener("hashchange", route));
   route();
+}
+
+// 'HYUNDAI · GENESIS' 양 끝을 '온라인 이슈 모니터링'의 '온'·'링' 끝선에 맞춤 — PC마다 글꼴 폭이 달라 실제로 재서 자간을 정함
+function fitBrand() {
+  const fit = () => {
+    const b = document.querySelector(".brand-text b"), s = document.querySelector(".brand-text span");
+    if (!b || !s) return;
+    const w = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    s.style.letterSpacing = "0px"; s.style.marginRight = "0px";
+    const n = [...s.textContent].length;
+    const ls = n > 1 ? (w(b) - w(s)) / (n - 1) : 0;
+    if (!isFinite(ls) || w(b) === 0) return;
+    // 마지막 글자 뒤에도 자간이 붙으므로 그만큼 오른쪽을 당겨 끝선을 맞춤
+    s.style.letterSpacing = `${ls.toFixed(2)}px`; s.style.marginRight = `${(-ls).toFixed(2)}px`;
+  };
+  fit();
+  document.fonts?.ready.then(fit).catch(() => {});
+  setTimeout(fit, 1500);
 }
 
 // 사이드바 '설정'에 수집 문제 표시 (누르면 수집 현황으로)
