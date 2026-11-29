@@ -115,6 +115,11 @@ export function classify(item, ctx) {
   }
 
   // 게시판 목록·관심 유튜브처럼 검색어 없이 가져온 글은 현대차 관련어·이슈어·관심 이름이 있어야 저장
+  // 관심 유튜브 채널 영상은 현대차 차종·브랜드 이름(3글자 이상)이 제목·설명에 나오면 이슈어가 없어도 이슈로 (관심 유튜브에 모두 보이게)
+  if (item.channel === "youtube" && fav && !isIssue && tStrong.length && ctx.settings?.collect?.favYtTargetIssue !== false) {
+    isIssue = true;
+    kwGroups.push("fav_target");
+  }
   if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
 
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔

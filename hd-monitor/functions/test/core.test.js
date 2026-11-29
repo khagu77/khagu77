@@ -436,3 +436,14 @@ test("'무사고'·'사고 없는'은 사고로 안 봄", () => {
   assert.ok(!a.kw.includes("사고"));
   assert.ok(classify({ channel: "cafe", title: "그랜저 GN7 고속도로 사고 났습니다", desc: "" }, ctx).kw.includes("사고"));
 });
+
+test("관심 유튜브 영상: 현대차 차종 이름만 있어도 이슈 (관심 유튜브에 보이게)", () => {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.favYoutube = [{ id: "UCO067SLFx4DEAsrkoY8ETFA", name: "왜있슈TV" }];
+  const ctx = buildContext(s);
+  const a = classify({ channel: "youtube", sourceId: "UCO067SLFx4DEAsrkoY8ETFA", title: "성로야!! 우린 그차의 소비자가 아니야....", desc: "왜 무료로 더 준 옵션을 까는거지? #GV90, #제네시스, #전기차" }, ctx);
+  assert.ok(a.isIssue && a.fav && !a.alert);
+  assert.ok(a.cats.includes("youtube_fav"));
+  const b = classify({ channel: "youtube", sourceId: "UCx", title: "제네시스 GV90 시승", desc: "" }, ctx);
+  assert.ok(!b.isIssue);
+});
