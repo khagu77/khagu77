@@ -134,10 +134,24 @@ function fitBrand() {
     if (!isFinite(ls) || w(b) === 0) return;
     // 마지막 글자 뒤에도 자간이 붙으므로 그만큼 오른쪽을 당겨 끝선을 맞춤
     s.style.letterSpacing = `${ls.toFixed(2)}px`; s.style.marginRight = `${(-ls).toFixed(2)}px`;
+    // 로고 묶음을 '사이드바 윗끝 ~ 메뉴 글자 윗끝' 정가운데로 (실제 화면에서 재서 위아래로 옮김)
+    const side = document.querySelector(".sidebar"), brand = document.querySelector(".brand"), sec = document.querySelector("#nav .nav-sec");
+    if (!side || !brand || !sec || !sec.firstChild) return;
+    const st = side.getBoundingClientRect().top;
+    const r = document.createRange(); r.selectNodeContents(sec);
+    const glyphTop = r.getClientRects()[0].top + parseFloat(getComputedStyle(sec).fontSize) * 0.36 - st;
+    const prev = parseFloat(brand.dataset.dy || 0);
+    const parts = [brand.querySelector(".brand-logo-wrap"), brand.querySelector(".brand-text")].filter(Boolean).map((e) => e.getBoundingClientRect());
+    if (!parts.length) return;
+    const mid = (Math.min(...parts.map((x) => x.top)) + Math.max(...parts.map((x) => x.bottom))) / 2 - st - prev;
+    const dy = Math.round((glyphTop / 2 - mid) * 2) / 2;
+    if (Math.abs(dy) > 60) return;
+    brand.dataset.dy = dy; brand.style.transform = dy ? `translateY(${dy}px)` : "";
   };
   fit();
   document.fonts?.ready.then(fit).catch(() => {});
   setTimeout(fit, 1500);
+  addEventListener("resize", () => { clearTimeout(fitBrand.t); fitBrand.t = setTimeout(fit, 200); });
 }
 
 // 사이드바 '설정'에 수집 문제 표시 (누르면 수집 현황으로)
