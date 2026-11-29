@@ -1,5 +1,5 @@
 // 게시물 분류: 키워드 매칭 → 이슈 여부 · 알림 여부 · 카테고리 · 기본 성향
-import { norm, matchRules, compileGroups } from "./keywords.js";
+import { norm, matchRules, compileGroups, ruleHit, nearHit } from "./keywords.js";
 import { compileLexicon, ruleSentiment } from "./sentiment.js";
 
 export function buildContext(settings) {
@@ -57,25 +57,44 @@ export function classify(item, ctx) {
   if (!exempt && matchRules(text, compiled.exclude).length) return null;
 
   const targets = matchRules(text, compiled.target);
+  // 관심 채널·동호회 이름이 나오는 글 (예: '모트라인이랑 오토기어 영상들…')
+  const favMentions = (ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.raw).slice(0, 5);
+  // '현대차 단어 가까이' 판단용: 걸린 현대차 단어들(차종명 등)
+  const tWords = [...new Set([
+    ...compiled.target.filter((r) => ruleHit(text, r)).flatMap((r) => [...r.all, ...(r.near || []).flat()]),
+    ...(ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.n),
+  ])];
+  const nearTarget = (r, gap) => [...r.all, ...(r.near || []).flat()].some((w) => tWords.some((tw) => nearHit(text, [w, tw], gap)));
   const kw = [];
   const kwGroups = [];
   let isIssue = false;
   let alert = false;
+  let alertAny = false;
+  let unknownModel = false;
   for (const g of compiled.groups) {
     if (g.role !== "issue") continue;
     // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
     if (Array.isArray(g.channels) && g.channels.length && !g.channels.includes(item.channel)) continue;
     if (g.requireTarget && !targets.length) continue;
-    const hits = matchRules(text, g.parsed);
+    let rules = g.parsed.filter((r) => ruleHit(text, r));
+    // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
+    const gap = Number(g.nearTarget) || 0;
+    if (gap > 0 && tWords.length) rules = rules.filter((r) => nearTarget(r, gap));
+    const hits = rules.map((r) => r.raw);
     if (!hits.length) continue;
+    // 예외 문맥어가 있으면 (예: 급발진 → 감정·멘탈) 이 그룹은 안 걸림
+    if (g.exc?.length && matchRules(text, g.exc).length) continue;
+    // 필수 문맥어가 하나도 없으면 (예: 화재 → 차량·운전자·주차장) 이 그룹은 안 걸림
+    //   (사고 그룹 = '차종미상' 켠 그룹은 현대차 차종이 나오면 차량 이야기로 보고 통과)
+    if (g.ctx?.length && !(g.unknownModel && targets.length) && !matchRules(text, g.ctx).length) continue;
     kwGroups.push(g.id);
     for (const h of hits) if (!kw.includes(h)) kw.push(h);
     if (g.issue) isIssue = true;
     if (g.alert) alert = true;
+    if (g.alert && g.alertNoTarget) alertAny = true;
+    if (g.unknownModel) unknownModel = true;
   }
 
-  // 관심 채널·동호회 이름이 나오는 글 (예: '모트라인이랑 오토기어 영상들…')
-  const favMentions = (ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.raw).slice(0, 5);
   // 게시판 목록·관심 유튜브처럼 검색어 없이 가져온 글은 현대차 관련어·이슈어·관심 이름이 있어야 저장
   if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
 
@@ -87,7 +106,10 @@ export function classify(item, ctx) {
     kwGroups,
     isIssue,
     // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
-    alert: (alert || must) && !noAlert.length && (must || ctx.settings?.alert?.requireTarget === false || targets.length > 0 || favMentions.length > 0),
+    // 그룹에 '현대차 단어 없어도 카톡'을 켜 두면 차종미상 사고 글도 알림
+    alert: (alert || must) && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || targets.length > 0 || favMentions.length > 0),
+    // 사고·화재 그룹에 걸렸는데 현대차 차종이 안 나오면 '차종미상'
+    ...(unknownModel && !targets.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,
     must,
     sentiment: ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex),

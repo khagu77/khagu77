@@ -3,28 +3,52 @@
 
 export const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 
+// 추가 문법 (돈 안 드는 정밀 매칭)
+//   '!단어'  = 이 단어가 있으면 이 규칙은 안 걸림   예) 급발진*!감정*!멘탈
+//   'A~B'    = A와 B가 가까이(띄어쓰기 빼고 20글자 안) 함께 있을 때만   예) 차량~화재
+export const NEAR = 20;
 export function parseRules(text) {
   const seen = new Set();
   const out = [];
   for (const piece of String(text || "").split(/[+,\n]/)) {
     const raw = piece.replace(/#\d+/g, "").trim();
     if (!raw) continue;
-    const all = raw.split("*").map(norm).filter(Boolean);
-    if (!all.length) continue;
-    const key = all.join("*");
+    const all = [], neg = [], near = [];
+    for (const term of raw.split("*")) {
+      const t = term.trim();
+      if (!t) continue;
+      if (t.startsWith("!")) { const w = norm(t.slice(1)); if (w) neg.push(w); continue; }
+      if (t.includes("~")) { const ws = t.split("~").map(norm).filter(Boolean); if (ws.length > 1) near.push(ws); else if (ws.length) all.push(ws[0]); continue; }
+      const w = norm(t);
+      if (w) all.push(w);
+    }
+    if (!all.length && !near.length) continue;
+    const key = [...all, ...near.map((n) => n.join("~")), ...neg.map((w) => "!" + w)].join("*");
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ raw, all, query: raw.split("*").map((s) => s.trim()).filter(Boolean).join(" ") });
+    const words = [...near.flat(), ...all];
+    out.push({ raw, all, neg, near, query: [...new Set(words)].join(" ") });
   }
   return out;
 }
 
-export const ruleHit = (t, r) => r.all.every((w) => t.includes(w));
+const positions = (t, w) => { const out = []; let i = t.indexOf(w); while (i >= 0 && out.length < 50) { out.push(i); i = t.indexOf(w, i + 1); } return out; };
+// 단어들이 서로 NEAR 글자 안에 붙어 있는지 (첫 단어 기준)
+export function nearHit(t, ws, gap = NEAR) {
+  const first = positions(t, ws[0]);
+  if (!first.length) return false;
+  const rest = ws.slice(1).map((w) => positions(t, w));
+  if (rest.some((p) => !p.length)) return false;
+  return first.some((a) => rest.every((ps, k) => ps.some((b) => (b >= a ? b - (a + ws[0].length) : a - (b + ws[k + 1].length)) <= gap)));
+}
+
+export const ruleHit = (t, r) => r.all.every((w) => t.includes(w)) && !(r.neg || []).some((w) => t.includes(w)) && (r.near || []).every((ws) => nearHit(t, ws));
 export const matchRules = (t, rules) => rules.filter((r) => ruleHit(t, r)).map((r) => r.raw);
 
 // 설정의 키워드 그룹을 한 번만 해석해 둔다
 export function compileGroups(settings) {
-  const groups = (settings.keywordGroups || []).map((g) => ({ ...g, parsed: parseRules(g.rules) }));
+  // context(필수 문맥어): 이 중 하나도 함께 있어야 그룹이 걸림 / except(예외 문맥어): 하나라도 있으면 그룹이 안 걸림
+  const groups = (settings.keywordGroups || []).map((g) => ({ ...g, parsed: parseRules(g.rules), ctx: parseRules(g.context), exc: parseRules(g.except) }));
   const target = groups.filter((g) => g.role === "target").flatMap((g) => g.parsed);
   const exclude = groups.filter((g) => g.role === "exclude").flatMap((g) => g.parsed);
   // 카톡 발송 제외어: 글은 그대로 저장·분류하고 카톡 알림만 보내지 않음
