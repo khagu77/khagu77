@@ -941,3 +941,14 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 
 /* 엑셀 아이콘 */
 .xls-ico { display: inline-block; vertical-align: -6px; margin-right: 2px; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+
+/* 선택 줄: 한 줄로 (좁으면 가로로 밀어서 보기) */
+.bulkbar { flex-wrap: nowrap; gap: 6px; padding: 8px 10px 8px 14px; overflow-x: auto; scrollbar-width: none; width: max-content; }
+.bulkbar::-webkit-scrollbar { display: none; }
+.bulkbar > * { flex: none; white-space: nowrap; }
+.bulkbar .btn.sm { padding: 0 10px; }
+.bulkbar .xls-ico { width: 18px; height: 18px; vertical-align: -4px; }
+.bulkbar select.input { width: auto; padding-right: 26px; }
+/* 엑셀 버튼: 마우스 올리면 엑셀 초록 */
+#xlsAll, .bulkbar [data-a="xls"] { transition: background .2s, border-color .2s, color .2s, box-shadow .2s; }
+#xlsAll:hover, .bulkbar [data-a="xls"]:hover { background: linear-gradient(135deg, #21a366, #107c41); border-color: #107c41; color: #fff; box-shadow: 0 6px 18px rgba(16, 124, 65, .4); }
