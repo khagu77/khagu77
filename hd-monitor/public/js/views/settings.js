@@ -78,7 +78,7 @@ export async function render(root, store, { arg }) {
             <label class="toggle-row"><span class="switch"><input type="checkbox" id="atOn" ${draft.autoTune?.on !== false ? "checked" : ""}><span></span></span>자동 고도화</label>
             <label class="toggle-row" title="담당자가 고친 성향·AI 재분석 결과로 단순비난·부정·긍정 사전 단어를 자동 추가 · 삭제 추천"><span class="switch"><input type="checkbox" id="atLex" ${draft.autoTune?.lexOn !== false ? "checked" : ""}><span></span></span>성향 사전도</label>
             <label class="toggle-row" title="키워드를 추가·삭제·추천하면 관리자 카톡으로 알림"><span class="switch"><input type="checkbox" id="atKakao" ${draft.autoTune?.kakao !== false ? "checked" : ""}><span></span></span>바뀌면 카톡 알림</label>
-            <button class="btn sm" id="atRun">지금 실행</button>
+            <button class="btn sm" id="atRun">지금 실행</button><span class="hint" id="atLast" style="font-size:11.5px"></span>
           </div>
           <div class="kwlog" id="kwlog"><div class="skeleton" style="height:80px"></div></div></div>
         <div class="card span-6"><h3>🕘 설정 변경 기록 <span class="sub">키워드·카테고리·관심 채널·성향 사전 · 바뀌기 전으로 되돌리기</span></h3>
@@ -113,12 +113,21 @@ export async function render(root, store, { arg }) {
           : `<div class="hint">아직 기록이 없습니다. 키워드·카테고리·관심 채널을 저장하면 바뀌기 전 상태가 여기에 남습니다.</div>`;
       } catch (err) { el.innerHTML = `<div class="hint err">${esc(err.message)}</div>`; }
     };
+    // 최종 실행 일시 (매일 아침 자동 실행 · '지금 실행' 모두)
+    const drawLast = () => {
+      const t = store.status?.autoTune;
+      const el = v.querySelector("#atLast");
+      if (el) el.textContent = t?.at ? `최종 업데이트 ${fmtTime(t.at, true)} · 추가 ${t.added || 0} · 삭제 ${t.removed || 0} · 추천 ${t.suggested || 0}` : "아직 실행 전 (매일 아침 6:40 자동 실행)";
+    };
+    drawLast();
+    const onSt = (e) => { if (e.type === "status") drawLast(); };
+    store.listeners?.add?.(onSt);
     drawKw(); drawHist();
     v.querySelector("#atOn").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), on: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atLex").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), lexOn: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atKakao").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), kakao: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atRun").onclick = (e) => busy(e.currentTarget, async () => {
-      try { const r = await store.be.autoTuneRun(); toast((r.log || [])[0] || "실행했습니다", undefined, 5000); drawKw(); drawHist(); } catch (err) { toast(err.message, "err", 6000); }
+      try { const r = await store.be.autoTuneRun(); toast((r.log || [])[0] || "실행했습니다", undefined, 5000); drawKw(); drawHist(); setTimeout(drawLast, 1500); } catch (err) { toast(err.message, "err", 6000); }
     });
     v.addEventListener("click", async (e) => {
       const k = e.target.closest("[data-kl]");

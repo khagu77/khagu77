@@ -158,6 +158,8 @@ export async function runAutoTune({ log = [], force = false } = {}) {
   if (cfg.lexOn !== false) { try { lexR = await runLexTune(await getSettings(true), cfg, log); } catch (e) { log.push(`성향 사전 자동 고도화 오류: ${e.message}`.slice(0, 120)); } }
   addedNow.push(...lexR.added);
   suggestedNow.push(...lexR.suggested);
+  // 화면 '최종 실행' 표시용
+  await db.doc("status/main").set({ autoTune: { at: new Date(now), added: addedNow.length, removed: removedNow.length, suggested: suggestedNow.length } }, { merge: true }).catch(() => {});
   const msg = `키워드 자동 고도화: 추가 ${addedNow.length}${addedNow.length ? ` (${addedNow.join(", ")})` : ""} · 삭제 ${removedNow.length}${removedNow.length ? ` (${removedNow.join(", ")})` : ""} · 삭제 추천 ${suggestedNow.length}`;
   log.push(msg);
   // 키워드·사전이 바뀌었으면 최근 31일 글 다시 분류
