@@ -11,7 +11,7 @@ export async function render(root, store) {
     <div class="dash-grid stagger">
       <div class="card span-7" style="--i:0"><h3>💬 카카오톡 알림</h3>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
-          <div style="width:64px;height:64px;border-radius:18px;background:#fee500;display:grid;place-items:center;font-size:32px;box-shadow:0 10px 30px rgba(254,229,0,.25);animation:float 3s ease-in-out infinite">💬</div>
+          <div style="width:64px;height:64px;border-radius:18px;background:#fee500;display:grid;place-items:center;font-size:32px;box-shadow:0 10px 30px rgba(254,229,0,.25);animation:float 3s ease-in-out infinite" title="카카오톡"><svg viewBox="0 0 64 64" width="50" height="50" aria-hidden="true"><path fill="#3c1e1e" d="M32 12C18.7 12 8 20.5 8 31c0 6.8 4.5 12.7 11.2 16.1l-2.3 8.4c-.2.7.6 1.3 1.2.9l9.9-6.6c1.3.2 2.6.2 4 .2 13.3 0 24-8.5 24-19S45.3 12 32 12z"/><text x="32" y="35.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="12.5" letter-spacing=".4" fill="#fee500">TALK</text></svg></div>
           <div style="flex:1;min-width:200px"><b>${me.kakaoConnected ? "카카오톡이 연결되어 있어요" : "카카오톡을 연결해 주세요"}</b>
             <div class="hint">주요 키워드가 걸린 새 게시물을 내 카카오톡 '나와의 채팅'으로 보내 드립니다. 언론 기사는 제목이 80% 이상 비슷하면 대표 1건만 보냅니다.</div></div>
           ${me.kakaoConnected ? `<button class="btn" id="test">📨 테스트 발송</button><button class="btn ghost" id="unlink">연결 끊기</button>` : `<button class="btn primary" id="connect" ${kakaoId ? "" : "disabled"}>카카오톡 연결</button>`}
