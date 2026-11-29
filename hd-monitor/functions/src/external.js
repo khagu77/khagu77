@@ -4,6 +4,7 @@ import { buildContext } from "./classify.js";
 import { collectQueries } from "./keywords.js";
 import { parseKeys } from "./collectors/naver.js";
 import { ingest } from "./store.js";
+import { canonicalUrl, hash } from "./util.js";
 import { sendAlerts } from "./alerts.js";
 import { autoAnalyze } from "./ai.js";
 
@@ -27,6 +28,9 @@ export function normalizeExternal(body) {
       requireMatch: !fromSearch, via: fromSearch ? `ext:naver:${channel}` : `ext:${channel}`, query: String(it.query || "").slice(0, 80),
       views: Number.isFinite(+it.views) && it.views !== null ? +it.views : null, comments: Number.isFinite(+it.comments) && it.comments !== null ? +it.comments : null,
     });
+    // 게시판 목록에서 조회수는 읽었는데 댓글 표시가 없으면 = 댓글 0개
+    const last = out[out.length - 1];
+    if (["ppomppu", "bobae", "clien"].includes(channel) && last.views !== null && last.comments === null) last.comments = 0;
   }
   return out;
 }
@@ -43,6 +47,8 @@ export async function ingestFromExtension(body, secrets) {
   const ctx = buildContext(await getSettings());
   const settings = ctx.settings;
   const created = items.length ? await ingest(items, ctx, log) : [];
+  // 이미 저장된 글도 게시판 목록에서 새로 본 조회수·댓글수로 고침 (처음 RSS·예전 확장으로 들어와 숫자가 비었거나 낡은 글)
+  try { await refreshCounts(items, created, log); } catch (e) { log.push(`조회수·댓글수 고침 오류: ${e.message}`.slice(0, 140)); }
   if (created.length) await (await import("./topStats.js")).updateTop(created).catch(() => {});
   if (created.length) {
     try { const n = await (await import("./newsComments.js")).queueNews(created); if (n) log.push(`뉴스 댓글 대기열 +${n}`); }
@@ -81,4 +87,41 @@ export async function extensionConfig(secrets) {
     cafeLookup: await (await import("./cafeNames.js")).unknownCafes(15), // 이름을 알아 와 줄 카페
     newsComments: await (await import("./newsComments.js")).dueNews(6), // 수집 도우미가 기사를 실제로 열어 댓글 수를 읽음
   };
+}
+
+// 게시판 목록의 조회수·댓글수가 지난번과 달라진 글만 고침 (마지막으로 본 숫자를 기억해 읽기·쓰기를 줄임)
+async function refreshCounts(items, created, log) {
+  const st = await getState("ext_counts");
+  const m = st.m || {};
+  const createdIds = new Set(created.map((p) => p.id));
+  const changed = [];
+  for (const it of items) {
+    if (it.views === null && it.comments === null) continue;
+    const id = hash(canonicalUrl(it.url));
+    const key = `${it.views ?? ""}|${it.comments ?? ""}`;
+    if (m[id] === key) continue;
+    delete m[id];
+    m[id] = key;
+    if (!createdIds.has(id)) changed.push({ id, it });
+  }
+  if (changed.length) {
+    const w = db.bulkWriter();
+    w.onWriteError(() => false); // 저장 안 된 글(제외어 등)은 건너뜀
+    let ok = 0;
+    await Promise.all(changed.map(({ id, it }) => {
+      const patch = {};
+      if (it.views !== null) patch.views = it.views;
+      if (it.comments !== null) patch.comments = it.comments;
+      return w.update(db.doc(`posts/${id}`), patch).then(() => ok++).catch(() => {});
+    }).concat(w.close()));
+    if (ok) {
+      log.push(`게시판 조회수·댓글수 고침: ${ok}건`);
+      const snaps = await db.getAll(...changed.slice(0, 300).map(({ id }) => db.doc(`posts/${id}`)));
+      const posts = snaps.filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }));
+      if (posts.length) await (await import("./topStats.js")).updateTop(posts).catch(() => {});
+    }
+  }
+  const keys = Object.keys(m);
+  if (keys.length > 4000) for (const k of keys.slice(0, keys.length - 4000)) delete m[k];
+  await setState("ext_counts", { m });
 }
