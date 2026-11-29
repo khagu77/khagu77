@@ -1,5 +1,6 @@
-// 1회: 최근 31일 다시 분류 (해시태그 예외어 수정 반영)
+// 점검(읽기 전용): 자동 고도화 상태
 import { initializeApp } from "firebase-admin/app";
-initializeApp();
-const { reclassifyRange } = await import("./src/settingsTrack.js");
-console.log(JSON.stringify(await reclassifyRange(31)));
+import { getFirestore } from "firebase-admin/firestore";
+const db = getFirestore(initializeApp(), "hdmon");
+const st = (await db.doc("status/main").get()).data() || {};
+console.log(JSON.stringify({ autoTune: st.autoTune || null }));
