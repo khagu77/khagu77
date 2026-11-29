@@ -92,7 +92,8 @@ export async function render(root, store, { arg, qs }) {
       ${store.isEditor() ? `<button class="btn sm" data-a="ai">🤖 AI 성향 재분석</button>
       <select class="input" data-a="sent" style="height:30px"><option value="">성향 지정…</option>${SENT_ORDER.map((s) => `<option value="${s}">${SENT[s].name}</option>`).join("")}</select>
       <button class="btn sm" data-a="star">⭐ 중요</button><button class="btn sm" data-a="hide">🙈 숨김/해제</button>
-      <button class="btn sm" data-a="garbage" title="이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)">🗑 가비지로 이동</button>` : ""}
+      <button class="btn sm" data-a="garbage" title="이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)">🗑 가비지로 이동</button>
+      <button class="btn sm" data-a="toissue" title="가비지 글을 이슈로 옮김 — 채널 카테고리(예: 인스타그램)로 이동 · 다시 분류해도 이슈로 남음">✅ 가비지에서 제외</button>` : ""}
       <button class="btn sm ghost" data-a="clear">선택 해제</button></div>`;
   const $q = (s) => root.querySelector(s);
   const bulk = $q("#bulk");
@@ -319,6 +320,7 @@ export async function render(root, store, { arg, qs }) {
       ...(p.kw || []).slice(0, 4).map((k) => `<span class="badge b-kw">#${esc(k)}</span>`),
       p.star ? `<span class="badge b-warn">⭐ 중요</span>` : "",
       p.manualGarbage ? `<span class="badge b-neu" title="담당자가 가비지로 옮긴 글">🗑 직접 가비지</span>` : "",
+      p.manualIssue ? `<span class="badge b-info" title="담당자가 가비지에서 제외해 이슈로 옮긴 글">✅ 직접 이슈</span>` : "",
       p.memo ? `<span class="badge b-kw">📝 메모</span>` : "",
     ].join("");
     const w = words(p);
@@ -477,6 +479,19 @@ export async function render(root, store, { arg, qs }) {
           toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
           if (!allG && cat.id !== "all" && cat.id !== "garbage") { all = all.filter((p) => !sel.has(p.id)); }
           for (const p of selected()) Object.assign(p, { manualGarbage: !allG, isIssue: allG });
+          sel.clear();
+        });
+      }
+      if (b.dataset.a === "toissue") {
+        const g = selected().filter((p) => !(p.isIssue || p.must) || p.manualGarbage);
+        if (!g.length) return toast("고른 글은 이미 이슈 글입니다");
+        const ok = await modal("가비지에서 제외", `<p>고른 글 중 가비지 <b>${g.length}건</b>을 <b>이슈 글</b>로 옮깁니다.<br><span class='hint'>각 채널 카테고리(예: 인스타그램 · 동호회 · 언론)와 대시보드 이슈 통계에 들어가고, 다시 분류해도 이슈로 남습니다.</span></p>`, { ok: "이슈로 옮기기" });
+        if (!ok) return;
+        await busy(b, async () => {
+          const r = await store.be.moveToGarbage(g.map((p) => p.id), false, "issue");
+          toast(`${r.moved}건을 이슈 글로 옮겼습니다`);
+          if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); all = all.filter((p) => !gs.has(p.id)); }
+          for (const p of g) Object.assign(p, { manualGarbage: false, manualIssue: true, isIssue: true });
           sel.clear();
         });
       }

@@ -76,7 +76,7 @@ export async function createBackend() {
     analyze: (ids) => call("analyze", { ids }),
     previewPostUrl: (url) => call("previewPostUrl", { url }),
     addPostManual: (data) => call("addPostManual", data),
-    moveToGarbage: (ids, undo = false) => call("moveToGarbage", { ids, undo }),
+    moveToGarbage: (ids, undo = false, mode = "") => call("moveToGarbage", { ids, undo, mode }),
     kakaoShare: (ids, to) => call("kakaoShare", { ids, to }),
     setSentiment: (ids, sentiment) => call("setSentiment", { ids, sentiment }),
     runNow: (parts) => call("runNow", { parts }),

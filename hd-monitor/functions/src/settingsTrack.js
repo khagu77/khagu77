@@ -1,6 +1,6 @@
 // 설정 변경 기록 · 저장 · 최근 N일 다시 분류 (트리거 없이 저장하는 쪽에서 직접 부름)
 import { db, getSettings, SETTINGS_REF, FieldValue } from "./db.js";
-import { buildContext, classify } from "./classify.js";
+import { buildContext, classify, categoriesFor } from "./classify.js";
 import { statsDelta } from "./store.js";
 import { kstParts } from "./util.js";
 
@@ -23,6 +23,8 @@ export async function reclassifyRange(days) {
       ? { ...p, targets: cls.targets, kw: cls.kw, kwGroups: cls.kwGroups, isIssue: cls.isIssue, alert: cls.alert, fav: cls.fav, must: cls.must, cats: cls.cats, unknownModel: !!cls.unknownModel,
           sentiment: p.sentimentBy === "rule" ? cls.sentiment : p.sentiment }
       : { ...p, cats: [], isIssue: false, excluded: true };
+    // 담당자가 '가비지에서 제외'한 글은 다시 분류해도 이슈로 남음
+    if (p.manualIssue && !next.excluded && !next.isIssue) { next.isIssue = true; next.cats = categoriesFor({ ...next, channel: p.channel }, ctx.categories); }
     if (JSON.stringify([next.cats, next.kw, next.sentiment, !!next.excluded, !!next.unknownModel, !!next.alert]) !== JSON.stringify([p.cats, p.kw, p.sentiment, !!p.excluded, !!p.unknownModel, !!p.alert])) {
       writer.update(d.ref, { unknownModel: !!next.unknownModel, targets: next.targets || [], kw: next.kw || [], kwGroups: next.kwGroups || [], isIssue: !!next.isIssue, alert: !!next.alert, fav: !!next.fav, must: !!next.must, cats: next.cats, sentiment: next.sentiment, excluded: !!next.excluded });
       changed++;

@@ -266,6 +266,8 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
   const u = await requireUser(req, "editor");
   const ids = [...new Set((req.data?.ids || []).map(String))].slice(0, 300);
   const undo = !!req.data?.undo;
+  // toIssue: 가비지에서 제외 → 담당자가 이슈로 지정 (다시 분류해도 이슈로 남음)
+  const toIssue = req.data?.mode === "issue";
   if (!ids.length) throw new HttpsError("invalid-argument", "게시물을 고르세요");
   const ctx = buildContext(await getSettings());
   const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
@@ -278,9 +280,12 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
     if (!s.exists) continue;
     const p = s.data();
     let next;
-    if (!undo) {
+    if (toIssue) {
+      if ((p.isIssue || p.must) && !p.manualGarbage) continue;
+      next = { isIssue: true, manualIssue: true, manualGarbage: false };
+    } else if (!undo) {
       if (!(p.isIssue || p.must) && p.manualGarbage) continue;
-      next = { isIssue: false, must: false, alert: false, manualGarbage: true };
+      next = { isIssue: false, must: false, alert: false, manualGarbage: true, manualIssue: false };
     } else {
       if (!p.manualGarbage) continue;
       const cls = classify({ ...p, desc: p.descFull || p.desc, requireMatch: false }, ctx);
@@ -318,7 +323,7 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
   await db.runTransaction(async (tx) => {
     const s = await tx.get(live);
     const items = s.exists ? s.data().items || [] : [];
-    if (items.some((x) => ids.includes(x.id))) tx.update(live, { items: items.map((x) => (ids.includes(x.id) ? { ...x, isIssue: undo } : x)) });
+    if (items.some((x) => ids.includes(x.id))) tx.update(live, { items: items.map((x) => (ids.includes(x.id) ? { ...x, isIssue: undo || toIssue } : x)) });
   });
   return { moved: n };
 }));
