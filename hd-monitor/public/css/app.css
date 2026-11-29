@@ -101,8 +101,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 :root[data-theme="light"] .sidebar { background: rgba(255, 255, 255, .78); }
 /* 로고·타이틀: 오른쪽 위 검색줄과 같은 높이 띠 안에서 좌우 여백이 같게 가운데 */
-.brand { display: flex; align-items: center; justify-content: center; gap: 14px; height: var(--topbar-h, 70px); margin: -14px 0 0; padding: 0 4px; }
-.brand + .nav { margin-top: var(--nav-gap, 23px); }
+/* 메뉴 시작선(95px)까지의 공간 가운데에 오도록 */
+.brand { display: flex; align-items: center; justify-content: center; gap: 14px; height: 92px; margin: -14px 0 0; padding: 0 4px; }
+.brand + .nav { margin-top: 1px; }
 .brand-logo { height: 40px; width: auto; flex: none; display: block; filter: drop-shadow(0 2px 8px rgba(0, 170, 210, .25)); }
 :root[data-theme="light"] .brand-logo { filter: brightness(0) saturate(100%) invert(12%) sepia(64%) saturate(3200%) hue-rotate(214deg) brightness(88%); }
 .brand-mark {
@@ -114,7 +115,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand-mark::after { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-120%); animation: shine 4.5s ease-in-out infinite; }
 @keyframes shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 .brand-text b { display: block; font-size: 16px; letter-spacing: -.4px; white-space: nowrap; }
-.brand-text span { font-size: 11.5px; color: var(--text-3); letter-spacing: .5px; }
+/* 'HYUNDAI · GENESIS' 폭을 '온라인 이슈 모니터링'과 맞춤 (마지막 글자 뒤 자간은 빼서 오른쪽 끝도 맞게) */
+.brand-text span { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); letter-spacing: 1.34px; margin-right: -1.34px; white-space: nowrap; }
 .nav-sec { font-size: 11px; color: var(--text-3); letter-spacing: 1.2px; text-transform: uppercase; padding: 8px 10px 3px; }
 .nav { position: relative; display: flex; flex-direction: column; gap: 2px; letter-spacing: -.03em; }
 .nav-indicator {
