@@ -459,3 +459,9 @@ test("영문 단어(ECU 등)는 낱말로만: molecule 속 ecu는 안 걸림", (
   assert.deepEqual(m("제네시스 GV80e 출시"), ["gv80"]);
   assert.deepEqual(m("PTC히터 고장"), ["ptc"]);
 });
+
+test("카톡 알림: 작성 일시 '[ 날짜 : YYYY/MM/DD HH:mm ]' (한국 시각)", () => {
+  const t = formatAlert({ channel: "news", title: "그랜저 리콜", url: "https://n.news.naver.com/a", source: "연합뉴스", postedAt: new Date("2026-11-29T04:19:00Z") });
+  assert.ok(t.includes("[ 날짜 : 2026/11/29 13:19 ]"), t);
+  assert.ok(t.endsWith("https://n.news.naver.com/a"));
+});

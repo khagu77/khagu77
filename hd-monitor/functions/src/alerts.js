@@ -12,7 +12,12 @@ const goLink = (site, url) => `${site}/go.html?u=${encodeURIComponent(url)}`;
 export function formatAlert(p) {
   const ch = CHANNELS[p.channel] || { name: p.channel, icon: "🔔" };
   const head = `${ch.icon} [${ch.name}]${p.source ? ` ${p.source}` : ""}`.slice(0, 50);
-  const tail = `\n\n${p.url}`;
+  // 작성 일시 (한국 시각) — 작성 시각을 모르면 수집 시각
+  const toD = (v) => (v?.toDate ? v.toDate() : v instanceof Date ? v : v ? new Date(v) : null);
+  const d = toD(p.postedAt) || toD(p.time) || toD(p.collectedAt);
+  const k = d && !isNaN(d) ? new Date(d.getTime() + 9 * 3600e3).toISOString() : "";
+  const when = k ? `\n[ 날짜 : ${k.slice(0, 10).replace(/-/g, "/")} ${k.slice(11, 16)} ]` : "";
+  const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
   const title = p.title.length > room ? `${p.title.slice(0, room - 1)}…` : p.title;
   return `${head}\n\n${title}${tail}`.slice(0, 200);
