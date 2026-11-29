@@ -827,14 +827,14 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .group-card .g-chs .chip.sm { padding: 3px 9px; font-size: 11.5px; }
 
 /* 사이드바 아래: 유튜브 영상 분석 시스템 바로가기 — 평소엔 유튜브 로고만, 마우스를 올리면 왼쪽→오른쪽으로 펼쳐짐 */
-.side-link { margin: auto 12px 8px; align-self: flex-start; display: inline-flex; align-items: center; height: 26px; padding: 0 7px; border-radius: 9px; overflow: hidden;
-  font-size: 11.5px; line-height: 26px; font-weight: 700; letter-spacing: -.05em; color: #fff; text-decoration: none; white-space: nowrap;
+.side-link { margin: auto 12px 8px; align-self: flex-start; display: inline-flex; align-items: center; height: 20px; padding: 0 5px; border-radius: 7px; overflow: hidden;
+  font-size: 10.5px; line-height: 20px; font-weight: 700; letter-spacing: -.05em; color: #fff; text-decoration: none; white-space: nowrap;
   background: linear-gradient(135deg, #ff1f1f, #cc0000); box-shadow: 0 3px 10px rgba(255, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .2);
   transition: box-shadow .3s, filter .3s; }
-.side-link svg { width: 19px; height: 14px; flex: none; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+.side-link svg { width: 14px; height: 10.5px; flex: none; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
 .side-link span, .side-link i { display: block; max-width: 0; opacity: 0; overflow: hidden; color: #fff; font-style: normal;
   transition: max-width .45s cubic-bezier(.2, .8, .2, 1), opacity .3s, margin .45s cubic-bezier(.2, .8, .2, 1); }
-.side-link:hover span, .side-link:focus-visible span { max-width: 180px; opacity: 1; margin-left: 7px; }
+.side-link:hover span, .side-link:focus-visible span { max-width: 180px; opacity: 1; margin-left: 5px; }
 .side-link:hover i, .side-link:focus-visible i { max-width: 20px; opacity: .85; margin-left: 8px; font-size: 10.5px; }
 .side-link:hover { filter: brightness(1.06); box-shadow: 0 6px 18px rgba(255, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .25); }
 /* 마우스가 없는 휴대폰·태블릿은 항상 펼친 상태 */
