@@ -1,10 +1,6 @@
-// 1회 적용: 관심 유튜브 '한문철TV' 카톡 안 보냄
+// 점검(읽기 전용): 관심 유튜브 채널 설정 요약
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 const db = getFirestore(initializeApp(), "hdmon");
-const ref = db.doc("settings/main");
-const s = (await ref.get()).data();
-let n = 0;
-const fav = (s.favYoutube || []).map((c) => (c.id === "UCH5U89kvHrVxxS80xpoOydw" || /한문철/.test(c.name || "") ? (n++, { ...c, noAlert: true }) : c));
-if (n) await ref.update({ favYoutube: fav, updatedAt: FieldValue.serverTimestamp() });
-console.log("카톡 안 보냄 설정:", n, "곳", fav.filter((c) => c.noAlert).map((c) => c.name).join(", "));
+const d = (await db.doc("settings/main").get()).data();
+for (const c of d.favYoutube || []) if (c.must || c.noAlert) console.log(" ", c.name, c.must ? "필수" : "", c.noAlert ? "카톡안보냄" : "");
