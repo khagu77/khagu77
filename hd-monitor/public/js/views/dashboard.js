@@ -47,7 +47,9 @@ export async function render(root, store) {
     const cur = days(n);
     const prevEnd = new Date(Date.now() - period * 86400e3);
     const prev = days(period, prevEnd);
-    const all = await store.be.getStats(prev[0], cur[cur.length - 1]);
+    // '오늘'이어도 최근 7일 막대 그래프를 그리려면 7일 전부터 읽어야 함 (전에는 어제부터만 읽어 5일이 비었음)
+    const from = prev[0] < cur[0] ? prev[0] : cur[0];
+    const all = await store.be.getStats(from, cur[cur.length - 1]);
     if (seq !== loadSeq) return; // 더 나중 요청이 있으면 그걸로
     const sig = `${period}|${JSON.stringify(all.map((s) => [s.day, s.total, s.issue, s.garbage, s.cat]).sort())}`;
     if (!first && sig === lastSig) return; // 숫자가 그대로면 다시 그리지 않음
