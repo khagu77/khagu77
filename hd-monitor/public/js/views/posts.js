@@ -196,7 +196,7 @@ export async function render(root, store, { arg, qs }) {
       if (g === gen) { pending = null; loading = false; apply({ keep: true }); }
     }
   }
-  // 검색·필터로 보이는 글이 적으면 기간 안의 글을 더 불러옴 (최대 3,000건)
+  // 검색·필터로 보이는 글이 적으면 기간 안의 글을 더 불러옴 (최대 3,000건 · 검색 중이면 끝까지 최대 15,000건)
   let searching = false;
   async function ensureEnough() {
     if (searching) return;
@@ -204,8 +204,10 @@ export async function render(root, store, { arg, qs }) {
     searching = true;
     try {
       // 검색어가 있으면 더 멀리까지 훑음 (30일이면 수만 건이라 3,000건에서 멈추면 오래된 글을 못 찾음)
-      const cap = st.qs.some((q) => q.trim()) ? 15000 : 3000;
-      while (g === gen && !done && view.length < 60 && all.length < cap) {
+      // 검색 중이면 결과가 60건을 넘어도 기간 끝까지(최대 15,000건) 다 훑어서 한 번에 보여 줌 — '더 보기'를 계속 누를 필요 없게
+      const q = st.qs.some((x) => x.trim());
+      const cap = q ? 15000 : 3000;
+      while (g === gen && !done && (q || view.length < 60) && all.length < cap) {
         const before = all.length;
         await fetchMore();
         if (g !== gen || all.length === before) break; // 더 늘지 않으면 멈춤
