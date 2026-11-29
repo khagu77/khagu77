@@ -39,7 +39,12 @@ export function channelIcon(ch, site = SITE_URL) {
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
-  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb) : null;
+  // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
+  const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden" }[issueEmoji(p)];
+  const BANDS = new Set(["news", "cafe", "blog", "post", "instagram", "bobae", "clien", "ppomppu"]);
+  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb)
+    : kind ? `${site}/img/kakao/${kind}.jpg` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg` : null;
+  const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 공유 표시는 첫 줄, 날짜·차종미상은 둘째 줄 (날짜가 중간에서 잘리지 않게)
   const line2 = [when ? `[ 날짜 : ${when} ]` : "", p.unknownModel ? "차종미상" : ""].filter(Boolean).join(" · ");
@@ -47,7 +52,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
-    content: { title: `${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 120), link: l, ...(img ? { image_url: img, image_width: 640, image_height: 360 } : {}) },
+    content: { title: `${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 120), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
     item_content: { profile_text: `${ch.name}${p.source ? ` · ${p.source}` : ""}`.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
     buttons: [{ title: "게시물 보기", link: l }],
   };
