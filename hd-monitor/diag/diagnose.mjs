@@ -1,34 +1,34 @@
-// 점검(읽기 전용): 유튜브 7f9polWUUFc 가 왜 없는지 — 저장 여부 · 영상 정보 · 관심 채널 여부 · 지금 설정으로 분류
+// 1회 작업: '자율주행·전기차 경쟁 비교' 이슈 그룹 추가 + 어제 놓친 차플레이 영상(7f9polWUUFc) 넣기
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { canonicalUrl, hash } from "./src/util.js";
 import { getSettings, getSecrets } from "./src/db.js";
 import { buildContext, classify } from "./src/classify.js";
-import { norm, matchRules } from "./src/keywords.js";
+import { ingest } from "./src/store.js";
 const db = getFirestore(initializeApp(), "hdmon");
-const kst = (d) => new Date(+new Date(d) + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
-const vid = "7f9polWUUFc";
-const s = await db.doc(`posts/${hash(canonicalUrl(`https://www.youtube.com/watch?v=${vid}`))}`).get();
-console.log("저장됨:", s.exists, s.exists ? JSON.stringify({ cats: s.data().cats, isIssue: s.data().isIssue, excluded: s.data().excluded, kw: s.data().kw, targets: s.data().targets }) : "");
-const short = await db.doc(`posts/${hash(canonicalUrl(`https://www.youtube.com/shorts/${vid}`))}`).get();
-console.log("숏츠 주소로 저장됨:", short.exists);
+const RULES = [
+  "FSD", "DCAS", "ADAS",
+  "자율주행*테슬라", "자율주행*중국", "자율주행*비교", "자율주행*레벨",
+  "테슬라*비교", "테슬라*vs", "테슬라*대비", "테슬라*현대", "테슬라*제네시스", "테슬라*아이오닉", "테슬라*기아",
+  "중국*전기차*비교", "중국산*전기차", "중국산*테슬라", "중국*전기차*한국", "중국*전기차*가격", "중국차*비교", "중국차*한국", "중국*전기차*국내",
+  "BYD", "샤오미*전기차", "지커", "아토3",
+].join(" + ");
+const ref = db.doc("settings/main");
+const gs = (await ref.get()).data().keywordGroups;
+const g = { id: "ev_compare", name: "자율주행·전기차 경쟁 비교 (FSD·DCAS·ADAS·중국 전기차·테슬라)", role: "issue", collect: false, issue: true, alert: false, requireTarget: false, rules: RULES };
+const i = gs.findIndex((x) => x.id === g.id);
+if (i >= 0) gs[i] = g; else gs.splice(Math.max(0, gs.findIndex((x) => x.id === "compare")), 0, g);
+await ref.update({ keywordGroups: gs });
+console.log("그룹 저장:", gs.map((x) => x.id).join(" | "));
+
+const ctx = buildContext(await getSettings(true));
+for (const t of ["DCAS 02가 발효되면, 중국산 테슬라 FSD도 저절로 허용된다는 게 사실일까?", "BYD 씰 vs 아이오닉6 비교 시승", "오늘 점심 메뉴 추천"]) { const c = classify({ channel: "youtube", title: t, desc: "", requireMatch: true }, ctx); console.log("시험:", t, "→", c ? `이슈 ${c.isIssue} · ${c.kw.join(",")}` : "저장 안 함"); }
+
+// 영상 넣기
 const sec = await getSecrets();
 const key = String(sec.youtubeKeys || "").split(/\s+/).filter(Boolean)[0];
-const j = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${vid}&key=${key}`)).json();
-const v = j.items?.[0];
-if (!v) { console.log("영상 정보 못 받음", JSON.stringify(j).slice(0, 200)); process.exit(0); }
-const sn = v.snippet;
-console.log("영상:", sn.title, "| 채널", sn.channelTitle, sn.channelId, "| 올라온 시각", kst(sn.publishedAt), "| 길이", v.contentDetails.duration, "| 조회", v.statistics.viewCount);
-console.log("설명 앞부분:", sn.description.slice(0, 300).replace(/\s+/g, " "));
-const st = await getSettings(true);
-const fav = (st.favYoutube || []).find((y) => y.id === sn.channelId);
-console.log("관심 채널:", fav ? `${fav.name} (필수 ${!!fav.must})` : "아님");
-const ctx = buildContext(st);
-const c = classify({ channel: "youtube", title: sn.title, desc: sn.description, sourceId: sn.channelId, source: sn.channelTitle, requireMatch: true }, ctx);
-console.log("지금 설정으로 분류(관심 채널 영상처럼):", c ? JSON.stringify({ isIssue: c.isIssue, cats: c.cats, kw: c.kw, targets: c.targets }) : "저장 안 함(null)");
-const t = norm(`${sn.title} ${sn.description}`);
-console.log("제외어 걸림:", matchRules(t, ctx.compiled.exclude), "| 관련어 걸림:", matchRules(t, ctx.compiled.target).slice(0, 8));
-const ytState = (await db.doc("state/yt_rss").get()).data();
-if (fav) console.log("이 채널 RSS 상태:", JSON.stringify(ytState?.[sn.channelId] || ytState?.ch?.[sn.channelId] || "기록 없음").slice(0, 200));
-const runs = (await db.doc("state/runs").get()).data()?.items || [];
-for (const r of runs.slice(0, 40)) { const l = (r.log || []).filter((x) => /유튜브|YouTube/.test(x)); if (l.length) { console.log("최근 수집", kst(r.at.toDate()), l.join(" / ").slice(0, 250)); break; } }
+const vid = "7f9polWUUFc";
+const v = (await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${vid}&key=${key}`)).json()).items[0];
+const log = [];
+const created = await ingest([{ channel: "youtube", title: v.snippet.title, desc: v.snippet.description.slice(0, 5000), url: `https://www.youtube.com/watch?v=${vid}`, source: v.snippet.channelTitle, sourceId: v.snippet.channelId, postedAt: new Date(v.snippet.publishedAt), thumb: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`, vid, short: false, views: +v.statistics.viewCount, likes: +v.statistics.likeCount || null, comments: +v.statistics.commentCount || null, via: "manual:diag", requireMatch: true }], ctx, log);
+console.log("영상 넣음:", created.length, created[0] ? JSON.stringify({ cats: created[0].cats, isIssue: created[0].isIssue, kw: created[0].kw }) : "", log.join(" / "));
+if (created.length) await (await import("./src/topStats.js")).updateTop(created);
