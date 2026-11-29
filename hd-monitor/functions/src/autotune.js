@@ -153,6 +153,8 @@ export async function runAutoTune({ log = [], force = false } = {}) {
     await saveTracked({ keywordGroups: next }, "자동 고도화");
   }
   await setState("autotune", { ...st, cands, seen, added, blocked: [...blocked].slice(-300), suggestedAt: sugAt, lastRun: now });
+  // 담당자 판단 학습 (가비지에서 제외 · 가비지로 이동)
+  if (cfg.manualOn !== false) { try { const m = await runManualTune(await getSettings(true), cfg, log); addedNow.push(...m.added); } catch (e) { log.push(`담당자 판단 학습 오류: ${e.message}`.slice(0, 120)); } }
   // 성향 사전
   let lexR = { added: [], suggested: [] };
   if (cfg.lexOn !== false) { try { lexR = await runLexTune(await getSettings(true), cfg, log); } catch (e) { log.push(`성향 사전 자동 고도화 오류: ${e.message}`.slice(0, 120)); } }
@@ -194,6 +196,7 @@ export async function applyKwLog(id, op, who) {
   if (e.undone || e.applied) throw new Error("이미 처리한 기록입니다");
   const settings = await getSettings(true);
   if (String(e.group || "").startsWith("lexicon:")) return applyLexLog(ref, e, op, who, settings);
+  if (e.field && e.gid) return applyGroupFieldLog(ref, e, op, who, settings);
   const groups = settings.keywordGroups || [];
   const tg = groups.find((g) => g.role === "target" || g.id === "target");
   let rules = ruleList(tg?.rules);
@@ -307,6 +310,88 @@ async function applyLexLog(ref, e, op, who, settings) {
   { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ lexicon: lex }, `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`); }
   await setState("autotune_lex", { ...st, blocked: [...blocked].slice(-500) });
   await ref.update(op === "undo" ? { undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() } : { applied: true, appliedBy: who, appliedAt: FieldValue.serverTimestamp() });
+  const { reclassifyRange } = await import("./settingsTrack.js");
+  return { ok: true, ...(await reclassifyRange(31)) };
+}
+
+// ── 담당자 판단 학습 (가비지에서 제외 · 가비지로 이동) ─────────────────
+//  · 이슈로 올린 글에 반복해 나오는 낱말 → '학습된 이슈어' 그룹에 자동 추가 (현대차 단어 가까이 40글자 · 카톡은 안 보냄)
+//  · 가비지로 내린 글에 반복해 나오는 낱말 → 그 글을 이슈로 만든 그룹의 예외어에 자동 추가
+export async function tallyManual(posts, dir) {
+  const list = (posts || []).filter(Boolean);
+  if (!list.length) return;
+  const st = await getState("autotune_manual");
+  const up = st.up || {}, down = st.down || {};
+  const now = Date.now();
+  for (const p of list) {
+    const toks = lexTokens(`${p.title || ""} ${String(p.desc || "").replace(/#[^\s#]+/g, " ")}`);
+    if (dir === "up") for (const t of toks) { const c = (up[t] ||= { n: 0, t: [] }); c.n++; c.last = now; if (c.t.length < 3) c.t.push(String(p.title).slice(0, 80)); }
+    else for (const g of p.kwGroups || []) for (const t of toks) { const c = ((down[g] ||= {})[t] ||= { n: 0, t: [] }); c.n++; c.last = now; if (c.t.length < 3) c.t.push(String(p.title).slice(0, 80)); }
+  }
+  const prune = (m) => { const k = Object.keys(m); if (k.length > 1500) k.sort((a, b) => (m[a].last || 0) - (m[b].last || 0)).slice(0, k.length - 1500).forEach((x) => delete m[x]); };
+  prune(up); for (const g of Object.keys(down)) prune(down[g]);
+  await setState("autotune_manual", { ...st, up, down });
+}
+
+export async function runManualTune(settings, cfg, log) {
+  const st = await getState("autotune_manual");
+  const up = st.up || {}, down = st.down || {};
+  const blocked = new Set(st.blocked || []);
+  const minN = Number(cfg.manualMin) || 3;
+  let groups = [...(settings.keywordGroups || [])];
+  const ruleWords = (txt) => new Set(parseRules(txt).flatMap((r) => r.all));
+  const allIssueWords = new Set(groups.flatMap((g) => [...ruleWords(g.rules)]));
+  const added = [];
+  // 1) 이슈어 학습
+  let lg = groups.find((g) => g.id === "learned");
+  if (!lg) { lg = { id: "learned", name: "학습된 이슈어 (담당자가 '가비지에서 제외'한 글에서 배움)", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, nearTarget: 40, rules: "" }; groups.push(lg); }
+  const lrules = ruleList(lg.rules);
+  for (const [t, c] of Object.entries(up).sort((a, b) => b[1].n - a[1].n)) {
+    if (c.n < minN || blocked.has(`up:${t}`) || allIssueWords.has(t)) continue;
+    const dn = Object.values(down).reduce((a, m) => a + (m[t]?.n || 0), 0);
+    if (dn > c.n * 0.25) continue; // 내린 글에도 자주 나오면 판단 보류
+    lrules.push(t); allIssueWords.add(t);
+    added.push(`이슈어: ${t}`);
+    await addLog({ action: "add", group: "learned", field: "rules", gid: "learned", word: t, reason: `담당자가 이슈로 올린 글 ${c.n}건에 반복 등장`, samples: c.t });
+    delete up[t];
+    if (added.length >= 5) break;
+  }
+  if (lrules.length !== ruleList(lg.rules).length) groups = groups.map((g) => (g.id === "learned" ? { ...lg, rules: lrules.join(" + ") } : g));
+  // 2) 예외어 학습 (그룹별)
+  let exAdded = 0;
+  for (const [gid, m] of Object.entries(down)) {
+    const g = groups.find((x) => x.id === gid);
+    if (!g || g.role !== "issue") continue;
+    const hit = ruleWords(g.rules), exc = ruleWords(g.except);
+    const ex = ruleList(g.except);
+    for (const [t, c] of Object.entries(m).sort((a, b) => b[1].n - a[1].n)) {
+      if (c.n < minN || hit.has(t) || exc.has(t) || blocked.has(`ex:${gid}:${t}`)) continue;
+      if ((up[t]?.n || 0) > 0) continue; // 올린 글에도 나온 낱말은 제외어로 안 씀
+      ex.push(t); exc.add(t);
+      added.push(`${g.name} 예외어: ${t}`);
+      await addLog({ action: "add", group: `except:${gid}`, field: "except", gid, word: t, reason: `담당자가 가비지로 내린 '${g.name}' 글 ${c.n}건에 반복 등장`, samples: c.t });
+      delete m[t];
+      if (++exAdded >= 5) break;
+    }
+    groups = groups.map((x) => (x.id === gid ? { ...x, except: ex.join(" + ") } : x));
+    if (exAdded >= 5) break;
+  }
+  if (added.length) { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ keywordGroups: groups }, "자동 고도화 (담당자 판단 학습)"); }
+  await setState("autotune_manual", { ...st, up, down });
+  if (added.length) log.push(`담당자 판단 학습: ${added.join(", ")}`);
+  return { added };
+}
+
+// 학습으로 넣은 이슈어·예외어 되돌리기
+async function applyGroupFieldLog(ref, e, op, who, settings) {
+  if (!(op === "undo" && e.action === "add")) throw new Error("할 수 없는 작업입니다");
+  const k = norm(e.word);
+  const groups = (settings.keywordGroups || []).map((g) => (g.id === e.gid ? { ...g, [e.field]: ruleList(g[e.field]).filter((r) => norm(r) !== k).join(" + ") } : g));
+  const { saveTracked } = await import("./settingsTrack.js");
+  await saveTracked({ keywordGroups: groups }, `자동 고도화 되돌리기: ${who}`);
+  const st = await getState("autotune_manual");
+  await setState("autotune_manual", { ...st, blocked: [...new Set([...(st.blocked || []), e.field === "rules" ? `up:${k}` : `ex:${e.gid}:${k}`])].slice(-500) });
+  await ref.update({ undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() });
   const { reclassifyRange } = await import("./settingsTrack.js");
   return { ok: true, ...(await reclassifyRange(31)) };
 }

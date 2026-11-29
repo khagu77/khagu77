@@ -73,10 +73,11 @@ export async function render(root, store, { arg }) {
         <div class="tester"><div class="frow"><select class="input" id="tch">${CH_ORDER.map((c) => `<option value="${c}">${CH[c].name}</option>`).join("")}</select>
         <input class="input" id="tt" style="flex:1" placeholder="예) 팰리세이드 2열 전동시트 끼임 사고 무섭네요" value="현대차 아이오닉5 ICCU 결함 무상수리 확대"></div><div class="res" id="tres"></div></div></div>
       <div class="dash-grid" style="margin-bottom:14px">
-        <div class="card span-6"><h3>🤖 키워드 자동 고도화 <span class="sub">매일 아침 6:40 · 신차명·코드명 · 성향 사전 단어 자동 추가 · 안 쓰는 단어 정리</span></h3>
+        <div class="card span-6"><h3>🤖 키워드 자동 고도화 <span class="sub">매일 아침 6:40 · 신차명·코드명 · 성향 사전 · 담당자 판단(가비지 제외·이동·성향 지정) 학습</span></h3>
           <div class="flags" style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <label class="toggle-row"><span class="switch"><input type="checkbox" id="atOn" ${draft.autoTune?.on !== false ? "checked" : ""}><span></span></span>자동 고도화</label>
             <label class="toggle-row" title="담당자가 고친 성향·AI 재분석 결과로 단순비난·부정·긍정 사전 단어를 자동 추가 · 삭제 추천"><span class="switch"><input type="checkbox" id="atLex" ${draft.autoTune?.lexOn !== false ? "checked" : ""}><span></span></span>성향 사전도</label>
+            <label class="toggle-row" title="담당자가 '가비지에서 제외'한 글에서 이슈어를, '가비지로 이동'한 글에서 예외어를 배움"><span class="switch"><input type="checkbox" id="atManual" ${draft.autoTune?.manualOn !== false ? "checked" : ""}><span></span></span>담당자 판단 학습</label>
             <label class="toggle-row" title="키워드를 추가·삭제·추천하면 관리자 카톡으로 알림"><span class="switch"><input type="checkbox" id="atKakao" ${draft.autoTune?.kakao !== false ? "checked" : ""}><span></span></span>바뀌면 카톡 알림</label>
             <button class="btn sm" id="atRun">지금 실행</button><span class="hint" id="atLast" style="font-size:11.5px"></span>
           </div>
@@ -88,13 +89,21 @@ export async function render(root, store, { arg }) {
       <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))"></div>
       <div style="margin-top:14px"><button class="btn" id="addG">＋ 키워드 그룹 추가</button> <button class="btn ghost" id="resetG">기본값으로</button></div>`;
     // ── 자동 고도화 기록 · 설정 변경 기록 ──
+    // 어디에 바꿨는지: 현대차 기본어 · 성향 사전 · 학습된 이슈어 · 그룹 예외어
+    const kwWhere = (e) => {
+      const g = String(e.group || "");
+      if (g.startsWith("lexicon:")) return `성향 사전 · ${{ abuse: "단순비난", negative: "부정", positive: "긍정" }[g.split(":")[1]] || ""}`;
+      if (g === "learned") return "학습된 이슈어 (가비지에서 제외한 글)";
+      if (g.startsWith("except:")) return `${(draft.keywordGroups || []).find((x) => x.id === e.gid)?.name || e.gid} 예외어 (가비지로 내린 글)`;
+      return "현대차 기본어";
+    };
     const ACT = { add: ["➕ 추가", "b-info"], remove: ["➖ 삭제", "b-warn"], suggest_remove: ["💡 삭제 추천", "b-neu"] };
     const drawKw = async () => {
       const el = v.querySelector("#kwlog");
       try {
         const list = await store.be.listKwLog();
         el.innerHTML = list.length ? list.map((e) => `<div class="kl-row">
-          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b>${String(e.group || "").startsWith("lexicon:") ? `<span class="badge b-neu">성향 사전 · ${esc({ abuse: "단순비난", negative: "부정", positive: "긍정" }[e.group.split(":")[1]] || "")}</span>` : `<span class="badge b-neu">현대차 기본어</span>`}<span class="hint">${esc(fmtTime(e.at, true))}</span>
+          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b><span class="badge b-neu">${esc(kwWhere(e))}</span><span class="hint">${esc(fmtTime(e.at, true))}</span>
             <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
               : e.action === "suggest_remove" ? `<button class="btn sm" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
           <div class="hint">${esc(e.reason || "")}</div>
@@ -125,6 +134,7 @@ export async function render(root, store, { arg }) {
     drawKw(); drawHist();
     v.querySelector("#atOn").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), on: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atLex").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), lexOn: e.target.checked }; mark("autoTune"); };
+    v.querySelector("#atManual").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), manualOn: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atKakao").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), kakao: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atRun").onclick = (e) => busy(e.currentTarget, async () => {
       try { const r = await store.be.autoTuneRun(); toast((r.log || [])[0] || "실행했습니다", undefined, 5000); drawKw(); drawHist(); setTimeout(drawLast, 1500); } catch (err) { toast(err.message, "err", 6000); }
