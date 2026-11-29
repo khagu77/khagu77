@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { naverN, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
+import { naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
@@ -36,7 +36,7 @@ export async function render(root, store, { arg, qs }) {
     kw: qs.get("kw") || "",
     // 숏츠 보기: all 전체 · no 숏츠 제외 · only 숏츠만 (예전 '숏츠 제외' 켬 값도 이어받음)
     shorts: (() => { try { const v = localStorage.getItem("hdmon-shorts"); return v || (localStorage.getItem("hdmon-noshorts") === "1" ? "no" : "all"); } catch { return "all"; } })(),
-    ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", dedupe: catId === "news" || catId === "all", star: false, showHidden: false,
+    ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: catId === "news" || catId === "all", star: false, showHidden: false,
   };
   let all = [];
   let cursor = null;
@@ -68,6 +68,7 @@ export async function render(root, store, { arg, qs }) {
           <span><kbd>␣</kbd> 띄어쓰기 = 모두 포함 <em>블루핸즈 불친절</em></span>
           <span><kbd>-</kbd> 빼기 = 제외 <em>-광고</em></span>
           <span><kbd>＋</kbd> 결과 내 검색 = 2차·3차로 좁히기</span></div>
+        ${(cat.channels || []).some((c) => c === "news" || c === "*") ? `<label class="toggle-row" title="네이버 뉴스(n.news.naver.com)에 올라온 기사만"><span class="switch"><input type="checkbox" id="naverOnly" ${st.naverOnly ? "checked" : ""}><span></span></span><span class="nv-n">N</span>네이버 기사만</label>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="dedupe" ${st.dedupe ? "checked" : ""}><span></span></span>유사 기사 묶기</label>
         ${st.src ? `<button class="chip on" id="srcChip" title="눌러서 매체 조건 지우기">${esc(st.src)} ✕</button>` : ""}
         ${st.kw ? `<button class="chip on" id="kwChip" title="눌러서 키워드 조건 지우기">🔑 ${esc(st.kw)} ✕</button>` : ""}
@@ -151,6 +152,7 @@ export async function render(root, store, { arg, qs }) {
   if ($q("#shortsSeg")) segmented($q("#shortsSeg"), (v) => { st.shorts = v; try { localStorage.setItem("hdmon-shorts", v); } catch {} apply(); });
   $q("#srcChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#kwChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
+  $q("#naverOnly")?.addEventListener("change", (e) => { st.naverOnly = e.target.checked; apply(); });
   for (const k of ["dedupe", "star", "showHidden", "alertedOnly", "issueOnly"]) $q(`#${k}`).onchange = (e) => { st[k] = e.target.checked; apply(); };
   $q("#commented").onchange = (e) => { st.commented = e.target.checked; apply(); ensureEnough(); };
 
@@ -242,6 +244,7 @@ export async function render(root, store, { arg, qs }) {
       if (st.src && (sourceName(p) || p.source) !== st.src && p.source !== st.src) return false;
       if (st.alertedOnly && !p.alerted) return false;
       if (st.dedupe && p.dupOf) return false;
+      if (st.naverOnly && !isNaverNews(p)) return false;
       if (st.ch.size && !st.ch.has(p.channel)) return false;
       if (st.sent.size && !st.sent.has(p.sentiment)) return false;
       if (st.grp && !(p.kwGroups || []).includes(st.grp)) return false;
