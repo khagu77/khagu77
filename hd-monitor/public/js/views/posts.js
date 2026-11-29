@@ -36,7 +36,7 @@ export async function render(root, store, { arg, qs }) {
     kw: qs.get("kw") || "",
     // 숏츠 보기: all 전체 · no 숏츠 제외 · only 숏츠만 (예전 '숏츠 제외' 켬 값도 이어받음)
     shorts: (() => { try { const v = localStorage.getItem("hdmon-shorts"); return v || (localStorage.getItem("hdmon-noshorts") === "1" ? "no" : "all"); } catch { return "all"; } })(),
-    ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: catId === "news" || catId === "all", star: false, showHidden: false,
+    ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: false, star: false, showHidden: false,
   };
   let all = [];
   let cursor = null;
