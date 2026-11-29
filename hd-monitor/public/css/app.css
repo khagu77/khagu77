@@ -439,7 +439,11 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .post .src small { display: block; color: var(--text-3); font-size: 11px; }
 .post .tm { font-size: 12px; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
 .post .tm small { display: block; color: var(--text-3); font-size: 11px; }
-.post .thumb { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; float: right; margin-left: 10px; }
+/* 제목 칸: 글자 + 오른쪽 썸네일(세로 가운데) */
+.post .pbody { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.post .ptext { min-width: 0; flex: 1; }
+.post .thumb { flex: none; width: 112px; height: 63px; border-radius: 8px; object-fit: cover; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+@media (max-width: 720px) { .post .thumb { width: 84px; height: 47px; } }
 .post .more { grid-column: 3 / 6; display: none; gap: 10px; flex-wrap: wrap; align-items: flex-start; padding-top: 6px; animation: rise .35s var(--ease); }
 .post.open .more { display: flex; }
 .post.open .desc { -webkit-line-clamp: 6; }
