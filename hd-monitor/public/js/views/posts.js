@@ -284,6 +284,17 @@ export async function render(root, store, { arg, qs }) {
   const statsHtml = (p) => [["views", "조회수"], ["likes", "좋아요"], ["comments", "댓글수"]]
     .filter(([k]) => typeof p[k] === "number")
     .map(([k, t]) => `<span class="pstat ps-${k}" title="${t} ${fmtNum(p[k])}">${IC[k]}${compact(p[k])}</span>`).join("");
+  // 썸네일: 저장된 것이 없어도 유튜브는 영상 ID로 만들어 모두 보이게
+  //  숏츠 = 흐리고 어둡게 깐 배경 위에 세로 원본(oar2) 그림을 가운데 · 일반 영상 = 꽉 채움
+  function thumbHtml(p) {
+    const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
+    const base = p.thumb || (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : "");
+    if (!base) return "";
+    if (isShorts(p) && vid) {
+      return `<span class="thumb thumb-s" style="--tb:url('${esc(base)}')"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(vid)}/oar2.jpg" data-fb="${esc(base)}" onerror="this.onerror=null;this.src=this.dataset.fb" alt=""></span>`;
+    }
+    return `<span class="thumb"><img loading="lazy" src="${esc(base)}" alt=""></span>`;
+  }
   function rowHtml(p, i) {
     const cafeJoined = p.channel === "cafe" && (store.settings.favCafes || []).some((c) => c.id.toLowerCase() === String(p.sourceId).toLowerCase() && c.joined);
     const badges = [
@@ -304,7 +315,7 @@ export async function render(root, store, { arg, qs }) {
     return `<div class="post ${sel.has(p.id) ? "sel" : ""} ${p.hidden ? "hid" : ""} ${p.alerted ? "alerted" : ""}" data-id="${esc(p.id)}" style="--i:${i}">
       <input type="checkbox" class="cbx" ${sel.has(p.id) ? "checked" : ""}>
       ${chIcon(p.channel, false, p)}
-      <div class="pbody">${p.thumb ? `<img class="thumb" loading="lazy" src="${esc(p.thumb)}" alt="">` : ""}<div class="ptext">${srcPill(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}
+      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${statsHtml(p)}${badges}</div></div></div>
       <div class="src">${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${ago(p.collectedAt)} 수집</small></div>
