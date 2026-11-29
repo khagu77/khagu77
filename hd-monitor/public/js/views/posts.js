@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
+import { naverN, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
@@ -293,8 +293,6 @@ export async function render(root, store, { arg, qs }) {
     .map(([k, t]) => `<span class="pstat ps-${k}" title="${t} ${fmtNum(p[k])}">${IC[k]}${compact(p[k])}</span>`).join("");
   // 썸네일: 저장된 것이 없어도 유튜브는 영상 ID로 만들어 모두 보이게
   //  숏츠 = 흐리고 어둡게 깐 배경 위에 세로 원본(oar2) 그림을 가운데 · 일반 영상 = 꽉 채움
-  // 네이버 뉴스(네이버에 올라온 기사) 표시
-  function isNaverNews(p) { return p.channel === "news" && /(^|\.)n?\.?news\.naver\.com\//.test(String(p.url || "").replace(/^https?:\/\//, "")); }
   function thumbHtml(p) {
     const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
     const base = p.thumb || (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : "");
@@ -325,7 +323,7 @@ export async function render(root, store, { arg, qs }) {
     return `<div class="post ${sel.has(p.id) ? "sel" : ""} ${p.hidden ? "hid" : ""} ${p.alerted ? "alerted" : ""}" data-id="${esc(p.id)}" style="--i:${i}">
       <input type="checkbox" class="cbx" ${sel.has(p.id) ? "checked" : ""}>
       ${chIcon(p.channel, false, p)}
-      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${isNaverNews(p) ? `<span class="nv-n" title="네이버 뉴스">N</span>` : ""}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}
+      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${statsHtml(p)}${badges}</div></div></div>
       <div class="src">${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${ago(p.collectedAt)} 수집</small></div>

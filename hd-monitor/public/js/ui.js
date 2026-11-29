@@ -219,3 +219,7 @@ export const statusState = (run) => {
   const fresh = now.filter((x) => !old.has(x)).length; // 확인한 뒤 새로 생긴 종류
   return { n, fresh, state: fresh ? "new" : "seen" };
 };
+
+// 네이버 뉴스(네이버에 올라온 기사) 표시: 반짝이는 네이버 그린 'N'
+export const isNaverNews = (p) => p.channel === "news" && /(^|\.)n?\.?news\.naver\.com\//.test(String(p.url || "").replace(/^https?:\/\//, ""));
+export const naverN = (p) => (isNaverNews(p) ? `<span class="nv-n" title="네이버 뉴스">N</span>` : "");
