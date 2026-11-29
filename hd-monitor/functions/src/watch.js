@@ -81,6 +81,8 @@ export function findSpikes(keys, now = Date.now(), cfg = {}) {
     const srcs = new Set([...(e.src[h0] || []), ...(e.src[h1] || [])]);
     if (srcs.size < 3) continue;
     const pastDays = Object.entries(e.d).filter(([d]) => d < today);
+    // 쌓인 날이 3일 안 되면 '평소'를 믿기 어려워 더 엄격하게 (10건 이상 · 매체 4곳 이상)
+    if (pastDays.length < 3 && (recent < Math.max(minN, 10) || srcs.size < 4)) continue;
     const base = pastDays.reduce((a, [, n]) => a + n, 0) / (7 * 12); // 지난 7일 2시간 평균
     if (recent < base * 4 + 3) continue;
     out.push({ k, label: label(k), recent, base: Math.round(base * 10) / 10, srcs: [...srcs].slice(0, 5), titles: (e.t || []).slice(0, 3) });
