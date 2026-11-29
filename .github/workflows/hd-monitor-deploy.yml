@@ -28,6 +28,8 @@ jobs:
         working-directory: hd-monitor
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 지난 배포 이후 바뀐 파일을 보려고
 
       - uses: actions/setup-node@v4
         with:
@@ -111,8 +113,18 @@ jobs:
       - name: 배포 (이 시스템 것만)
         # 첫 배포 때 서울 리전 저장 공간·권한이 늦게 준비돼 일부 함수가 실패하는 경우가 있어 1분 뒤 한 번 더
         run: |
+          # 화면 파일만 바뀌었으면 서버 기능(Functions)은 다시 올리지 않음 — 배포 중 '다시 분류' 같은 호출이 끊기거나 5분 수집이 빠지는 것 방지
+          ONLY="hosting:hdmon,functions:hdmon,firestore"
+          BEFORE="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -q '^0*$' && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
+            if ! echo "$CHANGED" | grep -qE '^hd-monitor/(functions/|firestore\.|firebase\.json)|^\.github/workflows/hd-monitor-deploy\.yml'; then
+              ONLY="hosting:hdmon"
+              echo "화면 파일만 바뀜 → 사이트만 배포"
+            fi
+          fi
           for i in 1 2 3; do
-            if firebase deploy --only "hosting:hdmon,functions:hdmon,firestore" --project "$PROJECT" --force --non-interactive; then exit 0; fi
+            if firebase deploy --only "$ONLY" --project "$PROJECT" --force --non-interactive; then exit 0; fi
             echo "::warning::배포 ${i}번째 시도 실패 — 60초 뒤 다시"
             sleep 60
           done
