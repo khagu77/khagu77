@@ -24,12 +24,12 @@ const ACC_EXCEPT_COMMON = j([
 export const PRECISE_GROUPS = [
   {
     id: "accident", name: "차량 화재 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
-    unknownModel: true, alertNoTarget: false,
+    unknownModel: true, alertNoTarget: false, titleOnlyCh: ["blog", "post", "cafe", "instagram"],
     rules: j([
       "차량 화재", "차량화재", "차량~화재", "차량~불이", "차량~불길", "차량~불타", "차량~전소되", "차량~전소돼", "차량~전소됐", "차량~폭발",
       "승용차~화재", "승용차~불이", "승용차~불길", "자동차~화재", "자동차~불이", "전기차~화재", "전기차~불이", "전기차~불길", "전기차~전소되", "전기차~전소됐",
       "SUV~화재", "트럭~화재", "화물차~화재", "버스~화재", "택시~화재", "승합차~화재", "탁송~화재", "탁송~불",
-      "엔진룸~화재", "엔진룸~불", "엔진룸~연기", "보닛~연기", "주행 중~화재", "주행중~화재", "주행 중~불이", "주행중~불이",
+      "엔진룸~화재", "엔진룸~불이", "엔진룸~불길", "엔진룸~연기", "보닛~연기", "주행 중~화재", "주행중~화재", "주행 중~불이", "주행중~불이",
       "주차장~차량~화재", "주차장~전기차~불", "충전 중~화재", "충전중~화재", "배터리~열폭주",
       "차에서~불이", "차에서~연기", "차에~불이", "차가~불타", "불탄~차량", "불에 탄~차",
     ]),
@@ -41,7 +41,7 @@ export const PRECISE_GROUPS = [
   },
   {
     id: "acc_sudden", name: "급발진 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
-    unknownModel: true, alertNoTarget: false,
+    unknownModel: true, alertNoTarget: false, titleOnlyCh: ["blog", "post", "cafe", "instagram"],
     rules: j([
       "급발진", "급발진*주장", "급가속*사고", "의도치 않은 가속",
     ]),
@@ -49,12 +49,13 @@ export const PRECISE_GROUPS = [
     except: j([
       ACC_EXCEPT_COMMON, "감정 급발진", "감정급발진", "감정이 급발진", "급발진하지", "급발진 하지", "급발진 오지", "급발진 버튼", "멘탈", "화를", "화내", "버럭",
       "분노", "짜증", "썰", "ㅋㅋ", "남친", "여친", "연애", "급발진 모드", "텐션", "말투", "대화", "회의", "직장",
+      "수학", "미적분", "놀이기구", "롤러코스터", "유니버셜", "어트랙션",
       "방지장치", "방지 장치", "안전 보조", "안전보조", "의무화", "사용 가이드", "고르는 법", "고르는법", "설치비용", "설치 비용", "설치작업", "설치 작업", "매트",
     ]),
   },
   {
     id: "acc_crash", name: "돌진·역주행 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
-    unknownModel: true, alertNoTarget: false,
+    unknownModel: true, alertNoTarget: false, titleOnlyCh: ["blog", "post", "cafe", "instagram"],
     rules: j([
       "차량~돌진", "승용차~돌진", "차가~돌진", "SUV~돌진", "택시~돌진", "버스~돌진", "트럭~돌진", "화물차~돌진", "운전자~돌진",
       "돌진~사고", "인도~돌진", "상가~돌진", "매장~돌진", "건물~돌진", "편의점~돌진", "식당~돌진", "시장~돌진", "인파~돌진", "보행자~돌진",

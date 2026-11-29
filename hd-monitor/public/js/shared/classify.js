@@ -41,6 +41,7 @@ export function categoriesFor(p, categories) {
 export function classify(item, ctx) {
   // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
   const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ");
+  const titleText = norm(item.title).replace(INSURER_FIRE, " ");
   const { compiled } = ctx;
   let fav = false;
   let chNoAlert = false; // 관심 유튜브 채널에서 '카톡 안 보냄'을 켠 채널
@@ -84,7 +85,9 @@ export function classify(item, ctx) {
     // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
     if (Array.isArray(g.channels) && g.channels.length && !g.channels.includes(item.channel)) continue;
     if (g.requireTarget && !targets.length) continue;
-    let rules = g.parsed.filter((r) => ruleHit(text, r));
+    // 제목에서만 보는 채널 (예: 사고·화재 그룹은 블로그·카페 글이면 제목에 사고 이야기가 있어야 — 정보글 본문 속 '차량 화재' 언급 거르기)
+    const tOnly = Array.isArray(g.titleOnlyCh) && g.titleOnlyCh.includes(item.channel);
+    let rules = g.parsed.filter((r) => ruleHit(tOnly ? titleText : text, r));
     // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
     const gap = Number(g.nearTarget) || 0;
     if (gap > 0) rules = rules.filter((r) => nearTarget(r, gap));

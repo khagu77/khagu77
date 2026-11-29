@@ -418,3 +418,14 @@ test("보험사 이름 속 '화재'(삼성화재 등)는 차량 화재로 안 �
   assert.ok(!a.kwGroups.includes("accident"));
   assert.ok(classify({ channel: "news", title: "고속도로 달리던 승용차 화재", desc: "삼성화재 관계자" }, ctx).kwGroups.includes("accident"));
 });
+
+test("사고 그룹: 블로그는 제목에 사고 이야기가 있어야 (본문 속 언급만으로는 안 걸림)", async () => {
+  const { applyPrecise } = await import("../src/precise.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups = applyPrecise(s.keywordGroups);
+  const ctx = buildContext(s);
+  const ad = classify({ channel: "blog", title: "아이나비 블랙박스 보조배터리 트렁크 매립 시공", desc: "주차 중 차량 화재 걱정 없는 보조배터리" }, ctx);
+  assert.equal(ad.isIssue, false);
+  assert.ok(classify({ channel: "blog", title: "고속도로 달리던 승용차 엔진룸 화재", desc: "" }, ctx).isIssue);
+  assert.ok(classify({ channel: "news", title: "경북 곳곳서 사고 잇따라", desc: "주행 중이던 승용차에서 화재가 발생" }, ctx).isIssue);
+});
