@@ -1,0 +1,92 @@
+// 설정 변경 기록 · 저장 · 최근 N일 다시 분류 (트리거 없이 저장하는 쪽에서 직접 부름)
+import { db, getSettings, SETTINGS_REF, FieldValue } from "./db.js";
+import { buildContext, classify } from "./classify.js";
+import { statsDelta } from "./store.js";
+import { kstParts } from "./util.js";
+
+export const TRACK_KEYS = ["keywordGroups", "categories", "favCafes", "favYoutube", "lexicon"];
+const NAMES = { keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", lexicon: "성향 사전" };
+
+// 최근 N일 글을 지금 설정으로 다시 분류 + 일별 통계 다시 계산
+export async function reclassifyRange(days) {
+  const ctx = buildContext(await getSettings(true));
+  const { day: today } = kstParts();
+  const start = new Date(Date.parse(`${today}T00:00:00+09:00`) - (days - 1) * 86400e3);
+  const snap = await db.collection("posts").where("collectedAt", ">=", start).get();
+  const byDay = new Map();
+  let writer = db.bulkWriter();
+  let changed = 0;
+  for (const d of snap.docs) {
+    const p = d.data();
+    const cls = p.manualGarbage ? null : classify({ ...p, desc: p.descFull || p.desc, requireMatch: false }, ctx);
+    const next = p.manualGarbage ? { ...p } : cls
+      ? { ...p, targets: cls.targets, kw: cls.kw, kwGroups: cls.kwGroups, isIssue: cls.isIssue, alert: cls.alert, fav: cls.fav, must: cls.must, cats: cls.cats, unknownModel: !!cls.unknownModel,
+          sentiment: p.sentimentBy === "rule" ? cls.sentiment : p.sentiment }
+      : { ...p, cats: [], isIssue: false, excluded: true };
+    if (JSON.stringify([next.cats, next.kw, next.sentiment, !!next.excluded, !!next.unknownModel, !!next.alert]) !== JSON.stringify([p.cats, p.kw, p.sentiment, !!p.excluded, !!p.unknownModel, !!p.alert])) {
+      writer.update(d.ref, { unknownModel: !!next.unknownModel, targets: next.targets || [], kw: next.kw || [], kwGroups: next.kwGroups || [], isIssue: !!next.isIssue, alert: !!next.alert, fav: !!next.fav, must: !!next.must, cats: next.cats, sentiment: next.sentiment, excluded: !!next.excluded });
+      changed++;
+    }
+    if (next.excluded) continue;
+    const k = kstParts(p.collectedAt.toDate()).day;
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(next);
+  }
+  for (const [k, list] of byDay) writer.set(db.doc(`stats/${k}`), { day: k, ...statsDelta(list), rebuiltAt: new Date() });
+  await writer.close();
+  return { scanned: snap.size, changed, days };
+}
+
+
+// 키워드 그룹 바뀐 점 요약 (그룹별 추가·삭제된 규칙)
+export function kwDiff(before, after) {
+  const split = (r) => String(r || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean);
+  const bm = new Map(before.map((g) => [g.id, g])), out = [];
+  for (const g of after) {
+    const o = bm.get(g.id);
+    if (!o) { out.push(`그룹 추가: ${g.name}`); continue; }
+    const bs = new Set(split(o.rules)), as = new Set(split(g.rules));
+    const add = [...as].filter((x) => !bs.has(x)), del = [...bs].filter((x) => !as.has(x));
+    if (add.length) out.push(`${g.name} ➕ ${add.slice(0, 8).join(", ")}${add.length > 8 ? ` 외 ${add.length - 8}` : ""}`);
+    if (del.length) out.push(`${g.name} ➖ ${del.slice(0, 8).join(", ")}${del.length > 8 ? ` 외 ${del.length - 8}` : ""}`);
+    if (JSON.stringify({ ...o, rules: 0 }) !== JSON.stringify({ ...g, rules: 0 }) && !add.length && !del.length) out.push(`${g.name}: 옵션 변경`);
+  }
+  for (const g of before) if (!after.some((x) => x.id === g.id)) out.push(`그룹 삭제: ${g.name}`);
+  return out;
+}
+
+export function lexDiff(before, after) {
+  const split = (r) => new Set(String(r || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean));
+  const out = [];
+  for (const [k, n] of [["abuse", "단순비난"], ["negative", "부정"], ["positive", "긍정"]]) {
+    const bs = split(before[k]), as = split(after[k]);
+    const add = [...as].filter((x) => !bs.has(x)), del = [...bs].filter((x) => !as.has(x));
+    if (add.length) out.push(`${n} 사전 ➕ ${add.slice(0, 8).join(", ")}`);
+    if (del.length) out.push(`${n} 사전 ➖ ${del.slice(0, 8).join(", ")}`);
+  }
+  return out;
+}
+
+
+// 바뀐 항목만 기록 (바뀌기 전 값 · 요약) — 최근 60개
+export async function recordHistory(b, a, by) {
+  const keys = TRACK_KEYS.filter((k) => a[k] !== undefined && JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null));
+  if (!keys.length) return [];
+  const diff = [...(keys.includes("keywordGroups") ? kwDiff(b.keywordGroups || [], a.keywordGroups || []) : []), ...(keys.includes("lexicon") ? lexDiff(b.lexicon || {}, a.lexicon || {}) : [])];
+  await db.collection("settingsHistory").add({ at: new Date(), keys, names: keys.map((k) => NAMES[k]), diff: diff.slice(0, 30), before: Object.fromEntries(keys.map((k) => [k, b[k] ?? null])), by: by || "" });
+  try {
+    const old = await db.collection("settingsHistory").orderBy("at", "desc").offset(60).limit(40).get();
+    await Promise.all(old.docs.map((d) => d.ref.delete()));
+  } catch {}
+  return keys;
+}
+
+// 저장 + 기록. 다시 분류가 필요한 항목이 바뀌었으면 needRe = true
+export async function saveTracked(patch, by) {
+  const before = (await SETTINGS_REF().get()).data() || {};
+  await SETTINGS_REF().set({ ...patch, lastEditBy: by || "", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  let keys = [];
+  try { keys = await recordHistory(before, patch, by); } catch (e) { console.error("settingsHistory", e); }
+  await getSettings(true);
+  return { ok: true, needRe: keys.length > 0, keys };
+}

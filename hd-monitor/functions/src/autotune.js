@@ -149,7 +149,8 @@ export async function runAutoTune({ log = [], force = false } = {}) {
 
   if (addedNow.length || removedNow.length) {
     const next = groups.map((g) => (g === tg ? { ...g, rules: rules.join(" + ") } : g));
-    await SETTINGS_REF().update({ keywordGroups: next, lastEditBy: "자동 고도화", updatedAt: FieldValue.serverTimestamp() });
+    const { saveTracked } = await import("./settingsTrack.js");
+    await saveTracked({ keywordGroups: next }, "자동 고도화");
   }
   await setState("autotune", { ...st, cands, seen, added, blocked: [...blocked].slice(-300), suggestedAt: sugAt, lastRun: now });
   // 성향 사전
@@ -159,6 +160,8 @@ export async function runAutoTune({ log = [], force = false } = {}) {
   suggestedNow.push(...lexR.suggested);
   const msg = `키워드 자동 고도화: 추가 ${addedNow.length}${addedNow.length ? ` (${addedNow.join(", ")})` : ""} · 삭제 ${removedNow.length}${removedNow.length ? ` (${removedNow.join(", ")})` : ""} · 삭제 추천 ${suggestedNow.length}`;
   log.push(msg);
+  // 키워드·사전이 바뀌었으면 최근 31일 글 다시 분류
+  if (addedNow.length || removedNow.length) { try { const { reclassifyRange } = await import("./settingsTrack.js"); const r = await reclassifyRange(31); log.push(`31일 다시 분류: ${r.scanned}건 확인, ${r.changed}건 바뀜`); } catch (e) { log.push(`다시 분류 오류: ${e.message}`.slice(0, 120)); } }
   if ((addedNow.length || removedNow.length || suggestedNow.length) && cfg.kakao !== false) await notifyAdmins(settings, addedNow, removedNow, suggestedNow, log);
   return { added: addedNow, removed: removedNow, suggested: suggestedNow };
 }
@@ -205,10 +208,11 @@ export async function applyKwLog(id, op, who) {
   } else if (op === "apply" && e.action === "suggest_remove") {
     rules = rules.filter((r) => r.trim() !== String(e.rule || e.word).trim() && norm(r) !== k);
   } else throw new Error("할 수 없는 작업입니다");
-  await SETTINGS_REF().update({ keywordGroups: groups.map((g) => (g === tg ? { ...g, rules: rules.join(" + ") } : g)), lastEditBy: `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`, updatedAt: FieldValue.serverTimestamp() });
+  { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ keywordGroups: groups.map((g) => (g === tg ? { ...g, rules: rules.join(" + ") } : g)) }, `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`); }
   await setState("autotune", { ...st, added, blocked: [...blocked].slice(-300) });
   await ref.update(op === "undo" ? { undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() } : { applied: true, appliedBy: who, appliedAt: FieldValue.serverTimestamp() });
-  return { ok: true };
+  const { reclassifyRange } = await import("./settingsTrack.js");
+  return { ok: true, ...(await reclassifyRange(31)) };
 }
 
 // ── 성향 사전 자동 고도화 ──────────────────────────────────────
@@ -282,7 +286,7 @@ export async function runLexTune(settings, cfg, log) {
     await addLog({ action: "suggest_remove", group: `lexicon:${b}`, word: t, rule: t, reason: `이 단어가 든 글 ${total(c)}건 중 '${LEX_NAME[b]}'로 정해진 건 ${mine}건뿐 — 사전에서 뺄지 확인해 주세요` });
     if (suggested.length >= 5) break;
   }
-  if (added.length) await SETTINGS_REF().update({ lexicon: lex, lastEditBy: "자동 고도화", updatedAt: FieldValue.serverTimestamp() });
+  if (added.length) { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ lexicon: lex }, "자동 고도화"); }
   await setState("autotune_lex", { ...st, suggestedAt: sugAt });
   if (added.length || suggested.length) log.push(`성향 사전 자동 고도화: 추가 ${added.length}${added.length ? ` (${added.join(", ")})` : ""} · 삭제 추천 ${suggested.length}`);
   return { added, suggested };
@@ -298,8 +302,9 @@ async function applyLexLog(ref, e, op, who, settings) {
   if ((op === "undo" && e.action === "add") || (op === "apply" && e.action === "suggest_remove")) { rules = rules.filter((r) => norm(r) !== k); blocked.add(k); }
   else throw new Error("할 수 없는 작업입니다");
   lex[b] = rules.join(" + ");
-  await SETTINGS_REF().update({ lexicon: lex, lastEditBy: `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`, updatedAt: FieldValue.serverTimestamp() });
+  { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ lexicon: lex }, `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`); }
   await setState("autotune_lex", { ...st, blocked: [...blocked].slice(-500) });
   await ref.update(op === "undo" ? { undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() } : { applied: true, appliedBy: who, appliedAt: FieldValue.serverTimestamp() });
-  return { ok: true };
+  const { reclassifyRange } = await import("./settingsTrack.js");
+  return { ok: true, ...(await reclassifyRange(31)) };
 }

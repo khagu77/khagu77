@@ -43,13 +43,17 @@ export async function render(root, store, { arg }) {
     const patch = {};
     for (const k of dirty) patch[k] = draft[k];
     try {
-      await store.be.saveSettings(patch, store.me?.name || store.me?.email || "");
+      const tracked = ["keywordGroups", "categories", "favCafes", "favYoutube", "lexicon"].some((k) => dirty.has(k));
+      // 키워드·카테고리·관심 채널·성향 사전: 서버가 바뀌기 전 값을 '설정 변경 기록'에 남기며 저장
+      const r = tracked ? await store.be.saveSettingsTracked(patch) : (await store.be.saveSettings(patch, store.me?.name || store.me?.email || ""), {});
       Object.assign(store.settings, patch);
-      const needRe = dirty.has("keywordGroups") || dirty.has("categories") || dirty.has("favCafes") || dirty.has("favYoutube");
       dirty.clear();
       $q("#savebar").classList.remove("on");
-      // 키워드·카테고리·관심 채널이 바뀌면 서버가 알아서 최근 31일 글을 다시 분류 (1~3분)
-      toast(needRe ? "저장했습니다 · 최근 31일 글을 서버에서 자동으로 다시 분류합니다 (1~3분)" : "저장했습니다", undefined, needRe ? 5000 : 2500);
+      if (r?.needRe) {
+        // 저장한 뒤 최근 31일 글을 자동으로 다시 분류 (기다리지 않고 뒤에서 · 끝나면 알림)
+        toast("저장했습니다 · 최근 31일 글을 자동으로 다시 분류하는 중… (1~3분)", undefined, 5000);
+        store.be.reclassify(31).then((x) => toast(`31일 다시 분류 끝: ${fmtNum(x.scanned)}건 확인, ${fmtNum(x.changed)}건 바뀜`, undefined, 5000)).catch((err) => toast(`다시 분류 실패: ${err.message}`, "err", 6000));
+      } else toast("저장했습니다");
     } catch (err) { toast(err.message, "err", 6000); }
   });
 
@@ -122,11 +126,11 @@ export async function render(root, store, { arg }) {
       if (k) {
         const op = k.dataset.op;
         if (!(await confirmBox(op === "apply" ? "이 단어를 키워드에서 지울까요?" : "이 자동 변경을 되돌릴까요? (되돌린 단어는 다시 자동으로 넣지 않습니다)", op === "apply" ? "삭제" : "되돌리기", op === "apply"))) return;
-        busy(k, async () => { try { await store.be.autoTuneAct(k.dataset.kl, op); toast("반영했습니다 · 31일 다시 분류도 자동으로 진행합니다"); drawKw(); setTimeout(drawHist, 2500); } catch (err) { toast(err.message, "err", 6000); } });
+        busy(k, async () => { try { await store.be.autoTuneAct(k.dataset.kl, op); toast("반영했습니다 · 31일 다시 분류까지 마쳤습니다"); drawKw(); drawHist(); } catch (err) { toast(err.message, "err", 6000); } });
       }
       if (r) {
         if (!(await confirmBox("이 변경이 있기 전 상태로 되돌릴까요? (그 뒤에 바꾼 같은 항목도 함께 되돌아갑니다)", "되돌리기", true))) return;
-        busy(r, async () => { try { await store.be.restoreSettings(r.dataset.rs); toast("되돌렸습니다 · 31일 다시 분류도 자동으로 진행합니다", undefined, 5000); setTimeout(drawHist, 2500); } catch (err) { toast(err.message, "err", 6000); } });
+        busy(r, async () => { try { await store.be.restoreSettings(r.dataset.rs); toast("되돌렸습니다 · 31일 다시 분류까지 마쳤습니다", undefined, 5000); drawHist(); } catch (err) { toast(err.message, "err", 6000); } });
       }
     });
     const test = () => {

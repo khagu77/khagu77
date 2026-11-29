@@ -171,6 +171,7 @@ export function createDemoBackend() {
       { id: "k2", at: new Date(Date.now() - 86400e3), action: "suggest_remove", word: "satafe", reason: "60일 동안 이 단어가 들어간 글이 하나도 없음 — 지울지 확인해 주세요", by: "auto" },
     ],
     listSettingsHistory: async () => [{ id: "h1", at: new Date(Date.now() - 7200e3), names: ["키워드"], diff: ["현대차 관련 기본어 ➕ JX1"], by: "자동 고도화" }],
+    saveSettingsTracked: async () => ({ ok: true, needRe: true }),
     autoTuneRun: async () => { await delay(800); return { added: [], removed: [], suggested: [], log: ["(예시) 키워드 자동 고도화: 추가 0"] }; },
     autoTuneAct: async () => { await delay(400); return { ok: true }; },
     restoreSettings: async () => { await delay(400); return { ok: true }; },

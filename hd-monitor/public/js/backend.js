@@ -84,6 +84,7 @@ export async function createBackend() {
     // 키워드 자동 고도화 기록 · 설정 변경 기록 (관리자)
     listKwLog: async () => (await getDocs(query(collection(db, "kwlog"), orderBy("at", "desc"), limit(40)))).docs.map((d) => ({ id: d.id, ...d.data() })),
     listSettingsHistory: async () => (await getDocs(query(collection(db, "settingsHistory"), orderBy("at", "desc"), limit(30)))).docs.map((d) => ({ id: d.id, ...d.data(), before: undefined })),
+    saveSettingsTracked: (patch) => call("saveSettingsTracked", { patch }),
     autoTuneRun: () => call("autoTuneRun"),
     autoTuneAct: (id, op) => call("autoTuneAct", { id, op }),
     restoreSettings: (id) => call("restoreSettings", { id }),
