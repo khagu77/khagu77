@@ -31,7 +31,8 @@ export function issueEmoji(p) {
 // 카드 맨 위 작은 채널 아이콘 (사이트에서 쓰는 아이콘과 같게: 보배·클리앙·뽐뿌는 사이트 파비콘)
 const FAVICON = (d) => `https://www.google.com/s2/favicons?domain=${d}&sz=128`;
 export function channelIcon(ch, site = SITE_URL) {
-  const own = { youtube: "ch-youtube", cafe: "ch-cafe", news: "ch-news", blog: "ch-blog", post: "ch-post", instagram: "ch-instagram" };
+  // 뽐뿌는 구글 아이콘 서비스 그림을 카카오가 못 불러와 우리 사이트에 같은 모양 그림을 둠
+  const own = { youtube: "ch-youtube", cafe: "ch-cafe", news: "ch-news", blog: "ch-blog", post: "ch-post", instagram: "ch-instagram", ppomppu: "ch-ppomppu" };
   if (own[ch]) return `${site}/img/${own[ch]}.png`;
   return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
 }

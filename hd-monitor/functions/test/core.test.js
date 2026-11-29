@@ -488,7 +488,7 @@ test("카톡 카드: 유튜브는 썸네일 + 채널 아이콘, 언론은 아이
   assert.ok(n.content.image_url.endsWith("/img/kakao/ppomppu.jpg"));
   const f = alertCard({ channel: "news", title: "승용차 엔진룸 화재", url: "https://a", kwGroups: ["accident"] }, "https://x");
   assert.ok(f.content.image_url.endsWith("/img/kakao/fire.jpg"));
-  assert.ok(n.item_content.profile_image_url.includes("ppomppu.co.kr"));
+  assert.ok(n.item_content.profile_image_url.endsWith("/img/ch-ppomppu.png"));
 });
 
 test("카톡: 사고 종류 아이콘 (화재 🔥 · 돌진 💥🚘 · 급발진 🚙💨💨)", async () => {
