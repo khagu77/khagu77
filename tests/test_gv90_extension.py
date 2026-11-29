@@ -898,15 +898,20 @@ def test_gv90_undo_holiday_report(ext, tmp_path: Path):
         await chrome.storage.local.set({ gvLastReportAt: Date.now() });
         await savePosts([{ key: 'cafe:a/7', url: 'https://cafe.naver.com/a/7', channel: 'cafe', media: '카페', title: 'GV90 토요일 글', summary: 'GV90 토요일 글', date: now - 7200e3, day }], day);
         await refreshDay(day, { keepEmpty: true });
+        await savePosts([{ key: 'cafe:a/1', url: 'https://cafe.naver.com/a/1', channel: 'cafe', media: '카페', title: 'GV90 금요일 글', summary: 'GV90 금요일 글', date: now - 3 * 86400e3, day: '20200101' }], '20200101');
+        await refreshDay('20200101');
       }"""
     )
     page.reload()
-    page.locator("button", has_text="휴일 수집분으로 되돌리기").first.click()
+    wait_js(page, "document.querySelectorAll('#days tbody tr[data-day]').length === 2")
+    page.locator(f"#days tbody tr[data-day] button", has_text="휴일 수집분으로 되돌리기").first.click()
     wait_js(page, "document.getElementById('info').textContent.includes('되돌렸습니다')")
+    # 새로고침 없이 그 보고일 줄이 바로 사라짐
+    wait_js(page, "document.querySelectorAll('#days tbody tr[data-day]').length === 1", 5000)
     st = page.evaluate(
         """async () => {
         const { gvLastReportAt } = await chrome.storage.local.get('gvLastReportAt');
         return { posts: (await allPosts()).length, days: (await listDays()).length, pending: (await pendingRuns(gvLastReportAt)).map((r) => r.id) };
       }"""
     )
-    assert st == {"posts": 0, "days": 0, "pending": ["run-sat"]}, st
+    assert st == {"posts": 1, "days": 1, "pending": ["run-sat"]}, st
