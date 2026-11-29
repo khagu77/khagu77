@@ -362,6 +362,9 @@ export async function render(root, store, { arg }) {
         <label class="field">알림 제목 유사도 기준 (이 이상 비슷하면 대표 1건만)<input class="input" type="number" step="0.05" min="0.5" max="1" data-a="dupThreshold" value="${draft.alert.dupThreshold}"></label>
         <div class="hint" style="margin:6px 0 2px"><b>🛡 감시 (15분마다)</b></div>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="spike" ${draft.watch?.spike !== false ? "checked" : ""}><span></span></span><b>이슈 급증 알림</b> — 같은 차종·이슈어 글이 최근 2시간에 평소의 4배 이상(6건 이상 · 매체 3곳 이상)이면 알림 받는 담당자 모두에게 카톡 (같은 급증은 12시간에 한 번)</label>
+        <div class="frow" style="align-items:center;gap:8px;margin:2px 0 6px"><span class="hint">급증 알림음 (화면을 열어 둔 PC에서)</span>
+          <select class="input" id="wSound" style="width:auto;height:30px">${[["siren", "🚨 사이렌"], ["beep", "🔔 경고음 (띵-똥-띵)"], ["off", "🔕 소리 끄기"]].map(([k, l]) => `<option value="${k}" ${(draft.watch?.sound || "siren") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <button type="button" class="btn sm" id="wSoundTest">▶ 미리 듣기</button></div>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="health" ${draft.watch?.health !== false ? "checked" : ""}><span></span></span><b>수집 멈춤 감시</b> — 서버 수집 30분 · 언론 3시간 · 동호회·블로그 6시간 · 유튜브·커뮤니티 8시간 동안 새 글이 없으면 관리자에게 카톡 (새벽 1~7시는 채널 감시 쉼 · 다시 들어오면 '정상' 카톡)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="ext" ${draft.watch?.ext !== false ? "checked" : ""}><span></span></span><b>PC 수집 도우미 감시</b> — 1시간 동안 보고가 없으면 관리자에게 카톡 (PC를 끄는 시간이 길면 꺼 두세요)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-a="requireTarget" ${draft.alert.requireTarget !== false ? "checked" : ""}><span></span></span><b>현대차 관련 기본어</b>가 있는 글만 알림 (관심 채널·동호회 이름 포함 · 일반 차량 사고·타사 글은 목록에만 저장)</label>
@@ -397,6 +400,7 @@ export async function render(root, store, { arg }) {
       b.classList.toggle("on");
       mark("ai");
     });
+    v.querySelector("#wSoundTest").onclick = () => window.__playSpikeSound?.(v.querySelector("#wSound").value);
     v.addEventListener("input", (e) => {
       const t = e.target;
       const val = t.type === "checkbox" ? t.checked : t.type === "number" || t.dataset.c === "garbageRetentionDays" ? Number(t.value) : t.value;
@@ -406,6 +410,7 @@ export async function render(root, store, { arg }) {
       if (t.dataset.fav) { draft.alert.favOnly = { cafe: true, youtube: true, ...(draft.alert.favOnly || {}), [t.dataset.fav]: t.checked }; mark("alert"); }
       if (t.dataset.ai) { draft.ai[t.dataset.ai] = val; mark("ai"); }
       if (t.dataset.w) { draft.watch = { ...(draft.watch || {}), [t.dataset.w]: t.checked }; mark("watch"); }
+      if (t.id === "wSound") { draft.watch = { ...(draft.watch || {}), sound: t.value }; mark("watch"); }
       est();
     });
   }

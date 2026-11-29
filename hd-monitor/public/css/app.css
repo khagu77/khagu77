@@ -952,3 +952,33 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 /* 엑셀 버튼: 마우스 올리면 엑셀 초록 */
 #xlsAll, .bulkbar [data-a="xls"] { transition: background .2s, border-color .2s, color .2s, box-shadow .2s; }
 #xlsAll:hover, .bulkbar [data-a="xls"]:hover { background: linear-gradient(135deg, #21a366, #107c41); border-color: #107c41; color: #fff; box-shadow: 0 6px 18px rgba(16, 124, 65, .4); }
+
+/* 이슈 급증 플로팅 알림 */
+.spike-float { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 10px; width: min(560px, calc(100vw - 24px)); pointer-events: none; }
+.spike-card {
+  pointer-events: auto; position: relative; overflow: hidden; padding: 14px 16px 12px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, #e0322f 0%, #b3121f 60%, #6d0610 100%); border: 1px solid rgba(255, 180, 180, .55);
+  box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 0 rgba(255, 70, 70, .7);
+  animation: spikeIn .5s var(--spring) both, spikePulse 1.4s ease-out .5s infinite;
+}
+.spike-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .28) 48%, transparent 66%); transform: translateX(-120%); animation: spikeFlash 2.2s ease-in-out infinite; pointer-events: none; }
+.spike-card.bye { animation: spikeOut .35s ease-in both; }
+.spike-card .sp-head { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.spike-card .sp-ico { font-size: 20px; animation: spikeBlink 1s steps(2, start) infinite; }
+.spike-card .sp-label { padding: 2px 10px; border-radius: 999px; background: #fff; color: #b3121f; font-weight: 800; }
+.spike-card .sp-time { margin-left: auto; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
+.spike-card .sp-num { margin-top: 8px; font-size: 13.5px; }
+.spike-card .sp-num b { font-size: 20px; font-weight: 900; color: #ffe066; }
+.spike-card .sp-num span { opacity: .85; }
+.spike-card .sp-src { margin-top: 3px; font-size: 12px; opacity: .85; }
+.spike-card .sp-titles { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.55; opacity: .95; }
+.spike-card .sp-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.spike-card .sp-btns .btn { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); color: #fff; }
+.spike-card .sp-btns .sp-ok { background: #fff; color: #b3121f; font-weight: 800; border-color: #fff; padding: 0 18px; }
+.spike-float .sp-more { pointer-events: auto; align-self: center; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #b3121f; color: #fff; }
+@keyframes spikeIn { from { opacity: 0; transform: translateY(-24px) scale(.96); } }
+@keyframes spikeOut { to { opacity: 0; transform: translateY(-16px) scale(.96); } }
+@keyframes spikePulse { 0% { box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 0 rgba(255, 70, 70, .75); } 70% { box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 16px rgba(255, 70, 70, 0); } 100% { box-shadow: 0 18px 50px rgba(224, 50, 47, .45), 0 0 0 0 rgba(255, 70, 70, 0); } }
+@keyframes spikeFlash { 0%, 50% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@keyframes spikeBlink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .spike-card, .spike-card::after, .spike-card .sp-ico { animation: none; } }

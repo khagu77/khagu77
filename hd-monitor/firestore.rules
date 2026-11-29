@@ -12,7 +12,7 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || admin());
       // 본인은 이름·알림 설정만, 관리자는 권한·상태도
       allow update: if (signedIn() && request.auth.uid == uid && prof().status == 'active'
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'dept', 'alertOn', 'alertChannels', 'alertIssueOnly', 'theme']))
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'dept', 'alertOn', 'alertChannels', 'alertIssueOnly', 'theme', 'spikeAck']))
                     || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'dept', 'role', 'status', 'alertOn', 'alertChannels', 'alertIssueOnly']));
       allow create, delete: if false;
     }

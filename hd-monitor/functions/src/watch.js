@@ -98,6 +98,10 @@ export async function runWatch(log = []) {
       if (alerted[key] && now - alerted[key] < 12 * 3600e3) continue; // 같은 급증은 12시간에 한 번
       alerted[key] = now;
       const text = `⚠️ 이슈 급증: ${s.label}\n최근 2시간 ${s.recent}건 (평소 2시간 ${s.base}건)\n매체: ${s.srcs.join(", ")}\n${s.titles.map((t) => `· ${t}`).join("\n")}`;
+      // 화면 플로팅 알림용 (최근 24시간 · 10건까지)
+      const sp = { id: `${s.k}@${now}`, label: s.label, recent: s.recent, base: s.base, srcs: s.srcs, titles: s.titles, q: s.label.replace(" + ", " "), at: new Date(now) };
+      const cur = ((await db.doc("status/main").get()).data()?.spikes || []).filter((x) => now - (x.at?.toMillis?.() || +new Date(x.at)) < 24 * 3600e3);
+      await db.doc("status/main").set({ spikes: [sp, ...cur].slice(0, 10) }, { merge: true });
       const n = await sendTo((u) => u.alertOn !== false, text, `${site}/#/posts/all?period=24h&sort=collectedAt&issue=1`, log);
       log.push(`이슈 급증 알림: ${s.label} ${s.recent}건 (평소 ${s.base}) → ${n}명`);
     }

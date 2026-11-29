@@ -316,3 +316,74 @@ function avatarChar(name) {
   if (/^[가-힣]{2,}$/.test(n)) return n[Math.floor(n.length / 2)];
   return (n[0] || "?").toUpperCase();
 }
+
+// ── 이슈 급증 플로팅 알림 (화면 위쪽 · 번쩍임 · 알림음 · '확인'하면 이 사람은 다시 안 뜸) ──
+{
+  let box = null;
+  const played = new Set();
+  const acked = () => new Set([...(store.me?.spikeAck || []), ...((() => { try { return JSON.parse(localStorage.getItem("hdmon-spike-ack") || "[]"); } catch { return []; } })())]);
+  // 알림음: 사이렌(기본 · 올라갔다 내려가는 소리 2번) · 경고음(띵-똥-띵) · 끄기 — 설정 → 수집·알림 → 감시에서 고름
+  const beep = (kind = store.settings?.watch?.sound || "siren") => {
+    try {
+      if (kind === "off") return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ac = (window.__hdAc ||= new AC());
+      if (ac.state === "suspended") ac.resume();
+      const t0 = ac.currentTime + 0.05;
+      if (kind === "siren") {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "triangle";
+        for (let i = 0; i < 2; i++) {
+          o.frequency.setValueAtTime(620, t0 + i * 1.2);
+          o.frequency.linearRampToValueAtTime(1180, t0 + i * 1.2 + 0.6);
+          o.frequency.linearRampToValueAtTime(620, t0 + i * 1.2 + 1.2);
+        }
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.08);
+        g.gain.setValueAtTime(0.22, t0 + 2.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+        o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 2.45);
+        return;
+      }
+      [[880, 0], [660, 0.22], [880, 0.44], [880, 0.9], [660, 1.12], [880, 1.34]].forEach(([f, t]) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + t);
+        g.gain.exponentialRampToValueAtTime(0.25, t0 + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.2);
+        o.connect(g).connect(ac.destination); o.start(t0 + t); o.stop(t0 + t + 0.22);
+      });
+    } catch {}
+  };
+  window.__playSpikeSound = beep;
+  const draw = () => {
+    const ack = acked();
+    const list = (store.status?.spikes || []).filter((s) => !ack.has(s.id) && Date.now() - (toMs(s.at)) < 24 * 3600e3);
+    if (!list.length) { box?.remove(); box = null; return; }
+    if (!box) { box = document.createElement("div"); box.className = "spike-float"; document.body.appendChild(box); }
+    box.innerHTML = list.slice(0, 3).map((s) => `<div class="spike-card" data-id="${esc(s.id)}">
+      <div class="sp-head"><span class="sp-ico">⚠️</span><b>이슈 급증</b><span class="sp-label">${esc(s.label)}</span><span class="sp-time">${esc(fmtAt(s.at))}</span></div>
+      <div class="sp-num">최근 2시간 <b>${esc(String(s.recent))}건</b> <span>· 평소 2시간 ${esc(String(s.base))}건</span></div>
+      ${(s.srcs || []).length ? `<div class="sp-src">매체: ${esc(s.srcs.join(", "))}</div>` : ""}
+      ${(s.titles || []).length ? `<ul class="sp-titles">${s.titles.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      <div class="sp-btns"><a class="btn sm" href="#/posts/all?q=${encodeURIComponent(s.q || s.label)}&period=24h&sort=collectedAt&issue=1">관련 글 보기</a><button class="btn sm sp-ok" data-ack="${esc(s.id)}">확인</button></div></div>`).join("")
+      + (list.length > 3 ? `<div class="sp-more">급증 알림 ${list.length - 3}건 더</div>` : "");
+    const fresh = list.filter((s) => !played.has(s.id));
+    if (fresh.length) { fresh.forEach((s) => played.add(s.id)); beep(); }
+  };
+  const toMs = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : t ? +new Date(t) : 0);
+  const fmtAt = (t) => { const d = new Date(toMs(t)); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-ack]");
+    if (!b) return;
+    const id = b.dataset.ack;
+    try { const l = JSON.parse(localStorage.getItem("hdmon-spike-ack") || "[]"); localStorage.setItem("hdmon-spike-ack", JSON.stringify([...l, id].slice(-100))); } catch {}
+    if (store.me) store.me.spikeAck = [...(store.me.spikeAck || []), id].slice(-100);
+    b.closest(".spike-card")?.classList.add("bye");
+    setTimeout(draw, 350);
+    try { await store.be.updateMe({ spikeAck: store.me.spikeAck }); } catch {}
+  });
+  store.listeners.add((ev) => { if (ev.type === "status") draw(); });
+  window.__spikeDemo = (s) => { store.status = { ...(store.status || {}), spikes: [s] }; draw(); };
+}
