@@ -207,6 +207,12 @@ export async function collectNaverWeb({ queries, settings, log, force = false, k
       if (!rows.length && page === 1 && ++parsedZero === 1) {
         const title = (String(html).match(/<title[^>]*>([^<]*)/i) || [])[1] || "";
         log.push(`네이버 ${k} "${q}": 결과를 못 읽음 (HTTP ${status} · ${String(html).length}자 · 제목 "${decodeHtml(title).slice(0, 40)}")`);
+        // 원인 확인용: 이 화면의 링크 주소·보이는 글자 일부를 남겨 둠 (점검 스크립트로 읽음)
+        try {
+          const hrefs = [...new Set((String(html).match(/href="[^"]+"/g) || []).map((x) => x.slice(6, -1).replace(/&amp;/g, "&")).filter((x) => /cafe|article/i.test(x)))].slice(0, 60);
+          const visible = String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 3000);
+          await setState("naverweb_debug", { at: Date.now(), k, q, len: String(html).length, hrefs, visible });
+        } catch {}
       }
       let fresh = 0;
       for (const r of rows) {
