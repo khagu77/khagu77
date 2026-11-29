@@ -544,3 +544,13 @@ test("성향 사전 자동 고도화: 낱말 뽑기 (조사 떼기·흔한 말 �
   assert.ok(t.includes("서비스센터") && t.includes("수리비") && t.includes("폭탄"));
   assert.ok(!t.includes("현대차") && !t.includes("정말"));
 });
+
+test("예외어는 해시태그 빼고: '#중고차' 태그가 붙은 쏘나타 불량 글은 이슈", async () => {
+  const { applyPrecise } = await import("../src/precise.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups = applyPrecise(s.keywordGroups);
+  const ctx = buildContext(s);
+  const c = classify({ channel: "instagram", title: "불량이라는데 \"그냥 사용\"?", desc: "중국 공장에서 만든 쏘나타 택시 약 4만 대가 국내 도로를 달리고 있어요. 캠샤프트 불량 의혹 #쏘나타 #현대차 #중고차" }, ctx);
+  assert.ok(c.isIssue);
+  assert.equal(classify({ channel: "cafe", title: "쏘나타 중고차 매물 불량 없음", desc: "" }, ctx).isIssue, false);
+});
