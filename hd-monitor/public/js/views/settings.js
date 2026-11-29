@@ -69,14 +69,15 @@ export async function render(root, store, { arg }) {
         <div class="tester"><div class="frow"><select class="input" id="tch">${CH_ORDER.map((c) => `<option value="${c}">${CH[c].name}</option>`).join("")}</select>
         <input class="input" id="tt" style="flex:1" placeholder="예) 팰리세이드 2열 전동시트 끼임 사고 무섭네요" value="현대차 아이오닉5 ICCU 결함 무상수리 확대"></div><div class="res" id="tres"></div></div></div>
       <div class="dash-grid" style="margin-bottom:14px">
-        <div class="card span-6"><h3>🤖 키워드 자동 고도화 <span class="sub">매일 아침 6:40 · 신차명·코드명 자동 추가 · 안 쓰는 단어 정리</span></h3>
+        <div class="card span-6"><h3>🤖 키워드 자동 고도화 <span class="sub">매일 아침 6:40 · 신차명·코드명 · 성향 사전 단어 자동 추가 · 안 쓰는 단어 정리</span></h3>
           <div class="flags" style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;align-items:center">
             <label class="toggle-row"><span class="switch"><input type="checkbox" id="atOn" ${draft.autoTune?.on !== false ? "checked" : ""}><span></span></span>자동 고도화</label>
+            <label class="toggle-row" title="담당자가 고친 성향·AI 재분석 결과로 단순비난·부정·긍정 사전 단어를 자동 추가 · 삭제 추천"><span class="switch"><input type="checkbox" id="atLex" ${draft.autoTune?.lexOn !== false ? "checked" : ""}><span></span></span>성향 사전도</label>
             <label class="toggle-row" title="키워드를 추가·삭제·추천하면 관리자 카톡으로 알림"><span class="switch"><input type="checkbox" id="atKakao" ${draft.autoTune?.kakao !== false ? "checked" : ""}><span></span></span>바뀌면 카톡 알림</label>
             <button class="btn sm" id="atRun">지금 실행</button>
           </div>
           <div class="kwlog" id="kwlog"><div class="skeleton" style="height:80px"></div></div></div>
-        <div class="card span-6"><h3>🕘 설정 변경 기록 <span class="sub">키워드·카테고리·관심 채널 · 바뀌기 전으로 되돌리기</span></h3>
+        <div class="card span-6"><h3>🕘 설정 변경 기록 <span class="sub">키워드·카테고리·관심 채널·성향 사전 · 바뀌기 전으로 되돌리기</span></h3>
           <div class="kwlog" id="shist"><div class="skeleton" style="height:80px"></div></div></div>
       </div>
       <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · <b>!</b> = 이 단어 있으면 제외 (예: <code>급발진*!감정</code>) · <b>~</b> = 20글자 안에 붙어 있을 때 (예: <code>차량~화재</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
@@ -89,7 +90,7 @@ export async function render(root, store, { arg }) {
       try {
         const list = await store.be.listKwLog();
         el.innerHTML = list.length ? list.map((e) => `<div class="kl-row">
-          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b><span class="hint">${esc(fmtTime(e.at, true))}</span>
+          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b>${String(e.group || "").startsWith("lexicon:") ? `<span class="badge b-neu">성향 사전 · ${esc({ abuse: "단순비난", negative: "부정", positive: "긍정" }[e.group.split(":")[1]] || "")}</span>` : `<span class="badge b-neu">현대차 기본어</span>`}<span class="hint">${esc(fmtTime(e.at, true))}</span>
             <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
               : e.action === "suggest_remove" ? `<button class="btn sm" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
           <div class="hint">${esc(e.reason || "")}</div>
@@ -110,6 +111,7 @@ export async function render(root, store, { arg }) {
     };
     drawKw(); drawHist();
     v.querySelector("#atOn").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), on: e.target.checked }; mark("autoTune"); };
+    v.querySelector("#atLex").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), lexOn: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atKakao").onchange = (e) => { draft.autoTune = { ...(draft.autoTune || {}), kakao: e.target.checked }; mark("autoTune"); };
     v.querySelector("#atRun").onclick = (e) => busy(e.currentTarget, async () => {
       try { const r = await store.be.autoTuneRun(); toast((r.log || [])[0] || "실행했습니다", undefined, 5000); drawKw(); drawHist(); } catch (err) { toast(err.message, "err", 6000); }
@@ -300,7 +302,7 @@ export async function render(root, store, { arg }) {
   }
 
   function lexicon(v) {
-    v.innerHTML = `<div class="hint" style="margin-bottom:10px">수집할 때 붙는 기본 성향입니다. 욕·비아냥 단어만 있고 구체적인 문제 단어가 없으면 '단순비난', 부정 단어가 더 많으면 '부정', 긍정 단어가 더 많으면 '긍정'. 더 정확한 판단은 목록에서 'AI 성향 재분석'을 쓰세요.</div>
+    v.innerHTML = `<div class="hint" style="margin-bottom:10px">수집할 때 붙는 기본 성향입니다. 욕·비아냥 단어만 있고 구체적인 문제 단어가 없으면 '단순비난', 부정 단어가 더 많으면 '부정', 긍정 단어가 더 많으면 '긍정'. 더 정확한 판단은 목록에서 'AI 성향 재분석'을 쓰세요.<br>🤖 <b>자동 고도화</b>: 담당자가 고친 성향·AI 재분석 결과를 모아 매일 아침 새 단어를 자동으로 넣고, 자꾸 어긋나는 단어는 삭제 추천합니다. 기록·되돌리기는 <a href="#/settings/keywords">키워드 탭</a>에 있습니다.</div>
       <div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${[["abuse", "단순비난"], ["negative", "부정"], ["positive", "긍정"]].map(([k, l]) => `
       <div class="card"><h3>${sentBadge(k === "negative" ? "neg" : k === "positive" ? "pos" : "abuse")} ${l} 단어</h3><textarea class="input" data-k="${k}" rows="12" style="width:100%">${esc(draft.lexicon[k])}</textarea></div>`).join("")}</div>`;
     v.addEventListener("input", (e) => { if (e.target.dataset.k) { draft.lexicon[e.target.dataset.k] = e.target.value; mark("lexicon"); } });

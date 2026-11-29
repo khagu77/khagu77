@@ -429,6 +429,18 @@ function kwDiff(before, after) {
   return out;
 }
 
+function lexDiff(before, after) {
+  const split = (r) => new Set(String(r || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean));
+  const out = [];
+  for (const [k, n] of [["abuse", "단순비난"], ["negative", "부정"], ["positive", "긍정"]]) {
+    const bs = split(before[k]), as = split(after[k]);
+    const add = [...as].filter((x) => !bs.has(x)), del = [...bs].filter((x) => !as.has(x));
+    if (add.length) out.push(`${n} 사전 ➕ ${add.slice(0, 8).join(", ")}`);
+    if (del.length) out.push(`${n} 사전 ➖ ${del.slice(0, 8).join(", ")}`);
+  }
+  return out;
+}
+
 // 설정 변경 기록에서 '이 시점으로 되돌리기' (관리자)
 export const restoreSettings = onCall(wrap(async (req) => {
   const u = await requireUser(req, "admin");
@@ -449,13 +461,13 @@ export const autoReclassify = onDocumentUpdated(
   { document: "settings/main", database: "hdmon", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retry: false },
   async (event) => {
     const b = event.data?.before?.data() || {}, a = event.data?.after?.data() || {};
-    const keys = ["keywordGroups", "categories", "favCafes", "favYoutube"];
+    const keys = ["keywordGroups", "categories", "favCafes", "favYoutube", "lexicon"];
     const changedKeys = keys.filter((k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null));
     if (!changedKeys.length) return;
     // 설정 변경 기록: 바뀌기 전 값을 남겨 두어 '이 시점으로 되돌리기' 가능 (최근 60개)
     try {
-      const NAMES = { keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브" };
-      const diff = changedKeys.includes("keywordGroups") ? kwDiff(b.keywordGroups || [], a.keywordGroups || []) : [];
+      const NAMES = { keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", lexicon: "성향 사전" };
+      const diff = [...(changedKeys.includes("keywordGroups") ? kwDiff(b.keywordGroups || [], a.keywordGroups || []) : []), ...(changedKeys.includes("lexicon") ? lexDiff(b.lexicon || {}, a.lexicon || {}) : [])];
       await db.collection("settingsHistory").add({ at: new Date(), keys: changedKeys, names: changedKeys.map((k) => NAMES[k]), diff: diff.slice(0, 30), before: Object.fromEntries(changedKeys.map((k) => [k, b[k] ?? null])), by: a.lastEditBy || "" });
       const old = await db.collection("settingsHistory").orderBy("at", "desc").offset(60).limit(40).get();
       await Promise.all(old.docs.map((d) => d.ref.delete()));

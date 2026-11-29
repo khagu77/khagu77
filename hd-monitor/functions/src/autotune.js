@@ -152,6 +152,11 @@ export async function runAutoTune({ log = [], force = false } = {}) {
     await SETTINGS_REF().update({ keywordGroups: next, lastEditBy: "자동 고도화", updatedAt: FieldValue.serverTimestamp() });
   }
   await setState("autotune", { ...st, cands, seen, added, blocked: [...blocked].slice(-300), suggestedAt: sugAt, lastRun: now });
+  // 성향 사전
+  let lexR = { added: [], suggested: [] };
+  if (cfg.lexOn !== false) { try { lexR = await runLexTune(await getSettings(true), cfg, log); } catch (e) { log.push(`성향 사전 자동 고도화 오류: ${e.message}`.slice(0, 120)); } }
+  addedNow.push(...lexR.added);
+  suggestedNow.push(...lexR.suggested);
   const msg = `키워드 자동 고도화: 추가 ${addedNow.length}${addedNow.length ? ` (${addedNow.join(", ")})` : ""} · 삭제 ${removedNow.length}${removedNow.length ? ` (${removedNow.join(", ")})` : ""} · 삭제 추천 ${suggestedNow.length}`;
   log.push(msg);
   if ((addedNow.length || removedNow.length || suggestedNow.length) && cfg.kakao !== false) await notifyAdmins(settings, addedNow, removedNow, suggestedNow, log);
@@ -183,6 +188,7 @@ export async function applyKwLog(id, op, who) {
   if (!e) throw new Error("기록을 찾을 수 없습니다");
   if (e.undone || e.applied) throw new Error("이미 처리한 기록입니다");
   const settings = await getSettings(true);
+  if (String(e.group || "").startsWith("lexicon:")) return applyLexLog(ref, e, op, who, settings);
   const groups = settings.keywordGroups || [];
   const tg = groups.find((g) => g.role === "target" || g.id === "target");
   let rules = ruleList(tg?.rules);
@@ -201,6 +207,99 @@ export async function applyKwLog(id, op, who) {
   } else throw new Error("할 수 없는 작업입니다");
   await SETTINGS_REF().update({ keywordGroups: groups.map((g) => (g === tg ? { ...g, rules: rules.join(" + ") } : g)), lastEditBy: `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`, updatedAt: FieldValue.serverTimestamp() });
   await setState("autotune", { ...st, added, blocked: [...blocked].slice(-300) });
+  await ref.update(op === "undo" ? { undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() } : { applied: true, appliedBy: who, appliedAt: FieldValue.serverTimestamp() });
+  return { ok: true };
+}
+
+// ── 성향 사전 자동 고도화 ──────────────────────────────────────
+//  담당자가 직접 고친 성향 · AI 재분석 성향을 '정답'으로 모아, 제목·내용 낱말이 어느 성향에 자주 나오는지 셈
+//  → 한 성향에 80% 이상 몰린 낱말은 그 성향 사전에 자동 추가 · 사전 단어가 정답과 자꾸 어긋나면 삭제 추천
+const LEX_BUCKET = { abuse: "abuse", neg: "negative", pos: "positive" };
+const LEX_NAME = { abuse: "단순비난", negative: "부정", positive: "긍정" };
+const JOSA = /(으로|에서|에게|까지|부터|이랑|하고|처럼|보다|이나|은|는|이|가|을|를|에|의|도|로|만|과|와|요|죠)$/;
+const LEX_STOP = new Set(["현대차", "현대자동차", "제네시스", "기아", "차량", "자동차", "오늘", "어제", "지금", "정말", "진짜", "너무", "그냥", "이번", "관련", "있는", "없는", "하는", "했다", "합니다", "입니다", "있다", "없다", "그리고", "하지만", "근데", "그래서", "이거", "저거", "그거", "우리", "사람", "생각", "영상", "사진", "공유", "후기", "질문", "문의"]);
+export function lexTokens(text) {
+  const out = new Set();
+  for (let w of String(text || "").toLowerCase().match(/[가-힣a-z0-9]+/g) || []) {
+    if (/^[0-9]+$/.test(w)) continue;
+    if (/[가-힣]/.test(w) && w.length > 2) w = w.replace(JOSA, "");
+    if (w.length < 2 || w.length > 8 || LEX_STOP.has(w)) continue;
+    out.add(w);
+  }
+  return [...out];
+}
+
+export async function tallyLexLabels(items) {
+  const list = (items || []).filter((x) => x && x.text && ["abuse", "neg", "pos", "neu"].includes(x.label));
+  if (!list.length) return;
+  const st = await getState("autotune_lex");
+  const w = st.w || {};
+  const now = Date.now();
+  for (const it of list) for (const t of lexTokens(it.text)) {
+    const c = (w[t] ||= { abuse: 0, neg: 0, pos: 0, neu: 0 });
+    c[it.label]++;
+    c.last = now;
+  }
+  const keys = Object.keys(w);
+  if (keys.length > 3000) keys.sort((a, b) => (w[a].last || 0) - (w[b].last || 0)).slice(0, keys.length - 3000).forEach((k) => delete w[k]);
+  await setState("autotune_lex", { ...st, w, n: (st.n || 0) + list.length });
+}
+
+export async function runLexTune(settings, cfg, log) {
+  const st = await getState("autotune_lex");
+  const w = st.w || {};
+  const lex = { ...(settings.lexicon || {}) };
+  const have = {};
+  for (const b of ["abuse", "negative", "positive"]) have[b] = new Set(parseRules(lex[b]).filter((r) => r.all.length === 1).map((r) => r.all[0]));
+  const blocked = new Set(st.blocked || []);
+  const minN = Number(cfg.lexMinPosts) || 6;
+  const added = [], suggested = [];
+  const total = (c) => c.abuse + c.neg + c.pos + c.neu;
+  const cands = Object.entries(w).map(([t, c]) => {
+    const top = ["abuse", "neg", "pos"].sort((a, b) => c[b] - c[a])[0];
+    return { t, c, top, n: total(c), share: total(c) ? c[top] / total(c) : 0 };
+  });
+  for (const x of cands.filter((x) => x.n >= minN && x.share >= 0.8 && x.c[x.top] >= minN && !blocked.has(x.t)).sort((a, b) => b.c[b.top] - a.c[a.top])) {
+    const b = LEX_BUCKET[x.top];
+    if (["abuse", "negative", "positive"].some((k) => have[k].has(x.t))) continue;
+    lex[b] = `${String(lex[b] || "").trim()} + ${x.t}`.replace(/^\s*\+\s*/, "");
+    have[b].add(x.t);
+    added.push(`${LEX_NAME[b]}: ${x.t}`);
+    await addLog({ action: "add", group: `lexicon:${b}`, word: x.t, reason: `담당자·AI가 정한 성향 ${x.n}건 중 ${Math.round(x.share * 100)}%가 '${LEX_NAME[b]}'` });
+    if (added.length >= (Number(cfg.lexMaxPerDay) || 5)) break;
+  }
+  // 사전 단어가 정답과 자꾸 어긋나면 삭제 추천 (30일에 한 번)
+  const sugAt = st.suggestedAt || {};
+  const now = Date.now();
+  for (const b of ["abuse", "negative", "positive"]) for (const t of have[b]) {
+    const c = w[t];
+    if (!c || total(c) < minN) continue;
+    const mine = c[{ abuse: "abuse", negative: "neg", positive: "pos" }[b]];
+    if (mine / total(c) > 0.3) continue;
+    if (sugAt[`${b}:${t}`] && now - sugAt[`${b}:${t}`] < 30 * 86400e3) continue;
+    sugAt[`${b}:${t}`] = now;
+    suggested.push(`${LEX_NAME[b]}: ${t}`);
+    await addLog({ action: "suggest_remove", group: `lexicon:${b}`, word: t, rule: t, reason: `이 단어가 든 글 ${total(c)}건 중 '${LEX_NAME[b]}'로 정해진 건 ${mine}건뿐 — 사전에서 뺄지 확인해 주세요` });
+    if (suggested.length >= 5) break;
+  }
+  if (added.length) await SETTINGS_REF().update({ lexicon: lex, lastEditBy: "자동 고도화", updatedAt: FieldValue.serverTimestamp() });
+  await setState("autotune_lex", { ...st, suggestedAt: sugAt });
+  if (added.length || suggested.length) log.push(`성향 사전 자동 고도화: 추가 ${added.length}${added.length ? ` (${added.join(", ")})` : ""} · 삭제 추천 ${suggested.length}`);
+  return { added, suggested };
+}
+
+async function applyLexLog(ref, e, op, who, settings) {
+  const b = e.group.split(":")[1];
+  const lex = { ...(settings.lexicon || {}) };
+  let rules = ruleList(lex[b]);
+  const k = norm(e.word);
+  const st = await getState("autotune_lex");
+  const blocked = new Set(st.blocked || []);
+  if ((op === "undo" && e.action === "add") || (op === "apply" && e.action === "suggest_remove")) { rules = rules.filter((r) => norm(r) !== k); blocked.add(k); }
+  else throw new Error("할 수 없는 작업입니다");
+  lex[b] = rules.join(" + ");
+  await SETTINGS_REF().update({ lexicon: lex, lastEditBy: `자동 고도화 ${op === "undo" ? "되돌리기" : "추천 적용"}: ${who}`, updatedAt: FieldValue.serverTimestamp() });
+  await setState("autotune_lex", { ...st, blocked: [...blocked].slice(-500) });
   await ref.update(op === "undo" ? { undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() } : { applied: true, appliedBy: who, appliedAt: FieldValue.serverTimestamp() });
   return { ok: true };
 }

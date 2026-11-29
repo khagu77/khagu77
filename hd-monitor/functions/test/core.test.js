@@ -537,3 +537,10 @@ test("자동 고도화: 신차 제목에서 차명·코드명 후보 뽑기", as
   assert.deepEqual(ks("기아 EV5 신차 공개"), []); // 현대차·제네시스 아님
   assert.deepEqual(ks("현대차 신형 출시에 \"이걸 한국에 내주지\" 반응"), []); // 말 인용은 제외
 });
+
+test("성향 사전 자동 고도화: 낱말 뽑기 (조사 떼기·흔한 말 빼기)", async () => {
+  const { lexTokens } = await import("../src/autotune.js");
+  const t = lexTokens("현대차 서비스센터는 정말 실망스럽네요 수리비 폭탄을 맞았어요");
+  assert.ok(t.includes("서비스센터") && t.includes("수리비") && t.includes("폭탄"));
+  assert.ok(!t.includes("현대차") && !t.includes("정말"));
+});

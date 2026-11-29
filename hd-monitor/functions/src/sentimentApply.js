@@ -23,6 +23,11 @@ export async function applySentiment(updates, known = new Map(), extra = {}) {
     Object.assign(p, { sentiment: u.sentiment, sentimentBy: u.by, sentimentReason: u.reason || "" });
     changed.set(u.id, u.sentiment);
   }
+  // 성향 사전 자동 고도화용: 담당자·AI가 정한 성향을 정답으로 모음
+  try {
+    const { tallyLexLabels } = await import("./autotune.js");
+    await tallyLexLabels(updates.filter((u) => u.by !== "rule" && known.get(u.id)).map((u) => { const p = known.get(u.id); return { text: `${p.title || ""} ${p.desc || ""}`, label: u.sentiment }; }));
+  } catch {}
   for (const [day, fields] of Object.entries(inc)) {
     const data = {};
     for (const [f, m] of Object.entries(fields)) { data[f] = {}; for (const [k, n] of Object.entries(m)) if (n) data[f][k] = FieldValue.increment(n); }
