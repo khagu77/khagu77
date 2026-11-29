@@ -130,7 +130,7 @@ export async function render(root, store, { arg, qs }) {
   let qt;
   // 3단계 검색: 1차 검색 → 그 결과 안에서 2차 → 다시 그 안에서 3차
   st.qs = [st.q || ""];
-  const Q_PH = ["제목·내용·매체명 (쉼표, = 하나라도 · 띄어쓰기 = 모두 포함 · -단어 = 제외)", "1차 결과 안에서 다시 검색", "2차 결과 안에서 다시 검색"];
+  const Q_PH = ["제목·내용 (쉼표, = 하나라도 · 띄어쓰기 = 모두 포함 · -단어 = 제외)", "1차 결과 안에서 다시 검색", "2차 결과 안에서 다시 검색"];
   function drawQ() {
     $q("#qsteps").innerHTML = st.qs.map((v, i) => `${i ? `<span class="qarrow">›</span>` : ""}<div class="qstep" data-lv="${i}"><span class="qlv">${i + 1}차</span><input class="input" data-q="${i}" placeholder="${Q_PH[i]}" value="${esc(v)}">${i ? `<button type="button" class="qx" data-qx="${i}" title="이 단계 지우기">✕</button>` : ""}<span class="qcnt" data-qc="${i}"></span></div>`).join("")
       + (st.qs.length < 3 ? `<button type="button" class="btn sm" id="qAdd" ${st.qs[st.qs.length - 1].trim() ? "" : "disabled"} title="지금 결과 안에서 한 번 더 검색">＋ 결과 내 검색</button>` : "");
