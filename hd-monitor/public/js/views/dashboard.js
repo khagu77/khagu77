@@ -73,12 +73,14 @@ export async function render(root, store) {
   const favFetchedAt = {};
   // byPosted: 수집일이 아니라 작성일(실제로 올라온 날) 기준으로 게시물에서 직접 셈 (유튜브: 지난 영상이 한꺼번에 수집돼 순위가 틀어지던 문제)
   const byCount = (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
+  // 관심 유튜브: 숏츠를 뺀 영상('제외') 수가 많은 순 → 같으면 전체 수 → 이름순
+  const byNonShort = (a, b) => (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko");
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
+    const ck = `${key}${byPosted ? ":posted" : ""}:v2:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
     const show = (entries) => rank(el, entries.slice(0, 7), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
-    const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(byCount);
+    const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
     if (fromStats.length && !byPosted) { favCache[ck] = fromStats.slice(0, 7); save(); return show(fromStats); }
     if (favCache[ck]?.length) show(favCache[ck]); // 새로 셀 동안 마지막 순위 그대로
     else if (!el.dataset.html) el.innerHTML = `<div class="skeleton" style="height:120px"></div>`;
@@ -95,7 +97,7 @@ export async function render(root, store) {
         if (shortMap && isShorts(p)) c[2]++;
         cnt.set(n, c);
       }
-      const entries = [...cnt.values()].sort(byCount); // 같은 수면 이름순 — 새로고침할 때마다 순서가 바뀌지 않게
+      const entries = [...cnt.values()].sort(shortMap ? byNonShort : byCount); // 같은 수면 이름순 — 새로고침할 때마다 순서가 바뀌지 않게
       favCache[ck] = entries.slice(0, 7); save(); show(entries); // 0건이어도 그대로 보여 줌 (예전 순위를 남기지 않음)
     }).catch(() => {});
     function save() { for (const k of Object.keys(favCache)) if (!k.endsWith(`:${dayKey()}`)) delete favCache[k]; try { localStorage.setItem("hdmon-favtop", JSON.stringify(favCache)); } catch {} }
