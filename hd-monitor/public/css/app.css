@@ -903,3 +903,16 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 /* 관심 유튜브 TOP: 유튜브 레드 → 블랙 · 관심 동호회 TOP: 카페 그린 → 밝은 연두 */
 #favYt .r .track div { background: linear-gradient(90deg, #ff1f1f 0%, #c40000 55%, #1a0000 100%); }
 #favCafe .r .track div { background: linear-gradient(90deg, #03c75a 0%, #3ddc6b 50%, #b4f25a 100%); }
+
+/* 네이버 뉴스 'N' 표시: 네이버 그린 + 반짝임 */
+.nv-n {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; vertical-align: 1px;
+  width: 18px; height: 18px; margin-right: 6px; border-radius: 5px; background: linear-gradient(135deg, #1ee87a, #03c75a 55%, #02a84b);
+  color: #fff; font: 900 12px/1 Arial, sans-serif; box-shadow: 0 0 0 1px rgba(3, 199, 90, .35), 0 2px 8px rgba(3, 199, 90, .35);
+}
+.nv-n::after {
+  content: ""; position: absolute; inset: -2px; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .9) 48%, rgba(255, 255, 255, .95) 50%, transparent 68%);
+  transform: translateX(-120%); animation: nvShine 3.2s ease-in-out infinite;
+}
+@keyframes nvShine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .nv-n::after { animation: none; opacity: 0; } }
