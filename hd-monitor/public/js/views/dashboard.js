@@ -372,7 +372,8 @@ export async function render(root, store) {
     const el = $q("#nowClock");
     const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     // 공휴일 · 휴무일(토·일) = 빨강 / 근무일 = 파랑
-    const kind = HOLI.has(ymd) ? "공휴일" : d.getDay() === 0 || d.getDay() === 6 ? "휴무일" : "근무일";
+    // 노동절(5/1)은 회사 휴무일
+    const kind = HOLI.has(ymd) ? "공휴일" : d.getDay() === 0 || d.getDay() === 6 || ymd.slice(5) === "05-01" ? "휴무일" : "근무일";
     const red = kind !== "근무일";
     if (el) el.innerHTML = `<span class="day-pill${red ? " off" : ""}">${kind}</span><span class="d${red ? " red" : ""}">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})</span><b>${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<span class="sec">:${String(d.getSeconds()).padStart(2, "0")}</span></b>`;
   };
