@@ -1,12 +1,22 @@
-// 점검(읽기 전용): 설정 저장이 됐는지 (마지막 저장 시각 · 키워드 그룹 · 크기)
+// 점검(읽기 전용): 키워드 그룹 규칙 전체 + 최근 3일 이슈 글을 그룹별로 표본 출력 (정밀 수집 규칙 설계용)
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 const db = getFirestore(initializeApp(), "hdmon");
-const kst = (d) => new Date(+d + 9 * 3600e3).toISOString().slice(5, 19).replace("T", " ");
-const s = await db.doc("settings/main").get();
-const d = s.data();
-console.log("문서 수정", kst(s.updateTime.toDate()), "| updatedAt", d.updatedAt?.toDate && kst(d.updatedAt.toDate()), "| 크기", JSON.stringify(d).length, "자");
-for (const g of d.keywordGroups) console.log(" ", g.id, g.role, g.channels ? `채널:${g.channels}` : "", "규칙", String(g.rules || "").split("+").length, "|", g.name.slice(0, 40));
-console.log("관심 유튜브", (d.favYoutube || []).length, "곳");
-const bad = []; const walk = (v, p) => { if (v === undefined) bad.push(p); else if (Array.isArray(v)) v.forEach((x, i) => { if (Array.isArray(x)) bad.push(p + `[${i}] 배열 안 배열`); walk(x, `${p}[${i}]`); }); else if (v && typeof v === "object" && !v.toDate) for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`); };
-walk(d, "settings"); console.log("문제 값:", bad.slice(0, 10));
+const d = (await db.doc("settings/main").get()).data();
+for (const g of d.keywordGroups) {
+  console.log(`\n### ${g.id} | ${g.role} | ${g.name} | collect=${g.collect} issue=${g.issue} alert=${g.alert} reqT=${g.requireTarget} ch=${g.channels || ""}`);
+  console.log(String(g.rules || "").replace(/\n/g, " / "));
+}
+console.log("\nalert settings", JSON.stringify({ requireTarget: d.alert?.requireTarget }));
+const since = Timestamp.fromMillis(Date.now() - 3 * 86400e3);
+const snap = await db.collection("posts").where("collectedAt", ">=", since).get();
+console.log("\n최근 3일 글", snap.size);
+const by = {};
+for (const doc of snap.docs) {
+  const p = doc.data();
+  for (const g of p.kwGroups || []) (by[g] ||= []).push(p);
+}
+for (const [g, arr] of Object.entries(by)) {
+  console.log(`\n=== ${g} ${arr.length}건 (알림 ${arr.filter((p) => p.alert).length})`);
+  for (const p of arr.slice(0, 60)) console.log(` [${p.channel}]${p.alert ? "🔔" : ""} ${String(p.title).slice(0, 70)} | kw=${(p.kw || []).slice(0, 4).join(",")} | t=${(p.targets || []).slice(0, 3).join(",")}`);
+}
