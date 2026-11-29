@@ -323,37 +323,45 @@ function avatarChar(name) {
   const played = new Set();
   const acked = () => new Set([...(store.me?.spikeAck || []), ...((() => { try { return JSON.parse(localStorage.getItem("hdmon-spike-ack") || "[]"); } catch { return []; } })())]);
   // 알림음: 사이렌(기본 · 올라갔다 내려가는 소리 2번) · 경고음(띵-똥-띵) · 끄기 — 설정 → 수집·알림 → 감시에서 고름
-  const beep = (kind = store.settings?.watch?.sound || "siren") => {
-    try {
-      if (kind === "off") return;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ac = (window.__hdAc ||= new AC());
-      if (ac.state === "suspended") ac.resume();
-      const t0 = ac.currentTime + 0.05;
+  //  소리를 WAV 파일로 만들어 <audio> 로 재생 (아이폰 무음 모드·일부 브라우저에서 Web Audio 가 안 나는 문제 피함)
+  const wavCache = {};
+  const makeWav = (kind) => {
+    const sr = 22050;
+    const dur = kind === "siren" ? 2.4 : 1.6;
+    const n = Math.floor(sr * dur);
+    const data = new Int16Array(n);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      let f = 0, a = 0;
       if (kind === "siren") {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = "triangle";
-        for (let i = 0; i < 2; i++) {
-          o.frequency.setValueAtTime(620, t0 + i * 1.2);
-          o.frequency.linearRampToValueAtTime(1180, t0 + i * 1.2 + 0.6);
-          o.frequency.linearRampToValueAtTime(620, t0 + i * 1.2 + 1.2);
-        }
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.08);
-        g.gain.setValueAtTime(0.22, t0 + 2.25);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
-        o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 2.45);
-        return;
+        const c = (t % 1.2) / 1.2; // 0→1 한 번 오르내림
+        f = 620 + 560 * (c < 0.5 ? c * 2 : (1 - c) * 2);
+        a = Math.min(1, t / 0.08, (dur - t) / 0.15);
+        ph += (2 * Math.PI * f) / sr;
+        const tri = (2 / Math.PI) * Math.asin(Math.sin(ph)); // 삼각파
+        data[i] = Math.max(-1, Math.min(1, tri * 0.55 * a)) * 32767;
+      } else {
+        const notes = [[880, 0], [660, 0.22], [880, 0.44], [880, 0.9], [660, 1.12], [880, 1.34]];
+        let v = 0;
+        for (const [nf, st] of notes) { const d = t - st; if (d >= 0 && d < 0.2) v += Math.sin(2 * Math.PI * nf * d) * Math.min(1, d / 0.02) * Math.exp(-d * 14); }
+        data[i] = Math.max(-1, Math.min(1, v * 0.6)) * 32767;
       }
-      [[880, 0], [660, 0.22], [880, 0.44], [880, 0.9], [660, 1.12], [880, 1.34]].forEach(([f, t]) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = "sine"; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t0 + t);
-        g.gain.exponentialRampToValueAtTime(0.25, t0 + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.2);
-        o.connect(g).connect(ac.destination); o.start(t0 + t); o.stop(t0 + t + 0.22);
-      });
+    }
+    const buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
+    new Int16Array(buf, 44).set(data);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  };
+  const beep = (kind = store.settings?.watch?.sound || "siren") => {
+    if (kind === "off") return;
+    try {
+      const a = new Audio((wavCache[kind] ||= makeWav(kind)));
+      a.volume = 0.8;
+      const p = a.play();
+      if (p?.catch) p.catch(() => toast("🔊 알림음을 들으려면 화면을 한 번 눌러 주세요 (브라우저 소리 허용)", "err", 4000));
     } catch {}
   };
   window.__playSpikeSound = beep;
