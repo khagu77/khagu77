@@ -1,6 +1,6 @@
 // 수집한 글 저장: 분류 → 언론 유사 제목 묶기 → 새 글만 저장 → 일별 통계·실시간 피드 갱신
 import { db, FieldValue, Timestamp, getState, setState } from "./db.js";
-import { classify } from "./classify.js";
+import { classify, safeKinds } from "./classify.js";
 import { findSimilar } from "./similarity.js";
 import { canonicalUrl, hash, kstParts, pool } from "./util.js";
 
@@ -141,14 +141,6 @@ export async function ingest(items, ctx, log) {
   return created;
 }
 
-export function safeKinds(p) {
-  const t = `${(p.kw || []).join(" ")} ${p.title || ""}`;
-  const out = [];
-  if (/화재|불이\s?나|불길|불타|불났|전소|폭발/.test(t)) out.push("fire");
-  if (/급발진|돌진/.test(t)) out.push("sudden");
-  if (/시동\s?(이\s?)?꺼|시동꺼짐|시동\s?불량|시동\s?안\s?걸/.test(t)) out.push("stall");
-  return out;
-}
 
 export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };

@@ -1000,3 +1000,8 @@ body:has(.spike-float)::after { content: ""; position: fixed; inset: 0; z-index:
 .safe-col .safe-n { font-size: 11px; font-weight: 700; color: var(--text-2); }
 .safe-col small { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
 @media (max-width: 900px) { .safe-grid { grid-template-columns: 1fr; } }
+a.safe-h { color: inherit; text-decoration: none; border-radius: 8px; }
+a.safe-h:hover b { text-decoration: underline; }
+a.safe-col { color: inherit; text-decoration: none; cursor: pointer; border-radius: 6px; }
+a.safe-col:hover { background: rgba(127, 150, 220, .10); }
+a.safe-col:hover i { filter: brightness(1.15); }

@@ -151,3 +151,13 @@ export function classify(item, ctx) {
   out.cats = categoriesFor({ ...out, channel: item.channel }, ctx.categories);
   return out;
 }
+
+// 차량 안전 이슈 종류 (대시보드 '차량 안전 이슈 추이' 통계·목록 거르기에 같이 씀)
+export function safeKinds(p) {
+  const t = `${(p.kw || []).join(" ")} ${p.title || ""}`;
+  const out = [];
+  if (/화재|불이\s?나|불길|불타|불났|전소|폭발/.test(t)) out.push("fire");
+  if (/급발진|돌진/.test(t)) out.push("sudden");
+  if (/시동\s?(이\s?)?꺼|시동꺼짐|시동\s?불량|시동\s?안\s?걸/.test(t)) out.push("stall");
+  return out;
+}

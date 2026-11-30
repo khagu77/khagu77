@@ -126,8 +126,10 @@ export async function render(root, store) {
       const vals = ds.map((d) => data.by[d]?.safe?.[k] || 0);
       const max = Math.max(1, ...vals), sum = vals.reduce((a, b) => a + b, 0);
       const dense = ds.length > 10;
-      return `<div class="safe-box"><div class="safe-h"><b>${name}</b><span class="safe-sum" style="color:${col}">${fmtNum(sum)}<small>건</small></span></div>
-        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<div class="safe-col" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i style="height:${(vals[i] / max) * 100}%;background:${col};animation-delay:${i * 40}ms"></i><small>${dense && i % 5 && i !== ds.length - 1 ? "" : d.slice(5).replace("-", "/")}</small></div>`).join("")}</div></div>`;
+      const base = `#/posts/all?safe=${k}&issue=1&sort=collectedAt`;
+      const all = `${base}&period=custom&from=${ds[0]}T00:00&to=${ds[ds.length - 1]}T23:59`;
+      return `<div class="safe-box"><a class="safe-h" href="${all}" title="이 기간 ${name} 게시물 보기"><b>${name}</b><span class="safe-sum" style="color:${col}">${fmtNum(sum)}<small>건</small></span></a>
+        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<a class="safe-col" href="${base}&period=custom&from=${d}T00:00&to=${d}T23:59" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건 — 눌러서 게시물 보기"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i style="height:${(vals[i] / max) * 100}%;background:${col};animation-delay:${i * 40}ms"></i><small>${dense && i % 5 && i !== ds.length - 1 ? "" : d.slice(5).replace("-", "/")}</small></a>`).join("")}</div></div>`;
     }).join("");
   }
   async function loadTop() {

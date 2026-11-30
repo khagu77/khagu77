@@ -1,8 +1,10 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
 import { XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
+import { safeKinds } from "../shared/classify.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
+const SAFE_NAME = { fire: "🔥 화재", sudden: "💥 급발진·돌진", stall: "⚠️ 시동꺼짐" };
 const PERIODS = [["today", "오늘"], ["24h", "24시간"], ["3d", "3일"], ["7d", "7일"], ["30d", "30일"], ["custom", "직접"]];
 
 function rangeOf(p, from, to) {
@@ -28,12 +30,14 @@ export async function render(root, store, { arg, qs }) {
   const hasYt = (cat.channels || []).includes("youtube") || (cat.channels || []).includes("*");
   const ytOnly = (cat.channels || []).length > 0 && cat.channels.every((c) => c === "youtube"); // 유튜브 카테고리에만 '어제 11시~오늘 11시' 버튼
   const st = {
-    period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: "", to: "", sort: qs.get("sort") === "collectedAt" ? "collectedAt" : "time", q: qs.get("q") || "", alertedOnly: false,
+    period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: qs.get("period") === "custom" ? qs.get("from") || "" : "", to: qs.get("period") === "custom" ? qs.get("to") || "" : "", sort: qs.get("sort") === "collectedAt" ? "collectedAt" : "time", q: qs.get("q") || "", alertedOnly: false,
     issueOnly: qs.get("issue") === "1",
     commented: qs.get("commented") === "1",
     src: qs.get("src") || "",
     // 대시보드 '많이 걸린 키워드'에서 누른 키워드: 그 키워드로 '걸린' 글만 (제목·카페 이름 글자 검색이 아님)
     kw: qs.get("kw") || "",
+    // 대시보드 '차량 안전 이슈 추이'에서 누른 종류 (fire 화재 · sudden 급발진·돌진 · stall 시동꺼짐)
+    safe: SAFE_NAME[qs.get("safe")] ? qs.get("safe") : "",
     // 숏츠 보기: all 전체 · no 숏츠 제외 · only 숏츠만 (예전 '숏츠 제외' 켬 값도 이어받음)
     shorts: (() => { try { const v = localStorage.getItem("hdmon-shorts"); return v || (localStorage.getItem("hdmon-noshorts") === "1" ? "no" : "all"); } catch { return "all"; } })(),
     ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: false, star: false, showHidden: false,
@@ -71,6 +75,7 @@ export async function render(root, store, { arg, qs }) {
         ${(cat.channels || []).some((c) => c === "news" || c === "*") ? `<label class="toggle-row" title="네이버 뉴스(n.news.naver.com)에 올라온 기사만"><span class="switch"><input type="checkbox" id="naverOnly" ${st.naverOnly ? "checked" : ""}><span></span></span><span class="nv-n">N</span>네이버 기사만</label>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="dedupe" ${st.dedupe ? "checked" : ""}><span></span></span>유사 기사 묶기</label>
         ${st.src ? `<button class="chip on" id="srcChip" title="눌러서 매체 조건 지우기">${esc(st.src)} ✕</button>` : ""}
+        ${st.safe ? `<button class="chip on" id="safeChip" title="눌러서 조건 지우기">${SAFE_NAME[st.safe]} ✕</button>` : ""}
         ${st.kw ? `<button class="chip on" id="kwChip" title="눌러서 키워드 조건 지우기">🔑 ${esc(st.kw)} ✕</button>` : ""}
         ${hasYt ? `<div class="seg" id="shortsSeg">${[["all", "전체"], ["no", "숏츠 제외"], ["only", "숏츠만"]].map(([v, l]) => `<button data-v="${v}" class="${st.shorts === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="issueOnly" ${st.issueOnly ? "checked" : ""}><span></span></span>이슈 글만</label>
@@ -111,6 +116,7 @@ export async function render(root, store, { arg, qs }) {
     reload();
   });
   segmented($q("#sort"), (v) => { st.sort = v; reload(); });
+  if (st.period === "custom") { $q("#custom").style.display = "inline-flex"; $q("#from").value = st.from; $q("#to").value = st.to; }
   $q("#applyRange").onclick = () => {
     st.from = $q("#from").value; st.to = $q("#to").value;
     if (st.from && st.to && st.from > st.to) return toast("시작 시각이 끝 시각보다 늦습니다", "err");
@@ -152,6 +158,7 @@ export async function render(root, store, { arg, qs }) {
   });
   if ($q("#shortsSeg")) segmented($q("#shortsSeg"), (v) => { st.shorts = v; try { localStorage.setItem("hdmon-shorts", v); } catch {} apply(); });
   $q("#srcChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
+  $q("#safeChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#kwChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#naverOnly")?.addEventListener("change", (e) => { st.naverOnly = e.target.checked; apply(); });
   for (const k of ["dedupe", "star", "showHidden", "alertedOnly", "issueOnly"]) $q(`#${k}`).onchange = (e) => { st[k] = e.target.checked; apply(); };
@@ -255,6 +262,7 @@ export async function render(root, store, { arg, qs }) {
       if (st.sent.size && !st.sent.has(p.sentiment)) return false;
       if (st.grp && !(p.kwGroups || []).includes(st.grp)) return false;
       // 통계 키는 ~ * . / [ ] 를 띄어쓰기로 바꿔 저장되므로 같은 방식으로 맞춰 비교 (예: '역주행~고속도로' = '역주행 고속도로')
+      if (st.safe && !((p.isIssue || p.must) && safeKinds(p).includes(st.safe))) return false;
       if (st.kw && !(p.kw || []).some((k) => kwKey(k) === kwKey(st.kw))) return false;
       return true;
     });
