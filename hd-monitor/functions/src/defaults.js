@@ -61,7 +61,7 @@ const SERVICE = j([
   "블루핸즈*예약", "하이테크센터*예약", "파란손", "멍든손", "현대*영맨", "현대*카마스터", "현대*AS", "현대*보증", "사업소", "서비스센터",
   "블루멤버스", "블루맴버스", "멤버십", "멤버쉽", "블루포인트", "포인트", "bluemembers", "blue*point", "현대몰", "현대포인트몰", "멤버스카드", "맴버스카드",
   "네비", "내비", "내비게이션", "네비게이션", "과속카메라", "단속구간", "안내음성", "1577*5159", "블루링크", "ccNC", "플레오스",
-  "포켓몬", "피카츄", "피카추", "메타몽", "디스플레이 테마", "마그마", "MAGMA", "ㅁㄱㅁ",
+  "포켓몬", "피카츄", "피카추", "메타몽", "디스플레이 테마", "마그마*!화산*!용암*!분출*!분화*!화산재*!맨틀*!volcano*!lava*!eruption", "MAGMA*!화산*!용암*!분출*!분화*!화산재*!맨틀*!volcano*!lava*!eruption", "ㅁㄱㅁ",
   "페달블랙박스", "블박", "패달블박", "중고차", "인증 중고차", "완성차", "개소세", "개별소비세", "탁송", "로드*탁송",
   "노사*합의", "광주형일자리", "수소충전소", "오토웨이타워", "친환경버스", "하이브리드*재계약", "박용진", "임상재*기자", "MBC*임상재", "오토포스트", "르르르",
 ]);
@@ -84,7 +84,7 @@ export const DEFAULT_KEYWORD_GROUPS = [
   { id: "newcar", name: "신차·유출", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, rules: NEWCAR },
   { id: "compare", name: "비교 차종(기아·타사)", role: "other", collect: false, issue: false, alert: false, requireTarget: false, rules: COMPARE },
   { id: "exclude", name: "제외어 (걸리면 저장 안 함)", role: "exclude", collect: false, issue: false, alert: false, requireTarget: false,
-    rules: j(["팝니다", "삽니다", "판매합니다", "공동구매", "렌트*특가", "장기렌트*견적", "리스*견적", "신차*할인*견적"]) },
+    rules: j(["팝니다", "삽니다", "판매합니다", "공동구매", "렌트*특가", "장기렌트*견적", "리스*견적", "신차*할인*견적", "마그마*화산", "마그마*용암", "마그마*분화", "magma*volcano", "magma*lava"]) },
   { id: "noalert", name: "카톡 발송 제외어 (저장은 하고 알림만 안 보냄)", role: "noalert", collect: false, issue: false, alert: false, requireTarget: false, rules: "" },
 ];
 
