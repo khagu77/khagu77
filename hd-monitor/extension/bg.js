@@ -180,17 +180,23 @@ async function waitTabLoaded(tabId, ms = 15000) {
 async function collectNewsComments(cfg, out, status) {
   const list = (cfg.newsComments || []).slice(0, 6);
   if (!list.length) return;
-  let win = null, ok = 0, fail = 0, lastErr = "";
+  let win = null, tabId = null, ok = 0, fail = 0, lastErr = "";
   try {
     for (const a of list) {
       const url = `https://n.news.naver.com/mnews/article/${a.oid}/${a.aid}`;
       try {
-        let tabId;
-        if (!win) {
-          win = await chrome.windows.create({ url, state: "minimized", focused: false });
-          tabId = win.tabs[0].id;
+        if (!tabId || !win) {
+          // 지금 열린 크롬 창에 보이지 않는 배경 탭으로 열기 (새 창 안 띄움). 열린 창이 하나도 없을 때만 최소화 창 사용
+          const host = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+          if (host?.id && !host.incognito) {
+            const t = await chrome.tabs.create({ windowId: host.id, url, active: false, pinned: false, index: 9999 });
+            tabId = t.id;
+            chrome.tabs.update(tabId, { autoDiscardable: false, muted: true }).catch(() => {});
+          } else {
+            win = await chrome.windows.create({ url, state: "minimized", focused: false });
+            tabId = win.tabs[0].id;
+          }
         } else {
-          tabId = win.tabs[0].id;
           await chrome.tabs.update(tabId, { url });
         }
         await waitTabLoaded(tabId);
@@ -203,10 +209,13 @@ async function collectNewsComments(cfg, out, status) {
         if (n === null) throw new Error("화면에서 댓글 수를 못 찾음");
         out[a.id] = n; ok++;
       } catch (e) { fail++; lastErr = e.message; }
+      // 배경 탭은 기사마다 읽자마자 바로 닫음
+      if (tabId && !win) { await chrome.tabs.remove(tabId).catch(() => {}); tabId = null; }
       await sleep(800 + Math.random() * 1200);
     }
   } finally {
     if (win) await chrome.windows.remove(win.id).catch(() => {});
+    else if (tabId) await chrome.tabs.remove(tabId).catch(() => {});
   }
   status.news = `뉴스 댓글수 ${ok}건${fail ? ` (못 읽음 ${fail}: ${lastErr})` : ""}`;
 }
