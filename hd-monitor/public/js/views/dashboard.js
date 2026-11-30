@@ -31,6 +31,7 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:7"><h3>📡 채널별 이슈 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="chs"></div></div>
       <div class="card span-4" style="--i:8"><h3>☕ 관심 동호회 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favCafe"></div></div>
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
+      <div class="card span-12" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
@@ -114,6 +115,21 @@ export async function render(root, store) {
   const TOP_ICON = { views: "👁", comments: "💬" };
   const topTab = (() => { try { return JSON.parse(localStorage.getItem("hdmon-toptab") || "{}"); } catch { return {}; } })();
   let topItems = [];
+  // 🚨 차량 안전 이슈 추이: 날짜별 이슈 글 중 화재 · 급발진/돌진 · 시동꺼짐 (오늘이면 최근 7일)
+  function drawSafe() {
+    const el = $q("#safe");
+    if (!el || !data) return;
+    const ds = period === 1 ? data.cur.slice(-7) : data.inPeriod;
+    $q("#safeSub").textContent = `${period === 1 ? "최근 7일" : `최근 ${period}일`} · 날짜별 이슈 게시물 (수집일 기준)`;
+    const KINDS = [["fire", "🔥 화재", "#e0322f"], ["sudden", "💥 급발진 · 돌진", "#ff8a1f"], ["stall", "⚠️ 시동꺼짐", "#e6b800"]];
+    el.innerHTML = KINDS.map(([k, name, col]) => {
+      const vals = ds.map((d) => data.by[d]?.safe?.[k] || 0);
+      const max = Math.max(1, ...vals), sum = vals.reduce((a, b) => a + b, 0);
+      const dense = ds.length > 10;
+      return `<div class="safe-box"><div class="safe-h"><b>${name}</b><span class="safe-sum" style="color:${col}">${fmtNum(sum)}<small>건</small></span></div>
+        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<div class="safe-col" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i style="height:${(vals[i] / max) * 100}%;background:${col};animation-delay:${i * 40}ms"></i><small>${dense && i % 5 && i !== ds.length - 1 ? "" : d.slice(5).replace("-", "/")}</small></div>`).join("")}</div></div>`;
+    }).join("");
+  }
   async function loadTop() {
     try { topItems = (await store.be.getTop?.()) || []; } catch { topItems = []; }
     drawTop("views", true); drawTop("comments", true);
@@ -288,6 +304,7 @@ export async function render(root, store) {
     const ratio = data.inPeriod.map((k) => { const s = data.by[k] || {}; return s.issue ? (neg(s) / s.issue) * 100 : 0; });
     // 부정·단순비난: 기간 전체 비율 게이지 + 날짜별 막대 (오늘이면 최근 7일)
     const gDays = (period === 1 ? data.cur.slice(-7) : data.inPeriod).map((k) => { const s = data.by[k] || {}; const n = neg(s); return { label: k.slice(5).replace("-", "/"), pct: s.issue ? (n / s.issue) * 100 : 0, n, issue: s.issue || 0 }; });
+    drawSafe();
     negGauge($q("#negline"), { neg: A.sentIssue?.neg || 0, abuse: A.sentIssue?.abuse || 0, issue: A.issue || 0, prevPct: P.issue ? (neg(P) / P.issue) * 100 : null, days: gDays });
 
     // 히트맵
@@ -391,5 +408,14 @@ export async function render(root, store) {
   void fitClock; // 시계는 오른쪽 버튼 위로 옮김 (폭은 글자에 맞춤)
   drawClock();
   const clock = setInterval(drawClock, 1000);
-  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); clearInterval(tick); clearInterval(clock); } };
+  // 조회수·댓글수 TOP: 서버 문서가 바뀔 때마다 바로 다시 그림 (게시판 조회수·댓글수만 바뀌어도)
+  let topSig = "";
+  const unTop = store.be.watchTop?.((items) => {
+    const sig = JSON.stringify(items.map((x) => [x.id, x.views, x.comments]));
+    if (sig === topSig) return;
+    const first = !topSig;
+    topSig = sig; topItems = items;
+    drawTop("views", first); drawTop("comments", first);
+  });
+  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); clearInterval(tick); clearInterval(clock); unTop?.(); } };
 }

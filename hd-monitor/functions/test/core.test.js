@@ -577,3 +577,12 @@ test("급증 집계 대상: 현대차·제네시스 확실 + 품질·안전 이�
   assert.equal(safetyKind("페이스리프트"), "");
   assert.equal(safetyKind("고속도로~역주행"), "");
 });
+
+test("통계: 차량 안전 이슈 종류 (화재 · 급발진/돌진 · 시동꺼짐)", async () => {
+  const { safeKinds, statsDelta } = await import("../src/store.js");
+  assert.deepEqual(safeKinds({ title: "부산서 승용차 엔진룸 화재", kw: ["승용차~화재"] }), ["fire"]);
+  assert.deepEqual(safeKinds({ title: "70대 급발진 주장 상가 돌진", kw: [] }), ["sudden"]);
+  assert.deepEqual(safeKinds({ title: "주행 중 시동꺼짐 결함", kw: [] }), ["stall"]);
+  const d = statsDelta([{ isIssue: true, title: "화재", kw: [], channel: "news" }, { isIssue: false, title: "화재", kw: [], channel: "news" }]);
+  assert.equal(d.safe.fire, 1);
+});
