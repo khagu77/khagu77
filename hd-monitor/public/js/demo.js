@@ -1,6 +1,7 @@
 // 예시 데이터 (주소에 ?demo) — Firebase 없이 화면·모션 확인용. 실제 분류 코드(shared)를 그대로 사용
 import { DEFAULT_SETTINGS } from "./shared/defaults.js";
-import { buildContext, classify } from "./shared/classify.js";
+import { buildContext, classify, safeKinds } from "./shared/classify.js";
+import { regionOf } from "./shared/region.js";
 
 const TITLES = {
   news: [
@@ -68,6 +69,9 @@ for (let i = 0; i < 900; i++) {
   posts.push(makePost(d));
 }
 posts.sort((a, b) => b.time - a.time);
+// 예시: 동호회 글 작성자 닉네임 (지역 추정 보기용)
+const NICKS = ["싼타페MX5_수원", "대구팰리", "부산해운대쏘나타", "일산투싼아빠", "그랜저GN7", "천안아산GV80", "서울강남캐스퍼", "청주아이오닉", "제주감귤코나", "광주첨단지구", "창원스타리아", "분당K8", "인천송도팰리", "포항넥쏘", "전주아반떼"];
+posts.forEach((p, i) => { if (p.channel === "cafe") { p.author = NICKS[i % NICKS.length]; const r = regionOf(p.author); p.region = r?.sido || ""; p.regionPlace = r?.place || ""; } });
 
 const dk = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function stats() {
@@ -78,7 +82,7 @@ function stats() {
     const inc = (o, key) => { o[key] = (o[key] || 0) + 1; };
     s.total++; inc(s.ch, p.channel); inc(s.sent, p.sentiment); inc(s.hour, String(p.collectedAt.getHours()).padStart(2, "0"));
     for (const c of p.cats) { inc(s.cat, c); if (p.short) inc((s.shortCat ||= {}), c); }
-    if (p.isIssue || p.must) { s.issue++; inc(s.chIssue, p.channel); inc(s.sentIssue, p.sentiment); } else s.garbage++;
+    if (p.isIssue || p.must) { s.issue++; inc(s.chIssue, p.channel); inc(s.sentIssue, p.sentiment); for (const k of safeKinds(p)) inc((s.safe ||= {}), k); if (p.region) inc((s.region ||= {}), p.region); } else s.garbage++;
     for (const w of p.kw) inc(s.kw, w);
     for (const g of p.kwGroups) inc(s.grp, g);
     if (p.fav && p.channel === "cafe") inc(s.favCafe, p.sourceId);

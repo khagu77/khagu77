@@ -53,6 +53,13 @@ export async function ingestFromExtension(body, secrets) {
   if (created.length) {
     try { const n = await (await import("./newsComments.js")).queueNews(created); if (n) log.push(`뉴스 댓글 대기열 +${n}`); }
     catch (e) { log.push(`뉴스 댓글 대기열 오류: ${e.message}`.slice(0, 140)); }
+    try { const n = await (await import("./cafeAuthors.js")).queueCafe(created); if (n) log.push(`동호회 닉네임 대기열 +${n}`); }
+    catch (e) { log.push(`동호회 닉네임 대기열 오류: ${e.message}`.slice(0, 140)); }
+  }
+  // 수집 도우미가 알아 온 동호회 이슈 글 작성자 닉네임 → 지역 추정
+  if (body.cafeAuthors && typeof body.cafeAuthors === "object") {
+    const r = await (await import("./cafeAuthors.js")).applyCafeAuthors(body.cafeAuthors);
+    log.push(`동호회 닉네임 ${Object.keys(body.cafeAuthors).length}건 확인 · 저장 ${r.saved} · 지역 추정 ${r.region}`);
   }
   // 수집 도우미가 알아 온 네이버 뉴스 댓글 수
   if (body.newsComments && typeof body.newsComments === "object") {
@@ -86,6 +93,7 @@ export async function extensionConfig(secrets) {
     favCafes: (settings.favCafes || []).map((c) => ({ id: c.id, name: c.name })),
     cafeLookup: await (await import("./cafeNames.js")).unknownCafes(15), // 이름을 알아 와 줄 카페
     newsComments: await (await import("./newsComments.js")).dueNews(6), // 수집 도우미가 기사를 실제로 열어 댓글 수를 읽음
+    cafeAuthors: await (await import("./cafeAuthors.js")).dueCafe(6), // 동호회 이슈 글을 열어 작성자 닉네임을 읽음 (지역 추정용)
   };
 }
 

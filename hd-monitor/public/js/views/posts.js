@@ -38,6 +38,8 @@ export async function render(root, store, { arg, qs }) {
     kw: qs.get("kw") || "",
     // 대시보드 '차량 안전 이슈 추이'에서 누른 종류 (fire 화재 · sudden 급발진·돌진 · stall 시동꺼짐)
     safe: SAFE_NAME[qs.get("safe")] ? qs.get("safe") : "",
+    // 대시보드 지도에서 누른 지역 (동호회 닉네임으로 추정한 시·도)
+    region: qs.get("region") || "",
     // 숏츠 보기: all 전체 · no 숏츠 제외 · only 숏츠만 (예전 '숏츠 제외' 켬 값도 이어받음)
     shorts: (() => { try { const v = localStorage.getItem("hdmon-shorts"); return v || (localStorage.getItem("hdmon-noshorts") === "1" ? "no" : "all"); } catch { return "all"; } })(),
     ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: false, star: false, showHidden: false,
@@ -75,6 +77,7 @@ export async function render(root, store, { arg, qs }) {
         ${(cat.channels || []).some((c) => c === "news" || c === "*") ? `<label class="toggle-row" title="네이버 뉴스(n.news.naver.com)에 올라온 기사만"><span class="switch"><input type="checkbox" id="naverOnly" ${st.naverOnly ? "checked" : ""}><span></span></span><span class="nv-n">N</span>네이버 기사만</label>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="dedupe" ${st.dedupe ? "checked" : ""}><span></span></span>유사 기사 묶기</label>
         ${st.src ? `<button class="chip on" id="srcChip" title="눌러서 매체 조건 지우기">${esc(st.src)} ✕</button>` : ""}
+        ${st.region ? `<button class="chip on" id="regionChip" title="눌러서 조건 지우기">📍 ${esc(st.region)} (닉네임 추정) ✕</button>` : ""}
         ${st.safe ? `<button class="chip on" id="safeChip" title="눌러서 조건 지우기">${SAFE_NAME[st.safe]} ✕</button>` : ""}
         ${st.kw ? `<button class="chip on" id="kwChip" title="눌러서 키워드 조건 지우기">🔑 ${esc(st.kw)} ✕</button>` : ""}
         ${hasYt ? `<div class="seg" id="shortsSeg">${[["all", "전체"], ["no", "숏츠 제외"], ["only", "숏츠만"]].map(([v, l]) => `<button data-v="${v}" class="${st.shorts === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
@@ -158,6 +161,7 @@ export async function render(root, store, { arg, qs }) {
   });
   if ($q("#shortsSeg")) segmented($q("#shortsSeg"), (v) => { st.shorts = v; try { localStorage.setItem("hdmon-shorts", v); } catch {} apply(); });
   $q("#srcChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
+  $q("#regionChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#safeChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#kwChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#naverOnly")?.addEventListener("change", (e) => { st.naverOnly = e.target.checked; apply(); });
@@ -262,6 +266,7 @@ export async function render(root, store, { arg, qs }) {
       if (st.sent.size && !st.sent.has(p.sentiment)) return false;
       if (st.grp && !(p.kwGroups || []).includes(st.grp)) return false;
       // 통계 키는 ~ * . / [ ] 를 띄어쓰기로 바꿔 저장되므로 같은 방식으로 맞춰 비교 (예: '역주행~고속도로' = '역주행 고속도로')
+      if (st.region && p.region !== st.region) return false;
       if (st.safe && !((p.isIssue || p.must) && safeKinds(p).includes(st.safe))) return false;
       if (st.kw && !(p.kw || []).some((k) => kwKey(k) === kwKey(st.kw))) return false;
       return true;
@@ -341,7 +346,7 @@ export async function render(root, store, { arg, qs }) {
     return `<div class="post ${sel.has(p.id) ? "sel" : ""} ${p.hidden ? "hid" : ""} ${p.alerted ? "alerted" : ""}" data-id="${esc(p.id)}" style="--i:${i}">
       <input type="checkbox" class="cbx" ${sel.has(p.id) ? "checked" : ""}>
       ${chIcon(p.channel, false, p)}
-      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}
+      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${p.region ? `<span class="badge b-region" title="작성자 닉네임 '${esc(p.author || "")}' 에서 추정한 지역">📍${esc(p.regionPlace && p.regionPlace !== p.region ? `${p.region} ${p.regionPlace}` : p.region)}</span>` : ""}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${statsHtml(p)}${badges}</div></div></div>
       <div class="src">${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${ago(p.collectedAt)} 수집</small></div>

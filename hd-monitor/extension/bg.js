@@ -152,7 +152,7 @@ async function collectNaver(cfg, items, status, names) {
   status.naver ||= `네이버 검색 ${done}회 (전체 ${calls.length}개 중), 새 글 ${got}건`;
 }
 
-// ── 네이버 뉴스 댓글 수: 시스템이 물어본 이슈 기사를 최소화된 창에서 실제로 열어, 화면에 표시된 댓글 수를 읽음 ──
+// ── 네이버 뉴스 댓글 수: 시스템이 물어본 이슈 기사를 배경 탭에서 실제로 열어, 화면에 표시된 댓글 수를 읽음 ──
 // (사람이 기사를 여는 것과 같음 · 블로그/카페는 하지 않음)
 function readCommentCount() {
   const pick = (el) => { const m = String(el?.textContent || "").replace(/,/g, "").match(/\d+/); return m ? +m[0] : null; };
@@ -177,16 +177,16 @@ async function waitTabLoaded(tabId, ms = 15000) {
   }
   return false;
 }
-async function collectNewsComments(cfg, out, status) {
-  const list = (cfg.newsComments || []).slice(0, 6);
-  if (!list.length) return;
+// 시스템이 물어본 글을 지금 크롬 창에 '보이지 않는 배경 탭'으로 하나씩 열어 화면에서 값을 읽고 바로 닫음
+// (창이 하나도 없을 때만 최소화 창 사용) · allFrames: 카페 글처럼 본문이 틀(iframe) 안에 있을 때
+async function readInTabs(list, urlOf, func, { allFrames = false, tries = 8 } = {}) {
+  const res = {};
   let win = null, tabId = null, ok = 0, fail = 0, lastErr = "";
   try {
     for (const a of list) {
-      const url = `https://n.news.naver.com/mnews/article/${a.oid}/${a.aid}`;
+      const url = urlOf(a);
       try {
         if (!tabId || !win) {
-          // 지금 열린 크롬 창에 보이지 않는 배경 탭으로 열기 (새 창 안 띄움). 열린 창이 하나도 없을 때만 최소화 창 사용
           const host = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
           if (host?.id && !host.incognito) {
             const t = await chrome.tabs.create({ windowId: host.id, url, active: false, pinned: false, index: 9999 });
@@ -200,16 +200,16 @@ async function collectNewsComments(cfg, out, status) {
           await chrome.tabs.update(tabId, { url });
         }
         await waitTabLoaded(tabId);
-        let n = null;
-        for (let k = 0; k < 8 && n === null; k++) { // 댓글 수는 화면이 뜬 뒤 조금 늦게 채워짐
+        let v = null;
+        for (let k = 0; k < tries && v === null; k++) { // 값은 화면이 뜬 뒤 조금 늦게 채워짐
           await sleep(700);
-          const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: readCommentCount });
-          n = r?.result ?? null;
+          const rs = await chrome.scripting.executeScript({ target: { tabId, allFrames }, func }).catch(() => []);
+          v = rs.map((r) => r?.result).find((x) => x !== null && x !== undefined) ?? null;
         }
-        if (n === null) throw new Error("화면에서 댓글 수를 못 찾음");
-        out[a.id] = n; ok++;
-      } catch (e) { fail++; lastErr = e.message; }
-      // 배경 탭은 기사마다 읽자마자 바로 닫음
+        if (v === null) throw new Error("화면에서 값을 못 찾음");
+        res[a.id] = v; ok++;
+      } catch (e) { fail++; lastErr = e.message; res[a.id] = null; }
+      // 배경 탭은 글마다 읽자마자 바로 닫음
       if (tabId && !win) { await chrome.tabs.remove(tabId).catch(() => {}); tabId = null; }
       await sleep(800 + Math.random() * 1200);
     }
@@ -217,7 +217,33 @@ async function collectNewsComments(cfg, out, status) {
     if (win) await chrome.windows.remove(win.id).catch(() => {});
     else if (tabId) await chrome.tabs.remove(tabId).catch(() => {});
   }
+  return { res, ok, fail, lastErr };
+}
+
+async function collectNewsComments(cfg, out, status) {
+  const list = (cfg.newsComments || []).slice(0, 6);
+  if (!list.length) return;
+  const { res, ok, fail, lastErr } = await readInTabs(list, (a) => `https://n.news.naver.com/mnews/article/${a.oid}/${a.aid}`, readCommentCount);
+  for (const [id, n] of Object.entries(res)) if (n !== null) out[id] = n;
   status.news = `뉴스 댓글수 ${ok}건${fail ? ` (못 읽음 ${fail}: ${lastErr})` : ""}`;
+}
+
+// ── 동호회 이슈 글 작성자 닉네임 (시스템이 닉네임 속 지역명으로 지역을 추정) ──
+function readCafeNick() {
+  const sels = [".ArticleWriterProfile .nickname", ".WriterInfo .nickname", ".article_writer .nickname", ".nick_box .nickname", ".profile_area .nickname", "[class*='WriterInfo'] [class*='nick']", ".writer .nick"]; // 댓글 단 사람 닉네임이 잘못 잡히지 않게 글쓴이 자리만
+  for (const s of sels) {
+    const el = document.querySelector(s);
+    const t = String(el?.textContent || "").replace(/\s+/g, " ").trim();
+    if (t && t.length <= 40) return t;
+  }
+  return null;
+}
+async function collectCafeAuthors(cfg, out, status) {
+  const list = (cfg.cafeAuthors || []).slice(0, 6);
+  if (!list.length) return;
+  const { res, ok, fail } = await readInTabs(list, (a) => a.url, readCafeNick, { allFrames: true, tries: 6 });
+  for (const [id, v] of Object.entries(res)) out[id] = v || ""; // 못 읽은 글은 "" → 시스템이 나중에 다시 물어봄
+  status.cafeNick = `동호회 닉네임 ${ok}건${fail ? ` (못 읽음 ${fail})` : ""}`;
 }
 
 let running = false;
@@ -233,6 +259,7 @@ async function run() {
     const items = [];
     const cafeNames = {};
     const newsComments = {};
+    const cafeAuthors = {};
     let rcfg = {};
     try {
       rcfg = await remoteConfig(c);
@@ -241,6 +268,7 @@ async function run() {
       status.naver = `네이버 오류: ${e.message || e}`;
     }
     try { await collectNewsComments(rcfg, newsComments, status); } catch (e) { status.news = `뉴스 댓글수 오류: ${e.message || e}`; }
+    try { await collectCafeAuthors(rcfg, cafeAuthors, status); } catch (e) { status.cafeNick = `동호회 닉네임 오류: ${e.message || e}`; }
     const before = items.length;
     let boardsRead = 0;
     for (const b of boardsOf(c.boards)) {
@@ -265,11 +293,11 @@ async function run() {
       await sleep(1000 + Math.random() * 1500);
     }
     status.ppomppu = `뽐뿌 게시판 ${boardsRead}곳, 새 글 ${items.length - before}건`;
-    if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length) {
+    if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(cafeAuthors).length) {
       const r = await fetch(c.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
-        body: JSON.stringify({ items, cafeNames, newsComments, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.news].filter(Boolean).join(" · ") }),
+        body: JSON.stringify({ items, cafeNames, newsComments, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `시스템 응답 ${r.status}`);

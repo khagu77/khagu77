@@ -1,5 +1,7 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
 import { naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate } from "../ui.js";
+import KOREA_MAP from "../korea-map.js";
+import { SIDO, SIDO_ORDER } from "../shared/region.js";
 import { stackedBars, lineChart, donut, sparkline, heat, negGauge, radialHours, showTip, hideTip } from "../charts.js";
 
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -32,6 +34,7 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:8"><h3>☕ 관심 동호회 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favCafe"></div></div>
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
       <div class="card span-12" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
+      <div class="card span-12" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
@@ -116,6 +119,39 @@ export async function render(root, store) {
   const topTab = (() => { try { return JSON.parse(localStorage.getItem("hdmon-toptab") || "{}"); } catch { return {}; } })();
   let topItems = [];
   // 🚨 차량 안전 이슈 추이: 날짜별 이슈 글 중 화재 · 급발진/돌진 · 시동꺼짐 (오늘이면 최근 7일)
+  function drawRegion() {
+    const el = $q("#region");
+    if (!el || !data) return;
+    const days = data.inPeriod;
+    const pq = period === 1 ? "today" : period === 30 ? "30d" : "7d";
+    const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.region?.[k] || 0), 0)]));
+    const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
+    const max = Math.max(1, ...Object.values(cnt));
+    $q("#regionSub").textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} · 작성자 닉네임 속 지역명으로 추정 · 지역을 알 수 있는 글 ${fmtNum(tot)}건`;
+    const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
+    const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
+    const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
+    const rows = SIDO_ORDER.filter((k) => cnt[k]).sort((a, b) => cnt[b] - cnt[a]);
+    el.innerHTML = `<div class="region-map"><svg viewBox="${KOREA_MAP.viewBox}" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
+        ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}"></path></a>`; }).join("")}
+        <g class="region-labels"></g></svg><small class="region-credit">지도: SVG Maps (CC BY 4.0)</small></div>
+      <div class="region-list rank">${rows.length ? rows.map((k, i) => `<a class="r" href="${href(k)}"><span class="n">${i + 1}</span><span class="name">${k}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("")
+        : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글을 열어 작성자 닉네임을 읽으면 채워집니다.</div>`}</div>`;
+    // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
+    const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
+    const NUDGE = { 경기: [22, 30], 충남: [-8, 0], 경북: [10, 0], 전남: [8, -10], 경남: [0, -8], 인천: [-14, 0] };
+    for (const a of svg.querySelectorAll("a[data-k]")) {
+      const k = a.dataset.k;
+      if (!cnt[k]) continue;
+      const b = a.querySelector("path").getBBox();
+      const [dx, dy] = NUDGE[k] || [0, 0];
+      g.insertAdjacentHTML("beforeend", `<text x="${b.x + b.width / 2 + dx}" y="${b.y + b.height / 2 + dy}">${k} ${fmtNum(cnt[k])}</text>`);
+    }
+    svg.querySelectorAll("a[data-k]").forEach((a) => {
+      a.addEventListener("mousemove", (e) => showTip(e, `<b>${a.dataset.k}</b> · 동호회 이슈 글 ${fmtNum(cnt[a.dataset.k])}건${cnt[a.dataset.k] ? "<br><small>눌러서 게시물 보기</small>" : ""}`));
+      a.addEventListener("mouseleave", hideTip);
+    });
+  }
   function drawSafe() {
     const el = $q("#safe");
     if (!el || !data) return;
@@ -307,6 +343,7 @@ export async function render(root, store) {
     // 부정·단순비난: 기간 전체 비율 게이지 + 날짜별 막대 (오늘이면 최근 7일)
     const gDays = (period === 1 ? data.cur.slice(-7) : data.inPeriod).map((k) => { const s = data.by[k] || {}; const n = neg(s); return { label: k.slice(5).replace("-", "/"), pct: s.issue ? (n / s.issue) * 100 : 0, n, issue: s.issue || 0 }; });
     drawSafe();
+    drawRegion();
     negGauge($q("#negline"), { neg: A.sentIssue?.neg || 0, abuse: A.sentIssue?.abuse || 0, issue: A.issue || 0, prevPct: P.issue ? (neg(P) / P.issue) * 100 : null, days: gDays });
 
     // 히트맵

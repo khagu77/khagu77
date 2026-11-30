@@ -587,3 +587,15 @@ test("통계: 차량 안전 이슈 종류 (화재 · 급발진/돌진 · 시동�
   const d = statsDelta([{ isIssue: true, title: "화재", kw: [], channel: "news" }, { isIssue: false, title: "화재", kw: [], channel: "news" }]);
   assert.equal(d.safe.fire, 1);
 });
+
+test("동호회 닉네임 → 지역 추정", async () => {
+  const { regionOf } = await import("../src/region.js");
+  assert.deepEqual(regionOf("싼타페MX5_수원"), { sido: "경기", place: "수원" });
+  assert.equal(regionOf("경기광주아빠").sido, "경기");
+  assert.equal(regionOf("광주사는그랜저").sido, "광주");
+  assert.equal(regionOf("부산해운대쏘나타").place, "해운대");
+  assert.equal(regionOf("공주님"), null);
+  assert.equal(regionOf("아반떼조아"), null);
+  const { statsDelta } = await import("../src/store.js");
+  assert.equal(statsDelta([{ id: "a", channel: "cafe", isIssue: true, cats: [], kw: [], kwGroups: [], region: "경기", collectedAt: new Date() }]).region.경기, 1);
+});

@@ -7,6 +7,7 @@
   --panel-solid: #121a31;
   --panel-2: rgba(32, 44, 78, 0.6);
   --line: rgba(140, 170, 255, 0.12);
+  --map-empty: rgba(140, 170, 255, 0.10);
   --line-2: rgba(140, 170, 255, 0.22);
   --text: #eef2ff;
   --text-2: #a6b2d4;
@@ -39,6 +40,7 @@
   --panel-solid: #ffffff;
   --panel-2: rgba(238, 243, 252, 0.9);
   --line: rgba(20, 40, 90, 0.09);
+  --map-empty: rgba(20, 40, 90, 0.07);
   --line-2: rgba(20, 40, 90, 0.16);
   --text: #0f1a33;
   --text-2: #4a5878;
@@ -1005,3 +1007,16 @@ a.safe-h:hover b { text-decoration: underline; }
 a.safe-col { color: inherit; text-decoration: none; cursor: pointer; border-radius: 6px; }
 a.safe-col:hover { background: rgba(127, 150, 220, .10); }
 a.safe-col:hover i { filter: brightness(1.15); }
+
+/* 동호회 이슈 글 지역 분포 (대한민국 지도) */
+.region-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); gap: 24px; align-items: center; }
+.region-map { position: relative; display: flex; flex-direction: column; align-items: center; }
+.region-map svg { width: 100%; max-width: 420px; height: auto; max-height: 460px; }
+.region-map path { stroke: var(--panel-solid); stroke-width: 1.2; transition: fill .3s, filter .2s; }
+.region-map a { cursor: pointer; }
+.region-map a:hover path { filter: brightness(1.25); stroke: var(--text-2); }
+.region-labels text { font-size: 12px; font-weight: 800; fill: var(--text); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--panel-solid); stroke-width: 3px; pointer-events: none; }
+.region-credit { color: var(--text-3); font-size: 10px; align-self: flex-end; }
+.region-list .hint { line-height: 1.6; }
+@media (max-width: 760px) { .region-wrap { grid-template-columns: 1fr; } }
+.badge.b-region { margin-left: 6px; background: rgba(77, 141, 255, .14); color: #7fb0ff; border-color: rgba(77, 141, 255, .3); font-weight: 600; }
