@@ -10,6 +10,8 @@ export const FIELDS = [
   { k: "no", t: "연번", w: 6, v: (p, i) => i + 1 },
   { k: "group", t: "카테고리", w: 13, v: (p) => (COMMUNITY.has(p.channel) ? "자동차 커뮤니티" : GROUP[p.channel] || CH[p.channel]?.name || p.channel) },
   { k: "source", t: "채널명", w: 20, v: (p) => (COMMUNITY.has(p.channel) ? CH[p.channel].name : sourceName(p) || p.source || CH[p.channel]?.name || "") },
+  { k: "author", t: "작성자", w: 16, v: (p) => p.author || "" },
+  { k: "region", t: "지역(닉네임 추정)", w: 14, v: (p) => (p.region ? (p.regionPlace && p.regionPlace !== p.region ? `${p.region} ${p.regionPlace}` : p.region) : "") },
   { k: "board", t: "게시판", w: 18, v: (p) => (COMMUNITY.has(p.channel) ? p.source || "" : "") },
   { k: "posted", t: "작성일", w: 17, v: (p) => (p.postedAt ? fmtTime(p.postedAt, true) : p.postedDay || "") },
   { k: "collected", t: "수집일", w: 17, v: (p) => fmtTime(p.collectedAt, true) },
