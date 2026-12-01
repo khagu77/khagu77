@@ -11,3 +11,8 @@ const l = snap.docs.map((d) => d.data()).filter((p) => p.channel === "ppomppu");
 const g = {};
 for (const p of l) { const k = `${p.sourceId}|${p.collectedAt.toDate() > new Date(Date.now() - 8 * 3600e3) ? "최근8h" : "이전"}|views:${p.views == null ? "없음" : "있음"}`; g[k] = (g[k] || 0) + 1; }
 for (const [k, v] of Object.entries(g).sort()) console.log("G", k, v);
+for (const p of l.filter((p) => p.sourceId === "ppomppu:car").sort((a, b) => b.collectedAt.toMillis() - a.collectedAt.toMillis()).slice(0, 6)) console.log("C", p.via, p.collectedAt.toDate().toISOString(), p.url.split("no=")[1], p.views, p.comments, p.title.slice(0, 30));
+const cnt = (await getState("ext_counts")).m || {};
+const { hash, canonicalUrl } = await import("./src/util.js");
+for (const p of l.filter((p) => p.sourceId === "ppomppu:car").slice(0, 6)) console.log("K", p.url.split("no=")[1], cnt[hash(canonicalUrl(p.url))] ?? "기록없음");
+console.log("ext_counts 키", Object.keys(cnt).length);
