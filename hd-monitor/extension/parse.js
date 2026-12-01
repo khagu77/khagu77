@@ -56,7 +56,7 @@
       const row = start >= 0 && end > m.index && m.index - start < 4000 ? html.slice(start, end) : html.slice(m.index, m.index + 800);
       // 댓글 수: 제목 옆 [3] 또는 baseList-c / list_comment2 · 조회수: baseList-views 칸
       const cm = rawTitle.match(/\[(\d{1,5})\]\s*$/) || row.match(/class=["'][^"']*(?:baseList-c|list_comment2|comment|cmt|reply)[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*\[?\s*(\d{1,5})\s*\]?/i);
-      best.set(no, { no, title, date: rowDate(decode(row.replace(/<a\b[\s\S]*?<\/a>/i, " ")), now), comments: cm ? +cm[1] : null, views: rowViews(row) });
+      best.set(no, { no, title, date: rowDate(decode(row.replace(/<a\b[\s\S]*?<\/a>/i, " ")), now), comments: cm ? +cm[1] : null, views: rowViews(row), row: row.replace(/\s+/g, " ").slice(0, 3000) });
     }
     return [...best.values()];
   }

@@ -52,7 +52,7 @@ export async function ingestFromExtension(body, secrets) {
   const counts = Array.isArray(body.counts) ? normalizeExternal({ items: body.counts.slice(0, 300) }) : [];
   // 조회수를 못 읽은 게시판의 목록 한 줄 모양 (읽는 방법을 고치려고 남김)
   if (Array.isArray(body.debugRows) && body.debugRows.length) {
-    await setState("ext_debug_rows", { at: new Date(), rows: body.debugRows.slice(0, 5).map((r) => ({ board: String(r.board || "").slice(0, 40), html: String(r.html || "").slice(0, 3000) })) });
+    await setState("ext_debug_rows", { at: new Date(), rows: body.debugRows.slice(0, 5).map((r) => ({ board: String(r.board || "").slice(0, 40), stat: String(r.stat || "").slice(0, 80), html: String(r.html || "").slice(0, 5000) })) });
     log.push(`목록 모양 받음: ${body.debugRows.map((r) => r.board).join(",")}`);
   }
   try { await refreshCounts([...items, ...counts], created, log); } catch (e) { log.push(`조회수·댓글수 고침 오류: ${e.message}`.slice(0, 140)); }

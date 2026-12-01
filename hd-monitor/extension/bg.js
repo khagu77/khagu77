@@ -284,14 +284,13 @@ async function run() {
         if (page === 1) top.push(...rows.map((r) => r.no));
         // 이미 저장된 글도 목록에 보이는 조회수·댓글수로 계속 고침
         for (const r of rows) if (r.views !== null || r.comments !== null) counts.push({ channel: "ppomppu", title: r.title, url: `https://www.ppomppu.co.kr/zboard/view.php?id=${b.id}&no=${r.no}`, source: b.name, sourceId: `ppomppu:${b.id}`, views: r.views, comments: r.comments });
-        // 조회수를 하나도 못 읽은 게시판: 목록 한 줄 모양을 시스템에 보내 읽는 방법을 고칠 수 있게 (하루 한 번)
-        if (page === 1 && rows.length && rows.every((r) => r.views === null)) {
-          const { dbgSent = {} } = await chrome.storage.local.get("dbgSent");
+        // 게시판 목록 모양 점검: 하루 한 번, 게시판마다 첫 두 줄 모양과 읽은 결과를 시스템에 남김 (조회수 못 읽는 게시판 고치려고)
+        if (page === 1 && rows.length) {
+          const { dbgSent2: dbgSent = {} } = await chrome.storage.local.get("dbgSent2");
           const today = new Date().toISOString().slice(0, 10);
           if (dbgSent[b.id] !== today) {
-            const i = html.search(new RegExp(`view\\.php\\?[^"']*id=${b.id}[^"']*no=${rows[0].no}`));
-            const st = html.lastIndexOf("<tr", i), en = html.indexOf("</tr>", i);
-            if (i > 0 && st >= 0 && en > i) { debugRows.push({ board: b.id, html: html.slice(st, en + 5).replace(/\s+/g, " ").slice(0, 3000) }); dbgSent[b.id] = today; await chrome.storage.local.set({ dbgSent }); }
+            debugRows.push({ board: b.id, stat: `줄 ${rows.length} · 조회수 ${rows.filter((r) => r.views !== null).length} · 댓글 ${rows.filter((r) => r.comments !== null).length}`, html: rows.slice(0, 2).map((r) => r.row).join(" ||| ").slice(0, 5000) });
+            dbgSent[b.id] = today; await chrome.storage.local.set({ dbgSent2: dbgSent });
           }
         }
         const fresh = rows.filter((r) => !prev.has(r.no));
