@@ -152,8 +152,12 @@ async function refreshYoutubeStats(secrets, log, ctx) {
   const { videoStats } = await import("./collectors/youtube.js");
   const since = Date.now() - 3 * 86400e3;
   // 유튜브 글만 읽음 (전체 채널 최근 3일 수만 건을 읽다 실패하던 문제)
-  const snap = await db.collection("posts").where("channel", "==", "youtube").select("url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt").get();
-  const docs = snap.docs.filter((d) => (d.data().collectedAt?.toMillis?.() || 0) >= since).slice(0, 1500);
+  // 최근 3일 유튜브 글만 서버에서 골라 읽음 (예전엔 저장된 유튜브 글을 30분마다 전부 읽어 읽기 사용량이 컸음)
+  let snap;
+  try {
+    snap = await db.collection("posts").where("channel", "==", "youtube").where("collectedAt", ">=", new Date(since)).select("url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt").get();
+  } catch (e) { log.push(`유튜브 조회수: 색인 준비 중 (${String(e.message).slice(0, 40)})`); return; }
+  const docs = snap.docs.slice(0, 1500);
   const vidOf = (u) => (String(u).match(/[?&]v=([\w-]{6,})/) || String(u).match(/shorts\/([\w-]{6,})/) || [])[1];
   const m = await videoStats(docs.map((d) => vidOf(d.data().url)), secrets);
   if (!m.size) { if (docs.length) log.push(`유튜브 조회수·댓글수: 받은 통계 없음 (영상 ${docs.length}개${videoStats.lastError ? `, ${videoStats.lastError}` : ""})`); return; }

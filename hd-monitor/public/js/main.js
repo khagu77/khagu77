@@ -109,7 +109,7 @@ async function startShell() {
     const sig = (x) => (x.items || []).map((p) => `${p.id}:${p.sentiment}:${p.isIssue ? 1 : 0}`).join("|");
     const prevSig = sig(store.live);
     store.live = l;
-    if (prevTop && l.items?.[0]?.id !== prevTop) { refreshToday(true); store.emit({ type: "live", live: l }); }
+    if (prevTop && l.items?.[0]?.id !== prevTop) { refreshTodaySoon(); store.emit({ type: "live", live: l }); }
     else if (prevTop && sig(l) !== prevSig) store.emit({ type: "liveEdit", live: l }); // 성향만 바뀜 → 피드 배지만 다시 그림
   }));
   shellSubs.push(store.be.watchStatus((s) => { store.status = s; updateLiveDot(); store.emit({ type: "status" }); }));
@@ -120,7 +120,7 @@ async function startShell() {
   shellSubs.push(() => clearInterval(dotTimer));
   buildNav();
   fitBrand();
-  await refreshToday();
+  await refreshToday(); todayAt = Date.now();
   window.addEventListener("hashchange", route);
   shellSubs.push(() => window.removeEventListener("hashchange", route));
   route();
@@ -180,6 +180,16 @@ function updateLiveDot() {
   $("#liveText").textContent = d ? `실시간 수집 중 · ${Math.max(0, Math.round(min))}분 전 수집` : "수집 기록 없음";
 }
 
+// 사이드바 숫자 새로 세기는 5분에 한 번까지 · 화면이 보일 때만 (글이 들어올 때마다 세면 읽기 사용량이 커짐)
+let todayAt = 0, todayTimer = null;
+function refreshTodaySoon() {
+  if (todayTimer) return;
+  const wait = Math.max(0, todayAt + 5 * 60e3 - Date.now());
+  todayTimer = setTimeout(function go() {
+    if (document.hidden) { todayTimer = setTimeout(go, 30e3); return; }
+    todayTimer = null; todayAt = Date.now(); refreshToday(true);
+  }, wait);
+}
 // 사이드바 숫자: 오늘 '작성된' 글 수 (목록 기본값 '작성일 기준 · 오늘'과 같은 기준) — 서버에서 개수만 셈
 let todaySeq = 0;
 async function refreshToday(bump = false) {
