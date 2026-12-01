@@ -537,6 +537,8 @@ function kakaoBand(doc) {
     ${pinned ? `<a class="kk-new" data-id="${esc(pinned.id)}" href="${esc(pinned.url)}" target="_blank" rel="noopener"><span class="badge-now">방금 발송</span><span class="t">${pinned.emoji ? `${esc(pinned.emoji)} ` : ""}${esc(pinned.title)}</span><span class="src">${esc(pinned.source || "")}</span></a>` : ""}
     <div class="kk-track">${items.length ? `<div class="kk-roll">${list}${list}</div>` : `<span class="kk-empty">최근 이틀 동안 보낸 카톡 알림이 없습니다</span>`}</div>
     <button class="kk-mute" type="button" title="${kkMuted() ? "알림음 켜기" : "알림음 끄기 (켤 때 미리 들려 줌)"}">${kkMuted() ? "🔕" : "🔔"}</button>`;
+  // '오늘 N'은 눌렀을 때 나오는 목록과 같은 기준으로 셈 (오늘 카톡 발송된 글 수 · 나중에 가비지·제외된 글은 빠짐)
+  store.be.countPosts?.({ cat: "all", from: new Date(new Date().setHours(0, 0, 0, 0)), sort: "alertedAt" }).then((n) => { const b = el.querySelector(".kk-n"); if (b && Number.isFinite(n)) b.textContent = `오늘 ${fmtN(n)}`; }).catch(() => {});
   // 흐르는 속도: 글 길이에 맞춰 일정하게 (초당 약 60px)
   const roll = el.querySelector(".kk-roll");
   if (roll) requestAnimationFrame(() => roll.style.setProperty("--kk-dur", `${Math.max(20, roll.scrollWidth / 2 / 60)}s`));
