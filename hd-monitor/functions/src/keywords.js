@@ -61,7 +61,8 @@ export const ruleWords = (r) => [...r.all, ...(r.near || []).flat()];
 // 설정의 키워드 그룹을 한 번만 해석해 둔다
 export function compileGroups(settings) {
   // context(필수 문맥어): 이 중 하나도 함께 있어야 그룹이 걸림 / except(예외 문맥어): 하나라도 있으면 그룹이 안 걸림
-  const groups = (settings.keywordGroups || []).map((g) => ({ ...g, parsed: parseRules(g.rules), ctx: parseRules(g.context), exc: parseRules(g.except) }));
+  // exceptUnless(예외 무시): 이 말이 있으면 예외어가 있어도 그룹이 걸림 (예: 산불이어도 '차량에서 불' 이면 차량 화재)
+  const groups = (settings.keywordGroups || []).map((g) => ({ ...g, parsed: parseRules(g.rules), ctx: parseRules(g.context), exc: parseRules(g.except), excUnless: parseRules(g.exceptUnless) }));
   const target = groups.filter((g) => g.role === "target").flatMap((g) => g.parsed);
   const exclude = groups.filter((g) => g.role === "exclude").flatMap((g) => g.parsed);
   // 카톡 발송 제외어: 글은 그대로 저장·분류하고 카톡 알림만 보내지 않음

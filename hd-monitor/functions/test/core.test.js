@@ -622,3 +622,17 @@ test("그룹 옵션: 제목에도 현대차 단어 (targetInTitleCh)", async () 
   assert.equal(classify({ channel: "blog", title: "마이클 잭슨 피부색 논란의 진실", desc: "현대자동차 광고", url: "https://x/1" }, ctx)?.isIssue, false);
   assert.equal(classify({ channel: "blog", title: "아반떼 계기판 옵션 논란", desc: "", url: "https://x/2" }, ctx)?.isIssue, true);
 });
+
+test("예외 무시 조건: 산불이어도 최초 발화가 차량이면 이슈", async () => {
+  const { buildContext, classify } = await import("../src/classify.js");
+  const { DEFAULT_SETTINGS } = await import("../src/defaults.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups = s.keywordGroups.filter((g) => g.role !== "issue"); // 기본 사고 그룹 빼고 이 그룹만 시험
+  s.keywordGroups.push({ id: "yt_accident", name: "사고", role: "issue", collect: false, issue: true, alert: false, requireTarget: false, channels: ["ppomppu"], rules: "불났 + 차량 화재",
+    except: "산불", exceptUnless: "차량 화재로 + 차량에서 불 + 차량 화재*번져" });
+  const ctx = buildContext(s);
+  const c = (t) => classify({ channel: "ppomppu", title: t, desc: "", url: "https://x/" + t }, ctx);
+  assert.equal(c("강릉에 산불 났어요")?.isIssue ?? false, false);
+  assert.equal(c("고속도로 차량 화재로 산불까지 번졌네요")?.isIssue, true);
+  assert.equal(c("차량에서 불났는데 산불로 번짐")?.isIssue, true);
+});

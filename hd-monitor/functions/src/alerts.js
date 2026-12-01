@@ -50,12 +50,17 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const when = alertWhen(p);
   // 공유 표시는 첫 줄, 날짜·차종미상은 둘째 줄 (날짜가 중간에서 잘리지 않게)
   const line2 = [when ? `[ 날짜 : ${when} ]` : "", p.unknownModel ? "차종미상" : ""].filter(Boolean).join(" · ");
-  const desc = [note, line2].filter(Boolean).join("\n");
+  // 카톡 카드 맨 위 이름 칸은 16자까지만 보임 → 동호회·매체 이름이 길면 위에는 채널만, 전체 이름은 날짜 위 줄에
+  const src = String(p.source || "").trim();
+  const full = `${ch.name}${src ? ` · ${src}` : ""}`;
+  const fits = full.length <= 16;
+  const srcLine = !fits && src ? `[ ${ch.name} : ${src} ]` : "";
+  const desc = [note, srcLine, line2].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
-    content: { title: `${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 120), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
-    item_content: { profile_text: `${ch.name}${p.source ? ` · ${p.source}` : ""}`.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
+    content: { title: `${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 200), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
+    item_content: { profile_text: (fits ? full : ch.name).slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
     buttons: [{ title: "게시물 보기", link: l }],
   };
 }

@@ -106,7 +106,7 @@ export function classify(item, ctx) {
     if (!hits.length) continue;
     // 예외 문맥어가 있으면 (예: 급발진 → 감정·멘탈) 이 그룹은 안 걸림
     // (예외어는 해시태그(#중고차 등)는 빼고 봄 — 인스타·유튜브 글 끝에 습관처럼 붙는 태그 때문에 진짜 이슈가 빠지지 않게)
-    if (g.exc?.length && matchRules(excText, g.exc, tk).length) continue;
+    if (g.exc?.length && matchRules(excText, g.exc, tk).length && !(g.excUnless?.length && matchRules(text, g.excUnless, tk).length)) continue;
     // 필수 문맥어가 하나도 없으면 (예: 화재 → 차량·운전자·주차장) 이 그룹은 안 걸림
     //   (사고 그룹 = '차종미상' 켠 그룹은 현대차 차종이 나오면 차량 이야기로 보고 통과)
     //   (문맥어 거리를 정하면 걸린 단어와 그 글자 수 안에 있어야 함)
