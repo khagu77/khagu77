@@ -42,6 +42,8 @@ export async function collectGoogleNews({ queries, settings, log }) {
   const { todo } = await pickQueries("gnews", queries, perTick);
   const groups = [];
   for (let k = 0; k < todo.length; k += 5) groups.push(todo.slice(k, k + 5));
+  // 사고·화재는 놓치면 안 되므로 10분마다 먼저 검색 (176개 검색어를 차례로 돌면 같은 검색어가 몇 시간에 한 번이라서)
+  if (Math.floor(Date.now() / 300000) % 2 === 0) groups.unshift(["차량 화재", "차량 불", "전기차 화재", "트럭 화재", "급발진"]);
   const seenDoc = await getState("gnews_seen");
   const out = [];
   let fail = 0;
