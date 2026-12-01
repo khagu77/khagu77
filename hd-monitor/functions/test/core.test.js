@@ -415,7 +415,7 @@ test("관심 유튜브 '카톡 안 보냄' 채널: 수집·이슈는 그대로, 
 test("보험사 이름 속 '화재'(삼성화재 등)는 차량 화재로 안 봄", () => {
   const ctx = buildContext(DEFAULT_SETTINGS);
   const a = classify({ channel: "youtube", title: "1차로에서 3차로까지 한번에 변경 도로 추돌", desc: "삼성화재 다이렉트 자동차보험" }, ctx);
-  assert.ok(!a.kwGroups.includes("accident"));
+  assert.ok(!a || !a.kwGroups.includes("accident")); // 현대차 관련어·이슈어 없는 유튜브 검색 영상은 저장 안 함(null)
   assert.ok(classify({ channel: "news", title: "고속도로 달리던 승용차 화재", desc: "삼성화재 관계자" }, ctx).kwGroups.includes("accident"));
 });
 

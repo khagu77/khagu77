@@ -138,6 +138,8 @@ export function classify(item, ctx) {
     && !tStrong.length && !tWords.some((w) => ["코나", "포터", "베뉴"].includes(w))) return null;
   // '현대'로 검색돼 들어왔지만 현대차 글이 아닌 것 (압구정 현대아파트·현대건설·현대판 …): 현대차 관련어·이슈어·관심 표시가 하나도 없으면 저장 안 함
   if (!must && !fav && !targets.length && !kw.length && !favMentions.length && /현대/.test(text)) return null;
+  // 유튜브 검색으로 들어왔지만 현대차 관련어·이슈어가 하나도 없는 영상 (성경 'Genesis'·게임·해외 'Hyundai' 굴착기 등): 저장 안 함 (관심 채널 영상은 그대로)
+  if (item.channel === "youtube" && !must && !fav && !targets.length && !kw.length && !favMentions.length) return null;
 
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
   const noAlert = matchRules(text, compiled.noalert || [], tk);
