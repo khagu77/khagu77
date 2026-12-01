@@ -153,6 +153,14 @@ export function createDemoBackend() {
       return { updated: ids.length, reason: "관리자 지정" };
     },
     watchLive: (cb) => { liveSubs.add(cb); cb(live); return () => liveSubs.delete(cb); },
+    // 예시: 상단 카톡 알림 띠 (6초 뒤 새 카톡 1건 발송)
+    watchKakao: (cb) => {
+      const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      const al = posts.filter((p) => p.alerted).slice(0, 6).map((p, i) => ({ id: p.id, title: p.title, url: p.url, channel: p.channel, source: p.source, emoji: "", at: new Date(Date.now() - (i * 17 + 3) * 60e3) }));
+      cb({ items: al, day, today: al.length });
+      const t = setTimeout(() => { const p = posts.find((x) => !x.alerted && x.isIssue) || posts[0]; cb({ items: [{ id: "demo-new", title: p.title, url: p.url, channel: p.channel, source: p.source, emoji: "🔥", at: new Date() }, ...al], day, today: al.length + 1 }); }, 6000);
+      return () => clearTimeout(t);
+    },
     watchStatus: (cb) => { cb({ lastRun: { at: new Date(Date.now() - 90e3), ms: 21400, fetched: 812, created: 37, log: ["네이버: 검색 83회 (전체 405개 중 83개 차례), 받은 글 690건", "유튜브 관심 채널 48곳 확인, 새 영상 3건", "커뮤니티 게시판 7곳, 새 글 41건", "Google 뉴스: 요청이 많아 잠시 쉬는 중 (11분 뒤 다시)", "저장: 후보 455건 중 새 글 37건", "알림: 2건 (메시지 6통)"] }, queries: 135 }); return () => {}; },
     async getStats(fromDay, toDay) { await delay(300); return Object.values(stats()).filter((s) => s.day >= fromDay && s.day <= toDay); },
     getCafeBook: async () => ({ cafegba: "GBA 오너스 클럽" }),

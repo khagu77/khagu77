@@ -84,6 +84,7 @@ export async function createBackend() {
     getCafeBook: async () => (await getDoc(doc(db, "status/cafeNames"))).data()?.names || {},
     getTop: async () => (await getDoc(doc(db, "status/top"))).data()?.items || [],
     // 조회수·댓글수 TOP 실시간 (숫자만 바뀌어도 바로 반영)
+    watchKakao: (cb) => onSnapshot(doc(db, "status/kakao"), (snap) => cb(snap.data() || {})),
     watchTop: (cb) => onSnapshot(doc(db, "status/top"), (snap) => cb(snap.data()?.items || [])),
     getRuns: async () => (await getDoc(doc(db, "state/runs"))).data()?.items || [],
     analyze: (ids) => call("analyze", { ids }),

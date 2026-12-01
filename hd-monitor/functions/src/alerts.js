@@ -4,6 +4,7 @@ import { CHANNELS, DEFAULT_SETTINGS } from "./defaults.js";
 import { parseRules, matchRules, norm } from "./keywords.js";
 import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
+import { kstParts } from "./util.js";
 
 export const SITE_URL = "https://hd-issue-monitor.web.app";
 // 카톡 '게시물 보기': 우리 사이트 /go?id=글ID → 서버가 저장된 원문 주소로 바로 이동 (아무 주소로나 넘기지 않음)
@@ -134,6 +135,17 @@ export async function sendAlerts(created, ctx, secrets, log) {
     const batch = db.batch();
     for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20) });
     await batch.commit().catch((e) => log.push(`발송 표시 실패: ${e.message}`));
+  }
+  // 화면 상단 '카톡 알림 띠'용: 최근 발송 30건 · 오늘 발송 건수 (나에게 보내기는 휴대폰 알림이 없어 화면에서 바로 보이게)
+  if (perPost.size) {
+    try {
+      const ref = db.doc("status/kakao");
+      const prev = (await ref.get()).data() || {};
+      const now = new Date();
+      const day = kstParts(now).day;
+      const fresh = picked.filter((p) => perPost.has(p.id)).map((p) => ({ id: p.id, title: String(p.title || "").slice(0, 140), url: p.url, channel: p.channel, source: String(p.source || "").slice(0, 60), emoji: issueEmoji(p) || "", at: now }));
+      await ref.set({ items: [...fresh, ...(prev.items || []).filter((x) => !perPost.has(x.id))].slice(0, 30), day, today: (prev.day === day ? prev.today || 0 : 0) + fresh.length, at: now });
+    } catch (e) { log.push(`카톡 알림 띠 기록 실패: ${e.message}`.slice(0, 120)); }
   }
   await db.collection("alerts").add({ at: new Date(), posts: picked.map((p) => ({ id: p.id, title: p.title, channel: p.channel, url: p.url })), sent, failed });
   if (cardFail) log.push(`카톡 카드 실패 → 글자 메시지로 보냄: ${cardFail}`.slice(0, 160));

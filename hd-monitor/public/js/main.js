@@ -73,6 +73,7 @@ async function startShell() {
       <header class="topbar">
         <button class="btn sm menu-btn" id="menuBtn">☰</button>
         <form class="gsearch" id="gsearch"><input name="q" placeholder="전체 게시물 검색 (쉼표로 여러 개 = 하나라도 · -제외어)" autocomplete="off"/><kbd>/</kbd></form>
+        <div class="kk" id="kk" title="카톡 알림 (나에게 보내기는 휴대폰 알림이 없어 여기서 바로 보여 줌)"></div>
         <div class="top-right">
           <span class="hint" id="whoami"></span>
           <div class="avatar" id="avatar" title="내 정보">${esc(avatarChar(store.me.name || store.me.email))}</div>
@@ -112,6 +113,7 @@ async function startShell() {
     if (prevTop && l.items?.[0]?.id !== prevTop) { refreshTodaySoon(); store.emit({ type: "live", live: l }); }
     else if (prevTop && sig(l) !== prevSig) store.emit({ type: "liveEdit", live: l }); // 성향만 바뀜 → 피드 배지만 다시 그림
   }));
+  if (store.be.watchKakao) shellSubs.push(store.be.watchKakao(kakaoBand));
   shellSubs.push(store.be.watchStatus((s) => { store.status = s; updateLiveDot(); store.emit({ type: "status" }); }));
   const onAck = (ev) => { if (ev.type === "statusAck") updateNavAlert(); };
   store.listeners.add(onAck);
@@ -470,3 +472,65 @@ function avatarChar(name) {
     }
   });
 })();
+
+
+// ── 상단 카톡 알림 띠: 최근 카톡 발송 내용이 전광판처럼 흐름 · 새로 발송되면 번쩍 + '방금 발송' + '카-톡' 소리 ──
+const KK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
+let kkSeen = null, kkLast = null, kkNewTimer = null, kkAgoTimer = null, kkWav = null;
+const kkMs = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : +new Date(t) || 0);
+const kkAgo = (ms) => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const kkMuted = () => { try { return localStorage.getItem("hdmon-kk-mute") === "1"; } catch { return false; } };
+function kkSound() {
+  if (kkMuted()) return;
+  try {
+    if (!kkWav) {
+      // '카-톡': 짧은 두 음 (높은 음이 뒤에)
+      const sr = 22050, dur = 0.42, n = Math.floor(sr * dur), d = new Int16Array(n);
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        let v = 0;
+        for (const [f, st, len] of [[1175, 0, 0.12], [1568, 0.13, 0.28]]) { const x = t - st; if (x >= 0 && x < len) v += (Math.sin(2 * Math.PI * f * x) + 0.3 * Math.sin(4 * Math.PI * f * x)) * Math.min(1, x / 0.006) * Math.exp(-x * 11); }
+        d[i] = Math.max(-1, Math.min(1, v * 0.55)) * 32767;
+      }
+      const buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+      const w = (o, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
+      w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
+      new Int16Array(buf, 44).set(d);
+      kkWav = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+    }
+    const a = new Audio(kkWav);
+    a.volume = 0.9;
+    a.play()?.catch?.(() => {});
+  } catch {}
+}
+function kakaoBand(doc) {
+  const el = $("#kk");
+  if (!el) return;
+  kkLast = doc;
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const items = (doc.items || []).filter((x) => Date.now() - kkMs(x.at) < 2 * 86400e3);
+  const today = doc.day === day ? doc.today || 0 : 0;
+  // 새로 발송된 글 (처음 열 때는 소리·번쩍 없음)
+  const fresh = kkSeen ? items.filter((x) => !kkSeen.has(x.id) && Date.now() - kkMs(x.at) < 10 * 60e3) : [];
+  kkSeen = new Set(items.map((x) => x.id));
+  const it = (x) => `<a class="kk-it" href="${esc(x.url)}" target="_blank" rel="noopener">${x.emoji ? `${esc(x.emoji)} ` : ""}<span class="t">${esc(x.title)}</span><span class="src">${esc(x.source || "")}</span><span class="ago${Date.now() - kkMs(x.at) < 10 * 60e3 ? " fresh" : ""}" data-at="${kkMs(x.at)}">${kkAgo(kkMs(x.at))}</span></a><span class="kk-sep"></span>`;
+  const list = items.map(it).join("");
+  const pinned = fresh[0] || (el.querySelector(".kk-new") && kkLast.items?.find((x) => x.id === el.querySelector(".kk-new")?.dataset.id));
+  el.innerHTML = `<div class="kk-tag">${KK_ICON}카톡 알림<span class="kk-n">오늘 ${fmtN(today)}</span></div>
+    ${pinned ? `<a class="kk-new" data-id="${esc(pinned.id)}" href="${esc(pinned.url)}" target="_blank" rel="noopener"><span class="badge-now">방금 발송</span><span class="t">${pinned.emoji ? `${esc(pinned.emoji)} ` : ""}${esc(pinned.title)}</span><span class="src">${esc(pinned.source || "")}</span></a>` : ""}
+    <div class="kk-track">${items.length ? `<div class="kk-roll">${list}${list}</div>` : `<span class="kk-empty">최근 이틀 동안 보낸 카톡 알림이 없습니다</span>`}</div>
+    <button class="kk-mute" type="button" title="${kkMuted() ? "알림음 켜기" : "알림음 끄기"}">${kkMuted() ? "🔕" : "🔔"}</button>`;
+  // 흐르는 속도: 글 길이에 맞춰 일정하게 (초당 약 60px)
+  const roll = el.querySelector(".kk-roll");
+  if (roll) requestAnimationFrame(() => roll.style.setProperty("--kk-dur", `${Math.max(20, roll.scrollWidth / 2 / 60)}s`));
+  el.querySelector(".kk-mute").onclick = (e) => { e.preventDefault(); try { localStorage.setItem("hdmon-kk-mute", kkMuted() ? "0" : "1"); } catch {} kakaoBand(kkLast); if (!kkMuted()) kkSound(); };
+  if (fresh.length) {
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+    kkSound();
+    clearTimeout(kkNewTimer);
+    kkNewTimer = setTimeout(() => { el.querySelector(".kk-new")?.remove(); }, 90e3); // '방금 발송'은 1분 반 동안
+  }
+  clearInterval(kkAgoTimer);
+  kkAgoTimer = setInterval(() => el.querySelectorAll(".ago[data-at]").forEach((a) => { const ms = +a.dataset.at; a.textContent = kkAgo(ms); a.classList.toggle("fresh", Date.now() - ms < 10 * 60e3); }), 30e3);
+}

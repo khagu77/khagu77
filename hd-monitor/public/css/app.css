@@ -1054,3 +1054,55 @@ a.safe-col:hover i { filter: brightness(1.15); }
 .mq > .mq-in { display: inline-block; white-space: nowrap; will-change: transform; vertical-align: top; }
 .mq-in > span { display: inline-block; }
 .mq-gap { width: 4em; }  /* 반복될 때 이름 사이 여백 */
+
+/* ── 상단 카톡 알림 띠 ── */
+
+.kk { flex: 1; min-width: 0; max-width: 760px; height: 42px; display: flex; align-items: center; gap: 0; border-radius: 12px; overflow: hidden;
+  background: #FEE500; color: #191919; box-shadow: 0 4px 18px rgba(254, 229, 0, .22), inset 0 0 0 1px rgba(0, 0, 0, .06); position: relative; }
+.kk-tag { flex: none; display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px 0 12px; background: #191919; color: #FEE500; font-weight: 800; font-size: 13px; letter-spacing: -.02em; }
+.kk-tag svg { width: 20px; height: 20px; }
+.kk-tag .kk-n { background: #FEE500; color: #191919; border-radius: 99px; font-size: 11px; padding: 1px 7px; font-weight: 900; }
+.kk-track { flex: 1; min-width: 0; overflow: hidden; height: 100%; display: flex; align-items: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.kk-roll { display: inline-flex; align-items: center; gap: 28px; white-space: nowrap; padding-left: 18px; animation: kkRoll var(--kk-dur, 40s) linear infinite; }
+.kk:hover .kk-roll { animation-play-state: paused; }
+@keyframes kkRoll { to { transform: translateX(-50%); } }
+.kk-it { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 700; color: #191919; text-decoration: none; }
+.kk-it .t { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.kk-it .src { font-weight: 500; color: #5b4f00; font-size: 12.5px; }
+.kk-it .ago { font-weight: 800; font-size: 11.5px; color: #191919; background: rgba(0, 0, 0, .08); border-radius: 99px; padding: 2px 8px; }
+.kk-it .ago.fresh { background: #ff3b30; color: #fff; }
+.kk-sep { width: 4px; height: 4px; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+.kk-mute { flex: none; width: 38px; height: 100%; border: 0; background: rgba(0, 0, 0, .06); color: #191919; font-size: 16px; cursor: pointer; }
+/* 새 카톡이 나갔을 때: 번쩍 + 맨 앞에 '방금 발송' 고정 */
+.kk.flash { animation: kkFlash 1.1s ease-out 3; }
+@keyframes kkFlash { 0% { box-shadow: 0 0 0 0 rgba(254, 229, 0, .95), 0 0 26px 6px rgba(254, 229, 0, .7); filter: brightness(1.15); } 100% { box-shadow: 0 0 0 14px rgba(254, 229, 0, 0), 0 4px 18px rgba(254, 229, 0, .22); filter: none; } }
+.kk-new { flex: none; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; background: linear-gradient(90deg, #fff7a8, #FEE500); border-right: 1px dashed rgba(0, 0, 0, .25); font-size: 13.5px; font-weight: 800; max-width: 46%; }
+.kk-new .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kk-new .badge-now { flex: none; white-space: nowrap; background: #ff3b30; color: #fff; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 99px; animation: kkBlink .9s steps(2) infinite; }
+@keyframes kkBlink { 50% { opacity: .35; } }
+.kk-new > span { white-space: nowrap; }
+.kk:empty { display: none; }
+.kk-new { color: #191919; text-decoration: none; }
+.kk-empty { padding-left: 16px; font-size: 13px; font-weight: 600; color: #5b4f00; white-space: nowrap; }
+.kk-it:hover .t { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .kk-roll { animation: none; } .kk.flash { animation: none; } }
+/* 휴대폰: 검색창 아래 한 줄 */
+@media (max-width: 900px) {
+  .topbar { flex-wrap: wrap; row-gap: 8px; }
+  .kk { order: 10; flex: 1 1 100%; max-width: none; height: 38px; }
+  .kk-tag { padding: 0 10px; font-size: 12px; }
+  .kk-tag .kk-n { display: none; }
+  .kk-it .t { max-width: 220px; }
+  .kk-new { max-width: 55%; }
+  .kk-new .src { display: none; }
+}
+.kk, .kk-it, .kk-new { letter-spacing: -.045em; } /* 카톡 알림 띠 자간 좁게 */
+/* 카톡 알림 띠가 있으면 검색창은 조금 줄이고 띠에 자리를 더 줌 · '방금 발송' 제목이 매체명보다 먼저 */
+@media (min-width: 901px) {
+  .topbar .gsearch { flex: 1 1 340px; max-width: 440px; }
+  .topbar .kk { flex: 2 1 560px; max-width: 900px; }
+}
+.kk-new { min-width: 0; max-width: 52%; }
+.kk-new .t { flex: 1 1 auto; min-width: 80px; }
+.kk-new .src { flex: 0 3 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; font-size: 12px; color: #5b4f00; }
+#whoami { white-space: nowrap; } @media (max-width: 1440px) { #whoami { display: none; } } /* 좁은 화면: 이름은 숨기고 동그라미만 (카톡 알림 띠 자리) */
