@@ -83,13 +83,15 @@ export async function render(root, store) {
   const tOf = (e) => e[3] || Infinity;
   const both = (e) => (e[1] - (e[2] || 0) > 0 && (e[2] || 0) > 0 ? 1 : 0);
   const byNonShort = (a, b) => b[1] - a[1] || (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || both(b) - both(a) || (tOf(a) === tOf(b) ? 0 : tOf(a) < tOf(b) ? -1 : 1) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
+  // 관심 동호회·유튜브 TOP 줄 수 = 옆 '채널별 이슈' 줄 수 (7~10줄 · 카드 높이를 맞춰 빈 자리 없게)
+  let favN = 7;
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
     const ck = `${key}${byPosted ? ":posted" : ""}:v7:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
-    const show = (entries) => rank(el, entries.slice(0, 7), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
+    const show = (entries) => rank(el, entries.slice(0, favN), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
-    if (fromStats.length && !byPosted) { favCache[ck] = fromStats.slice(0, 7); save(); return show(fromStats); }
+    if (fromStats.length && !byPosted) { favCache[ck] = fromStats.slice(0, 10); save(); return show(fromStats); }
     if (favCache[ck]?.length) show(favCache[ck]); // 새로 셀 동안 마지막 순위 그대로
     else if (!el.dataset.html) el.innerHTML = `<div class="skeleton" style="height:120px"></div>`;
     // 통계가 비어 있으면 그 기간의 관심 게시물에서 직접 셈 (10분에 한 번까지)
@@ -107,7 +109,7 @@ export async function render(root, store) {
         cnt.set(n, c);
       }
       const entries = [...cnt.values()].sort(shortMap ? byNonShort : byCount); // 같은 수면 이름순 — 새로고침할 때마다 순서가 바뀌지 않게
-      favCache[ck] = entries.slice(0, 7); save(); show(entries); // 0건이어도 그대로 보여 줌 (예전 순위를 남기지 않음)
+      favCache[ck] = entries.slice(0, 10); save(); show(entries); // 0건이어도 그대로 보여 줌 (예전 순위를 남기지 않음)
     }).catch(() => {});
     function save() { for (const k of Object.keys(favCache)) if (!k.endsWith(`:${dayKey()}`)) delete favCache[k]; try { localStorage.setItem("hdmon-favtop", JSON.stringify(favCache)); } catch {} }
   }
@@ -382,6 +384,7 @@ export async function render(root, store) {
       if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
     };
     const catOf = { news: "news", cafe: "cafe", blog: "blog", post: "blog", youtube: "youtube", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram" };
+    favN = Math.min(10, Math.max(7, Object.values(A.chIssue).filter((v) => v > 0).length));
     rank($q("#chs"), Object.entries(A.chIssue).sort((a, b) => b[1] - a[1]), (k) => CH[k]?.name || k, (k) => `#/posts/${catOf[k] || "all"}`, (k) => chIcon(k, true));
     const cafeName = Object.fromEntries((store.settings.favCafes || []).map((c) => [c.id.toLowerCase(), c.name]));
     const ytName = Object.fromEntries((store.settings.favYoutube || []).map((c) => [c.id, c.name]));
