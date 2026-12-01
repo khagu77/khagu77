@@ -503,12 +503,12 @@ function kkSound() {
     const a = new Audio(kkWav);
     a.volume = 1;
     a.play()?.catch?.(() => {});
-    // 이어서 목소리로 "카톡!" (브라우저 한국어 음성 · 카카오 알림음 파일은 쓸 수 없어 직접 말하게 함)
+    // 이어서 목소리로 "카톡 알림이 있습니다!" (브라우저 한국어 음성 · 카카오 알림음 파일은 쓸 수 없어 직접 말하게 함)
     if ("speechSynthesis" in window) {
       setTimeout(() => {
         try {
-          const u = new SpeechSynthesisUtterance("카톡!");
-          u.lang = "ko-KR"; u.volume = 1; u.rate = 1.15; u.pitch = 1.35;
+          const u = new SpeechSynthesisUtterance("카톡 알림이 있습니다!");
+          u.lang = "ko-KR"; u.volume = 1; u.rate = 1.05; u.pitch = 1.15;
           const v = speechSynthesis.getVoices().find((x) => /ko[-_]KR/i.test(x.lang) && /female|여|yuna|sun|heami|google/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /ko/i.test(x.lang));
           if (v) u.voice = v;
           speechSynthesis.cancel();
