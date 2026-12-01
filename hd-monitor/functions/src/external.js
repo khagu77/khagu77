@@ -48,7 +48,14 @@ export async function ingestFromExtension(body, secrets) {
   const settings = ctx.settings;
   const created = items.length ? await ingest(items, ctx, log) : [];
   // 이미 저장된 글도 게시판 목록에서 새로 본 조회수·댓글수로 고침 (처음 RSS·예전 확장으로 들어와 숫자가 비었거나 낡은 글)
-  try { await refreshCounts(items, created, log); } catch (e) { log.push(`조회수·댓글수 고침 오류: ${e.message}`.slice(0, 140)); }
+  // 이미 저장된 글의 조회수·댓글수 (수집 도우미가 게시판 목록에서 본 숫자)
+  const counts = Array.isArray(body.counts) ? normalizeExternal({ items: body.counts.slice(0, 300) }) : [];
+  // 조회수를 못 읽은 게시판의 목록 한 줄 모양 (읽는 방법을 고치려고 남김)
+  if (Array.isArray(body.debugRows) && body.debugRows.length) {
+    await setState("ext_debug_rows", { at: new Date(), rows: body.debugRows.slice(0, 5).map((r) => ({ board: String(r.board || "").slice(0, 40), html: String(r.html || "").slice(0, 3000) })) });
+    log.push(`목록 모양 받음: ${body.debugRows.map((r) => r.board).join(",")}`);
+  }
+  try { await refreshCounts([...items, ...counts], created, log); } catch (e) { log.push(`조회수·댓글수 고침 오류: ${e.message}`.slice(0, 140)); }
   if (created.length) await (await import("./topStats.js")).updateTop(created).catch(() => {});
   if (created.length) {
     try { const n = await (await import("./newsComments.js")).queueNews(created); if (n) log.push(`뉴스 댓글 대기열 +${n}`); }

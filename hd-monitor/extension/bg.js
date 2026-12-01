@@ -260,6 +260,8 @@ async function run() {
     const cafeNames = {};
     const newsComments = {};
     const cafeAuthors = {};
+    const counts = [];
+    const debugRows = [];
     let rcfg = {};
     try {
       rcfg = await remoteConfig(c);
@@ -277,8 +279,21 @@ async function run() {
       const first = !seen[b.id];
       const top = [];
       for (let page = 1; page <= 2; page++) {
-        const rows = HDParse.parsePpomppuList(await fetchList(b.id, page), b.id);
+        const html = await fetchList(b.id, page);
+        const rows = HDParse.parsePpomppuList(html, b.id);
         if (page === 1) top.push(...rows.map((r) => r.no));
+        // 이미 저장된 글도 목록에 보이는 조회수·댓글수로 계속 고침
+        for (const r of rows) if (r.views !== null || r.comments !== null) counts.push({ channel: "ppomppu", title: r.title, url: `https://www.ppomppu.co.kr/zboard/view.php?id=${b.id}&no=${r.no}`, source: b.name, sourceId: `ppomppu:${b.id}`, views: r.views, comments: r.comments });
+        // 조회수를 하나도 못 읽은 게시판: 목록 한 줄 모양을 시스템에 보내 읽는 방법을 고칠 수 있게 (하루 한 번)
+        if (page === 1 && rows.length && rows.every((r) => r.views === null)) {
+          const { dbgSent = {} } = await chrome.storage.local.get("dbgSent");
+          const today = new Date().toISOString().slice(0, 10);
+          if (dbgSent[b.id] !== today) {
+            const i = html.search(new RegExp(`view\\.php\\?[^"']*id=${b.id}[^"']*no=${rows[0].no}`));
+            const st = html.lastIndexOf("<tr", i), en = html.indexOf("</tr>", i);
+            if (i > 0 && st >= 0 && en > i) { debugRows.push({ board: b.id, html: html.slice(st, en + 5).replace(/\s+/g, " ").slice(0, 3000) }); dbgSent[b.id] = today; await chrome.storage.local.set({ dbgSent }); }
+          }
+        }
         const fresh = rows.filter((r) => !prev.has(r.no));
         for (const r of fresh) {
           items.push({
@@ -293,11 +308,11 @@ async function run() {
       await sleep(1000 + Math.random() * 1500);
     }
     status.ppomppu = `뽐뿌 게시판 ${boardsRead}곳, 새 글 ${items.length - before}건`;
-    if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(cafeAuthors).length) {
+    if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(cafeAuthors).length || counts.length || debugRows.length) {
       const r = await fetch(c.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
-        body: JSON.stringify({ items, cafeNames, newsComments, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
+        body: JSON.stringify({ items, counts: counts.slice(0, 300), debugRows, cafeNames, newsComments, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `시스템 응답 ${r.status}`);

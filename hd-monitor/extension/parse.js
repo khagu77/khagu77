@@ -27,8 +27,12 @@
     const cells = [...row.matchAll(/<td\b[^>]*class=["'][^"']*list_vspace[^"']*["'][^>]*>([\s\S]*?)<\/td>/gi)].map((c) => decode(c[1]));
     // 날짜·시각 칸 뒤쪽에서만 찾음 (맨 앞의 글 번호를 조회수로 잘못 읽지 않게)
     const di = cells.findIndex((c) => /^\d{1,2}:\d{2}(:\d{2})?$|^\d{2}[./]\d{1,2}[./]\d{1,2}$/.test(c));
-    if (di < 0) return null;
-    for (let i = cells.length - 1; i > di; i--) if (/^[\d,]+$/.test(cells[i])) return +cells[i].replace(/,/g, "");
+    if (di >= 0) for (let i = cells.length - 1; i > di; i--) if (/^[\d,]+$/.test(cells[i])) return +cells[i].replace(/,/g, "");
+    // 게시판마다 칸 이름이 달라서(예: 자동차포럼) 칸 이름과 관계없이: 모든 <td> 중 날짜·시각 칸 뒤의 마지막 숫자 칸
+    const all = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => decode(c[1]));
+    const dj = all.findIndex((c) => /^\d{1,2}:\d{2}(:\d{2})?$|^\d{2}[./-]\d{1,2}[./-]\d{1,2}$/.test(c));
+    if (dj < 0) return null;
+    for (let i = all.length - 1; i > dj; i--) if (/^[\d,]+$/.test(all[i])) return +all[i].replace(/,/g, "");
     return null;
   }
 
@@ -51,7 +55,7 @@
       const end = html.indexOf("</tr>", m.index);
       const row = start >= 0 && end > m.index && m.index - start < 4000 ? html.slice(start, end) : html.slice(m.index, m.index + 800);
       // 댓글 수: 제목 옆 [3] 또는 baseList-c / list_comment2 · 조회수: baseList-views 칸
-      const cm = rawTitle.match(/\[(\d{1,5})\]\s*$/) || row.match(/class=["'][^"']*(?:baseList-c|list_comment2)[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*(\d{1,5})/);
+      const cm = rawTitle.match(/\[(\d{1,5})\]\s*$/) || row.match(/class=["'][^"']*(?:baseList-c|list_comment2|comment|cmt|reply)[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*\[?\s*(\d{1,5})\s*\]?/i);
       best.set(no, { no, title, date: rowDate(decode(row.replace(/<a\b[\s\S]*?<\/a>/i, " ")), now), comments: cm ? +cm[1] : null, views: rowViews(row) });
     }
     return [...best.values()];
