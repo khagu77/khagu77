@@ -84,7 +84,10 @@ async function startShell() {
   document.body.append(app);
   $("#whoami").textContent = `${store.me.name || store.me.email} · ${ROLE[store.me.role] || ""}`;
   $("#avatar").onclick = () => (location.hash = "#/me");
-  $("#menuBtn").onclick = () => $(".sidebar").classList.toggle("open");
+  $("#menuBtn").onclick = (e) => { e.stopPropagation(); $(".sidebar").classList.toggle("open"); };
+  // 모바일 메뉴: 메뉴 안 항목을 누르면 (지금 보던 화면이어도) 닫고, 메뉴 바깥을 누르면 닫음
+  $(".sidebar")?.addEventListener("click", (e) => { if (e.target.closest("a[href]")) $(".sidebar").classList.remove("open"); });
+  document.addEventListener("click", (e) => { const sb = $(".sidebar"); if (sb?.classList.contains("open") && !e.target.closest(".sidebar, #menuBtn")) sb.classList.remove("open"); });
   $("#themeBtn").onclick = () => {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;

@@ -1036,3 +1036,10 @@ a.safe-col:hover i { filter: brightness(1.15); }
 .basis-wrap > summary::after { content: "▾"; font-size: 10px; transition: transform .2s; }
 .basis-wrap[open] > summary::after { transform: rotate(180deg); }
 .basis-wrap > summary:hover, .basis-wrap[open] > summary { color: var(--text); border-color: var(--line-2); }
+/* 모바일: 수집 상태 글자 작게·자간 좁게 · 긴 줄은 화면 안에서 줄바꿈 */
+@media (max-width: 600px) {
+  .status-log { font-size: 10.5px; letter-spacing: -.04em; line-height: 1.6; word-break: break-all; overflow-wrap: anywhere; }
+  .card h3:has(#runSub) { flex-wrap: wrap; row-gap: 2px; }
+  .card h3:has(#runSub) > :not(.sub) { white-space: nowrap; }
+  #runSub { flex-basis: 100%; margin-left: 0; font-size: 10.5px; letter-spacing: -.03em; line-height: 1.45; }
+}
