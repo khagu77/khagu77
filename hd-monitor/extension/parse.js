@@ -52,7 +52,15 @@
       if (prev && prev.title.length >= title.length) continue;
       // 이 링크가 든 목록 한 줄(<tr>…</tr>)에서 시각 찾기
       const start = html.lastIndexOf("<tr", m.index);
-      const end = html.indexOf("</tr>", m.index);
+      let end = html.indexOf("</tr>", m.index);
+      // 썸네일이 있는 게시판(자동차포럼 등)은 한 줄 안에 작은 표가 또 있어서 첫 </tr> 에서 끊으면 조회수 칸을 놓침
+      // → 다음 글 링크(다른 글 번호) 앞까지 넓혀 봄
+      const nextRe = /view\.php\?[^"']*no=(\d+)/g;
+      nextRe.lastIndex = m.index + m[0].length;
+      let nx;
+      while ((nx = nextRe.exec(html)) && nx[1] === no) {}
+      const until = nx ? nx.index : Math.min(html.length, m.index + 6000);
+      if (end < 0 || !/baseList-views|list_vspace/.test(html.slice(m.index, end))) end = Math.min(until, m.index + 6000);
       const row = start >= 0 && end > m.index && m.index - start < 4000 ? html.slice(start, end) : html.slice(m.index, m.index + 800);
       // 댓글 수: 제목 옆 [3] 또는 baseList-c / list_comment2 · 조회수: baseList-views 칸
       const cm = rawTitle.match(/\[(\d{1,5})\]\s*$/) || row.match(/class=["'][^"']*(?:baseList-c|list_comment2|comment|cmt|reply)[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*\[?\s*(\d{1,5})\s*\]?/i);
