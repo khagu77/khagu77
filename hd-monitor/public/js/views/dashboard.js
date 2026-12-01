@@ -226,9 +226,9 @@ export async function render(root, store) {
   function dropDigits(el, to, base = 0) {
     if (!el) return;
     const next = fmtNum(to);
-    const prev = el.dataset.s ?? "";
+    const prev = el.dataset.shown ?? "";
     if (prev === next && el.children.length) return;
-    el.dataset.s = next;
+    el.dataset.shown = next; // (data-s 는 옆 숫자 칸 표시라 겹치면 안 됨)
     el.dataset.v = to;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const pad = Math.max(prev.length, next.length);
