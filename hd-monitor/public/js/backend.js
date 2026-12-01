@@ -93,6 +93,10 @@ export async function createBackend() {
     moveToGarbage: (ids, undo = false, mode = "") => call("moveToGarbage", { ids, undo, mode }),
     kakaoShare: (ids, to) => call("kakaoShare", { ids, to }),
     setSentiment: (ids, sentiment) => call("setSentiment", { ids, sentiment }),
+    pushKey: () => call("pushSubscribe", { keyOnly: true }),
+    pushSubscribe: (sub, ua) => call("pushSubscribe", { sub, ua }),
+    pushUnsubscribe: (endpoint) => call("pushUnsubscribe", { endpoint }),
+    pushTest: () => call("pushTest"),
     runNow: (parts) => call("runNow", { parts }),
     reclassify: (days) => call("reclassify", { days }),
     // 키워드 자동 고도화 기록 · 설정 변경 기록 (관리자)

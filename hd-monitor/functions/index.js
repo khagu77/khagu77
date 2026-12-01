@@ -209,6 +209,25 @@ export const kakaoTest = onCall(wrap(async (req) => {
   return { ok: true, cards: pick.length, fallback: notes[0] || "" };
 }));
 // 담당자가 고른 글을 카톡으로 바로 보내기 (나에게 · 알림 받는 모든 담당자)
+// 웹 푸시: 이 기기에서 알림 받기 · 끄기 · 시험 알림
+export const pushSubscribe = onCall(wrap(async (req) => {
+  const u = await requireUser(req);
+  const { subscribe, getVapid } = await import("./src/webpush.js");
+  if (req.data?.keyOnly) return { publicKey: (await getVapid()).publicKey };
+  await subscribe(u.uid, req.data?.sub, req.data?.ua);
+  return { ok: true };
+}));
+export const pushUnsubscribe = onCall(wrap(async (req) => {
+  const u = await requireUser(req);
+  await (await import("./src/webpush.js")).unsubscribe(u.uid, req.data?.endpoint);
+  return { ok: true };
+}));
+export const pushTest = onCall(wrap(async (req) => {
+  const u = await requireUser(req);
+  const r = await (await import("./src/webpush.js")).sendToUsers({ [u.uid]: [{ title: "🔔 시험 알림 · 온라인 이슈 모니터링", body: "이 기기로 이슈 알림이 옵니다. 폰이 잠겨 있어도 잠금화면에 뜹니다.", url: "/#/dashboard", tag: "test" }] });
+  return r;
+}));
+
 export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
   const u = await requireUser(req, "editor");
   const ids = [...new Set((req.data?.ids || []).map(String))];

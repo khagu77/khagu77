@@ -42,7 +42,11 @@ export async function render(root, store) {
           </div>
           <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·급발진 🚙💨💨 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
       </div>
-      <div class="card span-5" style="--i:1"><h3>👤 내 정보</h3><div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card span-5" style="--i:1"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
+        <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
+        <div id="pushBox" class="push-box"></div>
+      </div>
+      <div class="card span-5" style="--i:2"><h3>👤 내 정보</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">이름<input class="input" id="name" value="${esc(me.name || "")}"></label>
         <label class="field">부서<input class="input" id="dept" value="${esc(me.dept || "")}"></label>
         <button class="btn" id="saveMe">저장</button>
@@ -66,5 +70,49 @@ export async function render(root, store) {
     location.href = `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ client_id: kakaoId, redirect_uri: redirect, response_type: "code", scope: "talk_message" })}`;
   });
   $q("#test")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { try { const r = await store.be.kakaoTest(); toast(r?.fallback ? `카드 모양이 안 돼 글자로 보냈습니다: ${r.fallback}` : `카카오톡을 확인해 보세요 📨${r?.cards ? ` (알림 카드 예시 ${r.cards}건 포함)` : ""}`, r?.fallback ? "err" : undefined, 6000); } catch (err) { toast(err.message, "err", 6000); } }));
+  drawPush(root.querySelector("#pushBox"), store);
   $q("#unlink")?.addEventListener("click", async () => { await store.be.kakaoUnlink(); me.kakaoConnected = false; toast("연결을 끊었습니다"); render(root, store); });
+}
+
+
+// ── 이 기기에서 알림 받기 (웹 푸시) ──
+const b64ToBytes = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
+async function drawPush(box, store) {
+  if (!box) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (!supported) {
+    box.innerHTML = ios && !standalone
+      ? `<div class="push-guide"><b>아이폰은 한 번만 이렇게 해 주세요</b><ol><li>사파리에서 이 사이트를 열고 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></li><li>홈 화면에 생긴 <b>'이슈 모니터링'</b> 아이콘으로 다시 열기</li><li>이 화면(내 알림 · 정보)에서 <b>이 기기에서 알림 받기</b> 누르기</li></ol><p class="hint">iOS 16.4 이상에서 됩니다.</p></div>`
+      : `<p class="hint err">이 브라우저는 폰 알림(웹 푸시)을 지원하지 않습니다. 크롬·엣지·사파리(아이폰은 홈 화면에 추가 후)에서 열어 주세요.</p>`;
+    return;
+  }
+  const reg = await navigator.serviceWorker.register("/sw.js").catch(() => null);
+  const sub = await reg?.pushManager.getSubscription().catch(() => null);
+  const perm = Notification.permission;
+  box.innerHTML = `
+    <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? "이 기기는 알림이 차단되어 있어요" : "이 기기는 아직 알림을 받지 않아요"}</div>
+    <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
+    ${perm === "denied" ? `<p class="hint err">브라우저(또는 폰 설정 → 알림)에서 이 사이트 알림을 '허용'으로 바꾼 뒤 다시 눌러 주세요.</p>` : ""}
+    <p class="hint">휴대폰·컴퓨터마다 따로 켜야 합니다. ${ios ? "아이폰 무음 모드에서는 소리 없이 화면에만 뜹니다." : "폰이 무음·방해금지 모드면 소리 없이 뜹니다."}</p>`;
+  box.querySelector("#pOn")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    try {
+      const p = await Notification.requestPermission();
+      if (p !== "granted") { toast("알림이 허용되지 않았습니다", "err"); return drawPush(box, store); }
+      const { publicKey } = await store.be.pushKey();
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+      await store.be.pushSubscribe(s.toJSON(), navigator.userAgent);
+      toast("이 기기에서 알림을 받습니다 📱");
+      await store.be.pushTest().catch(() => {});
+    } catch (err) { toast(`알림 등록 실패: ${err.message}`, "err", 6000); }
+    drawPush(box, store);
+  }));
+  box.querySelector("#pTest")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    try { const r = await store.be.pushTest(); toast(r?.sent ? `시험 알림을 보냈습니다 (기기 ${r.devices}대)` : "보낼 기기가 없습니다. 다시 켜 주세요", r?.sent ? undefined : "err"); } catch (err) { toast(err.message, "err"); }
+  }));
+  box.querySelector("#pOff")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    try { await store.be.pushUnsubscribe(sub.endpoint); await sub.unsubscribe(); toast("이 기기 알림을 껐습니다"); } catch (err) { toast(err.message, "err"); }
+    drawPush(box, store);
+  }));
 }

@@ -112,11 +112,13 @@ export async function sendAlerts(created, ctx, secrets, log) {
   let notConnected = 0;
   let noChannel = 0;
   let cardFail = "";
+  const pushBy = {}; // 웹 푸시(폰 잠금화면 알림): 사람별 보낼 글
   for (const u of users.docs) {
     const prof = u.data();
-    if (!prof.kakaoConnected) { notConnected++; continue; }
     const chs = prof.alertChannels && prof.alertChannels.length ? prof.alertChannels : Object.keys(CHANNELS);
     const mine = picked.filter((p) => chs.includes(p.channel) && (!prof.alertIssueOnly || p.isIssue));
+    if (mine.length) pushBy[u.id] = mine.slice(0, 6).map((p) => { const ch = CHANNELS[p.channel] || { name: p.channel }; const em = issueEmoji(p); return { title: `${em ? `${em} ` : "🔔 "}새 이슈 알림 · ${ch.name}${p.source ? ` · ${String(p.source).slice(0, 20)}` : ""}`, body: String(p.title || "").slice(0, 120), url: goLink(site, p.url, p.id), tag: p.id }; });
+    if (!prof.kakaoConnected) { notConnected++; continue; }
     if (!mine.length) noChannel++;
     const max = Number(cfg.maxPerRun) || 15;
     try {
@@ -136,6 +138,11 @@ export async function sendAlerts(created, ctx, secrets, log) {
     for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20) });
     await batch.commit().catch((e) => log.push(`발송 표시 실패: ${e.message}`));
   }
+  // 웹 푸시 (등록한 기기 · 폰이 잠겨 있어도)
+  try {
+    const r = await (await import("./webpush.js")).sendToUsers(pushBy);
+    if (r.devices) log.push(`폰 알림(웹 푸시): 기기 ${r.devices}대에 ${r.sent}건${r.removed ? ` · 끊긴 기기 ${r.removed}대 정리` : ""}`);
+  } catch (e) { log.push(`폰 알림 실패: ${e.message}`.slice(0, 120)); }
   // 화면 상단 '카톡 알림 띠'용: 최근 발송 30건 · 오늘 발송 건수 (나에게 보내기는 휴대폰 알림이 없어 화면에서 바로 보이게)
   if (perPost.size) {
     try {
