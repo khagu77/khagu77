@@ -409,3 +409,26 @@ function avatarChar(name) {
   store.listeners.add((ev) => { if (ev.type === "status") draw(); });
   window.__spikeDemo = (s) => { store.status = { ...(store.status || {}), spikes: [s] }; draw(); };
 }
+
+// 잘린 이름('…')에 마우스를 올리면 나머지 글자가 흘러가며 보임 (동호회 이름표·출처·TOP 제목 등 모두)
+(() => {
+  const clipped = (el) => {
+    if (!(el instanceof HTMLElement) || el.closest("input, textarea, select")) return false;
+    const cs = getComputedStyle(el);
+    if (cs.overflowX !== "hidden" || cs.display.includes("flex") || cs.display.includes("grid")) return false;
+    return el.scrollWidth > el.clientWidth + 2 && (el.textContent || "").trim().length < 200;
+  };
+  document.addEventListener("mouseover", (e) => {
+    let el = e.target;
+    for (let i = 0; i < 3 && el && el !== document.body; i++, el = el.parentElement) {
+      if (el.classList?.contains("mq")) return;
+      if (!clipped(el)) continue;
+      const dist = el.scrollWidth - el.clientWidth + 6;
+      el.style.setProperty("--mq", `${-dist}px`);
+      el.style.setProperty("--mqt", `${Math.min(12, 1.2 + dist / 45).toFixed(1)}s`);
+      el.classList.add("mq");
+      el.addEventListener("mouseleave", () => el.classList.remove("mq"), { once: true });
+      return;
+    }
+  });
+})();
