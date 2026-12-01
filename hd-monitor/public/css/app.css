@@ -1050,6 +1050,5 @@ a.safe-col:hover i { filter: brightness(1.15); }
 .rm b { color: var(--text-2); font-weight: 700; }
 .rm.more { background: none; }
 /* 잘린 이름 흐르기 (마우스 올렸을 때) */
-.mq { text-overflow: clip !important; animation: mqScroll var(--mqt, 4s) linear .35s infinite alternate; }
-@keyframes mqScroll { 0%, 12% { text-indent: 0; } 88%, 100% { text-indent: var(--mq, 0); } }
-@media (prefers-reduced-motion: reduce) { .mq { animation: none; } }
+.mq { text-overflow: clip !important; }
+.mq > .mq-in { display: inline-block; white-space: nowrap; will-change: transform; vertical-align: top; }
