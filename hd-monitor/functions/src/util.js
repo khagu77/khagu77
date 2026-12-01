@@ -19,7 +19,7 @@ export function decodeHtml(s) {
 // 한국 시간 기준 날짜 키 (YYYY-MM-DD) / 시(0~23)
 export function kstParts(d = new Date()) {
   const k = new Date(d.getTime() + 9 * 3600e3);
-  return { day: k.toISOString().slice(0, 10), hour: k.getUTCHours() };
+  return { day: k.toISOString().slice(0, 10), hour: k.getUTCHours(), minute: k.getUTCMinutes() };
 }
 
 export async function fetchWithTimeout(url, opts = {}, ms = 15000) {

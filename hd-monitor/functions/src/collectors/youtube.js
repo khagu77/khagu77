@@ -62,6 +62,10 @@ export async function collectYoutubeRss({ settings, secrets = {}, log }) {
   let fail = 0;
   let read = 0;
   let viaApi = 0;
+  const { hour, minute } = kstParts();
+  const hm = hour * 60 + (minute || 0);
+  const peak = hm >= 7 * 60 + 30 && hm < 10 * 60; // 아침 집중 시간
+  let peakApi = 0, peakApiNew = 0;
   const res = await pool(chans, 6, async (c) => {
     let items = [];
     let via = "yt:rss";
@@ -78,17 +82,28 @@ export async function collectYoutubeRss({ settings, secrets = {}, log }) {
       via = "yt:api";
       viaApi++;
     }
+    // 아침 7:30~10:00(관심 채널이 주로 올리는 때): RSS 가 늦게 반영되므로 API 로도 채널 최신 영상을 직접 확인 (채널당 10분에 한 번 · 할당량 1단위)
+    if (peak && key && via === "yt:rss" && Date.now() - (apiAt[c.id] || 0) >= 10 * 60e3) {
+      try {
+        apiAt[c.id] = Date.now();
+        const extra = await channelUploadsApi(c, key);
+        const have = new Set(items.map((x) => x.vid));
+        const add = extra.filter((x) => !have.has(x.vid));
+        if (add.length) { items = [...items, ...add.map((x) => ({ ...x, _api: true }))]; peakApiNew += add.length; }
+        peakApi++;
+      } catch {}
+    }
     read += items.length;
     const seen = new Set(seenDoc[c.id] || []);
     const oldMs = Date.now() - (Number(settings.collect.youtubeRssMaxDays) || 3) * 86400e3;
-    for (const it of items) if (!seen.has(it.vid) && !(it.postedAt && it.postedAt.getTime() < oldMs)) out.push({ ...it, source: c.name || it.source, requireMatch: true, via });
+    for (const it of items) if (!seen.has(it.vid) && !(it.postedAt && it.postedAt.getTime() < oldMs)) { const { _api, ...rest } = it; out.push({ ...rest, source: c.name || it.source, requireMatch: true, via: _api ? "yt:api" : via }); }
     seenDoc[c.id] = [...new Set([...items.map((x) => x.vid), ...seen])].slice(0, 40);
   });
   seenDoc._apiAt = apiAt;
   await markShorts(out.filter((x) => x.via === "yt:api"));
   for (const r of res) if (!r.ok) { fail++; if (fail <= 2) log.push(`유튜브 RSS: ${r.error.message}`); }
   await setState("yt_rss_seen", seenDoc);
-  log.push(`유튜브 관심 채널 ${chans.length}곳 확인 (영상 ${read}개 읽음${viaApi ? `, RSS 대신 API ${viaApi}곳` : ""}), 새 영상 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
+  log.push(`유튜브 관심 채널 ${chans.length}곳 확인 (영상 ${read}개 읽음${viaApi ? `, RSS 대신 API ${viaApi}곳` : ""}${peakApi ? `, 아침 집중 확인 API ${peakApi}곳${peakApiNew ? `·RSS보다 먼저 ${peakApiNew}건` : ""}` : ""}), 새 영상 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
   return out;
 }
 
