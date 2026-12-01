@@ -489,8 +489,9 @@ function kkSound() {
       for (let i = 0; i < n; i++) {
         const t = i / sr;
         let v = 0;
-        for (const [f, st, len] of [[1175, 0, 0.12], [1568, 0.13, 0.28]]) { const x = t - st; if (x >= 0 && x < len) v += (Math.sin(2 * Math.PI * f * x) + 0.3 * Math.sin(4 * Math.PI * f * x)) * Math.min(1, x / 0.006) * Math.exp(-x * 11); }
-        d[i] = Math.max(-1, Math.min(1, v * 0.55)) * 32767;
+        for (const [f, st, len] of [[1175, 0, 0.12], [1568, 0.13, 0.28]]) { const x = t - st; if (x >= 0 && x < len) v += (Math.sin(2 * Math.PI * f * x) + 0.45 * Math.sin(4 * Math.PI * f * x) + 0.2 * Math.sin(6 * Math.PI * f * x)) * Math.min(1, x / 0.004) * Math.exp(-x * 7); }
+        // 소리를 크게: 살짝 눌러(포화) 체감 음량을 올림
+        d[i] = Math.tanh(v * 2.4) * 0.98 * 32767;
       }
       const buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
       const w = (o, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
@@ -500,10 +501,25 @@ function kkSound() {
       kkWav = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
     }
     const a = new Audio(kkWav);
-    a.volume = 0.9;
+    a.volume = 1;
     a.play()?.catch?.(() => {});
+    // 이어서 목소리로 "카톡!" (브라우저 한국어 음성 · 카카오 알림음 파일은 쓸 수 없어 직접 말하게 함)
+    if ("speechSynthesis" in window) {
+      setTimeout(() => {
+        try {
+          const u = new SpeechSynthesisUtterance("카톡!");
+          u.lang = "ko-KR"; u.volume = 1; u.rate = 1.15; u.pitch = 1.35;
+          const v = speechSynthesis.getVoices().find((x) => /ko[-_]KR/i.test(x.lang) && /female|여|yuna|sun|heami|google/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /ko/i.test(x.lang));
+          if (v) u.voice = v;
+          speechSynthesis.cancel();
+          speechSynthesis.speak(u);
+        } catch {}
+      }, 380);
+    }
   } catch {}
 }
+// 음성 목록을 미리 불러 둠 (처음 한 번은 비어 있는 브라우저가 있어서)
+try { speechSynthesis?.getVoices(); speechSynthesis?.addEventListener?.("voiceschanged", () => speechSynthesis.getVoices()); } catch {}
 function kakaoBand(doc) {
   const el = $("#kk");
   if (!el) return;
@@ -520,7 +536,7 @@ function kakaoBand(doc) {
   el.innerHTML = `<div class="kk-tag">${KK_ICON}카톡 알림<span class="kk-n">오늘 ${fmtN(today)}</span></div>
     ${pinned ? `<a class="kk-new" data-id="${esc(pinned.id)}" href="${esc(pinned.url)}" target="_blank" rel="noopener"><span class="badge-now">방금 발송</span><span class="t">${pinned.emoji ? `${esc(pinned.emoji)} ` : ""}${esc(pinned.title)}</span><span class="src">${esc(pinned.source || "")}</span></a>` : ""}
     <div class="kk-track">${items.length ? `<div class="kk-roll">${list}${list}</div>` : `<span class="kk-empty">최근 이틀 동안 보낸 카톡 알림이 없습니다</span>`}</div>
-    <button class="kk-mute" type="button" title="${kkMuted() ? "알림음 켜기" : "알림음 끄기"}">${kkMuted() ? "🔕" : "🔔"}</button>`;
+    <button class="kk-mute" type="button" title="${kkMuted() ? "알림음 켜기" : "알림음 끄기 (켤 때 미리 들려 줌)"}">${kkMuted() ? "🔕" : "🔔"}</button>`;
   // 흐르는 속도: 글 길이에 맞춰 일정하게 (초당 약 60px)
   const roll = el.querySelector(".kk-roll");
   if (roll) requestAnimationFrame(() => roll.style.setProperty("--kk-dur", `${Math.max(20, roll.scrollWidth / 2 / 60)}s`));
