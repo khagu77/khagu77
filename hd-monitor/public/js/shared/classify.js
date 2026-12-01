@@ -133,6 +133,9 @@ export function classify(item, ctx) {
     kwGroups.push("fav_target");
   }
   if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
+  // 블로그·포스트 가비지는 차종·브랜드명(3글자 이상 · 코나·포터·베뉴 포함)이 있을 때만 저장 (맛집·광택·부동산 글 등으로 쓰기·읽기 사용량이 커서)
+  if ((item.channel === "blog" || item.channel === "post") && !isIssue && !must && !fav && !favMentions.length
+    && !tStrong.length && !tWords.some((w) => ["코나", "포터", "베뉴"].includes(w))) return null;
   // '현대'로 검색돼 들어왔지만 현대차 글이 아닌 것 (압구정 현대아파트·현대건설·현대판 …): 현대차 관련어·이슈어·관심 표시가 하나도 없으면 저장 안 함
   if (!must && !fav && !targets.length && !kw.length && !favMentions.length && /현대/.test(text)) return null;
 

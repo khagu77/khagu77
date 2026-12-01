@@ -425,7 +425,7 @@ test("사고 그룹: 블로그는 제목에 사고 이야기가 있어야 (본�
   s.keywordGroups = applyPrecise(s.keywordGroups);
   const ctx = buildContext(s);
   const ad = classify({ channel: "blog", title: "아이나비 블랙박스 보조배터리 트렁크 매립 시공", desc: "주차 중 차량 화재 걱정 없는 보조배터리" }, ctx);
-  assert.equal(ad.isIssue, false);
+  assert.ok(!ad || ad.isIssue === false); // 차종명 없는 블로그 가비지는 저장 안 함(null)
   assert.ok(classify({ channel: "blog", title: "고속도로 달리던 승용차 엔진룸 화재", desc: "" }, ctx).isIssue);
   assert.ok(classify({ channel: "news", title: "경북 곳곳서 화재 잇따라", desc: "주행 중이던 승용차에서 화재가 발생" }, ctx).isIssue);
 });
@@ -635,4 +635,15 @@ test("예외 무시 조건: 산불이어도 최초 발화가 차량이면 이슈
   assert.equal(c("강릉에 산불 났어요")?.isIssue ?? false, false);
   assert.equal(c("고속도로 차량 화재로 산불까지 번졌네요")?.isIssue, true);
   assert.equal(c("차량에서 불났는데 산불로 번짐")?.isIssue, true);
+});
+
+test("블로그 가비지: 차종·브랜드명 없으면 저장 안 함", async () => {
+  const { buildContext, classify } = await import("../src/classify.js");
+  const { DEFAULT_SETTINGS } = await import("../src/defaults.js");
+  const ctx = buildContext(structuredClone(DEFAULT_SETTINGS));
+  const c = (title, channel = "blog") => classify({ channel, title, desc: "", url: "https://x/" + title }, ctx);
+  assert.equal(c("압구정 현대백화점 맛집 후기"), null);
+  assert.notEqual(c("그랜저 GN7 광택 시공 후기"), null);
+  assert.notEqual(c("포터 2 중고 시세"), null);
+  assert.notEqual(c("현대 그랜저 시승기", "cafe"), null);
 });
