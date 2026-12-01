@@ -42,8 +42,9 @@ export async function createBackend() {
     resetSettings: (key) => call("resetSettings", { key }),
 
     // sents: 성향으로 서버에서 거름 (화면에서 3,000건만 읽고 거르면 적은 성향 글을 못 찾음)
-    async listPosts({ cat = "all", from, to, sort = "time", pageSize = 200, cursor = null, sents = null }) {
+    async listPosts({ cat = "all", from, to, sort = "time", pageSize = 200, cursor = null, sents = null, region = null }) {
       const cons = [where("cats", "array-contains", cat)];
+      if (region) cons.push(where("region", "==", region)); // 지도에서 누른 지역: 서버에서 바로 거름 (글이 많은 날 목록에서 빠지던 문제)
       if (sents?.length) cons.push(where("sentiment", "in", sents.slice(0, 10)));
       if (from) cons.push(where(sort, ">=", Timestamp.fromDate(from)));
       if (to) cons.push(where(sort, "<", Timestamp.fromDate(to)));
@@ -53,8 +54,9 @@ export async function createBackend() {
       return { items: snap.docs.map((d) => ({ id: d.id, ...d.data() })), cursor: snap.docs[snap.docs.length - 1] || null, done: snap.size < pageSize };
     },
     // 기간 안의 글 수 (글을 다 불러오지 않고 서버에서 셈)
-    async countPosts({ cat = "all", from, to, sort = "time", short = null, sents = null }) {
+    async countPosts({ cat = "all", from, to, sort = "time", short = null, sents = null, region = null }) {
       const cons = [where("cats", "array-contains", cat)];
+      if (region) cons.push(where("region", "==", region));
       if (sents?.length) cons.push(where("sentiment", "in", sents.slice(0, 10)));
       if (short !== null) cons.push(where("short", "==", short));
       if (from) cons.push(where(sort, ">=", Timestamp.fromDate(from)));

@@ -176,7 +176,7 @@ export async function render(root, store, { arg, qs }) {
     const g = ++gen;
     totalCount = null;
     const [cf, ct] = rangeOf(st.period, st.from, st.to);
-    store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
+    store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null, region: st.region || null }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
     all = []; cursor = null; done = false; sel.clear(); newestMs = 0; drawn = []; shown = 0; searching = false; pending = null; loading = false;
     $q("#banner").innerHTML = "";
     $q("#list").innerHTML = Array.from({ length: 8 }, () => `<div class="post"><span></span><div class="skeleton" style="width:30px;height:30px"></div><div><div class="skeleton" style="height:14px;width:70%"></div><div class="skeleton" style="height:10px;width:40%;margin-top:8px"></div></div><div class="skeleton" style="height:12px"></div><div class="skeleton" style="height:12px"></div></div>`).join("");
@@ -192,7 +192,7 @@ export async function render(root, store, { arg, qs }) {
     pending = (async () => {
       try {
         const [from, to] = rangeOf(st.period, st.from, st.to);
-        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null });
+        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null });
         if (g !== gen) return; // 그사이 기간이 바뀜 → 버림
         all.push(...r.items);
         cursor = r.cursor; done = r.done || !r.items.length;
@@ -217,8 +217,10 @@ export async function render(root, store, { arg, qs }) {
       // 검색어가 있으면 더 멀리까지 훑음 (30일이면 수만 건이라 3,000건에서 멈추면 오래된 글을 못 찾음)
       // 검색 중이면 결과가 60건을 넘어도 기간 끝까지(최대 15,000건) 다 훑어서 한 번에 보여 줌 — '더 보기'를 계속 누를 필요 없게
       const q = st.qs.some((x) => x.trim());
-      const cap = q ? 15000 : 3000;
-      while (g === gen && !done && (q || view.length < 60) && all.length < cap) {
+      // 대시보드에서 눌러 온 조건(안전 이슈 종류·키워드·채널명)도 검색처럼 기간 끝까지 훑음 — 대시보드 숫자와 목록 건수가 맞게
+      const deep = q || !!(st.safe || st.kw || st.src);
+      const cap = deep ? 15000 : 3000;
+      while (g === gen && !done && (deep || view.length < 60) && all.length < cap) {
         const before = all.length;
         await fetchMore();
         if (g !== gen || all.length === before) break; // 더 늘지 않으면 멈춤
