@@ -3,6 +3,7 @@
 import { db, getState, setState, FieldValue } from "./db.js";
 import { kstParts } from "./util.js";
 import { regionOf } from "./region.js";
+import { modelOf } from "./classify.js";
 
 const KEY = "cafe_author_queue";
 const HOLD = 7 * 86400e3;
@@ -54,7 +55,7 @@ export async function applyCafeAuthors(map) {
     // 지역 분포 통계 (이슈 글만 · 글이 수집된 날짜에 더함)
     if (r && (p.isIssue || p.must) && !p.excluded && p.collectedAt?.toDate) {
       const day = kstParts(p.collectedAt.toDate()).day;
-      batch.set(db.doc(`stats/${day}`), { region: { [r.sido]: FieldValue.increment(1) } }, { merge: true });
+      batch.set(db.doc(`stats/${day}`), { region: { [r.sido]: FieldValue.increment(1) }, regionModel: { [r.sido]: { [modelOf(p)]: FieldValue.increment(1) } } }, { merge: true });
       withRegion++;
     }
   }

@@ -168,3 +168,15 @@ export function safeKinds(p) {
   if (/시동\s?(이\s?)?꺼|시동꺼짐|시동\s?불량|시동\s?안\s?걸/.test(t)) out.push("stall");
   return out;
 }
+
+// 글의 대표 차종 (지역별 차종 통계용): 현대차 관련어 중 브랜드 이름이 아닌 첫 단어 (예: 팰리세이드 · G80) · 없으면 '차종 미상'
+const BRAND_WORDS = new Set(["현대", "현대차", "현대자동차", "현대모터스", "현차", "현기", "현기차", "hyundai", "제네시스", "genesis", "현대차그룹", "현대자동차그룹"]);
+export function modelOf(p) {
+  for (const t of p.targets || []) {
+    const w = String(t).replace(/^관심:\s*/, "").trim();
+    if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase())) continue;
+    if (/^관심/.test(String(t))) continue;
+    return (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").slice(0, 30);
+  }
+  return "차종 미상";
+}
