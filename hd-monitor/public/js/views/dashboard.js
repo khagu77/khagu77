@@ -360,7 +360,8 @@ export async function render(root, store) {
     negGauge($q("#negline"), { neg: A.sentIssue?.neg || 0, abuse: A.sentIssue?.abuse || 0, issue: A.issue || 0, prevPct: P.issue ? (neg(P) / P.issue) * 100 : null, days: gDays });
 
     // 히트맵
-    radialHours($q("#heat"), Array.from({ length: 24 }, (_, i) => A.hour[String(i).padStart(2, "0")] || 0));
+    const hrs = (o) => Array.from({ length: 24 }, (_, i) => o?.hour?.[String(i).padStart(2, "0")] || 0);
+    radialHours($q("#heat"), hrs(A), hrs(P), period === 1 ? "전일" : `이전 ${period}일`);
     $q("#heatSub").textContent = period === 1 ? "오늘 수집" : `최근 ${period}일 수집 합계`;
     root.querySelectorAll(".basis-sub").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집 · ${e.dataset.what}`));
     root.querySelectorAll(".k-basis").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집`));

@@ -1027,3 +1027,5 @@ a.safe-col:hover i { filter: brightness(1.15); }
 .top-mode button.on { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 .region-list.rank { gap: 7px; }
 .region-more { font-size: 11.5px; line-height: 1.5; margin-top: 2px; }
+.rh-prev { stroke: var(--text-3); stroke-opacity: .28; stroke-width: 7; stroke-linecap: round; pointer-events: none; }
+.rh-legend text { font-size: 9px; fill: var(--text-3); }

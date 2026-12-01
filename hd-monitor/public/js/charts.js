@@ -226,8 +226,9 @@ export function negGauge(el, { neg = 0, abuse = 0, issue = 0, prevPct = null, da
 }
 
 // 24시간 원형 막대 (시계 모양)
-export function radialHours(el, values) {
-  const max = Math.max(1, ...values);
+// prev: 비교 기간(오늘이면 어제) 시간대별 값 → 뒤에 흐린 회색 막대로
+export function radialHours(el, values, prev = null, prevName = "전일") {
+  const max = Math.max(1, ...values, ...(prev || []));
   const total = values.reduce((a, b) => a + b, 0);
   const peak = values.indexOf(Math.max(...values));
   const cx = 120, cy = 120, r0 = 44, len = 52;
@@ -235,16 +236,19 @@ export function radialHours(el, values) {
     const a = (i / 24) * Math.PI * 2 - Math.PI / 2 + Math.PI / 24;
     const r1 = r0 + 3 + (v / max) * len;
     const k = v / max;
-    return `<line x1="${(cx + r0 * Math.cos(a)).toFixed(1)}" y1="${(cy + r0 * Math.sin(a)).toFixed(1)}" x2="${(cx + r1 * Math.cos(a)).toFixed(1)}" y2="${(cy + r1 * Math.sin(a)).toFixed(1)}" pathLength="1" class="rh-bar ${i === peak && v ? "peak" : ""}" style="--i:${i};stroke:color-mix(in srgb, var(--brand) ${Math.round(25 + k * 75)}%, var(--brand-2))" data-h="${i}" data-v="${v}"/>`;
+    const pv = prev?.[i] || 0;
+    const rp = r0 + 3 + (pv / max) * len;
+    const back = prev ? `<line x1="${(cx + r0 * Math.cos(a)).toFixed(1)}" y1="${(cy + r0 * Math.sin(a)).toFixed(1)}" x2="${(cx + rp * Math.cos(a)).toFixed(1)}" y2="${(cy + rp * Math.sin(a)).toFixed(1)}" class="rh-prev"/>` : "";
+    return `${back}<line x1="${(cx + r0 * Math.cos(a)).toFixed(1)}" y1="${(cy + r0 * Math.sin(a)).toFixed(1)}" x2="${(cx + r1 * Math.cos(a)).toFixed(1)}" y2="${(cy + r1 * Math.sin(a)).toFixed(1)}" pathLength="1" class="rh-bar ${i === peak && v ? "peak" : ""}" style="--i:${i};stroke:color-mix(in srgb, var(--brand) ${Math.round(25 + k * 75)}%, var(--brand-2))" data-h="${i}" data-v="${v}"/>`;
   }).join("");
   const lbl = [0, 6, 12, 18].map((hh) => { const a = (hh / 24) * Math.PI * 2 - Math.PI / 2; const rr = r0 + len + 15; return `<text x="${(cx + rr * Math.cos(a)).toFixed(1)}" y="${(cy + rr * Math.sin(a) + 4).toFixed(1)}" class="rh-lbl">${hh}시</text>`; }).join("");
   el.innerHTML = `<svg viewBox="0 0 240 240" class="rh-svg">
       <circle cx="${cx}" cy="${cy}" r="${r0 + len + 3}" class="rh-ring"/><circle cx="${cx}" cy="${cy}" r="${r0 - 4}" class="rh-core"/>
-      ${bars}${lbl}
+      ${bars}${lbl}${prev ? `<g class="rh-legend"><line x1="6" y1="232" x2="16" y2="232" class="rh-prev"/><text x="20" y="235">${prevName}</text></g>` : ""}
       <text x="${cx}" y="${cy}" class="rh-big">${total ? `${peak}시` : "-"}</text><text x="${cx}" y="${cy + 21}" class="rh-sub">${total ? "가장 많음" : "기록 없음"}</text>
     </svg>`;
   el.querySelectorAll("[data-h]").forEach((c) => {
-    c.addEventListener("mousemove", (e) => showTip(e, `<b>${c.dataset.h}시</b>${fmtNum(c.dataset.v)}건 (${total ? Math.round((c.dataset.v / total) * 100) : 0}%)`));
+    c.addEventListener("mousemove", (e) => showTip(e, `<b>${c.dataset.h}시</b>${fmtNum(c.dataset.v)}건 (${total ? Math.round((c.dataset.v / total) * 100) : 0}%)${prev ? `<br><small>${prevName} ${fmtNum(prev[+c.dataset.h] || 0)}건</small>` : ""}`));
     c.addEventListener("mouseleave", hideTip);
   });
 }
