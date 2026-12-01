@@ -84,7 +84,7 @@ async function drawPush(box, store) {
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!supported) {
     box.innerHTML = ios && !standalone
-      ? `<div class="push-guide"><b>아이폰은 한 번만 이렇게 해 주세요</b><ol><li>사파리에서 이 사이트를 열고 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></li><li>홈 화면에 생긴 <b>'이슈 모니터링'</b> 아이콘으로 다시 열기</li><li>이 화면(내 알림 · 정보)에서 <b>이 기기에서 알림 받기</b> 누르기</li></ol><p class="hint">iOS 16.4 이상에서 됩니다.</p></div>`
+      ? `<div class="push-guide"><b>아이폰은 한 번만 이렇게 해 주세요</b><ol><li>${/CriOS/i.test(navigator.userAgent) ? "크롬 주소창 오른쪽" : "사파리 아래쪽(또는 크롬 주소창 오른쪽)"} <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></li><li>홈 화면에 생긴 <b>'이슈 모니터링'</b> 아이콘으로 다시 열고 로그인 (브라우저 탭 안에서는 아이폰이 알림을 막음)</li><li>이 화면(내 알림 · 정보)에서 <b>이 기기에서 알림 받기</b> 누르기</li></ol><p class="hint">iOS 16.4 이상에서 됩니다.</p></div>`
       : `<p class="hint err">이 브라우저는 폰 알림(웹 푸시)을 지원하지 않습니다. 크롬·엣지·사파리(아이폰은 홈 화면에 추가 후)에서 열어 주세요.</p>`;
     return;
   }
