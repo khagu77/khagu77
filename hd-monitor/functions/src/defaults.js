@@ -85,7 +85,9 @@ export const DEFAULT_KEYWORD_GROUPS = [
   { id: "compare", name: "비교 차종(기아·타사)", role: "other", collect: false, issue: false, alert: false, requireTarget: false, rules: COMPARE },
   { id: "exclude", name: "제외어 (걸리면 저장 안 함)", role: "exclude", collect: false, issue: false, alert: false, requireTarget: false,
     rules: j(["팝니다", "삽니다", "판매합니다", "공동구매", "렌트*특가", "장기렌트*견적", "리스*견적", "신차*할인*견적", "마그마*화산", "마그마*용암", "마그마*분화", "magma*volcano", "magma*lava"]) },
-  { id: "noalert", name: "카톡 발송 제외어 (저장은 하고 알림만 안 보냄)", role: "noalert", collect: false, issue: false, alert: false, requireTarget: false, rules: "" },
+  { id: "noalert", name: "카톡 발송 제외어 (저장은 하고 알림만 안 보냄)", role: "noalert", collect: false, issue: false, alert: false, requireTarget: false,
+    // 차량 화재 사고가 아닌 소방·행정 홍보 기사 (표창·감시체계·소방차 도입·훈련 등)
+    rules: j(["화재*표창", "화재*유공", "화재*감사장", "화재*포상", "화재*감시체계", "화재*감시 시스템", "화재*안전망", "화재*대응체계", "화재*대응 체계", "화재*관제", "화재*인공지능", "화재*AI", "화재*소방차*도입", "화재*소방 특장차", "화재*특장차", "화재*소형 소방차", "화재*소방장비", "화재*합동훈련", "화재*훈련", "화재*캠페인", "화재*예방 교육", "화재*예방교육", "화재*업무협약", "화재*MOU", "화재*제련소", "자동차연구원*화재", "연구원*시험동*화재", "실험실*화재"]) },
 ];
 
 // 카테고리: filter = all(전체) | issue(이슈 키워드 걸린 글 + 필수 수집) | garbage(이슈 키워드 없는 글)
