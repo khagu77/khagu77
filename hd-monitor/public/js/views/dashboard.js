@@ -137,7 +137,7 @@ export async function render(root, store) {
     el.innerHTML = `<div class="region-map"><svg viewBox="${KOREA_MAP.viewBox}" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
-      <div class="region-list rank">${rows.length ? rows.map((k, i) => `<a class="r" href="${href(k)}"><span class="n">${i + 1}</span><span class="name">${k}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("")
+      <div class="region-list rank">${rows.length ? rows.slice(0, 8).map((k, i) => `<a class="r" href="${href(k)}"><span class="n">${i + 1}</span><span class="name">${k}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("") + (rows.length > 8 ? `<div class="hint region-more">그 밖에 ${rows.slice(8).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
         : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br><small>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글의 작성자 닉네임을 읽으면 채워집니다.</small></div>`}</div>`;
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
     const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
