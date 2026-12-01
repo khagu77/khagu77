@@ -25,7 +25,7 @@ export async function reclassifyRange(days) {
       : { ...p, cats: [], isIssue: false, excluded: true };
     // 담당자가 '가비지에서 제외'한 글은 다시 분류해도 이슈로 남음
     if (p.manualIssue && !next.excluded && !next.isIssue) { next.isIssue = true; next.cats = categoriesFor({ ...next, channel: p.channel }, ctx.categories); }
-    if (JSON.stringify([next.cats, next.kw, next.sentiment, !!next.excluded, !!next.unknownModel, !!next.alert]) !== JSON.stringify([p.cats, p.kw, p.sentiment, !!p.excluded, !!p.unknownModel, !!p.alert])) {
+    if (JSON.stringify([next.cats, next.kw, next.sentiment, !!next.excluded, !!next.unknownModel, !!next.alert, !!next.isIssue]) !== JSON.stringify([p.cats, p.kw, p.sentiment, !!p.excluded, !!p.unknownModel, !!p.alert, !!p.isIssue])) {
       writer.update(d.ref, { unknownModel: !!next.unknownModel, targets: next.targets || [], kw: next.kw || [], kwGroups: next.kwGroups || [], isIssue: !!next.isIssue, alert: !!next.alert, fav: !!next.fav, must: !!next.must, cats: next.cats, sentiment: next.sentiment, excluded: !!next.excluded });
       changed++;
     }

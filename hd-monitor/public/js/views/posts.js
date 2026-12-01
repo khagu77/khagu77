@@ -22,6 +22,8 @@ function rangeOf(p, from, to) {
 }
 
 export async function render(root, store, { arg, qs }) {
+  // '이슈 글만'은 서버에서 거름 (지역 조건일 땐 지역 색인으로 이미 좁혀져 화면에서 거름)
+  const srvIssue = () => !!(st.issueOnly && !st.region);
   const catId = arg || "all";
   const cats = store.settings.categories || [];
   const cat = cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
@@ -42,7 +44,7 @@ export async function render(root, store, { arg, qs }) {
     region: qs.get("region") || "",
     // 숏츠 보기: all 전체 · no 숏츠 제외 · only 숏츠만 (예전 '숏츠 제외' 켬 값도 이어받음)
     shorts: (() => { try { const v = localStorage.getItem("hdmon-shorts"); return v || (localStorage.getItem("hdmon-noshorts") === "1" ? "no" : "all"); } catch { return "all"; } })(),
-    ch: new Set(), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: false, star: false, showHidden: false,
+    ch: new Set((qs.get("ch") || "").split(",").filter((c) => CH[c])), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: false, star: false, showHidden: false,
   };
   let all = [];
   let cursor = null;
@@ -64,7 +66,7 @@ export async function render(root, store, { arg, qs }) {
         <span id="custom" style="display:none;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button></span>
         <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button></div>
       </div>
-      ${chList.length > 1 ? `<div class="frow"><span class="lbl">채널</span><div class="chips" id="chs">${chList.map((c) => `<button class="chip" data-v="${c}">${chIcon(c, true)} ${CH[c].name}</button>`).join("")}</div></div>` : ""}
+      ${chList.length > 1 ? `<div class="frow"><span class="lbl">채널</span><div class="chips" id="chs">${chList.map((c) => `<button class="chip ${st.ch.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${CH[c].name}</button>`).join("")}</div></div>` : ""}
       <div class="frow"><span class="lbl">성향</span><div class="chips" id="sents"><button class="chip ${st.sent.size ? "" : "on"}" data-all>전체</button>${SENT_ORDER.map((s) => `<button class="chip ${st.sent.has(s) ? "on" : ""}" data-v="${s}">${SENT[s].name}</button>`).join("")}</div>
         <select class="input" id="grp" style="margin-left:8px"><option value="">키워드 그룹 전체</option>${groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select>
       </div>
@@ -165,7 +167,8 @@ export async function render(root, store, { arg, qs }) {
   $q("#safeChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#kwChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#naverOnly")?.addEventListener("change", (e) => { st.naverOnly = e.target.checked; apply(); });
-  for (const k of ["dedupe", "star", "showHidden", "alertedOnly", "issueOnly"]) $q(`#${k}`).onchange = (e) => { st[k] = e.target.checked; apply(); };
+  for (const k of ["dedupe", "star", "showHidden", "alertedOnly"]) $q(`#${k}`).onchange = (e) => { st[k] = e.target.checked; apply(); };
+  $q("#issueOnly").onchange = (e) => { st.issueOnly = e.target.checked; reload(); }; // 서버에서 거르므로 다시 불러옴
   $q("#commented").onchange = (e) => { st.commented = e.target.checked; apply(); ensureEnough(); };
 
   let totalCount = null;
@@ -176,7 +179,7 @@ export async function render(root, store, { arg, qs }) {
     const g = ++gen;
     totalCount = null;
     const [cf, ct] = rangeOf(st.period, st.from, st.to);
-    store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null, region: st.region || null }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
+    store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue() }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
     all = []; cursor = null; done = false; sel.clear(); newestMs = 0; drawn = []; shown = 0; searching = false; pending = null; loading = false;
     $q("#banner").innerHTML = "";
     $q("#list").innerHTML = Array.from({ length: 8 }, () => `<div class="post"><span></span><div class="skeleton" style="width:30px;height:30px"></div><div><div class="skeleton" style="height:14px;width:70%"></div><div class="skeleton" style="height:10px;width:40%;margin-top:8px"></div></div><div class="skeleton" style="height:12px"></div><div class="skeleton" style="height:12px"></div></div>`).join("");
@@ -192,7 +195,7 @@ export async function render(root, store, { arg, qs }) {
     pending = (async () => {
       try {
         const [from, to] = rangeOf(st.period, st.from, st.to);
-        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null });
+        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue() });
         if (g !== gen) return; // 그사이 기간이 바뀜 → 버림
         all.push(...r.items);
         cursor = r.cursor; done = r.done || !r.items.length;
@@ -218,7 +221,7 @@ export async function render(root, store, { arg, qs }) {
       // 검색 중이면 결과가 60건을 넘어도 기간 끝까지(최대 15,000건) 다 훑어서 한 번에 보여 줌 — '더 보기'를 계속 누를 필요 없게
       const q = st.qs.some((x) => x.trim());
       // 대시보드에서 눌러 온 조건(안전 이슈 종류·키워드·채널명)도 검색처럼 기간 끝까지 훑음 — 대시보드 숫자와 목록 건수가 맞게
-      const deep = q || !!(st.safe || st.kw || st.src);
+      const deep = q || !!(st.safe || st.kw || st.src || st.region || st.ch.size);
       const cap = deep ? 15000 : 3000;
       while (g === gen && !done && (deep || view.length < 60) && all.length < cap) {
         const before = all.length;

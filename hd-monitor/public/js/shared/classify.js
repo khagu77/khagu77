@@ -140,7 +140,7 @@ export function classify(item, ctx) {
     targets: [...targets, ...favMentions.filter((m) => !targets.includes(m)).map((m) => `관심: ${m}`)].slice(0, 10),
     kw: kw.slice(0, 20),
     kwGroups,
-    isIssue,
+    isIssue: isIssue || must, // 필수 수집 채널 글도 이슈 (통계·목록·서버 거르기가 같은 기준)
     // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
     // 그룹에 '현대차 단어 없어도 카톡'을 켜 두면 차종미상 사고 글도 알림
     // 필수 수집 채널(예: 인싸케이)은 카톡 발송 제외어와 관계없이 무조건 알림 ('카톡 안 보냄'을 켠 경우만 빼고)

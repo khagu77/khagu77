@@ -1,14 +1,24 @@
-// 점검(읽기 전용): 오늘 '경기' 지역 이슈 글 수 — 대시보드 통계 vs 실제 글 (새 색인으로 조회)
+// 1회: 31일 다시 분류(필수 수집 글도 isIssue · 통계 다시 계산) → 오늘 대시보드 숫자 vs 실제 글 수 대조
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db } = await import("./src/db.js");
+const { reclassifyRange } = await import("./src/settingsTrack.js");
 const { kstParts } = await import("./src/util.js");
+const { safeKinds } = await import("./src/classify.js");
+console.log(JSON.stringify(await reclassifyRange(31)));
 const day = kstParts().day;
 const st = (await db.doc(`stats/${day}`).get()).data() || {};
-console.log("통계", day, JSON.stringify(st.region || {}));
-const start = new Date(Date.parse(`${day}T00:00:00+09:00`));
-try {
-  const q = await db.collection("posts").where("cats", "array-contains", "all").where("region", "==", "경기").where("collectedAt", ">=", start).orderBy("collectedAt", "desc").get();
-  const l = q.docs.map((d) => d.data());
-  console.log("색인 조회 OK · 경기 글", l.length, "이슈", l.filter((p) => (p.isIssue || p.must) && !p.excluded).length);
-} catch (e) { console.log("색인 조회 실패", e.message.slice(0, 200)); }
+const snap = await db.collection("posts").where("collectedAt", ">=", new Date(Date.parse(`${day}T00:00:00+09:00`))).get();
+const ps = snap.docs.map((d) => d.data()).filter((p) => !p.excluded);
+const iss = ps.filter((p) => p.isIssue || p.must);
+const cnt = (arr, f) => arr.reduce((a, p) => { for (const k of [].concat(f(p) || [])) a[k] = (a[k] || 0) + 1; return a; }, {});
+const cmp = (name, a = {}, b = {}) => { const ks = new Set([...Object.keys(a), ...Object.keys(b)]); const bad = [...ks].filter((k) => (a[k] || 0) !== (b[k] || 0)).map((k) => `${k}:${a[k] || 0}≠${b[k] || 0}`); console.log(bad.length ? "다름" : "같음", name, bad.slice(0, 12).join(" ")); };
+console.log("전체", st.total, ps.length, "| 이슈", st.issue, iss.length, "| 가비지", st.garbage, ps.length - iss.length, "| isIssue필드", iss.filter((p) => p.isIssue).length);
+cmp("성향(이슈)", st.sentIssue, cnt(iss, (p) => p.sentiment));
+cmp("채널(이슈)", st.chIssue, cnt(iss, (p) => p.channel));
+cmp("지역", st.region, cnt(iss, (p) => p.region || []));
+cmp("안전", st.safe, cnt(iss, (p) => safeKinds(p)));
+const top = Object.entries(st.kw || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
+const kwC = cnt(iss, (p) => p.kw || []);
+console.log("키워드", top.map(([k, v]) => `${k}:${v}/${kwC[k] || 0}`).join(" "));
+cmp("카테고리", st.cat, cnt(ps, (p) => p.cats || []));

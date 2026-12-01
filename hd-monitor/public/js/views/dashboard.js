@@ -260,6 +260,7 @@ export async function render(root, store) {
 
   // 성향별 목록으로 (대시보드에서 보던 기간 그대로, 이슈 게시물 기준)
   // 대시보드 숫자와 같은 기준(수집일)으로 목록 열기
+  const pq = () => `sort=collectedAt&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`; // 카드와 같은 기간 · 수집일 기준
   const sentHref = (sent) => `#/posts/all?sent=${sent}&issue=1&sort=collectedAt&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`;
 
   function draw(first = false) {
@@ -269,12 +270,12 @@ export async function render(root, store) {
     const series = (f) => data.cur.map((k) => f(data.by[k] || {}));
     const neg = (s) => (s.sentIssue?.neg || 0) + (s.sentIssue?.abuse || 0);
     const kpis = [
-      { label: "전체 수집", icon: "🗂", v: A.total, p: P.total, sp: series((s) => s.total || 0), color: "--s1", href: "#/posts/all" },
-      { label: "이슈 게시물", icon: "🚨", v: A.issue, p: P.issue, sp: series((s) => s.issue || 0), color: "--s2", href: "#/posts/news" },
+      { label: "전체 수집", icon: "🗂", v: A.total, p: P.total, sp: series((s) => s.total || 0), color: "--s1", href: `#/posts/all?${pq()}` },
+      { label: "이슈 게시물", icon: "🚨", v: A.issue, p: P.issue, sp: series((s) => s.issue || 0), color: "--s2", href: `#/posts/all?issue=1&${pq()}` },
       { label: "부정·단순비난", icon: "😠", v: neg(A), p: neg(P), sp: series(neg), color: "--s8", href: sentHref("neg,abuse"), suffix: A.issue ? { cls: "kpi-ns kpi-pct", n: Math.round((neg(A) / A.issue) * 100), post: "%" } : null },
-      { label: "가비지", icon: "🗑", v: A.garbage, p: P.garbage, sp: series((s) => s.garbage || 0), color: "--s7", href: "#/posts/garbage", good: true },
-      { label: "관심 동호회 이슈", icon: "⭐", v: A.cat.cafe_fav || 0, p: P.cat.cafe_fav || 0, sp: series((s) => s.cat?.cafe_fav || 0), color: "--s6", href: "#/posts/cafe_fav" },
-      { label: "관심 유튜브", icon: "▶️", suffix: { cls: "kpi-ns", pre: "숏츠 제외 ", n: Math.max(0, (A.cat.youtube_fav || 0) - (A.shortCat?.youtube_fav || 0)) }, v: A.cat.youtube_fav || 0, p: P.cat.youtube_fav || 0, sp: series((s) => s.cat?.youtube_fav || 0), color: "--s5", href: "#/posts/youtube_fav" },
+      { label: "가비지", icon: "🗑", v: A.garbage, p: P.garbage, sp: series((s) => s.garbage || 0), color: "--s7", href: `#/posts/garbage?${pq()}`, good: true },
+      { label: "관심 동호회 이슈", icon: "⭐", v: A.cat.cafe_fav || 0, p: P.cat.cafe_fav || 0, sp: series((s) => s.cat?.cafe_fav || 0), color: "--s6", href: `#/posts/cafe_fav?${pq()}` },
+      { label: "관심 유튜브", icon: "▶️", suffix: { cls: "kpi-ns", pre: "숏츠 제외 ", n: Math.max(0, (A.cat.youtube_fav || 0) - (A.shortCat?.youtube_fav || 0)) }, v: A.cat.youtube_fav || 0, p: P.cat.youtube_fav || 0, sp: series((s) => s.cat?.youtube_fav || 0), color: "--s5", href: `#/posts/youtube_fav?${pq()}` },
     ];
     const kEl = $q("#kpis");
     if (first || kEl.children.length !== kpis.length || kEl.querySelector(".skeleton")) {
@@ -385,7 +386,7 @@ export async function render(root, store) {
     };
     const catOf = { news: "news", cafe: "cafe", blog: "blog", post: "blog", youtube: "youtube", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram" };
     favN = Math.min(10, Math.max(7, Object.values(A.chIssue).filter((v) => v > 0).length));
-    rank($q("#chs"), Object.entries(A.chIssue).sort((a, b) => b[1] - a[1]), (k) => CH[k]?.name || k, (k) => `#/posts/${catOf[k] || "all"}`, (k) => chIcon(k, true));
+    rank($q("#chs"), Object.entries(A.chIssue).sort((a, b) => b[1] - a[1]), (k) => CH[k]?.name || k, (k) => `#/posts/all?ch=${k}&issue=1&${pq()}`, (k) => chIcon(k, true));
     const cafeName = Object.fromEntries((store.settings.favCafes || []).map((c) => [c.id.toLowerCase(), c.name]));
     const ytName = Object.fromEntries((store.settings.favYoutube || []).map((c) => [c.id, c.name]));
     // 관심 동호회·유튜브 TOP: 통계 → (비어 있으면) 게시물에서 직접 센 값 → 마지막으로 본 순위를 유지하다가 바뀌면 갱신
