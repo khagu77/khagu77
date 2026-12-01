@@ -174,7 +174,10 @@ export async function isShort(vid) {
   return null; // 모름
 }
 
+export const hasShortsTag = (t) => /#shorts?(?![a-z0-9])/i.test(String(t || ""));
 export async function markShorts(items) {
+  // 제목·설명에 #shorts 가 있으면 숏츠 (숏츠 주소 확인이 실패해도 놓치지 않게)
+  for (const it of items) if (it.channel === "youtube" && it.short !== true && hasShortsTag(`${it.title} ${it.desc}`)) it.short = true;
   const todo = items.filter((it) => it.channel === "youtube" && it.short === undefined && it.vid).slice(0, 60);
   await pool(todo, 5, async (it) => { const v = await isShort(it.vid); if (v !== null) it.short = v; });
 }

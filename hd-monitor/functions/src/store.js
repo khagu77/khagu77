@@ -30,7 +30,7 @@ export function buildPost(item, cls, now) {
     thumb: item.thumb || null,
     // 조회수 · 댓글수 · 좋아요 (수집할 때 보이는 곳만: 유튜브 관심 채널 · 인스타그램 · 게시판 댓글 수)
     ...num("views", item.views), ...num("comments", item.comments), ...num("likes", item.likes),
-    ...(item.channel === "youtube" && typeof item.short === "boolean" ? { short: item.short } : {}),
+    ...(item.channel === "youtube" && (typeof item.short === "boolean" || /#shorts?(?![a-z0-9])/i.test(`${item.title} ${item.desc || ""}`)) ? { short: item.short === true || /#shorts?(?![a-z0-9])/i.test(`${item.title} ${item.desc || ""}`) } : {}),
     site: item.site || siteOf(item),
     via: item.via || "",
     query: item.query || "",

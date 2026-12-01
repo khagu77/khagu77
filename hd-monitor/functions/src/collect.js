@@ -1,10 +1,11 @@
 // 5분마다 실행되는 수집 한 바퀴
-import { db, getSettings, getSecrets, getState, setState, Timestamp } from "./db.js";
+import { db, getSettings, getSecrets, getState, setState, Timestamp, FieldValue } from "./db.js";
 import { buildContext } from "./classify.js";
 import { collectQueries } from "./keywords.js";
 import { collectNaver, parseKeys } from "./collectors/naver.js";
 import { collectNaverWeb } from "./collectors/naverweb.js";
 import { collectYoutubeRss, collectYoutubeSearch } from "./collectors/youtube.js";
+import { kstParts } from "./util.js";
 import { collectCommunity } from "./collectors/community.js";
 import { collectGoogleNews, collectDaumBlog, collectPpomppuRss } from "./collectors/official.js";
 import { collectInstagram } from "./collectors/instagram.js";
@@ -155,7 +156,7 @@ async function refreshYoutubeStats(secrets, log, ctx) {
   // 최근 3일 유튜브 글만 서버에서 골라 읽음 (예전엔 저장된 유튜브 글을 30분마다 전부 읽어 읽기 사용량이 컸음)
   let snap;
   try {
-    snap = await db.collection("posts").where("channel", "==", "youtube").where("collectedAt", ">=", new Date(since)).select("url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt").get();
+    snap = await db.collection("posts").where("channel", "==", "youtube").where("collectedAt", ">=", new Date(since)).select("url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt", "cats", "fav").get();
   } catch (e) { log.push(`유튜브 조회수: 색인 준비 중 (${String(e.message).slice(0, 40)})`); return; }
   const docs = snap.docs.slice(0, 1500);
   const vidOf = (u) => (String(u).match(/[?&]v=([\w-]{6,})/) || String(u).match(/shorts\/([\w-]{6,})/) || [])[1];
@@ -164,12 +165,24 @@ async function refreshYoutubeStats(secrets, log, ctx) {
   const w = db.bulkWriter();
   let n = 0;
   const changedPosts = [];
+  let shortsFixed = 0;
   const num = (v) => (v == null || !Number.isFinite(+v) ? null : +v);
   for (const d of docs) {
     const s = m.get(vidOf(d.data().url));
     if (!s) continue;
     const patch = {};
     for (const k of ["views", "likes", "comments"]) if (num(s[k]) !== null && num(s[k]) !== d.data()[k]) patch[k] = num(s[k]);
+    // 숏츠 표시가 빠진 영상: 제목·설명에 #shorts 가 있으면 숏츠로 (통계의 숏츠 수도 함께)
+    const pd = d.data();
+    if (pd.short !== true && /#shorts?(?![a-z0-9])/i.test(`${pd.title} ${pd.desc || ""} ${s.desc || ""}`)) {
+      patch.short = true;
+      const day = kstParts(pd.collectedAt.toDate()).day;
+      const inc = { shortCat: {}, favYtShort: {} };
+      for (const c of pd.cats || []) inc.shortCat[c] = FieldValue.increment(1);
+      if (pd.fav) inc.favYtShort[String(pd.sourceId || pd.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 100) || "기타"] = FieldValue.increment(1);
+      w.set(db.doc(`stats/${day}`), inc, { merge: true });
+      shortsFixed++;
+    }
     if (Object.keys(patch).length) { w.update(d.ref, patch); n++; changedPosts.push({ id: d.id, ...d.data(), ...patch }); }
   }
   await w.close();
@@ -181,5 +194,5 @@ async function refreshYoutubeStats(secrets, log, ctx) {
       .map((d) => { const p = d.data(); return { channel: "youtube", url: p.url, title: p.title, desc: m.get(vidOf(p.url)).desc.slice(0, 5000), source: p.source, sourceId: p.sourceId, postedAt: p.postedAt?.toDate?.() || null, requireMatch: true, via: "yt:recheck" }; });
     if (recheck.length) await ingest(recheck, ctx, log);
   }
-  if (n) log.push(`유튜브 조회수·댓글수 새로 고침: ${n}건`);
+  if (n) log.push(`유튜브 조회수·댓글수 새로 고침: ${n}건${shortsFixed ? ` · 숏츠 표시 고침 ${shortsFixed}건` : ""}`);
 }
