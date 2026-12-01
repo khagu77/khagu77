@@ -25,7 +25,7 @@ export async function render(root, store) {
       <div class="card span-8" style="--i:1"><h3>📈 채널별 이슈 게시물 <span class="sub" id="trendSub"></span></h3><div id="trend" style="min-height:260px"></div><div class="legend" id="trendLegend"></div></div>
       <div class="card span-4 feed-card" style="--i:2;grid-row:span 2"><h3><span class="dot"></span> 실시간 수집 피드 <span class="sub">새 글이 들어오면 바로 표시</span></h3><div class="feed-wrap"><div class="feed" id="feed"></div></div></div>
       <div class="card span-4" style="--i:3"><h3>🎭 성향 분포 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="donut-wrap"><div id="donut"></div><div class="dlegend" id="dlegend"></div></div><div class="sent-trend" id="sentTrend"></div></div>
-      <div class="card span-4" style="--i:4"><h3>🔑 많이 걸린 키워드 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="kw"></div></div>
+      <div class="card span-4" style="--i:4"><h3>🔑 많이 걸린 키워드 TOP 10 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="kw"></div></div>
       <div class="card span-3" style="--i:5"><h3>📉 부정·단순비난 비율 <span class="sub basis-sub" data-what="이슈 게시물 중"></span></h3><div id="negline"></div></div>
       <div class="card span-3" style="--i:6"><h3>🕒 시간대별 수집량 <span class="sub" id="heatSub"></span></h3><div id="heat" style="padding-top:4px"></div><div id="garbage"></div></div>
       <div class="card span-3 top-card" style="--i:6"><h3>👁 조회수 TOP <span class="sub top-sub"></span></h3><div class="top-tabs" id="topViewsTabs"></div><div class="top-list" id="topViews"></div></div>
@@ -346,7 +346,7 @@ export async function render(root, store) {
       <div class="bar-bg"><div style="width:${tot ? (p.value / tot) * 100 : 0}%;background:var(${p.color});animation-delay:${i * 120}ms"></div></div></a>`).join("");
 
     // 키워드
-    const kws = Object.entries(A.kw).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const kws = Object.entries(A.kw).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const kmax = kws[0]?.[1] || 1;
     $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?kw=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
 
