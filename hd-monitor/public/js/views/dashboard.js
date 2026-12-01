@@ -33,8 +33,8 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:7"><h3>📡 채널별 이슈 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="chs"></div></div>
       <div class="card span-4" style="--i:8"><h3>☕ 관심 동호회 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favCafe"></div></div>
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
-      <div class="card span-12" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
-      <div class="card span-12" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
+      <div class="card span-6" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
+      <div class="card span-6" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
@@ -127,7 +127,7 @@ export async function render(root, store) {
     const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.region?.[k] || 0), 0)]));
     const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...Object.values(cnt));
-    $q("#regionSub").textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} · 작성자 닉네임 속 지역명으로 추정 · 지역을 알 수 있는 글 ${fmtNum(tot)}건`;
+    $q("#regionSub").textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} · 닉네임으로 추정 · ${fmtNum(tot)}건`;
     const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
     const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
     const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
@@ -136,7 +136,7 @@ export async function render(root, store) {
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><small class="region-credit">지도: SVG Maps (CC BY 4.0)</small></div>
       <div class="region-list rank">${rows.length ? rows.map((k, i) => `<a class="r" href="${href(k)}"><span class="n">${i + 1}</span><span class="name">${k}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("")
-        : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글을 열어 작성자 닉네임을 읽으면 채워집니다.</div>`}</div>`;
+        : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br><small>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글의 작성자 닉네임을 읽으면 채워집니다.</small></div>`}</div>`;
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
     const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
     const NUDGE = { 경기: [22, 30], 충남: [-8, 0], 경북: [10, 0], 전남: [8, -10], 경남: [0, -8], 인천: [-14, 0] };
@@ -156,7 +156,7 @@ export async function render(root, store) {
     const el = $q("#safe");
     if (!el || !data) return;
     const ds = period === 1 ? data.cur.slice(-7) : data.inPeriod;
-    $q("#safeSub").textContent = `${period === 1 ? "최근 7일" : `최근 ${period}일`} · 날짜별 이슈 게시물 (수집일 기준)`;
+    $q("#safeSub").textContent = `${period === 1 ? "최근 7일" : `최근 ${period}일`} · 수집일 기준`;
     const KINDS = [["fire", "🔥 화재", "#e0322f"], ["sudden", "💥 급발진 · 돌진", "#ff8a1f"], ["stall", "⚠️ 시동꺼짐", "#e6b800"]];
     el.innerHTML = KINDS.map(([k, name, col]) => {
       const vals = ds.map((d) => data.by[d]?.safe?.[k] || 0);
