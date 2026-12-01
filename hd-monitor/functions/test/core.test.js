@@ -612,3 +612,13 @@ test("그룹 기본 성향: 커뮤니티 여론·비판 → 부정", async () =>
   const n = classify({ channel: "clien", title: "현대자동차 신형 그랜저 시승 좋네요", desc: "", url: "https://x/2" }, ctx);
   assert.notEqual(n?.sentiment, "neg");
 });
+
+test("그룹 옵션: 제목에도 현대차 단어 (targetInTitleCh)", async () => {
+  const { buildContext, classify } = await import("../src/classify.js");
+  const { DEFAULT_SETTINGS } = await import("../src/defaults.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups.push({ id: "opinion", name: "여론", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, channels: ["blog"], titleOnlyCh: ["blog"], targetInTitleCh: ["blog"], rules: "논란" });
+  const ctx = buildContext(s);
+  assert.equal(classify({ channel: "blog", title: "마이클 잭슨 피부색 논란의 진실", desc: "현대자동차 광고", url: "https://x/1" }, ctx)?.isIssue, false);
+  assert.equal(classify({ channel: "blog", title: "아반떼 계기판 옵션 논란", desc: "", url: "https://x/2" }, ctx)?.isIssue, true);
+});

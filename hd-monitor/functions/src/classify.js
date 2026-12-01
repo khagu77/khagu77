@@ -85,12 +85,15 @@ export function classify(item, ctx) {
   let alert = false;
   let alertAny = false;
   let unknownModel = false;
-  let groupSent = ""; // 그룹에 기본 성향을 정해 두면 (예: 커뮤니티 여론·비판 → 부정) 규칙 판단이 중립·긍정일 때 그 성향으로
+  let groupSent = "";
+  let titleTargets = null; // 그룹에 기본 성향을 정해 두면 (예: 커뮤니티 여론·비판 → 부정) 규칙 판단이 중립·긍정일 때 그 성향으로
   for (const g of compiled.groups) {
     if (g.role !== "issue") continue;
     // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
     if (Array.isArray(g.channels) && g.channels.length && !g.channels.includes(item.channel)) continue;
     if (g.requireTarget && !targets.length) continue;
+    // 제목에도 현대차 단어가 있어야 하는 채널 (예: 여론·비판 — 본문 어딘가에만 현대차가 스친 블로그 잡글 거르기)
+    if (Array.isArray(g.targetInTitleCh) && g.targetInTitleCh.includes(item.channel) && !(titleTargets ??= matchRules(titleText, compiled.target, tkTitle)).length) continue;
     // 제목에서만 보는 채널 (예: 사고·화재 그룹은 블로그·카페 글이면 제목에 사고 이야기가 있어야 — 정보글 본문 속 '차량 화재' 언급 거르기)
     const tOnly = Array.isArray(g.titleOnlyCh) && g.titleOnlyCh.includes(item.channel);
     let rules = g.parsed.filter((r) => ruleHit(tOnly ? titleText : text, r, tOnly ? tkTitle : tk));
