@@ -413,6 +413,7 @@ function avatarChar(name) {
 // 잘린 이름('…')에 마우스를 올리면 나머지 글자가 흘러가며 보임 (동호회 이름표·출처·TOP 제목 등 모두)
 // 마우스를 올리고 있는 동안 전광판처럼 끊김 없이 계속 흐름 (마우스를 떼면 원래대로)
 (() => {
+  const touch = matchMedia("(hover: none)").matches;
   const clipped = (el) => {
     if (!(el instanceof HTMLElement) || el.closest("input, textarea, select") || el.classList.contains("mq")) return false;
     const cs = getComputedStyle(el);
@@ -434,7 +435,7 @@ function avatarChar(name) {
     el.classList.add("mq");
     const step = orig.offsetWidth + gap.offsetWidth;
     el._mq = inner.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-step}px)` }], { duration: Math.max(2500, step * 30), iterations: Infinity, easing: "linear", delay: 250 });
-    el.addEventListener("mouseleave", () => stop(el), { once: true });
+    if (!touch) el.addEventListener("mouseleave", () => stop(el), { once: true });
   };
   const stop = (el) => {
     el._mq?.cancel(); el._mq = null;
@@ -444,6 +445,23 @@ function avatarChar(name) {
     el.classList.remove("mq");
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (touch) {
+    // 휴대폰·태블릿(마우스 없음): 잘린 이름이 화면에 보이면 저절로 흐르고, 화면 밖으로 나가면 멈춤 (터치하면 링크로 넘어가 버려서)
+    const SEL = ".src-pill, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub";
+    const io = new IntersectionObserver((ents) => {
+      for (const en of ents) {
+        const el = en.target;
+        if (en.isIntersecting) { if (!el.classList.contains("mq") && clipped(el)) start(el); }
+        else if (el.classList.contains("mq")) stop(el);
+      }
+    });
+    const seen = new WeakSet();
+    let t = null;
+    const scan = () => { t = null; for (const el of document.querySelectorAll(SEL)) if (!seen.has(el)) { seen.add(el); io.observe(el); } };
+    new MutationObserver(() => { if (!t) t = setTimeout(scan, 400); }).observe(document.body, { childList: true, subtree: true });
+    scan();
+    return;
+  }
   document.addEventListener("mouseover", (e) => {
     let el = e.target;
     for (let i = 0; i < 3 && el && el !== document.body; i++, el = el.parentElement) {
