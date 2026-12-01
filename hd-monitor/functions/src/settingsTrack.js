@@ -36,7 +36,10 @@ export async function reclassifyRange(days) {
   }
   for (const [k, list] of byDay) writer.set(db.doc(`stats/${k}`), { day: k, ...statsDelta(list), rebuiltAt: new Date() });
   await writer.close();
-  return { scanned: snap.size, changed, days };
+  // 조회수·댓글수 TOP 의 이슈 표시도 새 분류에 맞춤
+  let top = 0;
+  try { top = await (await import("./topStats.js")).syncTopFlags(); } catch (e) { console.error("syncTopFlags", e); }
+  return { scanned: snap.size, changed, days, top };
 }
 
 

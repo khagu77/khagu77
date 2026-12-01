@@ -324,6 +324,8 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
     batch.set(db.doc(`stats/${day}`), data, { merge: true });
   }
   if (n) await batch.commit();
+  // 조회수·댓글수 TOP 의 이슈 표시도 맞춤
+  if (n) { try { await (await import("./src/topStats.js")).syncTopFlags(ids); } catch (e) { console.error("syncTopFlags", e); } }
   // 자동 고도화: 담당자가 올리고 내린 글을 학습 자료로 모음
   if (n && !undo) { try { const { tallyManual } = await import("./src/autotune.js"); await tallyManual(snaps.filter((x) => x.exists).map((x) => x.data()), toIssue ? "up" : "down"); } catch (e) { console.error("tallyManual", e); } }
   // 실시간 피드의 '이슈' 표시도

@@ -54,3 +54,34 @@ export async function updateTop(posts) {
     tx.set(db.doc(REF), { items: [...keep.values()], at: new Date() });
   });
 }
+
+// TOP 목록에 들어 있는 글의 이슈 여부를 지금 게시물 상태로 맞춤
+// (다시 분류·가비지로 옮기기 뒤에 — TOP 문서는 따로 있어서 그냥 두면 예전 '이슈' 표시가 남음)
+export async function syncTopFlags(onlyIds = null) {
+  const ref = db.doc(REF);
+  const snap = await ref.get();
+  const items = snap.data()?.items || [];
+  const want = onlyIds ? new Set(onlyIds) : null;
+  const ids = items.map((x) => x.id).filter((id) => !want || want.has(id));
+  if (!ids.length) return 0;
+  const posts = new Map();
+  for (let i = 0; i < ids.length; i += 300) {
+    const ss = await db.getAll(...ids.slice(i, i + 300).map((id) => db.doc(`posts/${id}`)));
+    for (const s of ss) posts.set(s.id, s.exists ? s.data() : null);
+  }
+  let changed = 0;
+  await db.runTransaction(async (tx) => {
+    const cur = (await tx.get(ref)).data()?.items || [];
+    const next = [];
+    for (const x of cur) {
+      if (!posts.has(x.id)) { next.push(x); continue; }
+      const p = posts.get(x.id);
+      if (!p || p.manualGarbage || p.excluded) { changed++; continue; }
+      const iss = !!(p.isIssue || p.must);
+      if (x.issue !== iss) changed++;
+      next.push({ ...x, issue: iss });
+    }
+    if (changed) tx.set(ref, { items: next, at: new Date() });
+  });
+  return changed;
+}
