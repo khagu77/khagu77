@@ -51,7 +51,13 @@ export async function createBackend() {
       if (to) cons.push(where(sort, "<", Timestamp.fromDate(to)));
       cons.push(orderBy(sort, "desc"), limit(pageSize));
       if (cursor) cons.push(startAfter(cursor));
-      const snap = await getDocs(query(collection(db, "posts"), ...cons));
+      let snap;
+      try { snap = await getDocs(query(collection(db, "posts"), ...cons)); }
+      catch (e) {
+        // 새 색인을 만드는 중이면 '이슈 글만'을 빼고 불러옴 (화면에서 거름)
+        if (issue && /index|failed-precondition/i.test(`${e.code} ${e.message}`)) return this.listPosts({ cat, from, to, sort, pageSize, cursor, sents, region, issue: false });
+        throw e;
+      }
       return { items: snap.docs.map((d) => ({ id: d.id, ...d.data() })), cursor: snap.docs[snap.docs.length - 1] || null, done: snap.size < pageSize };
     },
     // 기간 안의 글 수 (글을 다 불러오지 않고 서버에서 셈)
@@ -65,7 +71,8 @@ export async function createBackend() {
       if (to) cons.push(where(sort, "<", Timestamp.fromDate(to)));
       // 목록과 같은 정렬(최신순)을 붙여야 이미 있는 색인(카테고리 + 시각 내림차순)을 씀 — 없으면 세기가 실패해 '300+' 로 나왔음
       cons.push(orderBy(sort, "desc"));
-      return (await getCountFromServer(query(collection(db, "posts"), ...cons))).data().count;
+      try { return (await getCountFromServer(query(collection(db, "posts"), ...cons))).data().count; }
+      catch (e) { if (issue && /index|failed-precondition/i.test(`${e.code} ${e.message}`)) return null; throw e; } // 색인 만드는 중: 건수는 화면에서
     },
     updatePost: (id, patch) => updateDoc(doc(db, "posts", id), patch),
     watchLive: (cb) => onSnapshot(doc(db, "status/live"), (s) => cb(s.data() || { items: [] })),
