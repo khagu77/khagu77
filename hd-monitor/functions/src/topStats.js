@@ -20,11 +20,12 @@ export async function updateTop(posts) {
     const by = new Map((snap.data()?.items || []).map((x) => [x.id, x]));
     let touched = false;
     for (const p of list) {
-      if (!issue(p)) { if (by.delete(p.id)) touched = true; continue; } // 가비지로 바뀐 글은 순위에서 뺌
+      // 직접 가비지로 옮긴 글·제외된 글은 순위에서 뺌 (이슈가 아닌 글은 '전체 글' 보기용으로 남김)
+      if (p.manualGarbage || p.excluded) { if (by.delete(p.id)) touched = true; continue; }
       if (typeof p.views !== "number" && typeof p.comments !== "number") continue;
       touched = true;
       by.set(p.id, {
-        id: p.id, title: String(p.title || "").slice(0, 120), url: p.url, channel: p.channel, source: String(p.source || "").slice(0, 60), sourceId: String(p.sourceId || "").slice(0, 60),
+        id: p.id, issue: issue(p), title: String(p.title || "").slice(0, 120), url: p.url, channel: p.channel, source: String(p.source || "").slice(0, 60), sourceId: String(p.sourceId || "").slice(0, 60),
         time: ms(p.time || p.postedAt || p.collectedAt), short: !!p.short,
         views: typeof p.views === "number" ? p.views : by.get(p.id)?.views ?? null,
         comments: typeof p.comments === "number" ? p.comments : by.get(p.id)?.comments ?? null,
@@ -42,9 +43,12 @@ export async function updateTop(posts) {
       // 오늘(한국 0시부터) · 7일 · 30일 — '오늘'을 이틀로 잡으면 어제 글 숫자에 밀려 오늘 글이 빠짐
       const todayStart = Date.parse(`${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}T00:00:00+09:00`);
       for (const since of [todayStart, now - 7 * 86400e3, now - 30 * 86400e3]) {
-        const n = PER_GROUP;
         const inP = inG.filter((x) => x.time >= since);
-        for (const k of ["views", "comments"]) inP.filter((x) => typeof x[k] === "number" && x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n).forEach((x) => keep.set(x.id, x));
+        // 이슈 글 상위 30개 + 전체 글 상위 15개 (화면의 '이슈 글 / 전체 글' 보기)
+        for (const [only, n] of [[true, PER_GROUP], [false, 15]]) {
+          const pool = only ? inP.filter((x) => x.issue !== false) : inP;
+          for (const k of ["views", "comments"]) pool.filter((x) => typeof x[k] === "number" && x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n).forEach((x) => keep.set(x.id, x));
+        }
       }
     }
     tx.set(db.doc(REF), { items: [...keep.values()], at: new Date() });

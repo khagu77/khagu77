@@ -116,6 +116,8 @@ export async function render(root, store) {
   const TOP_GROUP = { youtube: "youtube", cafe: "cafe", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram", news: "news", blog: "blog", post: "blog" };
   const TOP_NAME = { all: "전체", youtube: "유튜브", cafe: "동호회", community: "커뮤니티", instagram: "인스타그램", news: "언론", blog: "블로그" };
   const TOP_ICON = { views: "👁", comments: "💬" };
+  // TOP 보기: issue = 이슈 글만 · all = 전체 글 (커뮤니티 인기글처럼 이슈 키워드가 없는 글도)
+  let topMode = (() => { try { return localStorage.getItem("hdmon-topmode") === "all" ? "all" : "issue"; } catch { return "issue"; } })();
   const topTab = (() => { try { return JSON.parse(localStorage.getItem("hdmon-toptab") || "{}"); } catch { return {}; } })();
   let topItems = [];
   // 🚨 차량 안전 이슈 추이: 날짜별 이슈 글 중 화재 · 급발진/돌진 · 시동꺼짐 (오늘이면 최근 7일)
@@ -177,7 +179,7 @@ export async function render(root, store) {
     const tabsEl = $q(kind === "views" ? "#topViewsTabs" : "#topCommentsTabs");
     if (!list) return;
     const since = period === 1 ? new Date().setHours(0, 0, 0, 0) : Date.now() - period * 86400e3;
-    const rows = topItems.filter((x) => typeof x[kind] === "number" && x[kind] > 0 && x.time >= since).sort((a, b) => b[kind] - a[kind] || String(a.id).localeCompare(String(b.id)));
+    const rows = topItems.filter((x) => typeof x[kind] === "number" && x[kind] > 0 && x.time >= since && (topMode === "all" || x.issue !== false)).sort((a, b) => b[kind] - a[kind] || String(a.id).localeCompare(String(b.id)));
     const groups = ["all", ...["youtube", "cafe", "community", "instagram", "news", "blog"].filter((g) => rows.some((x) => TOP_GROUP[x.channel] === g))];
     let tab = groups.includes(topTab[kind]) ? topTab[kind] : "all";
     const tabsHtml = groups.map((g) => `<button data-g="${g}" class="${g === tab ? "on" : ""}">${TOP_NAME[g]}</button>`).join("");
@@ -206,7 +208,18 @@ export async function render(root, store) {
     list.innerHTML = html;
     list.classList.toggle("anim", anim);
     if (anim) list.querySelectorAll("em[data-to]").forEach((e) => countUp(e, +e.dataset.to, { dur: 900 }));
-    root.querySelectorAll(".top-sub").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} · 이슈 글`));
+    root.querySelectorAll(".top-sub").forEach((e) => {
+      const h = `${period === 1 ? "오늘" : `최근 ${period}일`} <span class="top-mode">${[["issue", "이슈 글"], ["all", "전체 글"]].map(([v, l]) => `<button data-m="${v}" class="${topMode === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
+      if (e.dataset.html === h) return;
+      e.dataset.html = h; e.innerHTML = h;
+      e.onclick = (ev) => {
+        const b = ev.target.closest("button[data-m]");
+        if (!b || b.dataset.m === topMode) return;
+        topMode = b.dataset.m;
+        try { localStorage.setItem("hdmon-topmode", topMode); } catch {}
+        drawTop("views", true); drawTop("comments", true);
+      };
+    });
   }
 
   // KPI 숫자: 바뀐 자릿수만 아주 큰 숫자가 무작위 순서로 위에서 '뚝' 떨어져 제자리에 앉음 (처음엔 모든 자릿수)
