@@ -123,6 +123,8 @@ export async function render(root, store) {
   const topTab = (() => { try { return JSON.parse(localStorage.getItem("hdmon-toptab") || "{}"); } catch { return {}; } })();
   let topItems = [];
   // 🚨 차량 안전 이슈 추이: 날짜별 이슈 글 중 화재 · 급발진/돌진 · 시동꺼짐 (오늘이면 최근 7일)
+  // 지도 보이는 폭: 울릉도·독도(동쪽 끝)는 빼고 본토·제주까지만 (자리만 차지해서)
+  const MAP_W = 392;
   function drawRegion() {
     const el = $q("#region");
     if (!el || !data) return;
@@ -148,11 +150,13 @@ export async function render(root, store) {
       const shown = l.slice(0, 3).map(([n, v]) => `<span class="rm">${esc(n)} <b>${v}</b></span>`).join("");
       return `<span class="rm-list">${shown}${l.length > 3 ? `<span class="rm more">외 ${l.length - 3}</span>` : ""}</span>`;
     };
-    el.innerHTML = `<div class="region-map"><svg viewBox="${KOREA_MAP.viewBox}" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
+    el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
       <div class="region-list rank">${rows.length ? rows.slice(0, 8).map((k, i) => `<a class="r" href="${href(k)}" title="${esc(`${k} ${cnt[k]}건 — ${models[k].map(([n, v]) => `${n} ${v}`).join(", ")}`)}"><span class="n">${i + 1}</span><span class="name">${k}${modelTxt(k)}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("") + (rows.length > 8 ? `<div class="hint region-more">그 밖에 ${rows.slice(8).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
         : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br><small>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글의 작성자 닉네임을 읽으면 채워집니다.</small></div>`}</div>`;
+    // 차종 칸이 넘칠 때만 끝을 흐리게
+    el.querySelectorAll(".rm-list").forEach((x) => x.classList.toggle("clip", x.scrollWidth > x.clientWidth + 1));
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
     const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
     const NUDGE = { 경기: [22, 30], 충남: [-8, 0], 경북: [10, 0], 전남: [8, -10], 경남: [0, -8], 인천: [-14, 0] };
@@ -161,7 +165,8 @@ export async function render(root, store) {
       if (!cnt[k]) continue;
       const b = a.querySelector("path").getBBox();
       const [dx, dy] = NUDGE[k] || [0, 0];
-      g.insertAdjacentHTML("beforeend", `<text x="${b.x + b.width / 2 + dx}" y="${b.y + b.height / 2 + dy}">${k} ${fmtNum(cnt[k])}</text>`);
+      const right = Math.min(b.x + b.width, MAP_W - 4); // 경북: 울릉도까지 친 폭 말고 본토 가운데에 이름
+      g.insertAdjacentHTML("beforeend", `<text x="${(b.x + right) / 2 + dx}" y="${b.y + b.height / 2 + dy}">${k} ${fmtNum(cnt[k])}</text>`);
     }
     svg.querySelectorAll("a[data-k]").forEach((a) => {
       a.addEventListener("mousemove", (e) => showTip(e, `<b>${a.dataset.k}</b> · 동호회 이슈 글 ${fmtNum(cnt[a.dataset.k])}건${cnt[a.dataset.k] ? "<br><small>눌러서 게시물 보기</small>" : ""}`));

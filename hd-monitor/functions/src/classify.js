@@ -171,12 +171,15 @@ export function safeKinds(p) {
 
 // 글의 대표 차종 (지역별 차종 통계용): 현대차 관련어 중 브랜드 이름이 아닌 첫 단어 (예: 팰리세이드 · G80) · 없으면 '차종 미상'
 const BRAND_WORDS = new Set(["현대", "현대차", "현대자동차", "현대모터스", "현차", "현기", "현기차", "hyundai", "제네시스", "genesis", "현대차그룹", "현대자동차그룹"]);
+// 같은 차종 다른 표기 → 하나로
+const MODEL_ALIAS = { 펠리세이드: "팰리세이드", 팰리: "팰리세이드", 펠리: "팰리세이드", 싼타패: "싼타페", 산타페: "싼타페", 그랜져: "그랜저", 쏘나다: "쏘나타", 소나타: "쏘나타", 아반테: "아반떼", 투산: "투싼", 아이오닉: "아이오닉", 넥소: "넥쏘", 스타랙스: "스타렉스", 캐스퍼일렉트릭: "캐스퍼 일렉트릭" };
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();
     if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase())) continue;
     if (/^관심/.test(String(t))) continue;
-    return (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").slice(0, 30);
+    const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
+    return (MODEL_ALIAS[name] || name).slice(0, 30);
   }
   return "차종 미상";
 }

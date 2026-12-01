@@ -1044,7 +1044,8 @@ a.safe-col:hover i { filter: brightness(1.15); }
   #runSub { flex-basis: 100%; margin-left: 0; font-size: 10.5px; letter-spacing: -.03em; line-height: 1.45; }
 }
 .region-list .r .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.rm-list { display: inline-flex; gap: 4px; min-width: 0; flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.rm-list { display: inline-flex; gap: 4px; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.rm-list.clip { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
 .rm { flex: none; font-size: 11px; color: var(--text-3); padding: 1px 7px; border-radius: 99px; background: rgba(127, 150, 220, .08); border: 1px solid var(--line); white-space: nowrap; }
 .rm b { color: var(--text-2); font-weight: 700; }
 .rm.more { background: none; }
