@@ -1052,3 +1052,5 @@ a.safe-col:hover i { filter: brightness(1.15); }
 /* 잘린 이름 흐르기 (마우스 올렸을 때) */
 .mq { text-overflow: clip !important; }
 .mq > .mq-in { display: inline-block; white-space: nowrap; will-change: transform; vertical-align: top; }
+.mq-in > span { display: inline-block; }
+.mq-gap { width: 4em; }  /* 반복될 때 이름 사이 여백 */

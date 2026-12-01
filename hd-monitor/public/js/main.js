@@ -411,7 +411,7 @@ function avatarChar(name) {
 }
 
 // 잘린 이름('…')에 마우스를 올리면 나머지 글자가 흘러가며 보임 (동호회 이름표·출처·TOP 제목 등 모두)
-// 글자를 안쪽 칸으로 감싸 그 칸을 부드럽게 밀어 끝까지 보여 줌 → 잠깐 멈춤 → 처음으로 (마우스를 떼면 원래대로)
+// 마우스를 올리고 있는 동안 전광판처럼 끊김 없이 계속 흐름 (마우스를 떼면 원래대로)
 (() => {
   const clipped = (el) => {
     if (!(el instanceof HTMLElement) || el.closest("input, textarea, select") || el.classList.contains("mq")) return false;
@@ -420,32 +420,27 @@ function avatarChar(name) {
     return el.scrollWidth > el.clientWidth + 2 && (el.textContent || "").trim().length < 200;
   };
   const start = (el) => {
-    const cs = getComputedStyle(el);
+    // 전광판처럼: [이름][간격][이름 복사본] 을 한 칸에 두고 '이름+간격' 만큼 계속 왼쪽으로 → 끊김 없이 무한 반복
     const inner = document.createElement("span");
     inner.className = "mq-in";
-    while (el.firstChild) inner.appendChild(el.firstChild);
+    const orig = document.createElement("span");
+    while (el.firstChild) orig.appendChild(el.firstChild);
+    const gap = document.createElement("span");
+    gap.className = "mq-gap";
+    const copy = orig.cloneNode(true);
+    copy.setAttribute("aria-hidden", "true");
+    inner.append(orig, gap, copy);
     el.appendChild(inner);
     el.classList.add("mq");
-    const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const dist = Math.ceil(inner.scrollWidth - room + 2);
-    if (dist <= 0) { stop(el); return; }
-    const move = Math.max(900, dist * 28); // 1초에 약 35px
-    const hold = 900;
-    const total = hold + move + hold + move * 0.35;
-    const k = (ms) => ms / total;
-    el._mq = inner.animate([
-      { transform: "translateX(0)", offset: 0 },
-      { transform: "translateX(0)", offset: k(hold) },
-      { transform: `translateX(${-dist}px)`, offset: k(hold + move), easing: "ease-in-out" },
-      { transform: `translateX(${-dist}px)`, offset: k(hold + move + hold) },
-      { transform: "translateX(0)", offset: 1 },
-    ], { duration: total, iterations: Infinity, easing: "linear" });
+    const step = orig.offsetWidth + gap.offsetWidth;
+    el._mq = inner.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-step}px)` }], { duration: Math.max(2500, step * 30), iterations: Infinity, easing: "linear", delay: 250 });
     el.addEventListener("mouseleave", () => stop(el), { once: true });
   };
   const stop = (el) => {
     el._mq?.cancel(); el._mq = null;
     const inner = el.querySelector(":scope > .mq-in");
-    if (inner) { while (inner.firstChild) el.insertBefore(inner.firstChild, inner); inner.remove(); }
+    const orig = inner?.firstElementChild;
+    if (orig) { while (orig.firstChild) el.insertBefore(orig.firstChild, inner); inner.remove(); }
     el.classList.remove("mq");
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
