@@ -427,7 +427,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .list-head .count b { color: var(--text); font-size: 15px; }
 .posts { display: flex; flex-direction: column; }
 .post {
-  display: grid; grid-template-columns: 26px 34px minmax(0, 1fr) 150px 92px; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 26px 34px minmax(0, 1fr) 150px 108px; gap: 12px; align-items: center;
   padding: 11px 14px; border-bottom: 1px solid var(--line); transition: background .2s, box-shadow .25s;
   animation: rowIn .45s var(--ease) both; animation-delay: calc(min(var(--i, 0), 20) * 22ms);
 }
@@ -1113,3 +1113,7 @@ a.safe-col:hover i { filter: brightness(1.15); }
 .push-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .push-guide { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .push-guide ol { margin: 8px 0 6px 18px; padding: 0; line-height: 1.8; }
+a.kk-n { text-decoration: none; cursor: pointer; transition: transform .15s; } a.kk-n:hover { transform: scale(1.08); box-shadow: 0 0 0 2px rgba(254, 229, 0, .5); }
+.post .tm .tm-kk { display: block; margin-top: 2px; color: #fee500; font-weight: 700; }
+[data-theme="light"] .post .tm .tm-kk { color: #8a7300; }
+.post .tm small { white-space: nowrap; letter-spacing: -.02em; }

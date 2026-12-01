@@ -32,7 +32,7 @@ export async function render(root, store, { arg, qs }) {
   const hasYt = (cat.channels || []).includes("youtube") || (cat.channels || []).includes("*");
   const ytOnly = (cat.channels || []).length > 0 && cat.channels.every((c) => c === "youtube"); // 유튜브 카테고리에만 '어제 11시~오늘 11시' 버튼
   const st = {
-    period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: qs.get("period") === "custom" ? qs.get("from") || "" : "", to: qs.get("period") === "custom" ? qs.get("to") || "" : "", sort: qs.get("sort") === "collectedAt" ? "collectedAt" : "time", q: qs.get("q") || "", alertedOnly: false,
+    period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: qs.get("period") === "custom" ? qs.get("from") || "" : "", to: qs.get("period") === "custom" ? qs.get("to") || "" : "", sort: ["collectedAt", "alertedAt"].includes(qs.get("sort")) ? qs.get("sort") : "time", q: qs.get("q") || "", alertedOnly: qs.get("alerted") === "1",
     issueOnly: qs.get("issue") === "1",
     commented: qs.get("commented") === "1",
     src: qs.get("src") || "",
@@ -64,7 +64,7 @@ export async function render(root, store, { arg, qs }) {
       <div class="frow"><span class="lbl">기간</span>
         <div class="seg" id="period">${[...PERIODS.slice(0, 2), ...(ytOnly ? [["y11", "어제 11시~오늘 11시"]] : []), ...PERIODS.slice(2)].map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <span id="custom" style="display:none;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button></span>
-        <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button></div>
+        <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button><button data-v="alertedAt" class="${st.sort === "alertedAt" ? "on" : ""}" title="카톡 알림이 나간 시각 기준 (카톡 발송된 글만)">💬 카톡 발송일 기준</button></div>
       </div>
       ${chList.length > 1 ? `<div class="frow"><span class="lbl">채널</span><div class="chips" id="chs">${chList.map((c) => `<button class="chip ${st.ch.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${CH[c].name}</button>`).join("")}</div></div>` : ""}
       <div class="frow"><span class="lbl">성향</span><div class="chips" id="sents"><button class="chip ${st.sent.size ? "" : "on"}" data-all>전체</button>${SENT_ORDER.map((s) => `<button class="chip ${st.sent.has(s) ? "on" : ""}" data-v="${s}">${SENT[s].name}</button>`).join("")}</div>
@@ -84,7 +84,7 @@ export async function render(root, store, { arg, qs }) {
         ${st.kw ? `<button class="chip on" id="kwChip" title="눌러서 키워드 조건 지우기">🔑 ${esc(st.kw)} ✕</button>` : ""}
         ${hasYt ? `<div class="seg" id="shortsSeg">${[["all", "전체"], ["no", "숏츠 제외"], ["only", "숏츠만"]].map(([v, l]) => `<button data-v="${v}" class="${st.shorts === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="issueOnly" ${st.issueOnly ? "checked" : ""}><span></span></span>이슈 글만</label>
-        <label class="toggle-row"><span class="switch"><input type="checkbox" id="alertedOnly"><span></span></span>💬 카톡 발송만</label>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" id="alertedOnly" ${st.alertedOnly ? "checked" : ""}><span></span></span>💬 카톡 발송만</label>
         <label class="toggle-row" title="댓글 수가 1개 이상인 글 (언론은 네이버 뉴스 댓글 · 수집 도우미 1.4.0부터)"><span class="switch"><input type="checkbox" id="commented" ${st.commented ? "checked" : ""}><span></span></span>💬 댓글 달린 글만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="star"><span></span></span>중요만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="showHidden"><span></span></span>숨긴 글</label>
@@ -298,7 +298,7 @@ export async function render(root, store, { arg, qs }) {
     const total = totalCount ?? (done ? all.length : null);
     const filtered = view.length !== all.length;
     const pName = st.period === "y11" ? "어제 11시~오늘 11시에" : st.period === "custom" ? "고른 기간에" : `${PERIODS.find(([v]) => v === st.period)?.[1] || ""}${st.period === "today" ? "" : " 동안"}`;
-    const basis = `<span class="basis" title="${st.sort === "time" ? "글이 실제로 쓰인 날짜 기준입니다. 예전에 쓰였지만 오늘 처음 수집된 글은 그 글이 쓰인 날짜에 들어갑니다." : "시스템이 수집한 날짜 기준입니다. 예전에 쓰인 글도 이번에 처음 수집됐으면 들어갑니다."}">ⓘ ${pName} ${st.sort === "time" ? "작성된" : "수집된"} ${cat.filter === "issue" ? "이슈 " : ""}글</span>`;
+    const basis = st.sort === "alertedAt" ? `<span class="basis" title="카톡 알림이 나간 시각 기준입니다 (최신 발송이 위)">ⓘ ${pName} 💬 카톡 발송된 글</span>` : `<span class="basis" title="${st.sort === "time" ? "글이 실제로 쓰인 날짜 기준입니다. 예전에 쓰였지만 오늘 처음 수집된 글은 그 글이 쓰인 날짜에 들어갑니다." : "시스템이 수집한 날짜 기준입니다. 예전에 쓰인 글도 이번에 처음 수집됐으면 들어갑니다."}">ⓘ ${pName} ${st.sort === "time" ? "작성된" : "수집된"} ${cat.filter === "issue" ? "이슈 " : ""}글</span>`;
     $q("#count").innerHTML = `${basis}<b>${total != null ? fmtNum(total) : `${fmtNum(all.length)}+`}</b>건${filtered ? ` <span class="hint">·</span> <span class="cnt-hit">조건에 맞는 글 <b>${fmtNum(view.length)}</b>건</span>${done ? "" : `<span class="hint"> (불러온 글 중)</span>`}` : ""}`;
     $q("#loaded").textContent = `불러온 글 ${fmtNum(all.length)}건${done ? "" : " · 아래로 내리면 더 불러옴"}`;
     updateBulk();
@@ -354,7 +354,7 @@ export async function render(root, store, { arg, qs }) {
       <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${p.region ? `<span class="badge b-region" title="작성자 닉네임 '${esc(p.author || "")}' 에서 추정한 지역">📍${esc(p.regionPlace && p.regionPlace !== p.region ? `${p.region} ${p.regionPlace}` : p.region)}</span>` : ""}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${statsHtml(p)}${badges}</div></div></div>
       <div class="src">${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
-      <div class="tm">${esc(tm)}<small>${ago(p.collectedAt)} 수집</small></div>
+      <div class="tm">${esc(tm)}<small>${st.sort === "alertedAt" || p.alerted ? `수집 ${esc(fmtTime(p.collectedAt))}` : `${ago(p.collectedAt)} 수집`}</small>${p.alerted && p.alertedAt ? `<small class="tm-kk">💬 발송 ${esc(fmtTime(p.alertedAt))}</small>` : ""}</div>
       <div class="more"></div>
     </div>`;
   }

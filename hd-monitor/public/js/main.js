@@ -533,7 +533,7 @@ function kakaoBand(doc) {
   const it = (x) => `<a class="kk-it" href="${esc(x.url)}" target="_blank" rel="noopener">${x.emoji ? `${esc(x.emoji)} ` : ""}<span class="t">${esc(x.title)}</span><span class="src">${esc(x.source || "")}</span><span class="ago${Date.now() - kkMs(x.at) < 10 * 60e3 ? " fresh" : ""}" data-at="${kkMs(x.at)}">${kkAgo(kkMs(x.at))}</span></a><span class="kk-sep"></span>`;
   const list = items.map(it).join("");
   const pinned = fresh[0] || (el.querySelector(".kk-new") && kkLast.items?.find((x) => x.id === el.querySelector(".kk-new")?.dataset.id));
-  el.innerHTML = `<div class="kk-tag">${KK_ICON}카톡 알림<span class="kk-n">오늘 ${fmtN(today)}</span></div>
+  el.innerHTML = `<div class="kk-tag">${KK_ICON}카톡 알림<a class="kk-n" href="#/posts/all?sort=alertedAt&period=today&alerted=1" title="오늘 카톡 발송된 글 모아 보기">오늘 ${fmtN(today)}</a></div>
     ${pinned ? `<a class="kk-new" data-id="${esc(pinned.id)}" href="${esc(pinned.url)}" target="_blank" rel="noopener"><span class="badge-now">방금 발송</span><span class="t">${pinned.emoji ? `${esc(pinned.emoji)} ` : ""}${esc(pinned.title)}</span><span class="src">${esc(pinned.source || "")}</span></a>` : ""}
     <div class="kk-track">${items.length ? `<div class="kk-roll">${list}${list}</div>` : `<span class="kk-empty">최근 이틀 동안 보낸 카톡 알림이 없습니다</span>`}</div>
     <button class="kk-mute" type="button" title="${kkMuted() ? "알림음 켜기" : "알림음 끄기 (켤 때 미리 들려 줌)"}">${kkMuted() ? "🔕" : "🔔"}</button>`;
