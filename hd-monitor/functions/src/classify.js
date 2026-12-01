@@ -85,6 +85,7 @@ export function classify(item, ctx) {
   let alert = false;
   let alertAny = false;
   let unknownModel = false;
+  let groupSent = ""; // 그룹에 기본 성향을 정해 두면 (예: 커뮤니티 여론·비판 → 부정) 규칙 판단이 중립·긍정일 때 그 성향으로
   for (const g of compiled.groups) {
     if (g.role !== "issue") continue;
     // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
@@ -119,6 +120,7 @@ export function classify(item, ctx) {
     // 차종미상도 카톡: true = 모든 채널 · ["news"] 처럼 채널 목록 = 그 채널만
     if (g.alert && (g.alertNoTarget === true || (Array.isArray(g.alertNoTarget) && g.alertNoTarget.includes(item.channel)))) alertAny = true;
     if (g.unknownModel) unknownModel = true;
+    if (g.sentiment && !groupSent) groupSent = g.sentiment;
   }
 
   // 게시판 목록·관심 유튜브처럼 검색어 없이 가져온 글은 현대차 관련어·이슈어·관심 이름이 있어야 저장
@@ -144,7 +146,7 @@ export function classify(item, ctx) {
     ...(unknownModel && !tStrong.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,
     must,
-    sentiment: ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex),
+    sentiment: (() => { const r = ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex); return groupSent && (r === "neu" || r === "pos") ? groupSent : r; })(),
     sentimentBy: "rule",
     ...(noAlert.length ? { noAlert: noAlert.slice(0, 3) } : {}),
   };

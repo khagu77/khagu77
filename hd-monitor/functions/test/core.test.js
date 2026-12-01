@@ -599,3 +599,16 @@ test("동호회 닉네임 → 지역 추정", async () => {
   const { statsDelta } = await import("../src/store.js");
   assert.equal(statsDelta([{ id: "a", channel: "cafe", isIssue: true, cats: [], kw: [], kwGroups: [], region: "경기", collectedAt: new Date() }]).region.경기, 1);
 });
+
+test("그룹 기본 성향: 커뮤니티 여론·비판 → 부정", async () => {
+  const { buildContext, classify } = await import("../src/classify.js");
+  const { DEFAULT_SETTINGS } = await import("../src/defaults.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups.push({ id: "yt_opinion", name: "여론", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, channels: ["clien"], sentiment: "neg", rules: "정신 차려 + 말아 먹" });
+  const ctx = buildContext(s);
+  const c = classify({ channel: "clien", title: "근데 진짜 현대자동차는 정신 차려야 할 것 같긴 하던데요", desc: "", url: "https://x/1" }, ctx);
+  assert.equal(c.isIssue, true);
+  assert.equal(c.sentiment, "neg");
+  const n = classify({ channel: "clien", title: "현대자동차 신형 그랜저 시승 좋네요", desc: "", url: "https://x/2" }, ctx);
+  assert.notEqual(n?.sentiment, "neg");
+});
