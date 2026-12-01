@@ -647,3 +647,16 @@ test("블로그 가비지: 차종·브랜드명 없으면 저장 안 함", async
   assert.notEqual(c("포터 2 중고 시세"), null);
   assert.notEqual(c("현대 그랜저 시승기", "cafe"), null);
 });
+
+test("차종미상 사고 그룹: 현대차 단어 없이 타사 차면 이슈 아님", async () => {
+  const { buildContext, classify } = await import("../src/classify.js");
+  const { DEFAULT_SETTINGS } = await import("../src/defaults.js");
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.keywordGroups.push({ id: "yt_accident", name: "사고", role: "issue", collect: false, issue: true, alert: false, requireTarget: false, channels: ["bobae"], rules: "시동꺼짐 + 차량*화재" });
+  const ctx = buildContext(s);
+  const c = (t) => classify({ channel: "bobae", title: t, desc: "", url: "https://x/" + t }, ctx);
+  assert.ok(!c("1.7만km 아르카나 하이브리드 주행 중 시동 꺼짐… 대차 안 된다는 게 정상인가요?")?.isIssue);
+  assert.ok(!c("BMW 520d 주행 중 시동꺼짐")?.isIssue);
+  assert.ok(c("고속도로 주행 중 시동꺼짐 너무 무섭네요")?.isIssue);
+  assert.ok(c("그랜저 주행 중 시동꺼짐 테슬라는 괜찮던데")?.isIssue);
+});

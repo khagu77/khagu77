@@ -85,6 +85,7 @@ export function classify(item, ctx) {
   let alert = false;
   let alertAny = false;
   let unknownModel = false;
+  const otherBrand = OTHER_BRAND_KO.some((w) => text.includes(w)) || OTHER_BRAND_EN.some((w) => tk.has?.(w) || (Array.isArray(tk) && tk.includes(w)));
   let groupSent = "";
   let titleTargets = null; // 그룹에 기본 성향을 정해 두면 (예: 커뮤니티 여론·비판 → 부정) 규칙 판단이 중립·긍정일 때 그 성향으로
   for (const g of compiled.groups) {
@@ -92,6 +93,8 @@ export function classify(item, ctx) {
     // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
     if (Array.isArray(g.channels) && g.channels.length && !g.channels.includes(item.channel)) continue;
     if (g.requireTarget && !targets.length) continue;
+    // 차종미상도 잡는 사고 그룹이라도, 현대차 단어 없이 타사 차가 나오면(예: 르노 아르카나 시동꺼짐) 이슈 아님
+    if (!g.requireTarget && !targets.length && otherBrand && (g.unknownModel || /accident|^acc_/.test(g.id))) continue;
     // 제목에도 현대차 단어가 있어야 하는 채널 (예: 여론·비판 — 본문 어딘가에만 현대차가 스친 블로그 잡글 거르기)
     if (Array.isArray(g.targetInTitleCh) && g.targetInTitleCh.includes(item.channel) && !(titleTargets ??= matchRules(titleText, compiled.target, tkTitle)).length) continue;
     // 제목에서만 보는 채널 (예: 사고·화재 그룹은 블로그·카페 글이면 제목에 사고 이야기가 있어야 — 정보글 본문 속 '차량 화재' 언급 거르기)
@@ -176,6 +179,9 @@ export function safeKinds(p) {
 
 // 글의 대표 차종 (지역별 차종 통계용): 현대차 관련어 중 브랜드 이름이 아닌 첫 단어 (예: 팰리세이드 · G80) · 없으면 '차종 미상'
 const BRAND_WORDS = new Set(["현대", "현대차", "현대자동차", "현대모터스", "현차", "현기", "현기차", "hyundai", "제네시스", "genesis", "현대차그룹", "현대자동차그룹"]);
+// 타사(기아 포함) 브랜드·차종 — 현대차 단어 없이 이것만 나오면 차종미상 사고로 보지 않음 (흔한 낱말과 겹치는 레이·모닝·스파크 등은 뺌)
+const OTHER_BRAND_KO = ["기아", "스포티지", "쏘렌토", "카니발", "셀토스", "르노", "아르카나", "콜레오스", "쉐보레", "트레일블레이저", "트랙스", "말리부", "케이지모빌리티", "kg모빌리티", "쌍용", "토레스", "티볼리", "렉스턴", "코란도", "테슬라", "벤츠", "아우디", "폭스바겐", "볼보", "토요타", "도요타", "렉서스", "혼다", "닛산", "포르쉐", "람보르기니", "페라리", "랜드로버", "재규어", "마세라티", "지프", "링컨", "캐딜락", "푸조", "비야디"];
+const OTHER_BRAND_EN = ["kia", "k3", "k5", "k8", "k9", "ev3", "ev6", "ev9", "renault", "arkana", "qm6", "xm3", "sm6", "chevrolet", "tesla", "bmw", "benz", "audi", "volkswagen", "vw", "volvo", "toyota", "lexus", "honda", "nissan", "porsche", "byd", "ford", "jeep", "mini"];
 // 같은 차종 다른 표기 → 하나로
 const MODEL_ALIAS = {
   펠리세이드: "팰리세이드", 팰리: "팰리세이드", 펠리: "팰리세이드", 싼타패: "싼타페", 산타페: "싼타페", 그랜져: "그랜저", 쏘나다: "쏘나타", 소나타: "쏘나타",
