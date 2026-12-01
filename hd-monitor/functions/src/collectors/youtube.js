@@ -107,10 +107,14 @@ export async function collectYoutubeSearch({ queries, settings, secrets, log }) 
   st.credit -= n;
   const after = new Date(Date.now() - 3 * 86400e3).toISOString();
   const out = [];
-  let i = (st.i || 0) % queries.length;
+  // 검색어를 10개씩 묶어 한 번에 검색 (유튜브 검색은 'A|B|C' = 하나라도) — 하루 할당량은 그대로, 검색어마다 도는 주기는 약 10배 짧아짐
+  const uniq = [...new Set(queries.map((x) => String(x).trim()).filter(Boolean))];
+  const groups = [];
+  for (let g = 0; g < uniq.length; g += 10) groups.push(uniq.slice(g, g + 10).map((x) => (/\s/.test(x) ? `"${x}"` : x)).join("|"));
+  let i = (st.gi || 0) % groups.length;
   for (let k = 0; k < n; k++) {
-    const q = queries[i];
-    i = (i + 1) % queries.length;
+    const q = groups[i];
+    i = (i + 1) % groups.length;
     const ki = keys.findIndex((_, x) => !st.dead[x] && (st.used[x] || 0) + 100 <= unitsPerKey);
     if (ki < 0) break;
     st.used[ki] = (st.used[ki] || 0) + 100;
@@ -131,17 +135,17 @@ export async function collectYoutubeSearch({ queries, settings, secrets, log }) 
         out.push({
           channel: "youtube", title: decodeHtml(sn.title), desc: decodeHtml(sn.description), url: `https://www.youtube.com/watch?v=${vid}`,
           source: decodeHtml(sn.channelTitle), sourceId: sn.channelId, postedAt: sn.publishedAt ? new Date(sn.publishedAt) : null,
-          thumb: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`, vid, via: "yt:search", query: q,
+          thumb: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`, vid, via: "yt:search", query: q.slice(0, 80),
         });
       }
     } catch (e) {
-      log.push(`유튜브 검색 "${q}": ${e.message}`);
+      log.push(`유튜브 검색 "${q.slice(0, 40)}…": ${e.message}`);
     }
   }
-  st.i = i;
+  st.gi = i;
   await markShorts(out);
   await setState("yt_search", st);
-  log.push(`유튜브 검색 ${n}회, 받은 영상 ${out.length}건`);
+  log.push(`유튜브 검색 ${n}회 (검색어 ${uniq.length}개를 ${groups.length}묶음으로 차례대로), 받은 영상 ${out.length}건`);
   return out;
 }
 
