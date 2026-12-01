@@ -19,7 +19,7 @@ export async function render(root, store) {
         ${store.isAdmin() ? `<button class="btn" id="runNow">⚡ 지금 수집</button>` : ""}</div>
       </div>
     </div>
-    <div class="basis-note" id="basisNote"></div>
+    <details class="basis-wrap"><summary>ⓘ 기준값 안내</summary><div class="basis-note" id="basisNote"></div></details>
     <div class="kpis stagger" id="kpis"></div>
     <div class="dash-grid stagger" id="grid">
       <div class="card span-8" style="--i:1"><h3>📈 채널별 이슈 게시물 <span class="sub" id="trendSub"></span></h3><div id="trend" style="min-height:260px"></div><div class="legend" id="trendLegend"></div></div>
