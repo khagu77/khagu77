@@ -85,6 +85,16 @@ export async function ingestFromExtension(body, secrets) {
   return { received: items.length, created: created.length };
 }
 
+// 사고·화재 검색어를 일반 검색어 3개마다 하나씩 끼워 넣음 → 수집 도우미(네이버)가 사고 기사를 약 50분마다 다시 찾음 (일반 순서대로면 4시간에 한 번)
+const PRIORITY_Q = ["차량 화재", "승용차 화재", "차량 불", "주차장 차량 화재", "전기차 화재", "트럭 화재", "화물차 화재", "버스 화재", "급발진", "차량 돌진"];
+function withPriority(base) {
+  const rest = base.filter((q) => !PRIORITY_Q.includes(q));
+  const out = [];
+  let k = 0;
+  rest.forEach((q, i) => { out.push(q); if (i % 3 === 2) out.push(PRIORITY_Q[k++ % PRIORITY_Q.length]); });
+  return out;
+}
+
 // 수집 도우미가 5분마다 받아 가는 설정: 네이버 검색어·종류 (서버가 네이버에 막혀 PC 크롬이 대신 검색)
 export async function extensionConfig(secrets) {
   const settings = await getSettings();
@@ -94,7 +104,7 @@ export async function extensionConfig(secrets) {
     naver: {
       on: useExt,
       kinds: ["news", "blog", "cafe"].filter((k) => settings.collect.naver?.[k]),
-      queries: collectQueries(ctx.compiled),
+      queries: withPriority(collectQueries(ctx.compiled)),
       perRun: Number(settings.collect.extNaverPerRun) || 12,
     },
     favCafes: (settings.favCafes || []).map((c) => ({ id: c.id, name: c.name })),
