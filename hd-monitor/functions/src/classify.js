@@ -187,7 +187,7 @@ const OTHER_BRAND_EN = ["kia", "k3", "k5", "k8", "k9", "ev3", "ev6", "ev9", "ren
 // 같은 차종 다른 표기 → 하나로
 const MODEL_ALIAS = {
   펠리세이드: "팰리세이드", 팰리: "팰리세이드", 펠리: "팰리세이드", 싼타패: "싼타페", 산타페: "싼타페", 그랜져: "그랜저", 쏘나다: "쏘나타", 소나타: "쏘나타",
-  아반테: "아반떼", 투산: "투싼", 넥소: "넥쏘", 스타랙스: "스타렉스", 캐스퍼일렉트릭: "캐스퍼 일렉트릭",
+  아반테: "아반떼", 투산: "투싼", 넥소: "넥쏘", 스타랙스: "스타렉스", 캐스퍼일렉트릭: "캐스퍼 EV", 코나일렉트릭: "코나 EV", 포터일렉트릭: "포터 EV", 스타리아일렉트릭: "스타리아 EV",
   // 코드명 → 차명 (지역별 차종에서 같은 차가 둘로 나뉘지 않게)
   DN8: "쏘나타", LF: "쏘나타", YF: "쏘나타", NF: "쏘나타", CN7: "아반떼", CN8: "아반떼", AD: "아반떼", MD: "아반떼",
   GN7: "그랜저", IG: "그랜저", HG: "그랜저", LX2: "팰리세이드", LX3: "팰리세이드", MX5: "싼타페", TM: "싼타페", DM: "싼타페",
@@ -206,24 +206,33 @@ function ioniqOf(p, m) {
 // 실제 차종 이름 (차종 칸에는 이것만 · 하이테크센터·블루핸즈 같은 정비소·브랜드 이름은 건너뜀)
 const MODEL_NAMES = ["그랜저", "쏘나타", "아반떼", "싼타페", "팰리세이드", "투싼", "코나", "베뉴", "캐스퍼", "캐스퍼 일렉트릭", "스타리아", "스타렉스", "포터", "마이티", "카운티", "쏠라티", "넥쏘", "엑센트", "벨로스터", "i30", "아이오닉",
   "G70", "G80", "G90", "GV60", "GV70", "GV80", "GV90", "EQ900"];
-const MODEL_SET = new Set(MODEL_NAMES.map((x) => x.replace(/\s+/g, "").toUpperCase()));
+const MODEL_SET = new Set([...MODEL_NAMES, "캐스퍼 EV", "코나 EV", "포터 EV", "스타리아 EV"].map((x) => x.replace(/\s+/g, "").toUpperCase()));
+// EV(전동화) 모델이 따로 있는 차종: 제목·설명에 'EV·일렉트릭·Electric·전기차·전동화'가 차 이름 바로 뒤에 붙으면 '○○ EV'
+const EV_BASE = ["스타리아", "캐스퍼", "코나", "포터", "G80", "GV70"];
+function evOf(p, m) {
+  if (/ EV$/.test(m) || !EV_BASE.includes(m)) return m;
+  const t = String(`${p.source || ""} ${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "");
+  const k = m.toLowerCase();
+  return new RegExp(`${k}(2)?(ev|일렉트릭|electric|전기차|전동화|electrified)`).test(t) ? `${m} EV` : m;
+}
 const asModel = (w) => {
   const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
   const m = MODEL_ALIAS[name] || name;
   if (/^(아이오닉|IONIQ)/i.test(m)) return m;
-  return MODEL_SET.has(m.toUpperCase()) ? m : null;
+  if (MODEL_SET.has(m.replace(/\s+/g, "").toUpperCase())) return m;
+  return null;
 };
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();
     if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase()) || /^관심/.test(String(t))) continue;
     const m = asModel(w);
-    if (m) return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : m).slice(0, 30);
+    if (m) return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : evOf(p, m)).slice(0, 30);
   }
   // 글에 차종이 없으면 동호회·채널 이름에서 (예: '더뉴 그랜저 공식 동호회' → 그랜저)
   const src = String(p.source || "").replace(/\s+/g, "").toUpperCase();
   const alias = Object.keys(MODEL_ALIAS).find((k) => k.length >= 3 && src.includes(k.toUpperCase()));
   const hit = MODEL_NAMES.map((x) => x.replace(/\s+/g, "")).sort((a, b) => b.length - a.length).find((x) => src.includes(x.toUpperCase())) || (alias && MODEL_ALIAS[alias]);
-  if (hit) return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : hit;
+  if (hit) return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : evOf(p, hit);
   return "차종 미상";
 }
