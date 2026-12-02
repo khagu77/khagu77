@@ -148,7 +148,8 @@ export async function render(root, store) {
       const l = models[k];
       if (!l.length) return "";
       // '외 n' 없이 전부 넣고, 칸이 넘치면 전광판처럼 저절로 흐름 (컴퓨터·휴대폰 모두)
-      const shown = l.map(([n, v]) => `<span class="rm">${esc(n)} <b>${v}</b></span>`).join("");
+      const top = Math.max(0, ...l.filter(([n]) => n !== "차종 미상").map(([, v]) => v)); // 가장 많은 차종(공동 1위 포함)은 진하게
+      const shown = l.map(([n, v]) => `<span class="rm${top && v === top && n !== "차종 미상" ? " rm-top" : ""}">${esc(n)} <b>${v}</b></span>`).join("");
       return `<span class="rm-list rm-touch rm-auto">${shown}</span>`;
     };
     el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
