@@ -4,7 +4,7 @@ import { compileLexicon, ruleSentiment } from "./sentiment.js";
 
 // '무사고'·'사고 없는'·'사고이력 없음'은 사고가 아님 → 지우고 비교 (중고차 매물 글이 '사고'로 걸리던 문제)
 const NO_ACCIDENT = /무사고|사고(이력|기록|경력|내역)?(없|무)|단순교환|완전무사고/g;
-const INSURER_FIRE = /(삼성|메리츠|흥국|한화|롯데|db|mg|엠지|농협|kb|현대해상)화재(해상)?(보험)?|현대해상|화재보험|화재해상|화재손해|화재보장|화재특약/g;
+const INSURER_FIRE = /(삼성|메리츠|흥국|한화|롯데|db|mg|엠지|농협|kb|현대해상)화재(해상)?(보험)?|현대해상|화재보험|화재해상|화재손해|화재보장|화재특약|문화재|무형문화재|문화재단|문화재청/g; // 보험사 이름·'문화재' 속 '화재'는 화재로 안 봄
 
 export function buildContext(settings) {
   return {
