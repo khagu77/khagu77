@@ -1,8 +1,11 @@
-// 점검(읽기 전용): '아파트 주차장서 승용차 화재' 기사 들어왔는지
+// 점검(읽기 전용): Google 뉴스 수집 상태 · 우선 검색어 결과
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
-const { db } = await import("./src/db.js");
-const snap = await db.collection("posts").where("channel", "==", "news").where("collectedAt", ">=", new Date(Date.now() - 6 * 3600e3)).select("title", "source", "isIssue", "alerted", "via", "collectedAt", "kw").get();
-const l = snap.docs.map((d) => d.data()).filter((p) => /승용차/.test(p.title) && /화재|불/.test(p.title));
-console.log("FOUND", l.length);
-for (const p of l) console.log("C", p.collectedAt.toDate().toISOString().slice(11, 16), p.isIssue ? "이슈" : "가비지", p.alerted ? "카톡" : "-", "|", p.source, "|", p.title.slice(0, 50), "|", p.via);
+const { db, getState } = await import("./src/db.js");
+const m = (await db.doc("status/main").get()).data() || {};
+console.log("LAST", m.lastRun?.at?.toDate?.().toISOString(), (m.lastRun?.log || []).filter((x) => /Google|네이버|저장/.test(x)).join(" / ").slice(0, 400));
+const g = await getState("gnews");
+console.log("GNEWS", JSON.stringify({ pauseUntil: g.pauseUntil ? new Date(g.pauseUntil).toISOString() : null, fails: g.fails, limitedAt: g.limitedAt }));
+const r = await fetch("https://news.google.com/rss/search?" + new URLSearchParams({ q: '"승용차 화재" OR (차량 화재) when:1d', hl: "ko", gl: "KR", ceid: "KR:ko" }));
+const t = await r.text();
+console.log("RSS", r.status, (t.match(/<title>[^<]*승용차[^<]*<\/title>/g) || []).slice(0, 8).join(" | ").slice(0, 600));
