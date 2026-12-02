@@ -136,6 +136,13 @@ export async function runWatch(log = []) {
       const link = `${site}/#/posts/all?q=${encodeURIComponent(sp.q)}&period=24h&sort=collectedAt&issue=1`;
       const c = card(site, "spike", `⚠️ ${s.label}`, [`최근 2시간 ${s.recent}건 · 평소 2시간 ${s.base}건`, `매체: ${s.srcs.join(", ")}`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), link, "관련 글 보기");
       const n = await sendTo((u) => u.alertOn !== false, text, link, log, c);
+      // 폰 푸시 (등록한 기기 · 빨간 아이콘 · 누를 때까지 남김)
+      try {
+        const users = await db.collection("users").where("status", "==", "active").get();
+        const msg = { title: `🚨 이슈 급증 · ${s.label}`, body: [`최근 2시간 ${s.recent}건 (평소 ${s.base}건)`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), url: link, tag: `spike-${s.k}`, icon: "/img/app-spike-192.png", urgent: true };
+        const r = await (await import("./webpush.js")).sendToUsers(Object.fromEntries(users.docs.filter((d) => d.data().alertOn !== false).map((d) => [d.id, [msg]])));
+        if (r.devices) log.push(`이슈 급증 폰 알림: 기기 ${r.devices}대`);
+      } catch (e) { log.push(`이슈 급증 폰 알림 실패: ${e.message}`.slice(0, 120)); }
       log.push(`이슈 급증 알림: ${s.label} ${s.recent}건 (평소 ${s.base}) → ${n}명`);
     }
   }

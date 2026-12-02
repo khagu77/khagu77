@@ -9,10 +9,10 @@ self.addEventListener("push", (e) => {
     tag: d.tag || undefined,
     renotify: true,
     silent: false, // 소리 있음 (폰 설정에서 이 앱의 사운드가 켜져 있어야 울림)
-    requireInteraction: false,
-    icon: "/img/app-192.png",
+    requireInteraction: !!d.urgent, // 이슈 급증은 누를 때까지 남김
+    icon: d.icon || "/img/app-192.png",
     badge: "/img/app-badge.png",
-    vibrate: [180, 80, 180, 80, 260],
+    vibrate: d.urgent ? [400, 120, 400, 120, 400, 120, 700] : [180, 80, 180, 80, 260],
     data: { url: d.url || "/#/dashboard" },
   }));
 });

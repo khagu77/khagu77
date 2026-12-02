@@ -93,7 +93,7 @@ async function drawPush(box, store) {
   const perm = Notification.permission;
   box.innerHTML = `
     <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? "이 기기는 알림이 차단되어 있어요" : "이 기기는 아직 알림을 받지 않아요"}</div>
-    <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
+    <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn" id="pTestSpike">🚨 이슈 급증 알림 시험</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
     ${perm === "denied" ? `<p class="hint err">브라우저(또는 폰 설정 → 알림)에서 이 사이트 알림을 '허용'으로 바꾼 뒤 다시 눌러 주세요.</p>` : ""}
     <p class="hint">휴대폰·컴퓨터마다 따로 켜야 합니다. ${ios ? "아이폰 무음 모드에서는 소리 없이 화면에만 뜹니다." : "폰이 무음·방해금지 모드면 소리 없이 뜹니다."}</p>`;
   box.querySelector("#pOn")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
@@ -110,6 +110,9 @@ async function drawPush(box, store) {
   }));
   box.querySelector("#pTest")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try { const r = await store.be.pushTest(); toast(r?.sent ? `시험 알림을 보냈습니다 (기기 ${r.devices}대)` : "보낼 기기가 없습니다. 다시 켜 주세요", r?.sent ? undefined : "err"); } catch (err) { toast(err.message, "err"); }
+  }));
+  box.querySelector("#pTestSpike")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    try { const r = await store.be.pushTest("spike"); toast(r?.sent ? "이슈 급증 시험 알림을 보냈습니다 🚨" : "보낼 기기가 없습니다", r?.sent ? undefined : "err"); } catch (err) { toast(err.message, "err"); }
   }));
   box.querySelector("#pOff")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try { await store.be.pushUnsubscribe(sub.endpoint); await sub.unsubscribe(); toast("이 기기 알림을 껐습니다"); } catch (err) { toast(err.message, "err"); }

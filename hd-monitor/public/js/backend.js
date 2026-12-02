@@ -96,7 +96,7 @@ export async function createBackend() {
     pushKey: () => call("pushSubscribe", { keyOnly: true }),
     pushSubscribe: (sub, ua) => call("pushSubscribe", { sub, ua }),
     pushUnsubscribe: (endpoint) => call("pushUnsubscribe", { endpoint }),
-    pushTest: () => call("pushTest"),
+    pushTest: (kind) => call("pushTest", { kind }),
     runNow: (parts) => call("runNow", { parts }),
     reclassify: (days) => call("reclassify", { days }),
     // 키워드 자동 고도화 기록 · 설정 변경 기록 (관리자)
