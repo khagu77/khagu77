@@ -47,7 +47,7 @@ export async function render(root, store) {
         <div id="pushBox" class="push-box"></div>
         <div class="os-guide">
           <div class="og-col og-win">
-            <div class="og-h"><span class="og-ico">🖥</span><div><b>윈도우</b><small>크롬·엣지 · <em>오른쪽 아래</em>에 뜸</small></div></div>
+            <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#00A4EF" d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg></span><div><b>윈도우</b><small>크롬·엣지 · <em>오른쪽 아래</em>에 뜸</small></div></div>
             <ol>
               <li>이 컴퓨터에서 <b>이 기기에서 알림 받기</b> 켜기 <span>컴퓨터마다 따로</span></li>
               <li><b>설정 → 시스템 → 알림</b>에서 <b>Google Chrome</b>(엣지는 Microsoft Edge) 켜기</li>
@@ -56,7 +56,7 @@ export async function render(root, store) {
             </ol>
           </div>
           <div class="og-col og-mac">
-            <div class="og-h"><span class="og-ico">💻</span><div><b>맥</b><small>크롬·사파리 · <em>오른쪽 위</em>에 뜸</small></div></div>
+            <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span><div><b>맥</b><small>크롬·사파리 · <em>오른쪽 위</em>에 뜸</small></div></div>
             <ol>
               <li>이 맥에서 <b>이 기기에서 알림 받기</b> 켜기 <span>컴퓨터마다 따로</span></li>
               <li><b>시스템 설정 → 알림 → Google Chrome</b>(사파리는 Safari) → <b>알림 허용</b> 켜고 스타일 <b>배너</b> 또는 <b>알림</b></li>
