@@ -98,7 +98,10 @@ export function classify(item, ctx) {
     // 제목에도 현대차 단어가 있어야 하는 채널 (예: 여론·비판 — 본문 어딘가에만 현대차가 스친 블로그 잡글 거르기)
     if (Array.isArray(g.targetInTitleCh) && g.targetInTitleCh.includes(item.channel) && !(titleTargets ??= matchRules(titleText, compiled.target, tkTitle)).length) continue;
     // 제목에서만 보는 채널 (예: 사고·화재 그룹은 블로그·카페 글이면 제목에 사고 이야기가 있어야 — 정보글 본문 속 '차량 화재' 언급 거르기)
-    const tOnly = Array.isArray(g.titleOnlyCh) && g.titleOnlyCh.includes(item.channel);
+    // 유튜브 검색으로 들어온 영상(관심 채널 아님): 제목에 현대차 관련어가 있고, 이슈어도 제목에 있어야 이슈 (설명란 긴 글 속 '위험·하자·부품' 등에 걸리지 않게)
+    const ytStrict = item.channel === "youtube" && !fav && !must && !favMentions.length;
+    if (ytStrict && g.requireTarget && !(titleTargets ??= matchRules(titleText, compiled.target, tkTitle)).length) continue;
+    const tOnly = ytStrict || (Array.isArray(g.titleOnlyCh) && g.titleOnlyCh.includes(item.channel));
     let rules = g.parsed.filter((r) => ruleHit(tOnly ? titleText : text, r, tOnly ? tkTitle : tk));
     // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
     const gap = Number(g.nearTarget) || 0;
