@@ -277,6 +277,10 @@ function parseTermReplacements(text) {
   return out.sort((a, b) => b[0].length - a[0].length);
 }
 
+// 설정과 관계없이 항상 바로잡는 표기 (담당자 지적 2026-12-02: 수집 주요 내용에 '계기판'이 그대로 나옴)
+function fixFixedTerms(s) {
+  return String(s || "").replace(/계기판/g, "계기반");
+}
 function applyTerms(summary, pairs) {
   let s = String(summary || "");
   for (const [from, to] of pairs) {

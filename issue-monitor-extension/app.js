@@ -797,6 +797,7 @@ function renderResults() {
     // 자동 학습 기준값이 없는 행(예전 버전 결과·불러온 엑셀·데일리 DB): 처음 보여 준 값을 기준으로, 이후 고친 것부터 학습
     // 이미 수집한 결과에도 노란색 보강 적용 (담당자가 직접 끈 행은 그대로)
     if (!r.highlight && !r.highlightOff && seatHighlight(r)) r.highlight = true;
+    if (/계기판/.test(r.summary || "")) r.summary = fixFixedTerms(r.summary); // 이미 수집한 결과도 계기반으로
     if (!r.ai) r.ai = { car: r.car, category: r.category, summary: r.summary, highlight: !!r.highlight };
     if (r.aiReport === undefined) r.aiReport = !!r.report;
     const sum = el("input", { type: "text", value: r.summary, title: r.summary, oninput: (e) => (r.summary = e.target.value, e.target.title = e.target.value, saveLastResult(), learnRow(r)) });
@@ -2670,6 +2671,7 @@ function finalizeRow(row, it, src) {
   }
   // 용어 통일 (크락션 → 클랙슨 등)
   row.summary = applyTerms(row.summary, state.termPairs || parseTermReplacements(state.settings.terms));
+  row.summary = fixFixedTerms(row.summary);
   // 퍼온 글: 주요 내용을 "… 관련 내용 공유" 로
   if (isRepost(it.title) && !/공유$/.test(row.summary)) {
     row.summary = `${String(row.summary).replace(/^\s*[\[(（【]?\s*펌\s*[\])）】]?\s*/, "").replace(/\s*(문의|후기|불만)$/, "")} 관련 내용 공유`;

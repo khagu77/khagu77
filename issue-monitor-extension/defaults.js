@@ -319,7 +319,8 @@ function dayOffReason(d, s) {
 }
 
 // 주요 내용 용어 통일 ("A > B" = A 대신 B, 그 밖의 줄은 AI 에게 주는 표현 기준)
-const DEFAULT_TERMS = `크락션 > 클랙슨
+const DEFAULT_TERMS = `계기판 > 계기반
+크락션 > 클랙슨
 윈도우 > 윈도
 승용차는 트렁크, SUV 및 해치백은 테일게이트
 본넷 > 보닛
@@ -392,7 +393,7 @@ const MODELS = [
 ];
 
 // 예전 버전에서 저장한 설정에 새 기본값을 보태 준다
-const SETTINGS_VERSION = 19;
+const SETTINGS_VERSION = 20;
 function migrateSettings(s) {
   if ((s.settingsVersion || 1) < 2 && typeof s.keywords === "string") {
     const add = "출고 대기, 출고대기, 출고 기다, 검수 업체, 검수업체, 검수 대행, 검수대행, 광고, 홍보, 오일교환, 오일 교환".split(", ");
@@ -413,6 +414,10 @@ function migrateSettings(s) {
         return missing.length ? `${line}, ${missing.join(", ")}` : line;
       });
     }
+  }
+  if ((s.settingsVersion || 1) < 20) {
+    // 용어 통일: 계기판 → 계기반 (담당자 지적 2026-12-02: 수집 주요 내용에 '계기판'이 그대로 나옴)
+    if (typeof s.terms === "string" && !/^\s*계기판\s*>/m.test(s.terms)) s.terms = `계기판 > 계기반\n${s.terms}`;
   }
   if ((s.settingsVersion || 1) < 19) {
     // 고성능 N 코드 보강 (담당자 지적 2026-11-26: N 과 N라인 구분을 모든 차종에) — 코나 N(OS N), 벨로스터 N(JS N)
