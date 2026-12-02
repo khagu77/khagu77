@@ -1,6 +1,33 @@
 // 앱 뼈대: 로그인 확인 → 사이드바·상단바 → 화면 전환(#/주소)
 import { createBackend, IS_DEMO } from "./backend.js";
 import { $, $$, h, esc, toast, dayKey, ROLE, setCafeNames, setCafeBook, chIcon, CH_IMG, badLogCount, statusState } from "./ui.js";
+
+// ── 알림 소리 (사이렌·카톡): 휴대폰은 화면을 한 번 누르기 전엔 소리를 막으므로, 첫 터치 때 소리 없이 한 번 재생해 '허용'을 받아 두고 같은 재생기를 계속 씀 ──
+const SFX = {};
+function sfxRegister(key, make) { SFX[key] ||= { make }; }
+function sfxPlay(key, make, vol = 1) {
+  const o = (SFX[key] ||= { make });
+  if (!o.el) o.el = new Audio(o.make());
+  o.el.muted = false; o.el.volume = vol;
+  try { o.el.currentTime = 0; } catch {}
+  return o.el.play();
+}
+let sfxSpoke = false;
+function sfxUnlock() {
+  for (const o of Object.values(SFX)) {
+    if (o.ok) continue;
+    o.ok = true;
+    try {
+      o.el ||= new Audio(o.make());
+      o.el.muted = true;
+      const p = o.el.play();
+      const done = () => { try { o.el.pause(); o.el.currentTime = 0; } catch {} o.el.muted = false; };
+      p?.then ? p.then(done).catch(() => { o.el.muted = false; }) : done();
+    } catch {}
+  }
+  if (!sfxSpoke) { sfxSpoke = true; try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {} }
+}
+for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, sfxUnlock, { capture: true, passive: true });
 import { renderLogin, renderPending } from "./views/login.js";
 
 const store = { be: null, me: null, settings: null, live: { items: [] }, status: {}, today: null, listeners: new Set() };
@@ -373,13 +400,13 @@ function avatarChar(name) {
   const beep = (kind = store.settings?.watch?.sound || "siren") => {
     if (kind === "off") return;
     try {
-      const a = new Audio((wavCache[kind] ||= makeWav(kind)));
-      a.volume = 0.8;
-      const p = a.play();
+      const p = sfxPlay(`spike-${kind}`, () => (wavCache[kind] ||= makeWav(kind)), 0.9);
       if (p?.catch) p.catch(() => toast("🔊 알림음을 들으려면 화면을 한 번 눌러 주세요 (브라우저 소리 허용)", "err", 4000));
     } catch {}
   };
   window.__playSpikeSound = beep;
+  // 첫 터치 때 허용 받아 둘 소리
+  for (const k of ["siren", "chime"]) sfxRegister(`spike-${k}`, () => (wavCache[k] ||= makeWav(k)));
   const draw = () => {
     const ack = acked();
     // 새 기준(현대차·제네시스 + 품질·안전) 알림만 · 예전 기준(아무 단어 급증) 알림은 안 보임
@@ -416,6 +443,7 @@ function avatarChar(name) {
 // 마우스를 올리고 있는 동안 전광판처럼 끊김 없이 계속 흐름 (마우스를 떼면 원래대로)
 (() => {
   const touch = matchMedia("(hover: none)").matches;
+  const AUTO = ".rm-list.rm-auto"; // 지역별 차종 칸: 컴퓨터에서도 저절로 흐름
   const clipped = (el) => {
     if (!(el instanceof HTMLElement) || el.closest("input, textarea, select") || el.classList.contains("mq")) return false;
     const cs = getComputedStyle(el);
@@ -437,7 +465,7 @@ function avatarChar(name) {
     el.classList.add("mq");
     const step = orig.offsetWidth + gap.offsetWidth;
     el._mq = inner.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-step}px)` }], { duration: Math.max(2500, step * 30), iterations: Infinity, easing: "linear", delay: 250 });
-    if (!touch) el.addEventListener("mouseleave", () => stop(el), { once: true });
+    if (!touch && !el.matches(AUTO)) el.addEventListener("mouseleave", () => stop(el), { once: true });
   };
   const stop = (el) => {
     el._mq?.cancel(); el._mq = null;
@@ -447,9 +475,9 @@ function avatarChar(name) {
     el.classList.remove("mq");
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (touch) {
+  {
     // 휴대폰·태블릿(마우스 없음): 잘린 이름이 화면에 보이면 저절로 흐르고, 화면 밖으로 나가면 멈춤 (터치하면 링크로 넘어가 버려서)
-    const SEL = ".src-pill, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub, .rm-list.rm-touch";
+    const SEL = touch ? `.src-pill, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub, ${AUTO}` : AUTO;
     const io = new IntersectionObserver((ents) => {
       for (const en of ents) {
         const el = en.target;
@@ -462,7 +490,7 @@ function avatarChar(name) {
     const scan = () => { t = null; for (const el of document.querySelectorAll(SEL)) if (!seen.has(el)) { seen.add(el); io.observe(el); } };
     new MutationObserver(() => { if (!t) t = setTimeout(scan, 400); }).observe(document.body, { childList: true, subtree: true });
     scan();
-    return;
+    if (touch) return;
   }
   document.addEventListener("mouseover", (e) => {
     let el = e.target;
@@ -480,9 +508,7 @@ let kkSeen = null, kkLast = null, kkNewTimer = null, kkAgoTimer = null, kkWav = 
 const kkMs = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : +new Date(t) || 0);
 const kkAgo = (ms) => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
 const kkMuted = () => { try { return localStorage.getItem("hdmon-kk-mute") === "1"; } catch { return false; } };
-function kkSound() {
-  if (kkMuted()) return;
-  try {
+function kkMakeWav() {
     if (!kkWav) {
       // '카-톡': 짧은 두 음 (높은 음이 뒤에)
       const sr = 22050, dur = 0.42, n = Math.floor(sr * dur), d = new Int16Array(n);
@@ -500,9 +526,13 @@ function kkSound() {
       new Int16Array(buf, 44).set(d);
       kkWav = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
     }
-    const a = new Audio(kkWav);
-    a.volume = 1;
-    a.play()?.catch?.(() => {});
+    return kkWav;
+}
+sfxRegister("kk", kkMakeWav);
+function kkSound() {
+  if (kkMuted()) return;
+  try {
+    sfxPlay("kk", kkMakeWav, 1)?.catch?.(() => {});
     // 이어서 목소리로 "카톡 알림이 있습니다!" (브라우저 한국어 음성 · 카카오 알림음 파일은 쓸 수 없어 직접 말하게 함)
     if ("speechSynthesis" in window) {
       setTimeout(() => {

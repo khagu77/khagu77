@@ -147,10 +147,9 @@ export async function render(root, store) {
     const modelTxt = (k) => {
       const l = models[k];
       if (!l.length) return "";
-      // 휴대폰(터치)에서는 '외 n' 대신 전부 넣고 전광판처럼 흐르게 (누르면 넘어가서 볼 수가 없어서)
-      const touch = matchMedia("(hover: none)").matches;
-      const shown = (touch ? l : l.slice(0, 3)).map(([n, v]) => `<span class="rm">${esc(n)} <b>${v}</b></span>`).join("");
-      return `<span class="rm-list${touch ? " rm-touch" : ""}">${shown}${!touch && l.length > 3 ? `<span class="rm more">외 ${l.length - 3}</span>` : ""}</span>`;
+      // '외 n' 없이 전부 넣고, 칸이 넘치면 전광판처럼 저절로 흐름 (컴퓨터·휴대폰 모두)
+      const shown = l.map(([n, v]) => `<span class="rm">${esc(n)} <b>${v}</b></span>`).join("");
+      return `<span class="rm-list rm-touch rm-auto">${shown}</span>`;
     };
     el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}"></path></a>`; }).join("")}
@@ -158,7 +157,7 @@ export async function render(root, store) {
       <div class="region-list rank">${rows.length ? rows.slice(0, 8).map((k, i) => `<a class="r" href="${href(k)}" title="${esc(`${k} ${cnt[k]}건 — ${models[k].map(([n, v]) => `${n} ${v}`).join(", ")}`)}"><span class="n">${i + 1}</span><span class="name">${k}${modelTxt(k)}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("") + (rows.length > 8 ? `<div class="hint region-more">그 밖에 ${rows.slice(8).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
         : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br><small>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글의 작성자 닉네임을 읽으면 채워집니다.</small></div>`}</div>`;
     // 차종 칸이 넘칠 때만 끝을 흐리게
-    el.querySelectorAll(".rm-list").forEach((x) => x.classList.toggle("clip", x.scrollWidth > x.clientWidth + 1));
+    // (차종 칸은 넘치면 저절로 흐름 — 흐리게 할 필요 없음)
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
     const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
     const NUDGE = { 경기: [22, 30], 충남: [-8, 0], 경북: [10, 0], 전남: [8, -10], 경남: [0, -8], 인천: [-14, 0] };
