@@ -117,7 +117,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     const prof = u.data();
     const chs = prof.alertChannels && prof.alertChannels.length ? prof.alertChannels : Object.keys(CHANNELS);
     const mine = picked.filter((p) => chs.includes(p.channel) && (!prof.alertIssueOnly || p.isIssue));
-    if (mine.length) pushBy[u.id] = mine.slice(0, 6).map((p) => { const ch = CHANNELS[p.channel] || { name: p.channel }; const em = issueEmoji(p); return { title: `${em ? `${em} ` : "🔔 "}새 이슈 알림 · ${ch.name}${p.source ? ` · ${String(p.source).slice(0, 20)}` : ""}`, body: String(p.title || "").slice(0, 120), url: goLink(site, p.url, p.id), tag: p.id }; });
+    if (mine.length) pushBy[u.id] = mine.slice(0, 6).map((p) => { const ch = CHANNELS[p.channel] || { name: p.channel }; const em = issueEmoji(p); return { title: `${em ? `${em} ` : "🔔 "}새 이슈 알림 · ${ch.name}${p.source ? ` · ${String(p.source).slice(0, 20)}` : ""}`, body: String(p.title || "").slice(0, 120), url: goLink(site, p.url, p.id), tag: p.id, icon: "/img/app-kakao-192.png" }; });
     if (!prof.kakaoConnected) { notConnected++; continue; }
     if (!mine.length) noChannel++;
     const max = Number(cfg.maxPerRun) || 15;
