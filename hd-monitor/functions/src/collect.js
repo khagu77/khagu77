@@ -148,17 +148,23 @@ async function backfillShorts(log) {
 }
 
 // 최근 3일 유튜브 영상의 조회수 · 좋아요 · 댓글수를 새로 받아 둠 (영상 50개당 할당량 1단위)
-async function refreshYoutubeStats(secrets, log, ctx) {
+export async function refreshYoutubeStats(secrets, log, ctx) {
   if (!secrets.youtubeKeys) return;
   const { videoStats } = await import("./collectors/youtube.js");
   const since = Date.now() - 3 * 86400e3;
   // 유튜브 글만 읽음 (전체 채널 최근 3일 수만 건을 읽다 실패하던 문제)
   // 최근 3일 유튜브 글만 서버에서 골라 읽음 (예전엔 저장된 유튜브 글을 30분마다 전부 읽어 읽기 사용량이 컸음)
   let snap;
+  // 관심 유튜브 채널 영상만 (최근 3일) — 검색으로 들어온 영상까지 섞어 오래된 것부터 1,500개만 고르면 오늘 영상이 매번 빠졌음
+  const FIELDS = ["url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt", "cats", "fav"];
   try {
-    snap = await db.collection("posts").where("channel", "==", "youtube").where("collectedAt", ">=", new Date(since)).select("url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt", "cats", "fav").get();
-  } catch (e) { log.push(`유튜브 조회수: 색인 준비 중 (${String(e.message).slice(0, 40)})`); return; }
-  const docs = snap.docs.slice(0, 1500);
+    snap = await db.collection("posts").where("channel", "==", "youtube").where("fav", "==", true).where("collectedAt", ">=", new Date(since)).select(...FIELDS).get();
+  } catch (e0) {
+    try { snap = await db.collection("posts").where("channel", "==", "youtube").where("collectedAt", ">=", new Date(since)).select("url", "views", "likes", "comments", "collectedAt", "title", "channel", "source", "sourceId", "time", "short", "isIssue", "must", "desc", "manualGarbage", "postedAt", "cats", "fav").get();
+    } catch (e) { log.push(`유튜브 조회수: 색인 준비 중 (${String(e.message).slice(0, 40)})`); return; }
+  }
+  // 최신 영상부터 (숫자가 빨리 바뀌는 쪽)
+  const docs = snap.docs.slice().sort((a, b) => (b.data().collectedAt?.toMillis?.() || 0) - (a.data().collectedAt?.toMillis?.() || 0)).slice(0, 1500);
   const vidOf = (u) => (String(u).match(/[?&]v=([\w-]{6,})/) || String(u).match(/shorts\/([\w-]{6,})/) || [])[1];
   const m = await videoStats(docs.map((d) => vidOf(d.data().url)), secrets);
   if (!m.size) { if (docs.length) log.push(`유튜브 조회수·댓글수: 받은 통계 없음 (영상 ${docs.length}개${videoStats.lastError ? `, ${videoStats.lastError}` : ""})`); return; }
