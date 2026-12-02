@@ -1138,3 +1138,5 @@ a.kk-n { text-decoration: none; cursor: pointer; transition: transform .15s; } a
 /* 흐르는(전광판) 칸: 양 끝 페이드 아웃 */
 .mq { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
 .rm-list.rm-touch.mq { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
+/* 아이폰 사파리 글자 자동 확대 끄기 (흐르는 칸처럼 한 줄이 길어지면 글자를 멋대로 키움) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
