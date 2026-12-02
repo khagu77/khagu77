@@ -45,6 +45,7 @@ export async function render(root, store) {
       <div class="card span-5" style="--i:1"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div>
+        <div class="og-title"><span>🛠</span>알림이 오지 않을 때 · 설정 방법 안내</div>
         <div class="os-guide">
           <div class="og-col og-win">
             <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#00A4EF" d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg></span><div><b>윈도우</b><small>크롬·엣지 · <em>오른쪽 아래</em>에 뜸</small></div></div>
