@@ -45,6 +45,28 @@ export async function render(root, store) {
       <div class="card span-5" style="--i:1"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div>
+        <div class="os-guide">
+          <div class="og-col og-win">
+            <div class="og-h"><span class="og-ico">🖥</span><div><b>윈도우</b><small>크롬·엣지 · <em>오른쪽 아래</em>에 뜸</small></div></div>
+            <ol>
+              <li>이 컴퓨터에서 <b>이 기기에서 알림 받기</b> 켜기 <span>컴퓨터마다 따로</span></li>
+              <li><b>설정 → 시스템 → 알림</b>에서 <b>Google Chrome</b>(엣지는 Microsoft Edge) 켜기</li>
+              <li><b>방해 금지</b>(집중 지원)가 켜져 있으면 끄기</li>
+              <li>아이콘이 예전 모양이면 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> → 크롬을 완전히 껐다 켜기</li>
+            </ol>
+          </div>
+          <div class="og-col og-mac">
+            <div class="og-h"><span class="og-ico">💻</span><div><b>맥</b><small>크롬·사파리 · <em>오른쪽 위</em>에 뜸</small></div></div>
+            <ol>
+              <li>이 맥에서 <b>이 기기에서 알림 받기</b> 켜기 <span>컴퓨터마다 따로</span></li>
+              <li><b>시스템 설정 → 알림 → Google Chrome</b>(사파리는 Safari) → <b>알림 허용</b> 켜고 스타일 <b>배너</b> 또는 <b>알림</b></li>
+              <li><b>제어 센터 → 집중 모드</b>가 켜져 있으면 끄기</li>
+              <li>크롬 창은 닫아도 되지만 <kbd>⌘</kbd>+<kbd>Q</kbd>로 <b>완전히 끄면</b> 알림이 오지 않음</li>
+              <li>왼쪽 아이콘은 항상 크롬 · 우리 아이콘은 알림 오른쪽 <b>›</b>를 눌러 펼치면 보임</li>
+            </ol>
+          </div>
+        </div>
+        <p class="hint og-foot">설정 후 위 <b>🔔 시험 알림 보내기</b>로 확인해 보세요. 그래도 안 오면 이 화면을 캡처해 관리자에게 보내 주세요.</p>
       </div>
       <div class="card span-5" style="--i:2"><h3>👤 내 정보</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">이름<input class="input" id="name" value="${esc(me.name || "")}"></label>
