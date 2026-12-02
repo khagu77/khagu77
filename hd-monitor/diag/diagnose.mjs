@@ -1,5 +1,2 @@
-// 1회: 최근 7일 다시 분류 — 지역별 차종 EV 구분 (스타리아·캐스퍼·코나·포터 EV · G80·GV70 전동화)
-import { initializeApp } from "firebase-admin/app";
-initializeApp();
-const { reclassifyRange } = await import("./src/settingsTrack.js");
-console.log(JSON.stringify(await reclassifyRange(7)));
+// 점검(읽기 전용) — 필요할 때만 내용을 바꿔 올림
+console.log("noop");
