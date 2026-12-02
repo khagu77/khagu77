@@ -143,6 +143,8 @@ export function classify(item, ctx) {
   if (!must && !fav && !targets.length && !kw.length && !favMentions.length && /현대/.test(text)) return null;
   // 유튜브 검색으로 들어왔지만 현대차 관련어·이슈어가 하나도 없는 영상 (성경 'Genesis'·게임·해외 'Hyundai' 굴착기 등): 저장 안 함 (관심 채널 영상은 그대로)
   if (item.channel === "youtube" && !must && !fav && !targets.length && !kw.length && !favMentions.length) return null;
+  // 유튜브 검색으로 들어온 해외 영상 (제목·설명에 한글이 전혀 없음 · 예: NFL 선수 'Porter'): 저장 안 함 (관심 채널 영상은 그대로)
+  if (item.channel === "youtube" && !must && !fav && !favMentions.length && !/[가-힣]/.test(`${item.title} ${item.desc || ""}`)) return null;
 
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
   const noAlert = matchRules(text, compiled.noalert || [], tk);

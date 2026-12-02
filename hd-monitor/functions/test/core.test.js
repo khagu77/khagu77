@@ -660,3 +660,11 @@ test("차종미상 사고 그룹: 현대차 단어 없이 타사 차면 이슈 �
   assert.ok(c("고속도로 주행 중 시동꺼짐 너무 무섭네요")?.isIssue);
   assert.ok(c("그랜저 주행 중 시동꺼짐 테슬라는 괜찮던데")?.isIssue);
 });
+
+test("유튜브 해외 영상(한글 없음)은 저장 안 함 · 관심 채널은 그대로", async () => {
+  const { buildContext, classify } = await import("../src/classify.js");
+  const { DEFAULT_SETTINGS } = await import("../src/defaults.js");
+  const ctx = buildContext(structuredClone(DEFAULT_SETTINGS));
+  assert.equal(classify({ channel: "youtube", title: "The Cowboys May Need To Pick Joey Porter Jr.", desc: "NFL episode as always", url: "https://y/1" }, ctx), null);
+  assert.notEqual(classify({ channel: "youtube", title: "Hyundai Palisade review", desc: "", url: "https://y/2", fav: true, sourceId: "x" }, { ...ctx, favYt: new Set(["x"]) }) ?? "fav-skip", null);
+});

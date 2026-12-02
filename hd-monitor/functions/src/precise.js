@@ -156,7 +156,7 @@ export const TARGET_FIX = {
   "자율": "자율*!자율학습*!자율방범*!자율신경*!자율성*!자율적*!자율형*!자율좌석*!자율출퇴근*!자율복장*!자율배식*!자율권*!자율규제*!자율협약*!자율준수*!자율활동",
   "상용": "상용*!상용화*!상용직*!상용근로*!상용구*!상용어*!상용한자*!상용 서비스",
   "포터": "포터*!해리포터*!해리 포터*!포터블*!포터리*!포터즈*!파워포터*!포터필터*!탱커*!tanker*!요시다*!포터 감독*!맨유*!첼시*!웨스트햄",
-  "porter": "porter*!harry*!portable",
+  "porter": "porter*!harry*!portable*!jr*!joey*!nfl*!cowboys*!steelers*!football*!nba*!basketball*!soccer*!cornerback*!beer*!stout*!robinson",
   "코나": "코나*!코나커피*!코나 커피*!하와이*!코나아이*!코나 원두*!코나카드",
   "kona": "kona*!coffee*!hawaii",
   "G80": "G80*!BMW*!M3*!비엠",
