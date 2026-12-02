@@ -147,8 +147,10 @@ export async function render(root, store) {
     const modelTxt = (k) => {
       const l = models[k];
       if (!l.length) return "";
-      const shown = l.slice(0, 3).map(([n, v]) => `<span class="rm">${esc(n)} <b>${v}</b></span>`).join("");
-      return `<span class="rm-list">${shown}${l.length > 3 ? `<span class="rm more">외 ${l.length - 3}</span>` : ""}</span>`;
+      // 휴대폰(터치)에서는 '외 n' 대신 전부 넣고 전광판처럼 흐르게 (누르면 넘어가서 볼 수가 없어서)
+      const touch = matchMedia("(hover: none)").matches;
+      const shown = (touch ? l : l.slice(0, 3)).map(([n, v]) => `<span class="rm">${esc(n)} <b>${v}</b></span>`).join("");
+      return `<span class="rm-list${touch ? " rm-touch" : ""}">${shown}${!touch && l.length > 3 ? `<span class="rm more">외 ${l.length - 3}</span>` : ""}</span>`;
     };
     el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}"></path></a>`; }).join("")}

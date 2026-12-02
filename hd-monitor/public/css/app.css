@@ -1117,3 +1117,21 @@ a.kk-n { text-decoration: none; cursor: pointer; transition: transform .15s; } a
 .post .tm .tm-kk { display: block; margin-top: 2px; color: #fee500; font-weight: 700; }
 [data-theme="light"] .post .tm .tm-kk { color: #8a7300; }
 .post .tm small { white-space: nowrap; letter-spacing: -.02em; }
+/* 휴대폰: 지역별 차종 칸은 한 줄로 흐름 (전광판) */
+.rm-list.rm-touch { display: inline-block; white-space: nowrap; overflow: hidden; vertical-align: middle; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
+.rm-list.rm-touch .rm { display: inline-block; margin-right: 4px; }
+.region-list .r .name:has(.rm-touch) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+/* 카톡 알림 띠: 전체 보기 */
+.kk-all { flex: none; display: flex; align-items: center; height: 100%; padding: 0 12px; font-size: 12.5px; font-weight: 800; color: #191919; text-decoration: none; background: rgba(0, 0, 0, .08); border-left: 1px solid rgba(0, 0, 0, .1); white-space: nowrap; }
+.kk-all:hover { background: rgba(0, 0, 0, .14); }
+@media (max-width: 900px) { .kk-all { padding: 0 9px; font-size: 11.5px; } }
+/* 휴대폰: '카톡 알림' 글자 대신 누를 수 있는 '오늘 N' · 알림음 버튼까지 다 보이게 */
+@media (max-width: 900px) {
+  .kk-tag .kk-lbl { display: none; }
+  .kk-tag .kk-n { display: inline-block; font-size: 11.5px; padding: 2px 8px; }
+  .kk-new { flex: 0 1 auto; max-width: 40%; padding: 0 10px; }
+  .kk-new .badge-now { font-size: 10px; padding: 2px 6px; }
+  .kk-all .kk-all-l { display: none; }
+  .kk-all { padding: 0 10px; font-size: 15px; }
+  .kk-mute { width: 34px; }
+}

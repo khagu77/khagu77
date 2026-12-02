@@ -8,6 +8,7 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     tag: d.tag || undefined,
     renotify: true,
+    silent: false, // 소리 있음 (폰 설정에서 이 앱의 사운드가 켜져 있어야 울림)
     requireInteraction: false,
     icon: "/img/app-192.png",
     badge: "/img/app-badge.png",

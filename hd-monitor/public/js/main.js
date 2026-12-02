@@ -449,7 +449,7 @@ function avatarChar(name) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (touch) {
     // 휴대폰·태블릿(마우스 없음): 잘린 이름이 화면에 보이면 저절로 흐르고, 화면 밖으로 나가면 멈춤 (터치하면 링크로 넘어가 버려서)
-    const SEL = ".src-pill, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub";
+    const SEL = ".src-pill, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub, .rm-list.rm-touch";
     const io = new IntersectionObserver((ents) => {
       for (const en of ents) {
         const el = en.target;
@@ -533,9 +533,10 @@ function kakaoBand(doc) {
   const it = (x) => `<a class="kk-it" href="${esc(x.url)}" target="_blank" rel="noopener">${x.emoji ? `${esc(x.emoji)} ` : ""}<span class="t">${esc(x.title)}</span><span class="src">${esc(x.source || "")}</span><span class="ago${Date.now() - kkMs(x.at) < 10 * 60e3 ? " fresh" : ""}" data-at="${kkMs(x.at)}">${kkAgo(kkMs(x.at))}</span></a><span class="kk-sep"></span>`;
   const list = items.map(it).join("");
   const pinned = fresh[0] || (el.querySelector(".kk-new") && kkLast.items?.find((x) => x.id === el.querySelector(".kk-new")?.dataset.id));
-  el.innerHTML = `<div class="kk-tag">${KK_ICON}카톡 알림<a class="kk-n" href="#/posts/all?sort=alertedAt&period=today&alerted=1" title="오늘 카톡 발송된 글 모아 보기">오늘 ${fmtN(today)}</a></div>
+  el.innerHTML = `<div class="kk-tag">${KK_ICON}<span class="kk-lbl">카톡 알림</span><a class="kk-n" href="#/posts/all?sort=alertedAt&period=today&alerted=1" title="오늘 카톡 발송된 글 모아 보기">오늘 ${fmtN(today)}</a></div>
     ${pinned ? `<a class="kk-new" data-id="${esc(pinned.id)}" href="${esc(pinned.url)}" target="_blank" rel="noopener"><span class="badge-now">방금 발송</span><span class="t">${pinned.emoji ? `${esc(pinned.emoji)} ` : ""}${esc(pinned.title)}</span><span class="src">${esc(pinned.source || "")}</span></a>` : ""}
     <div class="kk-track">${items.length ? `<div class="kk-roll">${list}${list}</div>` : `<span class="kk-empty">최근 이틀 동안 보낸 카톡 알림이 없습니다</span>`}</div>
+    <a class="kk-all" href="#/posts/all?sort=alertedAt&period=7d&alerted=1" title="최근 7일 카톡 발송된 글 전체 보기"><span class="kk-all-l">전체 보기 </span>›</a>
     <button class="kk-mute" type="button" title="${kkMuted() ? "알림음 켜기" : "알림음 끄기 (켤 때 미리 들려 줌)"}">${kkMuted() ? "🔕" : "🔔"}</button>`;
   // '오늘 N'은 눌렀을 때 나오는 목록과 같은 기준으로 셈 (오늘 카톡 발송된 글 수 · 나중에 가비지·제외된 글은 빠짐)
   store.be.countPosts?.({ cat: "all", from: new Date(new Date().setHours(0, 0, 0, 0)), sort: "alertedAt" }).then((n) => { const b = el.querySelector(".kk-n"); if (b && Number.isFinite(n)) b.textContent = `오늘 ${fmtN(n)}`; }).catch(() => {});
