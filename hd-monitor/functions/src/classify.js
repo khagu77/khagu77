@@ -203,14 +203,27 @@ function ioniqOf(p, m) {
   if (d && "569".includes(d)) return `아이오닉${d}`;
   return "아이오닉(AE)";
 }
+// 실제 차종 이름 (차종 칸에는 이것만 · 하이테크센터·블루핸즈 같은 정비소·브랜드 이름은 건너뜀)
+const MODEL_NAMES = ["그랜저", "쏘나타", "아반떼", "싼타페", "팰리세이드", "투싼", "코나", "베뉴", "캐스퍼", "캐스퍼 일렉트릭", "스타리아", "스타렉스", "포터", "마이티", "카운티", "쏠라티", "넥쏘", "엑센트", "벨로스터", "i30", "아이오닉",
+  "G70", "G80", "G90", "GV60", "GV70", "GV80", "GV90", "EQ900"];
+const MODEL_SET = new Set(MODEL_NAMES.map((x) => x.replace(/\s+/g, "").toUpperCase()));
+const asModel = (w) => {
+  const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
+  const m = MODEL_ALIAS[name] || name;
+  if (/^(아이오닉|IONIQ)/i.test(m)) return m;
+  return MODEL_SET.has(m.toUpperCase()) ? m : null;
+};
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();
-    if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase())) continue;
-    if (/^관심/.test(String(t))) continue;
-    const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
-    const m = MODEL_ALIAS[name] || name;
-    return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : m).slice(0, 30);
+    if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase()) || /^관심/.test(String(t))) continue;
+    const m = asModel(w);
+    if (m) return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : m).slice(0, 30);
   }
+  // 글에 차종이 없으면 동호회·채널 이름에서 (예: '더뉴 그랜저 공식 동호회' → 그랜저)
+  const src = String(p.source || "").replace(/\s+/g, "").toUpperCase();
+  const alias = Object.keys(MODEL_ALIAS).find((k) => k.length >= 3 && src.includes(k.toUpperCase()));
+  const hit = MODEL_NAMES.map((x) => x.replace(/\s+/g, "")).sort((a, b) => b.length - a.length).find((x) => src.includes(x.toUpperCase())) || (alias && MODEL_ALIAS[alias]);
+  if (hit) return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : hit;
   return "차종 미상";
 }
