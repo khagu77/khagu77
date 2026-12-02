@@ -195,13 +195,22 @@ const MODEL_ALIAS = {
   US4: "스타리아", AX1: "캐스퍼", HR: "포터", FE: "넥쏘", NH2: "넥쏘", QX: "베뉴",
   RG3: "G80", DH: "G80", RS4: "G90", HI: "G90", JX1: "GV80", JX2: "GV80", JK1: "GV70", JK2: "GV70", JW1: "GV60", IK: "G70",
 };
+// 아이오닉 세부 구분: 5·6·9 · 5 N·6 N · 숫자 없으면 기존 아이오닉(AE) — 제목·설명에서 찾음
+function ioniqOf(p, m) {
+  const t = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "");
+  for (const n of ["5", "6", "9"]) if (new RegExp(`(아이오닉|ioniq)${n}n(?![a-z0-9])|(아이오닉|ioniq)${n}엔`).test(t)) return `아이오닉${n} N`;
+  const d = /^(아이오닉|IONIQ)\s*(\d)/i.exec(m)?.[2] || /(아이오닉|ioniq)([569])(?!\d)/.exec(t)?.[2];
+  if (d && "569".includes(d)) return `아이오닉${d}`;
+  return "아이오닉(AE)";
+}
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();
     if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase())) continue;
     if (/^관심/.test(String(t))) continue;
     const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
-    return (MODEL_ALIAS[name] || name).slice(0, 30);
+    const m = MODEL_ALIAS[name] || name;
+    return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : m).slice(0, 30);
   }
   return "차종 미상";
 }
