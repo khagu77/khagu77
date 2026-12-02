@@ -139,7 +139,7 @@ export async function runWatch(log = []) {
       // 폰 푸시 (등록한 기기 · 빨간 아이콘 · 누를 때까지 남김)
       try {
         const users = await db.collection("users").where("status", "==", "active").get();
-        const msg = { title: `🚨 이슈 급증 · ${s.label}`, body: [`최근 2시간 ${s.recent}건 (평소 ${s.base}건)`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), url: link, tag: `spike-${s.k}`, icon: "/img/app-spike-192.png", urgent: true };
+        const msg = { title: `🚨 이슈 급증 · ${s.label}`, body: [`최근 2시간 ${s.recent}건 (평소 ${s.base}건)`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), url: link, tag: `spike-${s.k}`, icon: "/img/app-spike-192.png?v=4", urgent: true };
         const r = await (await import("./webpush.js")).sendToUsers(Object.fromEntries(users.docs.filter((d) => d.data().alertOn !== false).map((d) => [d.id, [msg]])));
         if (r.devices) log.push(`이슈 급증 폰 알림: 기기 ${r.devices}대`);
       } catch (e) { log.push(`이슈 급증 폰 알림 실패: ${e.message}`.slice(0, 120)); }

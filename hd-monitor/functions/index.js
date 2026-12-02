@@ -225,8 +225,8 @@ export const pushUnsubscribe = onCall(wrap(async (req) => {
 export const pushTest = onCall(wrap(async (req) => {
   const u = await requireUser(req);
   const msg = req.data?.kind === "spike"
-    ? { title: "🚨 이슈 급증 · (시험) 그랜저 + 화재", body: "최근 2시간 6건 (평소 0.2건)\n· 시험 알림입니다", url: "/#/dashboard", tag: "test-spike", icon: "/img/app-spike-192.png", urgent: true }
-    : { title: "🔔 시험 알림 · 온라인 이슈 모니터링", body: "이 기기로 이슈 알림이 옵니다. 폰이 잠겨 있어도 잠금화면에 뜹니다.", url: "/#/dashboard", tag: "test", icon: "/img/app-kakao-192.png" };
+    ? { title: "🚨 이슈 급증 · (시험) 그랜저 + 화재", body: "최근 2시간 6건 (평소 0.2건)\n· 시험 알림입니다", url: "/#/dashboard", tag: "test-spike", icon: "/img/app-spike-192.png?v=4", urgent: true }
+    : { title: "🔔 시험 알림 · 온라인 이슈 모니터링", body: "이 기기로 이슈 알림이 옵니다. 폰이 잠겨 있어도 잠금화면에 뜹니다.", url: "/#/dashboard", tag: "test", icon: "/img/app-kakao-192.png?v=4" };
   const r = await (await import("./src/webpush.js")).sendToUsers({ [u.uid]: [msg] });
   return r;
 }));
