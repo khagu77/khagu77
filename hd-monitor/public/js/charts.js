@@ -30,7 +30,7 @@ export function showTip(e, html) {
   t.style.top = `${y}px`;
   // 손가락으로 누른 경우 등 '벗어남' 신호가 안 오면 잠시 뒤 저절로 닫힘 (마우스를 움직이는 동안은 계속 보임)
   clearTimeout(tipTimer);
-  tipTimer = setTimeout(hideTip, e.pointerType === "touch" || e.type?.startsWith("touch") ? 2500 : 4000);
+  tipTimer = setTimeout(hideTip, e.type === "click" ? 6000 : e.pointerType === "touch" || e.type?.startsWith("touch") ? 2500 : 4000);
 }
 export const hideTip = () => { clearTimeout(tipTimer); tipEl?.classList.remove("on"); };
 

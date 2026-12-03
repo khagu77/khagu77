@@ -204,9 +204,23 @@ export async function render(root, store) {
       const right = Math.min(b.x + b.width, MAP_W - 4); // 경북: 울릉도까지 친 폭 말고 본토 가운데에 이름
       g.insertAdjacentHTML("beforeend", `<text x="${(b.x + right) / 2 + dx}" y="${b.y + b.height / 2 + dy}">${k} ${fmtNum(cnt[k])}</text>`);
     }
+    // 설명창: PC는 마우스를 올리면 · 터치 화면은 첫 번째 누르면 설명만, 같은 곳을 한 번 더 누르면 게시물 목록으로
+    const touch = matchMedia("(hover: none)").matches;
+    const tipHtml = (k, last) => `<b>${k}</b> · 동호회 이슈 글 ${fmtNum(cnt[k])}건${(models[k] || []).length ? `<br><small>${models[k].slice(0, 3).map(([n, v]) => `${esc(n)} ${fmtNum(v)}`).join(" · ")}</small>` : ""}${cnt[k] ? `<br><small>${last}</small>` : ""}`;
+    let armed = null, armedAt = 0;
     svg.querySelectorAll("a[data-k]").forEach((a) => {
-      a.addEventListener("mousemove", (e) => showTip(e, `<b>${a.dataset.k}</b> · 동호회 이슈 글 ${fmtNum(cnt[a.dataset.k])}건${cnt[a.dataset.k] ? "<br><small>눌러서 게시물 보기</small>" : ""}`));
-      a.addEventListener("mouseleave", hideTip);
+      const k = a.dataset.k;
+      a.addEventListener("mousemove", (e) => { if (!touch) showTip(e, tipHtml(k, "눌러서 게시물 보기")); });
+      a.addEventListener("mouseleave", () => { if (!touch) hideTip(); });
+      a.addEventListener("click", (e) => {
+        if (!touch) return;
+        if (armed === k && Date.now() - armedAt < 6000 && cnt[k]) { hideTip(); return; } // 두 번째 누름 → 목록으로
+        e.preventDefault();
+        armed = k; armedAt = Date.now();
+        svg.querySelectorAll("a.armed").forEach((x) => x.classList.remove("armed"));
+        a.classList.add("armed");
+        showTip(e, tipHtml(k, "한 번 더 누르면 게시물 보기 👆"));
+      });
     });
   }
   function drawSafe() {

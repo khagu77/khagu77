@@ -1427,3 +1427,5 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .og-lb .og-img .mk { transform: translateY(-50%) scale(var(--mk, 1)); }
 .og-lb .og-img .mk { transform-origin: left center; }
 .og-lb .og-img:not(.and-mock) :is(.m3, .m4, .m5) { transform-origin: right center; }
+/* 지역 지도: 터치 화면에서 첫 번째로 누른 지역 표시 */
+.region-map a.armed path:not(.top1-glow) { stroke: #fff; stroke-width: 2.2; filter: brightness(1.25); }
