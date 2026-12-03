@@ -638,8 +638,9 @@ async function hdDashCount() {
   };
   // '전체 수집' 카드에서 가장 큰 글자의 숫자 덩어리 (▲ 전월 대비 숫자 말고)
   // (담당자 지적 2026-12-03: 숫자가 자리마다 따로 그려져 '7' 한 글자만 읽음 → 자식이 있어도 글자 전체가 숫자인 요소를 통째로)
-  const total = () => {
-    const title = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /^\S{0,3}\s*전체\s*수집$/.test((x.textContent || "").trim())).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+  // 카드 제목으로 카드의 큰 숫자 읽기 — '전체 수집' 과 '가비지' (담당자 정정 2026-12-03: 월간 실적 수치 = 전체 수집 + 가비지)
+  const total = (titleRe = /^\S{0,3}\s*전체\s*수집$/) => {
+    const title = [...document.querySelectorAll("body *")].filter((x) => vis(x) && titleRe.test((x.textContent || "").trim())).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
     for (let card = title && title.parentElement, i = 0; card && i < 6; card = card.parentElement, i++) {
       const nums = [...card.querySelectorAll("*")].filter((x) => vis(x) && /^[\d,\s]+$/.test((x.textContent || "").trim()) && /\d/.test(x.textContent || ""));
       if (!nums.length) continue;
@@ -658,17 +659,19 @@ async function hdDashCount() {
     await sleep(300);
     const b = band();
     const n = total();
-    const key = `${JSON.stringify(b)}|${n}`;
+    const g = total(/^\S{0,3}\s*가비지[^\d]{0,8}$/);
+    const key = `${JSON.stringify(b)}|${n}|${g}`;
     if (key !== last) {
       last = key;
       stable = Date.now();
     }
-    out = { b, n };
-    if (b && n != null && Date.now() - stable > 1500) break;
+    out = { b, n, g };
+    if (b && n != null && g != null && Date.now() - stable > 1500) break;
   }
   if (!out || !out.b) return { ok: false, why: "'N월 실적보고 기간' 띠를 찾지 못함" };
   if (out.n == null) return { ok: false, why: "'전체 수집' 숫자를 찾지 못함" };
-  return { ok: true, count: out.n, site: out.b };
+  if (out.g == null) return { ok: false, why: "'가비지' 카드 숫자를 찾지 못함 (전체 수집만으로는 넣지 않음)" };
+  return { ok: true, count: out.n + out.g, all: out.n, garbage: out.g, site: out.b };
 }
 async function fetchCollectCount(force = false) {
   if (!ctx || !ctx.start || !ctx.end) return;
@@ -693,7 +696,7 @@ async function fetchCollectCount(force = false) {
       if (d && d.ok && prevCollect && d.count < prevCollect * 0.005) {
         res = { ok: false, why: `읽은 값 ${Number(d.count).toLocaleString()}건이 지난달(${prevCollect.toLocaleString()}건)보다 너무 작아 넣지 않았습니다. 사이트 화면을 확인하고 🔄 를 눌러 주세요` };
       } else if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
-        res = { ok: true, count: d.count, how: "dash", site: d.site };
+        res = { ok: true, count: d.count, all: d.all, garbage: d.garbage, how: "dash", site: d.site };
       } else {
         // ② 기간이 다르거나(지난달 보고 등) 대시보드에서 못 읽으면: 게시물 화면 '직접' 기간 조회
         const mismatch = d && d.ok ? `사이트 월간 기간 ${d.site.month}월 ${d.site.start} ~ ${d.site.end} ≠ 이 보고 ${want.month}월 ${want.start} ~ ${want.end}` : (d && d.why) || "대시보드에서 읽지 못함";
@@ -717,8 +720,8 @@ async function fetchCollectCount(force = false) {
       saveDraft();
     }
     info.textContent = res.how === "dash"
-      ? `✓ 모니터링 사이트 '${ctx.m}월 실적 수집' ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
-      : `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 직접 조회 총 ${Number(res.count).toLocaleString()}건${res.note ? ` · ⚠ 대시보드 기준과 달라 직접 조회 (${res.note})` : ""}${collectAuto ? "" : " (직접 고친 값 유지)"}`;
+      ? `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 ${Number(res.all ?? res.count).toLocaleString()} + 가비지 ${Number(res.garbage ?? 0).toLocaleString()} = ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
+      : `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 직접 조회 총 ${Number(res.count).toLocaleString()}건${res.note ? ` · ⚠ 대시보드 기준과 달라 직접 조회 (${res.note}) — 이 값에는 가비지가 빠져 있을 수 있으니 확인해 주세요` : ""}${collectAuto ? "" : " (직접 고친 값 유지)"}`;
     info.className = "auto-note on done";
   } else {
     info.textContent = `⚠ 모니터링 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
