@@ -1313,7 +1313,7 @@ button, input, textarea, select { letter-spacing: inherit; }
 .ig-wrap .og-col li { font-size: 12.5px; line-height: 1.45; padding-left: 25px; }
 .ig-wrap .og-col li::before { width: 17px; height: 17px; font-size: 10px; }
 .og-ios { --og-tint: rgba(120, 140, 255, .14); --og-acc: #9db0ff; }
-.og-and { --og-tint: rgba(60, 200, 120, .14); --og-acc: #5fd38f; }
+.og-and { --og-tint: rgba(164, 198, 57, .14); --og-acc: #a4c639; }
 @media (max-width: 760px) { .ig-wrap { grid-template-columns: 1fr; } }
 .ins-key { vertical-align: -3px; padding: 1px 5px; } .ins-share { display: block; }
 /* 바로가기 안내: 모바일 배치 (위 줄 줄바꿈 · 칸이 화면 밖으로 넘치지 않게) */
