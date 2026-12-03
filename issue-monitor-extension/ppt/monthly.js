@@ -636,14 +636,17 @@ async function hdDashCount() {
     const p = (n) => String(n).padStart(2, "0");
     return m ? { month: +m[1], start: `${m[2]}-${p(m[3])}-${p(m[4])}`, end: `${m[5]}-${p(m[6])}-${p(m[7])}` } : null;
   };
-  // '전체 수집' 카드에서 가장 큰 글자 숫자 (▲ 전월 대비 숫자 말고)
+  // '전체 수집' 카드에서 가장 큰 글자의 숫자 덩어리 (▲ 전월 대비 숫자 말고)
+  // (담당자 지적 2026-12-03: 숫자가 자리마다 따로 그려져 '7' 한 글자만 읽음 → 자식이 있어도 글자 전체가 숫자인 요소를 통째로)
   const total = () => {
     const title = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /^\S{0,3}\s*전체\s*수집$/.test((x.textContent || "").trim())).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
     for (let card = title && title.parentElement, i = 0; card && i < 6; card = card.parentElement, i++) {
-      const nums = [...card.querySelectorAll("*")].filter((x) => vis(x) && !x.children.length && /^[\d,]+$/.test((x.textContent || "").trim()));
+      const nums = [...card.querySelectorAll("*")].filter((x) => vis(x) && /^[\d,\s]+$/.test((x.textContent || "").trim()) && /\d/.test(x.textContent || ""));
       if (!nums.length) continue;
-      nums.sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize));
-      return Number(nums[0].textContent.replace(/,/g, ""));
+      const fs = (x) => Math.max(parseFloat(getComputedStyle(x).fontSize) || 0, ...[...x.querySelectorAll("*")].map((c) => parseFloat(getComputedStyle(c).fontSize) || 0));
+      // 글자가 가장 큰 덩어리, 같으면 가장 바깥(가장 긴 숫자)
+      nums.sort((a, b) => fs(b) - fs(a) || (b.textContent || "").replace(/\D/g, "").length - (a.textContent || "").replace(/\D/g, "").length);
+      return Number((nums[0].textContent || "").replace(/\D/g, ""));
     }
     return null;
   };
@@ -686,7 +689,10 @@ async function fetchCollectCount(force = false) {
       const [r1] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdDashCount, args: [] });
       const d = r1 && r1.result;
       const want = { month: ctx.m, start: dkey(ctx.start), end: dkey(ctx.end) };
-      if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
+      const prevCollect = Number((ctx.tpl && ctx.tpl.info && ctx.tpl.info.s1 && ctx.tpl.info.s1.collect) || 0);
+      if (d && d.ok && prevCollect && d.count < prevCollect * 0.005) {
+        res = { ok: false, why: `읽은 값 ${Number(d.count).toLocaleString()}건이 지난달(${prevCollect.toLocaleString()}건)보다 너무 작아 넣지 않았습니다. 사이트 화면을 확인하고 🔄 를 눌러 주세요` };
+      } else if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
         res = { ok: true, count: d.count, how: "dash", site: d.site };
       } else {
         // ② 기간이 다르거나(지난달 보고 등) 대시보드에서 못 읽으면: 게시물 화면 '직접' 기간 조회
@@ -1421,7 +1427,33 @@ async function build() {
   }
 }
 
+// 숫자 칸 3자리마다 콤마 (담당자 요청 2026-12-03). .value 로 읽으면 콤마 없는 숫자, 넣으면 콤마 붙여 보임
+function commaInput(el) {
+  if (!el || el.dataset.comma) return;
+  el.dataset.comma = "1";
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  Object.defineProperty(el, "value", {
+    configurable: true,
+    get() {
+      return d.get.call(this).replace(/[^\d]/g, "");
+    },
+    set(v) {
+      const n = String(v ?? "").replace(/[^\d]/g, "");
+      d.set.call(this, n ? Number(n).toLocaleString("ko-KR") : "");
+    },
+  });
+  el.addEventListener("input", () => {
+    const shown = d.get.call(el);
+    const fromEnd = shown.length - (el.selectionStart ?? shown.length);
+    el.value = el.value; // 콤마 다시 붙임
+    const pos = Math.max(0, d.get.call(el).length - fromEnd);
+    try {
+      el.setSelectionRange(pos, pos);
+    } catch {}
+  });
+}
 document.addEventListener("DOMContentLoaded", async () => {
+  for (const [id] of NUMS) commaInput($(`#${id}`));
   settings = await loadSettings().catch(() => ({ ...DEFAULT_SETTINGS }));
   // 기본 보고 월: 이번 달 보고일(특정일 기준 요청 반영)이 지나지 않았으면 이번 달, 지났으면 다음 달
   {
