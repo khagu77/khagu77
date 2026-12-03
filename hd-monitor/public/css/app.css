@@ -1248,5 +1248,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .calm .safe-col i, .calm .safe-col i::before { animation: none !important; }
 /* 월간 실적보고 기준 버튼: 차분한 금색 (튀지 않게) */
 .seg button.seg-rp { color: #c9b38a; }
+.seg button.seg-rp::before { content: "📊 "; }
 .seg button.seg-rp.on { color: #f3e6c8; }
 .seg.rp-on .seg-ind { background: rgba(201, 170, 110, .16); box-shadow: inset 0 0 0 1px rgba(201, 170, 110, .45); }
