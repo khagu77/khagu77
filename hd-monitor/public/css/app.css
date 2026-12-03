@@ -1184,3 +1184,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .og-h > div { display: flex; align-items: baseline; gap: 7px; min-width: 0; white-space: nowrap; }
 .og-h b { display: inline; font-size: 14px; }
 .og-h small { min-width: 0; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.04em; }
+/* 지역 분포 순위: 지역명 눈에 띄게 */
+.region-list .r .rg-name { flex: none; font-size: 14.5px; font-weight: 800; letter-spacing: -.02em; color: var(--text); min-width: 2.6em; }
+.region-list .r:first-child .rg-name { color: #7fb4ff; }
