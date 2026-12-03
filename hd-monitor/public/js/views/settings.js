@@ -68,7 +68,7 @@ export async function render(root, store, { arg }) {
 
   // ── 바로가기 만드는 법 (윈도우·맥·아이폰·안드로이드) ──
   function install(v) {
-    v.innerHTML = `<div class="card"><h3>📲 바탕화면 · 홈 화면 바로가기 만드는 법 <span class="sub">처음 접속한 기기는 한 번 물어봐요 · 내 알림 · 정보에서도 만들 수 있어요</span></h3>${guideHtml()}</div>`;
+    v.innerHTML = `<div class="card"><h3><span class="h3t">📲 <span class="nw">바탕화면 · 홈 화면</span> <span class="nw">바로가기 만드는 법</span></span> <span class="sub">처음 접속한 기기는 한 번 물어봐요 · 내 알림 · 정보에서도 만들 수 있어요</span></h3>${guideHtml()}</div>`;
     bindGuide(v);
   }
 
