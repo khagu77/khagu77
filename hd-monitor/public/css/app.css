@@ -1365,3 +1365,26 @@ button, input, textarea, select { letter-spacing: inherit; }
 @keyframes igShine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes igPulse { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(110, 230, 160, .45), 0 0 0 rgba(110, 230, 160, 0); } 50% { box-shadow: inset 0 0 0 1px rgba(140, 240, 180, .8), 0 0 16px rgba(110, 230, 160, .35); } }
 @media (prefers-reduced-motion: reduce) { .ig-open, .ig-open b { animation: none; } .ig-open b { color: #6fe0a0; background: none; } }
+/* 좌우로 밀리는 줄 안내 (« » + 양끝 페이드) */
+.sh-wrap { position: relative; max-width: 100%; min-width: 0; }
+.sh-wrap.sh-block { display: block; } .sh-wrap.sh-inline { display: inline-block; vertical-align: middle; }
+.sh-wrap > :first-child { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
+.sh-wrap.can-l > :first-child { --fl: 44px; } .sh-wrap.can-r > :first-child { --fr: 44px; }
+.sh-arr { position: absolute; top: 0; bottom: 0; z-index: 3; width: 30px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.sh-l { left: -3px; } .sh-r { right: -3px; }
+/* 물방울(리퀴드 글래스) 버튼 */
+.sh-drop { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .1) 38%, rgba(160, 200, 255, .08) 70%, rgba(255, 255, 255, .2) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%); backdrop-filter: blur(10px) saturate(180%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .6), inset 0 -2px 4px rgba(255, 255, 255, .14), inset 0 0 0 .5px rgba(255, 255, 255, .38), 0 4px 12px rgba(0, 0, 0, .35), 0 0 14px rgba(90, 160, 255, .28);
+  transform: scale(.6); transition: transform .45s var(--spring, cubic-bezier(.3, 1.6, .5, 1)); }
+.sh-drop::before { content: ""; position: absolute; top: 3px; left: 6px; width: 11px; height: 6px; border-radius: 50%; background: linear-gradient(rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); filter: blur(.4px); }
+.sh-drop svg { position: relative; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35)); }
+.sh-wrap.can-l .sh-l, .sh-wrap.can-r .sh-r { opacity: 1; pointer-events: auto; }
+.sh-wrap.can-l .sh-l .sh-drop, .sh-wrap.can-r .sh-r .sh-drop { transform: scale(1); }
+.sh-arr:active .sh-drop { transform: scale(.88); }
+.sh-wrap.can-r .sh-r svg { animation: shNudgeR 1.4s ease-in-out infinite; } .sh-wrap.can-l .sh-l svg { animation: shNudgeL 1.4s ease-in-out infinite; }
+@keyframes shNudgeR { 0%, 100% { transform: translateX(-.5px); } 50% { transform: translateX(1.5px); } }
+@keyframes shNudgeL { 0%, 100% { transform: translateX(.5px); } 50% { transform: translateX(-1.5px); } }
+:root[data-theme="light"] .sh-drop { color: #1747b8; background: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .6) 45%, rgba(220, 232, 255, .55) 100%); box-shadow: inset 0 1px 1px #fff, inset 0 0 0 .5px rgba(0, 40, 100, .15), 0 4px 12px rgba(0, 30, 80, .18); }
+@media (prefers-reduced-motion: reduce) { .sh-drop svg { animation: none !important; } }

@@ -1,6 +1,7 @@
 // 앱 뼈대: 로그인 확인 → 사이드바·상단바 → 화면 전환(#/주소)
 import { createBackend, IS_DEMO } from "./backend.js";
 import { askInstallOnce } from "./install.js";
+import { scrollHints } from "./scroll-hint.js";
 import { $, $$, h, esc, toast, dayKey, ROLE, setCafeNames, setCafeBook, chIcon, CH_IMG, badLogCount, statusState } from "./ui.js";
 
 // ── 알림 소리 (사이렌·카톡): 휴대폰은 화면을 한 번 누르기 전엔 소리를 막으므로, 첫 터치 때 소리 없이 한 번 재생해 '허용'을 받아 두고 같은 재생기를 계속 씀 ──
@@ -80,6 +81,7 @@ async function boot() {
     pushGuard().catch(() => {});
     versionWatch();
     badgeClear();
+    scrollHints();
     if (!IS_DEMO) askInstallOnce();
   });
 }
