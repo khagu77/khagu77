@@ -2,6 +2,7 @@
 import { naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
+import { reportPeriod, ymd } from "../report-period.js";
 import { stackedBars, lineChart, donut, sparkline, heat, negGauge, radialHours, showTip, hideTip } from "../charts.js";
 
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -9,13 +10,20 @@ const add = (into, o) => { for (const [k, v] of Object.entries(o || {})) into[k]
 const days = (n, end = new Date()) => Array.from({ length: n }, (_, i) => dayKey(new Date(end.getTime() - (n - 1 - i) * 86400e3)));
 
 export async function render(root, store) {
-  let period = 1; // 기본: 오늘
+  let period = 1; // 기본: 오늘 (월간 실적보고 기준이면 실적 기간 시작~오늘 일수)
+  let monthly = false, rp = reportPeriod();
+  const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+  // 기간 이름 · 게시물 목록 링크용 기간 · 비교 대상 이름
+  const PL = () => (monthly ? `${rp.month}월 실적(${md(rp.start)}~${md(rp.end)})` : period === 1 ? "오늘" : `최근 ${period}일`);
+  const PQ = () => (monthly ? `custom&from=${ymd(rp.start)}T00:00&to=${ymd(rp.end)}T23:59` : period === 1 ? "today" : period === 30 ? "30d" : "7d");
+  const PLs = () => (monthly ? `${rp.month}월 실적` : PL()); // 숫자 카드용 짧은 이름
+  const PREV = () => (monthly ? "전월 실적" : period === 1 ? "어제" : `이전 ${period}일`);
   root.innerHTML = `
     <div class="page-head">
       <div><h1>모니터링 <span class="grad">대시보드</span></h1><p id="sub">현대차·제네시스 온라인 이슈 현황</p></div>
       <div class="actions dash-actions">
         <div class="now-clock" id="nowClock"></div>
-        <div class="dash-btns"><div class="seg" id="period"><button data-v="1" class="on">오늘</button><button data-v="7">7일</button><button data-v="30">30일</button></div>
+        <div class="dash-btns"><div class="seg" id="period"><button data-v="1" class="on">오늘</button><button data-v="7">7일</button><button data-v="30">30일</button><button data-v="m" class="seg-rp" title="온라인 오전 일일동향 월간 실적보고와 같은 기간: 전월 25일 다음 날 ~ 당월 25일(25일이 주말·공휴일이면 그 전 근무일)">월간 실적보고 기준</button></div>
         ${store.isAdmin() ? `<button class="btn" id="runNow">⚡ 지금 수집</button>` : ""}</div>
       </div>
     </div>
@@ -47,9 +55,14 @@ export async function render(root, store) {
   let lastSig = "";
   async function load(first = true) {
     const seq = ++loadSeq;
+    if (monthly) { rp = reportPeriod(); period = rp.days; } // 날짜가 바뀌어도 실적 기간을 다시 계산
     const n = Math.max(period, 7);
     const cur = days(n);
-    const prevEnd = new Date(Date.now() - period * 86400e3);
+    let prevEnd = new Date(Date.now() - period * 86400e3);
+    if (monthly) { // 전월 실적 기간의 같은 날수 (그 기간 마감일을 넘지 않게)
+      const pp = reportPeriod(new Date(rp.start.getTime() - 86400e3));
+      prevEnd = new Date(Math.min(pp.start.getTime() + (period - 1) * 86400e3, pp.end.getTime()) + 12 * 3600e3);
+    }
     const prev = days(period, prevEnd);
     // '오늘'이어도 최근 7일 막대 그래프를 그리려면 7일 전부터 읽어야 함 (전에는 어제부터만 읽어 5일이 비었음)
     const from = prev[0] < cur[0] ? prev[0] : cur[0];
@@ -87,9 +100,9 @@ export async function render(root, store) {
   let favN = 7;
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:v7:${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
+    const ck = `${key}${byPosted ? ":posted" : ""}:v7:${monthly ? "m" : ""}${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
-    const show = (entries) => rank(el, entries.slice(0, favN), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`);
+    const show = (entries) => rank(el, entries.slice(0, favN), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${PQ()}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
     if (fromStats.length && !byPosted) { favCache[ck] = fromStats.slice(0, 10); save(); return show(fromStats); }
     if (favCache[ck]?.length) show(favCache[ck]); // 새로 셀 동안 마지막 순위 그대로
@@ -129,11 +142,11 @@ export async function render(root, store) {
     const el = $q("#region");
     if (!el || !data) return;
     const days = data.inPeriod;
-    const pq = period === 1 ? "today" : period === 30 ? "30d" : "7d";
+    const pq = PQ();
     const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.region?.[k] || 0), 0)]));
     const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...Object.values(cnt));
-    $q("#regionSub").textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} · 닉네임으로 추정 · ${fmtNum(tot)}건`;
+    $q("#regionSub").textContent = `${PL()} · 닉네임으로 추정 · ${fmtNum(tot)}건`;
     const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
     const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
     const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
@@ -181,7 +194,7 @@ export async function render(root, store) {
     const el = $q("#safe");
     if (!el || !data) return;
     const ds = period === 1 ? data.cur.slice(-7) : data.inPeriod;
-    $q("#safeSub").textContent = `${period === 1 ? "최근 7일" : `최근 ${period}일`} · 수집일 기준`;
+    $q("#safeSub").textContent = `${period === 1 ? "최근 7일" : PL()} · 수집일 기준`;
     const KINDS = [["fire", "🔥 화재", "#e0322f"], ["sudden", "💥 급발진 · 돌진", "#ff8a1f"], ["stall", "⚠️ 시동꺼짐", "#e6b800"]];
     el.innerHTML = KINDS.map(([k, name, col]) => {
       const vals = ds.map((d) => data.by[d]?.safe?.[k] || 0);
@@ -201,7 +214,7 @@ export async function render(root, store) {
     const list = $q(kind === "views" ? "#topViews" : "#topComments");
     const tabsEl = $q(kind === "views" ? "#topViewsTabs" : "#topCommentsTabs");
     if (!list) return;
-    const since = period === 1 ? new Date().setHours(0, 0, 0, 0) : Date.now() - period * 86400e3;
+    const since = monthly ? rp.start.getTime() : period === 1 ? new Date().setHours(0, 0, 0, 0) : Date.now() - period * 86400e3;
     const rows = topItems.filter((x) => typeof x[kind] === "number" && x[kind] > 0 && x.time >= since && (topMode === "all" || x.issue !== false)).sort((a, b) => b[kind] - a[kind] || String(a.id).localeCompare(String(b.id)));
     const groups = ["all", ...["youtube", "cafe", "community", "instagram", "news", "blog"].filter((g) => rows.some((x) => TOP_GROUP[x.channel] === g))];
     let tab = groups.includes(topTab[kind]) ? topTab[kind] : "all";
@@ -232,7 +245,7 @@ export async function render(root, store) {
     list.classList.toggle("anim", anim);
     if (anim) list.querySelectorAll("em[data-to]").forEach((e) => countUp(e, +e.dataset.to, { dur: 900 }));
     root.querySelectorAll(".top-sub").forEach((e) => {
-      const h = `${period === 1 ? "오늘" : `최근 ${period}일`} <span class="top-mode">${[["issue", "이슈 글"], ["all", "전체 글"]].map(([v, l]) => `<button data-m="${v}" class="${topMode === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
+      const h = `${PL()} <span class="top-mode">${[["issue", "이슈 글"], ["all", "전체 글"]].map(([v, l]) => `<button data-m="${v}" class="${topMode === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
       if (e.dataset.html === h) return;
       e.dataset.html = h; e.innerHTML = h;
       e.onclick = (ev) => {
@@ -281,8 +294,8 @@ export async function render(root, store) {
 
   // 성향별 목록으로 (대시보드에서 보던 기간 그대로, 이슈 게시물 기준)
   // 대시보드 숫자와 같은 기준(수집일)으로 목록 열기
-  const pq = () => `sort=collectedAt&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`; // 카드와 같은 기간 · 수집일 기준
-  const sentHref = (sent) => `#/posts/all?sent=${sent}&issue=1&sort=collectedAt&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}`;
+  const pq = () => `sort=collectedAt&period=${PQ()}`; // 카드와 같은 기간 · 수집일 기준
+  const sentHref = (sent) => `#/posts/all?sent=${sent}&issue=1&sort=collectedAt&period=${PQ()}`;
 
   function draw(first = false) {
     if (!data) return;
@@ -301,7 +314,7 @@ export async function render(root, store) {
     const kEl = $q("#kpis");
     if (first || kEl.children.length !== kpis.length || kEl.querySelector(".skeleton")) {
       kEl.innerHTML = kpis.map((k, i) => `<a class="card kpi hover" style="--i:${i};--accent:var(${k.color})" href="${k.href || "#/dashboard"}">
-        <div class="k-label"><span class="k-ttl">${k.icon} ${esc(k.label)}</span><small class="k-basis">${period === 1 ? "오늘" : `${period}일`} 수집</small></div><div class="k-val"><span data-k="${i}">0</span><small class="k-suf" data-s="${i}"></small></div>
+        <div class="k-label"><span class="k-ttl">${k.icon} ${esc(k.label)}</span><small class="k-basis">${PLs()} 수집</small></div><div class="k-val"><span data-k="${i}">0</span><small class="k-suf" data-s="${i}"></small></div>
         <div class="k-delta" data-d="${i}"></div>${sparkline(k.sp.slice(-Math.max(period, 7)), k.color)}</a>`).join("");
     }
     // 카드마다 무작위 순서로 차례차례 (동시에 떨어지지 않게)
@@ -326,7 +339,7 @@ export async function render(root, store) {
       const diff = k.v - k.p;
       const pct = k.p ? Math.round((diff / k.p) * 100) : null;
       d.className = `k-delta ${diff > 0 ? "up" : diff < 0 ? "down" : "flat"}${k.good ? " good" : ""}`;
-      d.innerHTML = `${diff > 0 ? "▲" : diff < 0 ? "▼" : "–"} ${fmtNum(Math.abs(diff))}${pct !== null ? ` (${Math.abs(pct)}%)` : ""}<small>${period === 1 ? "어제" : `이전 ${period}일`} 대비</small>`;
+      d.innerHTML = `${diff > 0 ? "▲" : diff < 0 ? "▼" : "–"} ${fmtNum(Math.abs(diff))}${pct !== null ? ` (${Math.abs(pct)}%)` : ""}<small>${PREV()} 대비</small>`;
     });
 
     // 추이
@@ -340,7 +353,7 @@ export async function render(root, store) {
       const labels = data.inPeriod.map((k) => k.slice(5).replace("-", "/"));
       const ser = CH_ORDER.filter((c) => A.chIssue[c] || A.ch[c]).map((c) => ({ key: c, name: CH[c].name, color: CH[c].color, values: data.inPeriod.map((k) => data.by[k]?.chIssue?.[c] || 0) }));
       stackedBars($q("#trend"), { labels, series: ser, hidden: hiddenSeries });
-      $q("#trendSub").textContent = `최근 ${period}일 · 막대에 마우스를 올려 보세요`;
+      $q("#trendSub").textContent = `${PL()} · 막대에 마우스를 올려 보세요`;
       $q("#trendLegend").innerHTML = ser.map((s) => `<span data-s="${s.key}" class="${hiddenSeries.has(s.key) ? "off" : ""}"><i style="background:var(${s.color})"></i>${esc(s.name)} ${fmtNum(A.chIssue[s.key] || 0)}</span>`).join("");
       $q("#trendLegend").querySelectorAll("[data-s]").forEach((sp) => sp.onclick = () => { hiddenSeries.has(sp.dataset.s) ? hiddenSeries.delete(sp.dataset.s) : hiddenSeries.add(sp.dataset.s); draw(); });
     }
@@ -353,7 +366,7 @@ export async function render(root, store) {
     {
       const days = period === 1 ? data.cur.slice(-7) : data.inPeriod;
       const dense = days.length > 10;
-      $q("#sentTrend").innerHTML = `<div class="st-head">날짜별 성향 비율 <span>${period === 1 ? "최근 7일" : `최근 ${period}일`} 수집 · 이슈 게시물</span></div>
+      $q("#sentTrend").innerHTML = `<div class="st-head">날짜별 성향 비율 <span>${period === 1 ? "최근 7일" : PL()} 수집 · 이슈 게시물</span></div>
         <div class="st-bars ${dense ? "dense" : ""}">${days.map((k, i) => {
           const s = data.by[k]?.sentIssue || {};
           const t = SENT_ORDER.reduce((a, x) => a + (s[x] || 0), 0);
@@ -372,7 +385,7 @@ export async function render(root, store) {
     // 키워드
     const kws = Object.entries(A.kw).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const kmax = kws[0]?.[1] || 1;
-    $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?kw=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${period === 1 ? "today" : period === 30 ? "30d" : "7d"}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
+    $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?kw=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${PQ()}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
 
     // 부정 비율
     const labels = data.inPeriod.map((k) => k.slice(5).replace("-", "/"));
@@ -385,12 +398,12 @@ export async function render(root, store) {
 
     // 히트맵
     const hrs = (o) => Array.from({ length: 24 }, (_, i) => o?.hour?.[String(i).padStart(2, "0")] || 0);
-    radialHours($q("#heat"), hrs(A), hrs(P), period === 1 ? "전일" : `이전 ${period}일`);
-    $q("#heatSub").textContent = period === 1 ? "오늘 수집" : `최근 ${period}일 수집 합계`;
-    root.querySelectorAll(".basis-sub").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집 · ${e.dataset.what}`));
-    root.querySelectorAll(".k-basis").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집`));
+    radialHours($q("#heat"), hrs(A), hrs(P), PREV());
+    $q("#heatSub").textContent = period === 1 && !monthly ? "오늘 수집" : `${PL()} 수집 합계`;
+    root.querySelectorAll(".basis-sub").forEach((e) => (e.textContent = `${PL()} 수집 · ${e.dataset.what}`));
+    root.querySelectorAll(".k-basis").forEach((e) => (e.textContent = `${PLs()} 수집`));
     // 숫자 기준 안내: '찾아온 날' vs '올라온 날' 두 가지로 쉽게
-    const pl = period === 1 ? "오늘" : `최근 ${period}일`;
+    const pl = PL();
     $q("#basisNote").innerHTML = `
       <div class="bn"><span class="bn-tag bn-c">📥 찾아온 날 기준</span><span><b>바로 아래 숫자 카드</b>(전체 수집·이슈·부정·가비지·관심 동호회·관심 유튜브)<b>와 그래프</b> — ${pl} 시스템이 <b>새로 찾아온</b> 글 수<small>어제 올라온 글도 ${period === 1 ? "오늘" : "이 기간에"} 처음 찾았으면 포함</small></span></div>
       <div class="bn"><span class="bn-tag bn-p">✍️ 올라온 날 기준</span><span><b>조회수·댓글수 TOP, 관심 동호회·유튜브 TOP, 왼쪽 메뉴 숫자, 게시물 목록</b> — ${pl} 실제로 <b>올라온</b> 글 수<small>그래서 숫자 카드와 다를 수 있어요</small></span></div>`;
@@ -412,12 +425,12 @@ export async function render(root, store) {
     const ytName = Object.fromEntries((store.settings.favYoutube || []).map((c) => [c.id, c.name]));
     // 관심 동호회·유튜브 TOP: 통계 → (비어 있으면) 게시물에서 직접 센 값 → 마지막으로 본 순위를 유지하다가 바뀌면 갱신
     // 기준 설명: 선택한 기간에 수집된 관심 동호회·채널 게시물 수, 많은 순 7곳
-    root.querySelectorAll(".fav-sub").forEach((e) => (e.textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 수집된 글 수 · 많은 순`));
+    root.querySelectorAll(".fav-sub").forEach((e) => (e.textContent = `${PL()} 수집된 글 수 · 많은 순`));
     favTop("favCafe", "cafe_fav", A.favCafe, (k) => cafeName[k.toLowerCase()] || k, rank, null, true); // 목록과 같은 기준: 이슈 글 · 작성일
-    $q("#favCafe").parentElement.querySelector(".fav-sub").textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 이슈 글 수(작성일) · 많은 순`;
+    $q("#favCafe").parentElement.querySelector(".fav-sub").textContent = `${PL()} 이슈 글 수(작성일) · 많은 순`;
     drawTop("views", first); drawTop("comments", first);
     favTop("favYt", "youtube_fav", A.favYt, (k) => ytName[k] || k, rank, A.favYtShort || {}, true);
-    $q("#favYt").parentElement.querySelector(".fav-sub").textContent = `${period === 1 ? "오늘" : `최근 ${period}일`} 올라온 영상 수(작성일) · 많은 순`;
+    $q("#favYt").parentElement.querySelector(".fav-sub").textContent = `${PL()} 올라온 영상 수(작성일) · 많은 순`;
     drawStatus();
   }
 
@@ -444,7 +457,13 @@ export async function render(root, store) {
   drawFeed(false);
   loadTop();
 
-  segmented($q("#period"), (v) => { period = +v; load(); });
+  segmented($q("#period"), (v) => {
+    monthly = v === "m";
+    rp = reportPeriod();
+    period = monthly ? rp.days : +v;
+    $q("#period").classList.toggle("rp-on", monthly);
+    load();
+  });
   $q("#runNow")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try { const r = await store.be.runNow(); toast(`수집 완료 · 새 글 ${r.created}건`); load(); } catch (err) { toast(err.message, "err", 6000); }
   }));

@@ -1246,3 +1246,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .safe-col:has(i.pk) .safe-n { color: var(--text); font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .safe-col i, .safe-col i::before { animation: none !important; } }
 .calm .safe-col i, .calm .safe-col i::before { animation: none !important; }
+/* 월간 실적보고 기준 버튼: 다른 색(주황) */
+.seg button.seg-rp { color: #f6a53b; font-weight: 700; }
+.seg button.seg-rp::before { content: "📊 "; }
+.seg button.seg-rp.on { color: #fff; }
+.seg.rp-on .seg-ind { background: linear-gradient(135deg, #f59e0b, #f0592a); box-shadow: 0 4px 14px rgba(240, 120, 40, .35); }
