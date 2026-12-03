@@ -1,10 +1,21 @@
 // 웹 푸시 받기 (폰이 잠겨 있어도 잠금화면 알림 · 기본 알림음) · 알림 누르면 게시물 열기
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+// 홈 화면 아이콘 숫자 배지 — 알림(카톡과 같은 묶음)이 올 때마다 +1 · 앱을 열면 0
+const BADGE_KEY = "/__badge";
+async function bumpBadge() {
+  try {
+    const c = await caches.open("hdmon-badge");
+    const r = await c.match(BADGE_KEY);
+    const n = (r ? parseInt(await r.text(), 10) || 0 : 0) + 1;
+    await c.put(BADGE_KEY, new Response(String(n)));
+    if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n);
+  } catch {}
+}
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: "새 이슈 알림", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "새 이슈 알림", {
+  e.waitUntil(Promise.all([bumpBadge(), self.registration.showNotification(d.title || "새 이슈 알림", {
     body: d.body || "",
     tag: d.tag || undefined,
     renotify: true,
@@ -14,7 +25,7 @@ self.addEventListener("push", (e) => {
     badge: "/img/app-badge.png?v=4",
     vibrate: d.urgent ? [400, 120, 400, 120, 400, 120, 700] : [180, 80, 180, 80, 260],
     data: { url: d.url || "/#/dashboard" },
-  }));
+  })]));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

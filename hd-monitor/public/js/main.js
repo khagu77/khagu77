@@ -79,6 +79,7 @@ async function boot() {
     await startShell();
     pushGuard().catch(() => {});
     versionWatch();
+    badgeClear();
     if (!IS_DEMO) askInstallOnce();
   });
 }
@@ -629,6 +630,17 @@ async function pushGuard() {
 // 새 버전 알림: 배포된 버전(version.json)이 지금 화면 버전과 다르면 위쪽에 '새로고침' 안내
 // (홈 화면 앱은 새로고침 버튼이 없어서) · 5분마다 + 앱으로 돌아올 때 확인
 const APP_V = "__APP_VERSION__";
+// 홈 화면 아이콘 숫자 배지 지우기 — 앱을 열거나 다시 볼 때
+function badgeClear() {
+  const clear = () => {
+    if (document.visibilityState !== "visible") return;
+    try { navigator.clearAppBadge?.().catch(() => {}); } catch {}
+    try { caches.open("hdmon-badge").then((c) => c.delete("/__badge")).catch(() => {}); } catch {}
+  };
+  clear();
+  document.addEventListener("visibilitychange", clear);
+}
+
 function versionWatch() {
   if (IS_DEMO || APP_V.startsWith("__")) return; // 배포본에서만
   let last = 0;
