@@ -471,6 +471,8 @@ async function loadStats() {
   // 차량 화재 / 급발진: 일일동향 엑셀 '내용'에 화재·급발진이 있는 글 수 (직접 고쳤으면 그대로)
   const fires = sel.filter(isFireRow);
   await markReportDays(fires); // 화재·급발진 줄 끝 (보고일)
+  // 모니터링 시스템 수집 (건) · 유튜브 채널 (건) — 두 사이트에서 차례로 (기다리지 않음)
+  refreshSites();
   stats.fires = fires;
   if (fireAuto || $("#moFire").value === "") {
     $("#moFire").value = String(fires.length);
@@ -560,6 +562,222 @@ const isRealFire = (r) => FIRE_REAL_RE.test(fireBody(r)) && !/화재\s?(가|로)
 // 화재 부위 (앞에 있을수록 우선: 구체 부품 → 넓은 부위)
 const FIRE_PARTS = ["코일", "캐패시터", "커패시터", "배선", "퓨즈", "커넥터", "ICCU", "인버터", "충전구", "충전기", "배터리", "헤드램프", "모터", "열선", "블랙박스", "머플러", "브레이크", "타이어", "엔진룸", "엔진", "트렁크", "내장재", "필러", "하부", "시트"];
 const firePart = (t) => FIRE_PARTS.find((p) => t.includes(p)) || "";
+// 모니터링 시스템 수집 (건): hd-issue-monitor 사이트에서 '직접' 기간 → [조회] → "고른 기간에 작성된 글 N건" (담당자 요청 2026-12-03)
+let collectAuto = true; // 직접 고치면 false
+const HD_URL = "https://hd-issue-monitor.web.app/#/posts/all?period=today";
+// 사이트 페이지 안에서 실행 (MAIN world): 기간 넣고 조회 → 건수 읽기
+async function hdPageCount(startVal, endVal) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const vis = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+  const byText = (re) => [...document.querySelectorAll("button, [role=button], [role=tab], a, label, span, div")].filter((el) => vis(el) && re.test((el.textContent || "").trim()) && (el.textContent || "").trim().length < 12);
+  const readCount = () => {
+    const leaf = [...document.querySelectorAll("body *")].find((el) => vis(el) && /고른\s*기간에\s*작성된\s*글/.test(el.textContent || "") && el.children.length <= 3 && (el.textContent || "").length < 60);
+    for (let el = leaf, i = 0; el && i < 5; el = el.parentElement, i++) {
+      const m = (el.textContent || "").match(/고른\s*기간에\s*작성된\s*글\D{0,20}?([\d,]+)\s*건/);
+      if (m) return Number(m[1].replace(/,/g, ""));
+    }
+    return null;
+  };
+  // 페이지가 그려질 때까지
+  for (let i = 0; i < 40 && !byText(/^직접$/).length; i++) await sleep(250);
+  const direct = byText(/^직접$/).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+  if (!direct) return { ok: false, why: "'직접' 버튼을 찾지 못함" };
+  direct.click();
+  await sleep(500);
+  let inputs = [];
+  for (let i = 0; i < 20; i++) {
+    inputs = [...document.querySelectorAll('input[type="datetime-local"], input[type="date"]')].filter(vis);
+    if (inputs.length >= 2) break;
+    await sleep(250);
+  }
+  if (inputs.length < 2) return { ok: false, why: "기간 입력칸 2개를 찾지 못함" };
+  const setVal = (el, v) => {
+    const val = el.type === "date" ? v.slice(0, 10) : v;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, val);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
+  };
+  setVal(inputs[0], startVal);
+  setVal(inputs[1], endVal);
+  await sleep(300);
+  const btn = byText(/^조회$/)[0];
+  if (!btn) return { ok: false, why: "'조회' 버튼을 찾지 못함" };
+  const before = readCount();
+  btn.click();
+  // 결과가 바뀌고 1.5초 동안 그대로면 끝 (최대 25초)
+  let last = null;
+  let stableSince = Date.now();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000) {
+    await sleep(300);
+    const c = readCount();
+    if (c !== last) {
+      last = c;
+      stableSince = Date.now();
+    }
+    if (last != null && Date.now() - stableSince > 1500 && (last !== before || Date.now() - t0 > 4000)) break;
+  }
+  return { ok: last != null, count: last, shown: [inputs[0].value, inputs[1].value], why: last == null ? "'고른 기간에 작성된 글 N건'을 찾지 못함" : "" };
+}
+async function fetchCollectCount(force = false) {
+  if (!ctx || !ctx.start || !ctx.end) return;
+  const s0 = `${dkey(ctx.start)}T00:00`;
+  const e0 = `${dkey(ctx.end)}T23:59`;
+  const cacheKey = `hdCount:${s0}_${e0}`;
+  const cached = await kvGet(cacheKey);
+  let res = !force && cached && Date.now() - cached.at < 3600000 ? cached : null;
+  const info = $("#hdInfo");
+  if (!res) {
+    info.textContent = "⏳ 모니터링 사이트에서 이 기간 총 게시물 수 읽는 중…";
+    info.className = "auto-note";
+    try {
+      const tab = await siteTab("https://hd-issue-monitor.web.app", HD_URL, /#\/posts\/all/);
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdPageCount, args: [s0, e0] });
+      res = r && r.result;
+      if (res && res.ok) await kvSet(cacheKey, { ...res, at: Date.now() });
+    } catch (e) {
+      res = { ok: false, why: e.message || String(e) };
+    }
+  }
+  if (res && res.ok) {
+    if (collectAuto || $("#moCollect").value === "") {
+      $("#moCollect").value = String(res.count);
+      collectAuto = true;
+      $("#moCollect").classList.add("auto");
+      saveDraft();
+    }
+    info.textContent = `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 총 ${Number(res.count).toLocaleString()}건${collectAuto ? "" : " (직접 고친 값 유지)"}`;
+    info.className = "auto-note on";
+  } else {
+    info.textContent = `⚠ 모니터링 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
+    info.className = "auto-note";
+  }
+}
+// 유튜브 채널 (건): linesquare--monitor 사이트 '최종 파일 DB' 에서 시작일·종료일 → 합계 줄 '총 분석 건 수' (담당자 요청 2026-12-03)
+let ytAuto = true; // 직접 고치면 false
+const YT_URL = "https://linesquare--monitor.web.app/";
+async function ytPageCount(startDate, endDate) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const vis = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+  const hasTable = () => [...document.querySelectorAll("body *")].some((el) => vis(el) && /총\s*분석\s*건\s*수/.test(el.textContent || "") && (el.textContent || "").length < 30);
+  // '최종 파일 DB' 화면이 아니면 메뉴를 눌러 들어감
+  for (let i = 0; i < 40 && !hasTable(); i++) {
+    if (i % 8 === 0) {
+      const menu = [...document.querySelectorAll("a, button, [role=tab], [role=button], li, span, div")].filter((el) => vis(el) && /^최종\s*파일\s*DB$/.test((el.textContent || "").trim()))[0];
+      if (menu) menu.click();
+    }
+    await sleep(250);
+  }
+  if (!hasTable()) return { ok: false, why: "'최종 파일 DB' 화면(총 분석 건 수)을 찾지 못함" };
+  const inputs = [...document.querySelectorAll('input[type="date"], input[type="datetime-local"]')].filter(vis);
+  if (inputs.length < 2) return { ok: false, why: "시작일·종료일 입력칸을 찾지 못함" };
+  const sumRow = () => [...document.querySelectorAll("tr, [role=row]")].find((el) => vis(el) && /합계/.test(el.textContent || "")) || [...document.querySelectorAll("body *")].reverse().find((el) => vis(el) && /합계/.test(el.textContent || "") && /\d\s*건/.test(el.textContent || "") && (el.textContent || "").length < 80);
+  const readSum = () => {
+    const r = sumRow();
+    const m = r && (r.textContent || "").replace(/\s+/g, " ").match(/([\d,]+)\s*건\s*$/);
+    return m ? { n: Number(m[1].replace(/,/g, "")), label: (r.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40) } : null;
+  };
+  const setVal = (el, v) => {
+    const val = el.type === "datetime-local" ? `${v}T00:00` : v;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, val);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
+  };
+  const before = readSum();
+  setVal(inputs[0], startDate);
+  await sleep(300);
+  setVal(inputs[1], endDate);
+  await sleep(300);
+  const go = [...document.querySelectorAll("button")].filter((el) => vis(el) && /^(조회|적용|검색)$/.test((el.textContent || "").trim()))[0];
+  if (go) go.click();
+  let last = null;
+  let stableSince = Date.now();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000) {
+    await sleep(300);
+    const c = readSum();
+    const key = c ? `${c.n}|${c.label}` : "";
+    if (key !== (last ? `${last.n}|${last.label}` : "")) {
+      last = c;
+      stableSince = Date.now();
+    }
+    if (last && Date.now() - stableSince > 1500 && (!before || `${last.n}|${last.label}` !== `${before.n}|${before.label}` || Date.now() - t0 > 4000)) break;
+  }
+  if (!last) return { ok: false, why: "합계 줄의 '총 분석 건 수'를 찾지 못함" };
+  if (/전체\s*기간/.test(last.label)) return { ok: false, why: "기간이 적용되지 않음 (아직 '전체 기간 합계')" };
+  return { ok: true, count: last.n, label: last.label, shown: [inputs[0].value, inputs[1].value] };
+}
+// 사이트 탭 찾기 (없으면 뒤에서 새로 엶)
+async function siteTab(origin, url, wantRe) {
+  const tabs = await chrome.tabs.query({ url: `${origin}/*` });
+  const t = (wantRe && tabs.find((x) => wantRe.test(x.url || ""))) || tabs[0];
+  if (t) {
+    if (wantRe && !wantRe.test(t.url || "")) await chrome.tabs.update(t.id, { url });
+    return t;
+  }
+  const nt = await chrome.tabs.create({ url, active: false });
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    const x = await chrome.tabs.get(nt.id).catch(() => null);
+    if (x && x.status === "complete") break;
+  }
+  return nt;
+}
+async function fetchYoutubeCount(force = false) {
+  if (!ctx || !ctx.start || !ctx.end) return;
+  const s0 = dkey(ctx.start);
+  const e0 = dkey(ctx.end);
+  const cacheKey = `ytCount:${s0}_${e0}`;
+  const cached = await kvGet(cacheKey);
+  let res = !force && cached && Date.now() - cached.at < 3600000 ? cached : null;
+  const info = $("#ytInfo");
+  if (!res) {
+    info.textContent = "⏳ 유튜브 모니터링 사이트에서 이 기간 총 분석 건수 읽는 중…";
+    info.className = "auto-note";
+    try {
+      const tab = await siteTab("https://linesquare--monitor.web.app", YT_URL, null);
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: ytPageCount, args: [s0, e0] });
+      res = r && r.result;
+      if (res && res.ok) await kvSet(cacheKey, { ...res, at: Date.now() });
+    } catch (e) {
+      res = { ok: false, why: e.message || String(e) };
+    }
+  }
+  if (res && res.ok) {
+    if (ytAuto || $("#moYoutube").value === "") {
+      $("#moYoutube").value = String(res.count);
+      ytAuto = true;
+      $("#moYoutube").classList.add("auto");
+      saveDraft();
+    }
+    info.textContent = `✓ 유튜브 사이트 ${s0} ~ ${e0} 총 분석 ${Number(res.count).toLocaleString()}건${ytAuto ? "" : " (직접 고친 값 유지)"}`;
+    info.className = "auto-note on";
+  } else {
+    info.textContent = `⚠ 유튜브 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
+    info.className = "auto-note";
+  }
+}
+// 페이지를 열거나 메뉴를 누를 때마다 두 사이트에서 최신 값으로 (담당자 지시 2026-12-03). 2분 안에 또 부르면 건너뜀, 동시에 두 번 안 돌게
+let lastSiteFetch = 0;
+let siteBusy = false;
+async function refreshSites(force = false) {
+  if (siteBusy || !ctx || !ctx.start) return;
+  if (!force && Date.now() - lastSiteFetch < 120000) return;
+  siteBusy = true;
+  lastSiteFetch = Date.now();
+  try {
+    await fetchCollectCount(true).catch(() => {});
+    await fetchYoutubeCount(true).catch(() => {});
+  } finally {
+    siteBusy = false;
+  }
+}
+// 메뉴(5번 탭)를 다시 누르면 app 화면이 알려 줌
+window.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "moShown") refreshSites();
+});
 let fireNotesAuto = true; // PPT '내용' 칸의 화재·급발진 내용이 자동 값인지 (직접 고치면 false)
 // 화재·급발진 글 → PPT 내용 칸 한 줄 "차종 짧은 내용" (담당자 요청 2026-11-25). AI 개요 쓰기 때 AI 가 더 다듬는다
 // 일일동향 엑셀 날짜(엑셀 일련번호) → "10/25" (담당자 요청 2026-11-25: 화재·급발진 내용 끝에 보고일)
@@ -628,6 +846,10 @@ async function loadDraft() {
   }
   onlineAuto = !d || d.onlineAuto !== false;
   fireAuto = !d || d.fireAuto !== false;
+  collectAuto = !d || d.collectAuto !== false;
+  ytAuto = !d || d.ytAuto !== false;
+  $("#moYoutube").classList.toggle("auto", ytAuto && $("#moYoutube").value !== "");
+  $("#moCollect").classList.toggle("auto", collectAuto && $("#moCollect").value !== "");
   $("#fireNotes").value = d && d.fireNotes != null ? d.fireNotes : "";
   fireNotesAuto = !d || d.fireNotesAuto !== false;
   $("#fireNotes").classList.toggle("auto", fireNotesAuto && $("#fireNotes").value.trim() !== "");
@@ -781,6 +1003,8 @@ async function saveDraft() {
   for (const [id, k] of NUMS) d[k] = $(`#${id}`).value;
   d.onlineAuto = onlineAuto;
   d.fireAuto = fireAuto;
+  d.collectAuto = collectAuto;
+  d.ytAuto = ytAuto;
   d.fireNotes = $("#fireNotes").value;
   d.fireNotesAuto = fireNotesAuto;
   d.aiOut = aiOut;
@@ -1188,6 +1412,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     fireNotesAuto = false; // 직접 고친 내용은 다시 집계해도 유지
     $("#fireNotes").classList.remove("auto");
     saveDraft();
+  });
+  $("#moCollect").addEventListener("input", () => {
+    collectAuto = false; // 직접 고친 값은 다시 읽어도 유지
+    $("#moCollect").classList.remove("auto");
+    saveDraft();
+  });
+  $("#moYoutube").addEventListener("input", () => {
+    ytAuto = false; // 직접 고친 값은 다시 읽어도 유지
+    $("#moYoutube").classList.remove("auto");
+    saveDraft();
+  });
+  $("#ytFetch").addEventListener("click", (e) => {
+    e.preventDefault();
+    ytAuto = true;
+    if (!siteBusy) fetchYoutubeCount(true);
+  });
+  $("#hdFetch").addEventListener("click", (e) => {
+    e.preventDefault();
+    collectAuto = true; // 🔄 누르면 사이트 값으로 다시
+    if (!siteBusy) fetchCollectCount(true);
   });
   $("#moFire").addEventListener("input", () => {
     fireAuto = false; // 직접 고친 값은 다시 집계해도 유지

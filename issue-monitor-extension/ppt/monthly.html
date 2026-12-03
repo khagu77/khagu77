@@ -35,8 +35,8 @@
     .auto-note.on { color: #11753d; }
     .auto-tip { display: block; margin: 10px 0 4px; padding: 8px 12px; border-radius: 10px; background: #e8f3ff; color: #0b3d75; font-size: 12.5px; font-weight: 600; }
     .auto-tip b { color: #002c5f; }
-    #moExtraCount.auto, #moOnline.auto, #moFire.auto, #fireNotes.auto { background: #e7f6ec !important; border-color: #8fd3a8 !important; font-weight: 800; }
-    @media (prefers-color-scheme: dark) { .auto-tip { background: #1c2b40; color: #b9d3ff; } .auto-tip b { color: #fff; } #moExtraCount.auto, #moOnline.auto, #moFire.auto, #fireNotes.auto { background: #163323 !important; border-color: #23573a !important; } .auto-note { color: #8ab4f8; } .auto-note.on { color: #7ee2a8; } }
+    #moExtraCount.auto, #moOnline.auto, #moFire.auto, #moCollect.auto, #moYoutube.auto, #fireNotes.auto { background: #e7f6ec !important; border-color: #8fd3a8 !important; font-weight: 800; }
+    @media (prefers-color-scheme: dark) { .auto-tip { background: #1c2b40; color: #b9d3ff; } .auto-tip b { color: #fff; } #moExtraCount.auto, #moOnline.auto, #moFire.auto, #moCollect.auto, #moYoutube.auto, #fireNotes.auto { background: #163323 !important; border-color: #23573a !important; } .auto-note { color: #8ab4f8; } .auto-note.on { color: #7ee2a8; } }
     #extraList input { width: 100%; box-sizing: border-box; }
     label.mo-early { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 10px; padding-left: 14px; border-left: 1px solid var(--line); font-weight: 600; }
     label.mo-early input:not(:invalid)[value=""], label.mo-early input:placeholder-shown { color: var(--muted); }
@@ -90,6 +90,8 @@
     .pv-t.s tr.t5-last td { border-bottom: 1.5px dashed #2f5bd3; }
     .pv-t.s tr.t5 td:first-child { border-left: 1.5px dashed #2f5bd3; }
     .pv-t.s tr.t5 td:last-child { border-right: 1.5px dashed #2f5bd3; }
+      .mo-grid label:has(#hdFetch), .mo-grid label:has(#ytFetch) { position: relative; }
+    .mo-grid label #hdFetch.mini, .mo-grid label #ytFetch.mini { position: absolute; top: -3px; right: 0; width: auto !important; min-width: 0; height: 22px; padding: 0 8px; font-size: 12px; min-height: 0; margin: 0; }
   </style>
   <link rel="stylesheet" href="../design.css">
 </head>
@@ -121,9 +123,9 @@
       <div class="mo-grid">
         <label>온라인 상시 모니터링 (건) <input type="number" id="moOnline" min="0"><span class="prev" id="pvOnline"></span></label>
         <label>차량 화재 / 급발진 (건) <input type="number" id="moFire" min="0"><span class="prev" id="pvFire"></span></label>
-        <label>모니터링 시스템 수집 (건) <input type="number" id="moCollect" min="0"><span class="prev" id="pvCollect"></span></label>
+        <label>모니터링 시스템 수집 (건) <button type="button" id="hdFetch" class="mini" title="모니터링 사이트(hd-issue-monitor)에서 이 기간 총 게시물 수를 다시 읽기">🔄</button> <input type="number" id="moCollect" min="0"><span class="prev" id="pvCollect"></span><span class="auto-note" id="hdInfo">모니터링 사이트에서 이 기간 총 게시물 수를 자동으로 넣습니다</span></label>
         <label>모니터링 동호회 (개) <input type="number" id="moCafes" min="0"><span class="prev" id="pvCafes"></span></label>
-        <label>유튜브 채널 (건) <input type="number" id="moYoutube" min="0"><span class="prev" id="pvYoutube"></span></label>
+        <label>유튜브 채널 (건) <button type="button" id="ytFetch" class="mini" title="유튜브 모니터링 사이트(linesquare--monitor) '최종 파일 DB'에서 이 기간 총 분석 건수를 다시 읽기">🔄</button> <input type="number" id="moYoutube" min="0"><span class="prev" id="pvYoutube"></span><span class="auto-note" id="ytInfo">유튜브 모니터링 사이트에서 이 기간 총 분석 건수를 자동으로 넣습니다</span></label>
         <label>번외 추가 요청 보고 (회) <input type="number" id="moExtraCount" min="0"><span class="prev" id="pvExtraCount"></span><span class="auto-note" id="exSumNote">↓ 아래 번외 보고 내용에 건수를 넣으면 자동 합계가 입력됩니다</span></label>
       </div>
       <p class="sub-title">차량 화재 / 급발진 내용 <span class="hint">PPT '내용' 칸에 한 줄에 하나 "차종 내용 (보고일)" · 일일동향 엑셀에서 자동 (AI 개요 쓰기 때 다듬음, 직접 고쳐도 됨) · 비우면 "-"</span></p>
