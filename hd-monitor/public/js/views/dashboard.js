@@ -2,7 +2,7 @@
 import { naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
-import { reportPeriod, ymd } from "../report-period.js";
+import { reportPeriod, ymd, ymd as ymdOf } from "../report-period.js";
 import { stackedBars, lineChart, donut, sparkline, heat, negGauge, radialHours, showTip, hideTip } from "../charts.js";
 
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -32,7 +32,7 @@ export async function render(root, store) {
     <div class="page-head">
       <div><h1>모니터링 <span class="grad">대시보드</span></h1><p id="sub">현대차·제네시스 온라인 이슈 현황</p><div id="rpInfo" class="rp-info" hidden></div></div>
       <div class="actions dash-actions">
-        <div class="clock-row"><div class="wk-rep" id="wkRep" hidden></div><div class="now-clock" id="nowClock"></div></div>
+        <div class="now-clock" id="nowClock"><span class="nc"></span><span class="wk-in" id="wkRep" hidden></span></div>
         <div class="dash-btns"><div class="seg" id="period"><button data-v="1" class="on">오늘</button><button data-v="7">7일</button><button data-v="30">30일</button><button data-v="m" class="seg-rp" title="온라인 오전 일일동향 월간 실적보고와 같은 기간: 전월 25일 다음 날 ~ 당월 25일(25일이 주말·공휴일이면 그 전 근무일)">월간 실적보고 기준</button></div>
         ${store.isAdmin() ? `<button class="btn" id="runNow">⚡ 지금 수집</button>` : ""}</div>
       </div>
@@ -528,10 +528,16 @@ export async function render(root, store) {
     let last = kind === "근무일";
     for (let i = 1; last && d.getDay() + i <= 7; i++) { const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i); if (n.getDay() !== 0 && isWork(n)) last = false; }
     if (/[?&]wk=1/.test(location.search)) last = true; // 화면 확인용
+    // 월간 실적보고서 작성일 = 실적 기간 마감일(25일 · 쉬는 날이면 그 전 근무일)
+    const mon = ymd === ymdOf(reportPeriod(d).end) || /[?&]wk=m/.test(location.search);
     const w = $q("#wkRep");
     if (!w) return;
-    w.hidden = !last;
-    w.innerHTML = last ? `<i>📝</i><span>오늘은 <b>'주간 보고서'</b> 작성 날입니다!</span>` : "";
+    const W = `<b class="k-wk">'주간 보고서'</b>`, M = `<b class="k-mon">'월간 실적보고서'</b>`;
+    const what = mon && last ? `${M}·${W}` : mon ? M : W;
+    w.hidden = !(last || mon);
+    w.classList.toggle("mon", mon);
+    w.innerHTML = last || mon ? `<i>${mon ? "📊" : "📝"}</i><span>오늘은 ${what} 작성 날입니다!</span>` : "";
+    $q("#nowClock")?.classList.toggle("wk-on", last || mon);
   };
   const drawClock = () => {
     const d = new Date();
@@ -542,7 +548,7 @@ export async function render(root, store) {
     const kind = HOLI.has(ymd) ? "공휴일" : d.getDay() === 0 || d.getDay() === 6 || ymd.slice(5) === "05-01" ? "휴무일" : "근무일";
     const red = kind !== "근무일";
     drawWk(d, ymd, kind);
-    if (el) el.innerHTML = `<span class="day-pill${red ? " off" : ""}">${kind}</span><span class="d${red ? " red" : ""}">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})</span><b>${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<span class="sec">:${String(d.getSeconds()).padStart(2, "0")}</span></b>`;
+    if (el) el.querySelector(".nc").innerHTML = `<span class="day-pill${red ? " off" : ""}">${kind}</span><span class="d${red ? " red" : ""}">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})</span><b>${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<span class="sec">:${String(d.getSeconds()).padStart(2, "0")}</span></b>`;
   };
   // 시계 상자 폭을 위 '모니터링 대시보드' 글자 폭에 맞춤
   const fitClock = () => {
