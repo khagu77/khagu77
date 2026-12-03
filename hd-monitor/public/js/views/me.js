@@ -1,5 +1,6 @@
 // 내 알림 · 정보: 카카오톡 연결 · 받을 채널 · 테스트 발송 · 비밀번호
 import { esc, toast, busy, CH, CH_ORDER, chIcon, ROLE } from "../ui.js";
+import { makeShortcut, isStandalone, guideHtml, bindGuide } from "../install.js";
 
 export async function render(root, store) {
   const me = store.me;
@@ -45,6 +46,7 @@ export async function render(root, store) {
       <div class="card span-5" style="--i:1"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div>
+        <div class="ins-row" id="insRow"><span>📲 <b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 앱처럼 바로 열기</small></span><button class="btn ghost sm" id="howShort">만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button></div>
         <div class="og-title"><span>🛠</span>알림이 오지 않을 때 · 설정 방법 안내</div>
         <div class="os-guide">
           <div class="og-col og-win">
@@ -94,6 +96,11 @@ export async function render(root, store) {
   });
   $q("#test")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { try { const r = await store.be.kakaoTest(); toast(r?.fallback ? `카드 모양이 안 돼 글자로 보냈습니다: ${r.fallback}` : `카카오톡을 확인해 보세요 📨${r?.cards ? ` (알림 카드 예시 ${r.cards}건 포함)` : ""}`, r?.fallback ? "err" : undefined, 6000); } catch (err) { toast(err.message, "err", 6000); } }));
   drawPush(root.querySelector("#pushBox"), store);
+  if (isStandalone()) $q("#insRow")?.remove();
+  else {
+    $q("#mkShort")?.addEventListener("click", () => makeShortcut());
+    $q("#howShort")?.addEventListener("click", async () => { const { modal } = await import("../ui.js"); const box = modal("📲 바로가기 만드는 법", guideHtml(), { ok: "닫기", cancel: "", wide: true }); requestAnimationFrame(() => bindGuide(document.querySelector(".modal-back:last-child") || document)); await box; });
+  }
   $q("#unlink")?.addEventListener("click", async () => { await store.be.kakaoUnlink(); me.kakaoConnected = false; toast("연결을 끊었습니다"); render(root, store); });
 }
 

@@ -1,11 +1,12 @@
 // 설정 (관리자): 키워드 그룹 · 카테고리 · 관심 동호회/유튜브 · 커뮤니티 게시판 · 성향 사전 · 수집/알림 · API 키 · 수집 현황
 import { isBadLog, badLogCount, ackStatus, statusState, h, esc, toast, busy, tabsIndicator, confirmBox, CH, CH_ORDER, SENT, sentBadge, fmtTime, fmtNum } from "../ui.js";
 import { parseRules, compileGroups, collectQueries } from "../shared/keywords.js";
+import { guideHtml, bindGuide } from "../install.js";
 import { buildContext, classify } from "../shared/classify.js";
 
 const TABS = [
   ["keywords", "🔑 키워드"], ["categories", "🗂 카테고리"], ["cafes", "☕ 관심 동호회"], ["youtube", "▶️ 관심 유튜브"],
-  ["boards", "🚗 커뮤니티 게시판"], ["lexicon", "🎭 성향 사전"], ["collect", "⚙️ 수집·알림·AI"], ["keys", "🔐 API 키"], ["status", "🛰 수집 현황"],
+  ["boards", "🚗 커뮤니티 게시판"], ["lexicon", "🎭 성향 사전"], ["collect", "⚙️ 수집·알림·AI"], ["keys", "🔐 API 키"], ["status", "🛰 수집 현황"], ["install", "📲 바로가기 안내"],
 ];
 const ROLES = { target: "현대차 관련 기본어", issue: "이슈 키워드", other: "참고(분류 안 함)", exclude: "제외어", noalert: "카톡 발송 제외어" };
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -62,7 +63,13 @@ export async function render(root, store, { arg }) {
     pane.innerHTML = "";
     const v = h(`<div class="view"></div>`);
     pane.append(v);
-    ({ keywords, categories, cafes, youtube, boards, lexicon, collect, keys, status })[tab](v);
+    ({ keywords, categories, cafes, youtube, boards, lexicon, collect, keys, status, install })[tab](v);
+  }
+
+  // ── 바로가기 만드는 법 (윈도우·맥·아이폰·안드로이드) ──
+  function install(v) {
+    v.innerHTML = `<div class="card"><h3>📲 바탕화면 · 홈 화면 바로가기 만드는 법 <span class="sub">처음 접속한 기기는 한 번 물어봐요 · 내 알림 · 정보에서도 만들 수 있어요</span></h3>${guideHtml()}</div>`;
+    bindGuide(v);
   }
 
   // ── 키워드 ──
