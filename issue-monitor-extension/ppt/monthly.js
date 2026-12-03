@@ -673,10 +673,26 @@ async function ytPageCount(startDate, endDate) {
   const inputs = [...document.querySelectorAll('input[type="date"], input[type="datetime-local"]')].filter(vis);
   if (inputs.length < 2) return { ok: false, why: "시작일·종료일 입력칸을 찾지 못함" };
   const sumRow = () => [...document.querySelectorAll("tr, [role=row]")].find((el) => vis(el) && /합계/.test(el.textContent || "")) || [...document.querySelectorAll("body *")].reverse().find((el) => vis(el) && /합계/.test(el.textContent || "") && /\d\s*건/.test(el.textContent || "") && (el.textContent || "").length < 80);
+  // 합계 줄에서 '총 분석 건 수' 머리글과 같은 세로줄의 숫자 (담당자 지적 2026-12-03: 오른쪽 '부정 49건'을 읽음 → 총 분석 89건이어야)
+  const headCell = () => [...document.querySelectorAll("th, td, [role=columnheader], div, span")].filter((el) => vis(el) && /^총\s*분석\s*건\s*수$/.test((el.textContent || "").trim())).sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width)[0];
   const readSum = () => {
     const r = sumRow();
-    const m = r && (r.textContent || "").replace(/\s+/g, " ").match(/([\d,]+)\s*건\s*$/);
-    return m ? { n: Number(m[1].replace(/,/g, "")), label: (r.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40) } : null;
+    if (!r) return null;
+    const label = (r.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const h = headCell();
+    if (h) {
+      const hr = h.getBoundingClientRect();
+      const cx = hr.left + hr.width / 2;
+      const cells = [...r.querySelectorAll("*")].filter((el) => vis(el) && /^[\d,]+\s*건$/.test((el.textContent || "").trim()));
+      const hit = cells.find((el) => {
+        const b = el.getBoundingClientRect();
+        return b.left - 4 <= cx && cx <= b.right + 4;
+      }) || cells.sort((a, b) => Math.abs(a.getBoundingClientRect().left + a.getBoundingClientRect().width / 2 - cx) - Math.abs(b.getBoundingClientRect().left + b.getBoundingClientRect().width / 2 - cx))[0];
+      if (hit) return { n: Number((hit.textContent || "").replace(/[^\d]/g, "")), label };
+    }
+    // 머리글을 못 찾으면: '부정' 이 앞에 붙지 않은 첫 'N건'
+    const m = label.length ? (r.textContent || "").replace(/\s+/g, " ").match(/(?<!부정\s?)(?<![\d,])([\d,]+)\s*건/) : null;
+    return m ? { n: Number(m[1].replace(/,/g, "")), label } : null;
   };
   const setVal = (el, v) => {
     const val = el.type === "datetime-local" ? `${v}T00:00` : v;
