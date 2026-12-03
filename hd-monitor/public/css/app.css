@@ -1278,3 +1278,5 @@ html, body { overflow-x: clip; }
 .new-ver .pl-x { border: 0; background: transparent; color: var(--text-3); font-size: 15px; cursor: pointer; padding: 4px 6px; }
 /* 접이식 펼친 화면·태블릿 가로(터치 · 폭 901~1100): 메뉴는 접고 숫자 카드는 3개씩 */
 @media (min-width: 901px) and (max-width: 1100px) and (pointer: coarse) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 폭 601~1100(접이식 펼친 화면·태블릿): 기간 버튼 줄은 오른쪽 정렬 */
+@media (min-width: 601px) and (max-width: 1100px) { .page-head .actions.dash-actions { margin-left: auto; align-items: flex-end !important; } .dash-btns { justify-content: flex-end; } }
