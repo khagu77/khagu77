@@ -620,6 +620,53 @@ async function hdPageCount(startVal, endVal) {
   }
   return { ok: last != null, count: last, shown: [inputs[0].value, inputs[1].value], why: last == null ? "'고른 기간에 작성된 글 N건'을 찾지 못함" : "" };
 }
+// 대시보드 메인 [📊 월간 실적보고 기준] → 띠의 "N월 실적보고 기간 YYYY.MM.DD(요일) ~ YYYY.MM.DD(요일)" + '전체 수집' 카드 숫자 (담당자 요청 2026-12-03)
+const HD_HOME = "https://hd-issue-monitor.web.app/";
+async function hdDashCount() {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const vis = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+  const findBtn = () => [...document.querySelectorAll("button, [role=button], [role=tab], a")].filter((el) => vis(el) && /월간\s*실적\s*보고\s*기준/.test(el.textContent || "") && (el.textContent || "").trim().length < 20)[0];
+  let btn = null;
+  for (let i = 0; i < 60 && !(btn = findBtn()); i++) await sleep(250);
+  if (!btn) return { ok: false, why: "대시보드의 '📊 월간 실적보고 기준' 버튼을 찾지 못함" };
+  btn.click();
+  const band = () => {
+    const el = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /실적\s*보고\s*기간/.test(x.textContent || "") && /\d{4}\.\d{1,2}\.\d{1,2}/.test(x.textContent || "")).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+    const m = el && (el.textContent || "").replace(/\s+/g, " ").match(/(\d{1,2})\s*월\s*실적\s*보고\s*기간\D*?(\d{4})\.(\d{1,2})\.(\d{1,2})[^~]*~\s*(\d{4})\.(\d{1,2})\.(\d{1,2})/);
+    const p = (n) => String(n).padStart(2, "0");
+    return m ? { month: +m[1], start: `${m[2]}-${p(m[3])}-${p(m[4])}`, end: `${m[5]}-${p(m[6])}-${p(m[7])}` } : null;
+  };
+  // '전체 수집' 카드에서 가장 큰 글자 숫자 (▲ 전월 대비 숫자 말고)
+  const total = () => {
+    const title = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /^\S{0,3}\s*전체\s*수집$/.test((x.textContent || "").trim())).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+    for (let card = title && title.parentElement, i = 0; card && i < 6; card = card.parentElement, i++) {
+      const nums = [...card.querySelectorAll("*")].filter((x) => vis(x) && !x.children.length && /^[\d,]+$/.test((x.textContent || "").trim()));
+      if (!nums.length) continue;
+      nums.sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize));
+      return Number(nums[0].textContent.replace(/,/g, ""));
+    }
+    return null;
+  };
+  let last = "";
+  let stable = Date.now();
+  const t0 = Date.now();
+  let out = null;
+  while (Date.now() - t0 < 20000) {
+    await sleep(300);
+    const b = band();
+    const n = total();
+    const key = `${JSON.stringify(b)}|${n}`;
+    if (key !== last) {
+      last = key;
+      stable = Date.now();
+    }
+    out = { b, n };
+    if (b && n != null && Date.now() - stable > 1500) break;
+  }
+  if (!out || !out.b) return { ok: false, why: "'N월 실적보고 기간' 띠를 찾지 못함" };
+  if (out.n == null) return { ok: false, why: "'전체 수집' 숫자를 찾지 못함" };
+  return { ok: true, count: out.n, site: out.b };
+}
 async function fetchCollectCount(force = false) {
   if (!ctx || !ctx.start || !ctx.end) return;
   const s0 = `${dkey(ctx.start)}T00:00`;
@@ -632,9 +679,25 @@ async function fetchCollectCount(force = false) {
     info.textContent = "⏳ 모니터링 사이트에서 이 기간 총 게시물 수 읽는 중… (다른 메뉴로 넘어가지 마세요)";
     info.className = "auto-note busy";
     try {
-      const tab = await siteTab("https://hd-issue-monitor.web.app", HD_URL, /#\/posts\/all/);
-      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdPageCount, args: [s0, e0] });
-      res = r && r.result;
+      // ① 대시보드 [📊 월간 실적보고 기준] '전체 수집' + 기간 크로스 체크
+      const tab = await siteTab("https://hd-issue-monitor.web.app", HD_HOME, null);
+      const cur = await chrome.tabs.get(tab.id).catch(() => tab);
+      if (/#\/posts/.test(cur.url || "")) await chrome.tabs.update(tab.id, { url: HD_HOME });
+      const [r1] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdDashCount, args: [] });
+      const d = r1 && r1.result;
+      const want = { month: ctx.m, start: dkey(ctx.start), end: dkey(ctx.end) };
+      if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
+        res = { ok: true, count: d.count, how: "dash", site: d.site };
+      } else {
+        // ② 기간이 다르거나(지난달 보고 등) 대시보드에서 못 읽으면: 게시물 화면 '직접' 기간 조회
+        const mismatch = d && d.ok ? `사이트 월간 기간 ${d.site.month}월 ${d.site.start} ~ ${d.site.end} ≠ 이 보고 ${want.month}월 ${want.start} ~ ${want.end}` : (d && d.why) || "대시보드에서 읽지 못함";
+        await chrome.tabs.update(tab.id, { url: HD_URL });
+        await new Promise((r) => setTimeout(r, 1500));
+        const [r2] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdPageCount, args: [s0, e0] });
+        res = r2 && r2.result;
+        if (res) res.note = mismatch;
+        await chrome.tabs.update(tab.id, { url: HD_HOME }).catch(() => {}); // 대시보드로 돌려놓음
+      }
       if (res && res.ok) await kvSet(cacheKey, { ...res, at: Date.now() });
     } catch (e) {
       res = { ok: false, why: e.message || String(e) };
@@ -647,7 +710,9 @@ async function fetchCollectCount(force = false) {
       $("#moCollect").classList.add("auto");
       saveDraft();
     }
-    info.textContent = `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 총 ${Number(res.count).toLocaleString()}건${collectAuto ? "" : " (직접 고친 값 유지)"}`;
+    info.textContent = res.how === "dash"
+      ? `✓ 모니터링 사이트 '${ctx.m}월 실적 수집' ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
+      : `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 직접 조회 총 ${Number(res.count).toLocaleString()}건${res.note ? ` · ⚠ 대시보드 기준과 달라 직접 조회 (${res.note})` : ""}${collectAuto ? "" : " (직접 고친 값 유지)"}`;
     info.className = "auto-note on done";
   } else {
     info.textContent = `⚠ 모니터링 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
