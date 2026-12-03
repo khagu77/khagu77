@@ -755,7 +755,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
   .dash-actions .now-clock { position: absolute; right: 0; top: 6px; font-size: 10.5px; padding: 2px 9px; box-shadow: 0 3px 10px rgba(31, 95, 214, .2); }
   .dash-actions .now-clock b { margin-left: 5px; }
 }
-@media (max-width: 440px) { .dash-actions .now-clock { position: static; } }
+@media (max-width: 420px) { .dash-actions .now-clock { position: static; } }
 
 /* KPI 숫자: 큰 숫자가 위에서 뚝뚝 떨어져 제자리에 */
 .dd-wrap { display: inline-flex; align-items: baseline; }
