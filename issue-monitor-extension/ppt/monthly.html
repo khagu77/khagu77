@@ -92,6 +92,14 @@
     .pv-t.s tr.t5 td:last-child { border-right: 1.5px dashed #2f5bd3; }
       .mo-grid label:has(#hdFetch), .mo-grid label:has(#ytFetch) { position: relative; }
     .mo-grid label #hdFetch.mini, .mo-grid label #ytFetch.mini { position: absolute; top: -3px; right: 0; width: auto !important; min-width: 0; height: 22px; padding: 0 8px; font-size: 12px; min-height: 0; margin: 0; }
+    /* 사이트 수치 읽는 중 = 번쩍번쩍, 끝나면 초록 박스 팡 (담당자 요청 2026-12-03) */
+    .auto-note.busy, #summary.busy { display: inline-block; padding: 5px 12px; border-radius: 9px; background: #fff3cd; color: #7a4a00 !important; border: 2px solid #f0b429; font-weight: 900; animation: mo-busy 0.8s ease-in-out infinite; }
+    @keyframes mo-busy { 0%, 100% { background: #fff3cd; box-shadow: 0 0 0 0 rgba(240, 180, 41, 0.8); } 50% { background: #ffd54a; box-shadow: 0 0 0 7px rgba(240, 180, 41, 0); } }
+    .auto-note.done, #summary.done-big { display: inline-block; padding: 5px 12px; border-radius: 9px; background: #16a34a; color: #fff !important; border: 2px solid #0f7a37; font-weight: 900; animation: mo-done 0.5s ease-out 3; }
+    #summary.done-big { font-size: 15px; }
+    @keyframes mo-done { 0% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.8); } 60% { transform: scale(1.07); box-shadow: 0 0 0 9px rgba(22, 163, 74, 0); } 100% { transform: scale(1); } }
+    .auto-note.fail { display: inline-block; padding: 5px 12px; border-radius: 9px; background: #fdecea; color: #b71c1c !important; border: 2px solid #e57373; font-weight: 800; }
+    @media (prefers-reduced-motion: reduce) { .auto-note.busy, #summary.busy, .auto-note.done, #summary.done-big { animation: none; } }
   </style>
   <link rel="stylesheet" href="../design.css">
 </head>

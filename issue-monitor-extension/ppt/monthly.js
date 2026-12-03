@@ -629,8 +629,8 @@ async function fetchCollectCount(force = false) {
   let res = !force && cached && Date.now() - cached.at < 3600000 ? cached : null;
   const info = $("#hdInfo");
   if (!res) {
-    info.textContent = "⏳ 모니터링 사이트에서 이 기간 총 게시물 수 읽는 중…";
-    info.className = "auto-note";
+    info.textContent = "⏳ 모니터링 사이트에서 이 기간 총 게시물 수 읽는 중… (다른 메뉴로 넘어가지 마세요)";
+    info.className = "auto-note busy";
     try {
       const tab = await siteTab("https://hd-issue-monitor.web.app", HD_URL, /#\/posts\/all/);
       const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdPageCount, args: [s0, e0] });
@@ -648,10 +648,10 @@ async function fetchCollectCount(force = false) {
       saveDraft();
     }
     info.textContent = `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 총 ${Number(res.count).toLocaleString()}건${collectAuto ? "" : " (직접 고친 값 유지)"}`;
-    info.className = "auto-note on";
+    info.className = "auto-note on done";
   } else {
     info.textContent = `⚠ 모니터링 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
-    info.className = "auto-note";
+    info.className = "auto-note fail";
   }
 }
 // 유튜브 채널 (건): linesquare--monitor 사이트 '최종 파일 DB' 에서 시작일·종료일 → 합계 줄 '총 분석 건 수' (담당자 요청 2026-12-03)
@@ -750,8 +750,8 @@ async function fetchYoutubeCount(force = false) {
   let res = !force && cached && Date.now() - cached.at < 3600000 ? cached : null;
   const info = $("#ytInfo");
   if (!res) {
-    info.textContent = "⏳ 유튜브 모니터링 사이트에서 이 기간 총 분석 건수 읽는 중…";
-    info.className = "auto-note";
+    info.textContent = "⏳ 유튜브 모니터링 사이트에서 이 기간 총 분석 건수 읽는 중… (다른 메뉴로 넘어가지 마세요)";
+    info.className = "auto-note busy";
     try {
       const tab = await siteTab("https://linesquare--monitor.web.app", YT_URL, null);
       const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: ytPageCount, args: [s0, e0] });
@@ -769,10 +769,10 @@ async function fetchYoutubeCount(force = false) {
       saveDraft();
     }
     info.textContent = `✓ 유튜브 사이트 ${s0} ~ ${e0} 총 분석 ${Number(res.count).toLocaleString()}건${ytAuto ? "" : " (직접 고친 값 유지)"}`;
-    info.className = "auto-note on";
+    info.className = "auto-note on done";
   } else {
     info.textContent = `⚠ 유튜브 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
-    info.className = "auto-note";
+    info.className = "auto-note fail";
   }
 }
 // 페이지를 열거나 메뉴를 누를 때마다 두 사이트에서 최신 값으로 (담당자 지시 2026-12-03). 2분 안에 또 부르면 건너뜀, 동시에 두 번 안 돌게
@@ -783,12 +783,23 @@ async function refreshSites(force = false) {
   if (!force && Date.now() - lastSiteFetch < 120000) return;
   siteBusy = true;
   lastSiteFetch = Date.now();
+  // 진행 중: 위 안내 줄도 번쩍이게 (담당자 요청 2026-12-03: 모르고 다른 메뉴로 넘어가지 않게)
+  setSummary("⏳ 모니터링 사이트·유튜브 사이트에서 최신 수치를 읽는 중입니다… 끝날 때까지 다른 메뉴로 넘어가지 마세요", "busy");
   try {
     await fetchCollectCount(true).catch(() => {});
     await fetchYoutubeCount(true).catch(() => {});
   } finally {
     siteBusy = false;
   }
+  const ok = ["#hdInfo", "#ytInfo"].filter((id) => $(id).classList.contains("done")).length;
+  if (ok === 2) {
+    setSummary(`✅ 완료! 모니터링 시스템 수집 ${Number($("#moCollect").value || 0).toLocaleString()}건 · 유튜브 채널 ${Number($("#moYoutube").value || 0).toLocaleString()}건 최신 수치로 반영했습니다`, "ok done-big");
+    if (typeof Celebrate !== "undefined") {
+      Celebrate.done($("#moCollect"), "✔ 반영!");
+      Celebrate.done($("#moYoutube"), "✔ 반영!");
+      Celebrate.ding();
+    }
+  } else setSummary(`⚠ 사이트 수치를 ${ok ? "일부만" : ""} 읽지 못했습니다 — 칸 아래 안내를 보고 🔄 를 눌러 주세요`, "err");
 }
 // 메뉴(5번 탭)를 다시 누르면 app 화면이 알려 줌
 window.addEventListener("message", (e) => {
