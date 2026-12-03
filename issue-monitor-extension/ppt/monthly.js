@@ -651,6 +651,12 @@ async function hdDashCount() {
     }
     return null;
   };
+  // '전체 수집' 카드의 "가비지 포함 N건" 표시 (담당자 요청 2026-12-03: 이 숫자를 그대로 넣음, 없으면 전체 수집 + 가비지 합산)
+  const inclCount = () => {
+    const el = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /가비지\s*포함\s*[\d,]+\s*건/.test(x.textContent || "")).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+    const m = el && (el.textContent || "").match(/가비지\s*포함\s*([\d,]+)\s*건/);
+    return m ? Number(m[1].replace(/,/g, "")) : null;
+  };
   let last = "";
   let stable = Date.now();
   const t0 = Date.now();
@@ -660,15 +666,17 @@ async function hdDashCount() {
     const b = band();
     const n = total();
     const g = total(/^\S{0,3}\s*가비지[^\d]{0,8}$/);
-    const key = `${JSON.stringify(b)}|${n}|${g}`;
+    const inc = inclCount();
+    const key = `${JSON.stringify(b)}|${n}|${g}|${inc}`;
     if (key !== last) {
       last = key;
       stable = Date.now();
     }
-    out = { b, n, g };
-    if (b && n != null && g != null && Date.now() - stable > 1500) break;
+    out = { b, n, g, inc };
+    if (b && (inc != null || (n != null && g != null)) && Date.now() - stable > 1500) break;
   }
   if (!out || !out.b) return { ok: false, why: "'N월 실적보고 기간' 띠를 찾지 못함" };
+  if (out.inc != null) return { ok: true, count: out.inc, all: out.n, incl: true, site: out.b };
   if (out.n == null) return { ok: false, why: "'전체 수집' 숫자를 찾지 못함" };
   if (out.g == null) return { ok: false, why: "'가비지' 카드 숫자를 찾지 못함 (전체 수집만으로는 넣지 않음)" };
   return { ok: true, count: out.n + out.g, all: out.n, garbage: out.g, site: out.b };
@@ -677,7 +685,7 @@ async function fetchCollectCount(force = false) {
   if (!ctx || !ctx.start || !ctx.end) return;
   const s0 = `${dkey(ctx.start)}T00:00`;
   const e0 = `${dkey(ctx.end)}T23:59`;
-  const cacheKey = `hdCount:${s0}_${e0}`;
+  const cacheKey = `hdCount2:${s0}_${e0}`; // 2: '가비지 포함' 값 (예전 합산 캐시는 안 씀)
   const cached = await kvGet(cacheKey);
   let res = !force && cached && Date.now() - cached.at < 3600000 ? cached : null;
   const info = $("#hdInfo");
@@ -696,7 +704,7 @@ async function fetchCollectCount(force = false) {
       if (d && d.ok && prevCollect && d.count < prevCollect * 0.005) {
         res = { ok: false, why: `읽은 값 ${Number(d.count).toLocaleString()}건이 지난달(${prevCollect.toLocaleString()}건)보다 너무 작아 넣지 않았습니다. 사이트 화면을 확인하고 🔄 를 눌러 주세요` };
       } else if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
-        res = { ok: true, count: d.count, all: d.all, garbage: d.garbage, how: "dash", site: d.site };
+        res = { ok: true, count: d.count, all: d.all, garbage: d.garbage, incl: !!d.incl, how: "dash", site: d.site };
       } else {
         // ② 기간이 다르거나(지난달 보고 등) 대시보드에서 못 읽으면: 게시물 화면 '직접' 기간 조회
         const mismatch = d && d.ok ? `사이트 월간 기간 ${d.site.month}월 ${d.site.start} ~ ${d.site.end} ≠ 이 보고 ${want.month}월 ${want.start} ~ ${want.end}` : (d && d.why) || "대시보드에서 읽지 못함";
@@ -720,7 +728,9 @@ async function fetchCollectCount(force = false) {
       saveDraft();
     }
     info.textContent = res.how === "dash"
-      ? `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 ${Number(res.all ?? res.count).toLocaleString()} + 가비지 ${Number(res.garbage ?? 0).toLocaleString()} = ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
+      ? res.incl
+        ? `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 '가비지 포함' ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
+        : `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 ${Number(res.all ?? res.count).toLocaleString()} + 가비지 ${Number(res.garbage ?? 0).toLocaleString()} = ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
       : `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 직접 조회 총 ${Number(res.count).toLocaleString()}건${res.note ? ` · ⚠ 대시보드 기준과 달라 직접 조회 (${res.note}) — 이 값에는 가비지가 빠져 있을 수 있으니 확인해 주세요` : ""}${collectAuto ? "" : " (직접 고친 값 유지)"}`;
     info.className = "auto-note on done";
   } else {
