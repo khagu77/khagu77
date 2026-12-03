@@ -128,6 +128,11 @@ export async function render(root, store) {
     b.classList.toggle("on");
     save({ alertChannels: [...chans] }, "받을 채널을 바꿨습니다");
   };
+  // 알림 설정 예시 화면: 누르면 같은 화면 위에 크게 띄움 (새 창 X)
+  root.querySelectorAll(".og-img").forEach((el) => {
+    el.style.cursor = "zoom-in";
+    el.addEventListener("click", (e) => { e.preventDefault(); zoomShot(el); });
+  });
   $q("#saveMe").onclick = () => save({ name: $q("#name").value.trim(), dept: $q("#dept").value.trim() });
   $q("#pw").onclick = () => store.be.resetPw(me.email).then(() => toast("비밀번호 재설정 메일을 보냈습니다")).catch((e) => toast(e.message, "err"));
   $q("#connect")?.addEventListener("click", () => {
@@ -188,4 +193,24 @@ async function drawPush(box, store) {
     try { await store.be.pushUnsubscribe(sub.endpoint); await sub.unsubscribe(); toast("이 기기 알림을 껐습니다"); } catch (err) { toast(err.message, "err"); }
     drawPush(box, store);
   }));
+}
+
+// 예시 화면 확대 레이어 — 원본을 복제해 화면에 맞게 키움 · 바깥·✕·Esc로 닫기
+function zoomShot(el) {
+  const r = el.getBoundingClientRect();
+  const k = Math.min((innerWidth * 0.9) / r.width, (innerHeight * 0.84) / r.height, 3.2);
+  const back = document.createElement("div");
+  back.className = "og-lb";
+  back.innerHTML = `<button class="og-lb-x" type="button" aria-label="닫기">✕</button><div class="og-lb-box" style="width:${r.width * k}px;height:${r.height * k}px"></div><div class="og-lb-hint">바깥을 누르면 닫혀요</div>`;
+  const c = el.cloneNode(true);
+  c.removeAttribute("href");
+  c.style.cssText = `width:${r.width}px;height:${r.height}px;transform:scale(${k});transform-origin:0 0;cursor:default;margin:0;--mk:${(1.7 / k).toFixed(3)}`;
+  back.querySelector(".og-lb-box").append(c);
+  document.body.append(back);
+  requestAnimationFrame(() => back.classList.add("on"));
+  const close = () => { back.classList.remove("on"); document.removeEventListener("keydown", esc); setTimeout(() => back.remove(), 250); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc);
+  back.addEventListener("click", (e) => { if (!e.target.closest(".og-lb-box") || e.target.closest(".og-lb-x")) close(); });
+  back.querySelector(".og-lb-x").onclick = close;
 }
