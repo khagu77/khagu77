@@ -1188,10 +1188,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .region-list .r .rg-name { flex: none; font-size: 14.5px; font-weight: 800; letter-spacing: -.02em; color: var(--text); min-width: 2.6em; }
 .region-list .r:first-child .rg-name { color: #7fb4ff; }
 /* 지역 분포 지도: 1위 지역 번쩍 */
-.region-map path.top1 { animation: rgTop 1.8s ease-in-out infinite; stroke: #bcd7ff; stroke-width: 1.6; }
-@keyframes rgTop { 0%, 100% { filter: brightness(1) drop-shadow(0 0 0 rgba(120, 180, 255, 0)); } 50% { filter: brightness(1.45) drop-shadow(0 0 8px rgba(120, 180, 255, .95)); } }
+.region-map path.top1 { stroke: #bcd7ff; stroke-width: 1.6; }
+.region-map path.top1-glow { fill: #78b4ff; stroke: #9cc8ff; stroke-width: 6; pointer-events: none; opacity: 0; animation: rgGlow 1.8s ease-in-out infinite; }
+.region-map path.top1-hi { fill: #fff; stroke: none; pointer-events: none; opacity: 0; animation: rgHi 1.8s ease-in-out infinite; }
+@keyframes rgGlow { 50% { opacity: .95; } }
+@keyframes rgHi { 50% { opacity: .3; } }
 .region-map a:has(path.top1) { position: relative; }
-@media (prefers-reduced-motion: reduce) { .region-map path.top1 { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .region-map path.top1-glow, .region-map path.top1-hi { animation: none; } }
 
 /* ── 그래프 꾸밈: 그라데이션·광택·색 번짐 · 최고치 · 평균선 · 진행 중 ── */
 .chart.sbars .col { transform-box: fill-box; transform-origin: bottom; animation: grow .9s var(--spring) both; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gc) 38%, transparent)); transition: opacity .2s, filter .2s; }

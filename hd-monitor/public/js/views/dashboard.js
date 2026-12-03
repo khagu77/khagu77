@@ -185,7 +185,16 @@ export async function render(root, store) {
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
     const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
     const topA = svg.querySelector("path.top1")?.parentNode; // 1위 지역은 맨 위 층으로 (빛이 이웃 지역에 가려지지 않게)
-    if (topA) svg.insertBefore(topA, g);
+    if (topA) {
+      svg.insertBefore(topA, g);
+      // 번쩍임: 아이폰(사파리 엔진)은 SVG 도형에 CSS filter 를 안 먹어서, SVG 자체 흐림 필터 + 투명도 깜빡임으로 그림
+      const NS = "http://www.w3.org/2000/svg", mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
+      const defs = mk("defs", {}), f = mk("filter", { id: "rgGlowF", x: "-50%", y: "-50%", width: "200%", height: "200%" });
+      f.append(mk("feGaussianBlur", { stdDeviation: "5" })); defs.append(f); svg.prepend(defs);
+      const d = topA.querySelector("path").getAttribute("d");
+      topA.prepend(mk("path", { d, class: "top1-glow", filter: "url(#rgGlowF)" })); // 뒤쪽 파란 빛 번짐
+      topA.append(mk("path", { d, class: "top1-hi" })); // 위쪽 밝아짐
+    }
     const NUDGE = { 경기: [22, 30], 충남: [-8, 0], 경북: [10, 0], 전남: [8, -10], 경남: [0, -8], 인천: [-14, 0] };
     for (const a of svg.querySelectorAll("a[data-k]")) {
       const k = a.dataset.k;
