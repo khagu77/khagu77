@@ -50,7 +50,6 @@ const DEFAULT_CAFES = [
   ["클럽 베뉴", "krzr", "QX"],
   ["캐스퍼 매니아", "cafe2078", "AX PE / AX"],
   ["캐스퍼 패밀리", "morningk", "AX PE / AX"],
-  ["캐스퍼 일렉트릭 클럽", "lastchaos2", "AX EV"],
   ["스타리아 패밀리", "yhrhee9776", "US4 / US4 EV"],
   ["GV80 멤버스", "gruu", "JX PE / JX"],
   ["GV80 클럽", "dsdawdw", "JX PE / JX"],
@@ -70,6 +69,7 @@ const DEFAULT_CAFES = [
   ["넥쏘 카페", "nexocafe", "FE / NH2"],
   ["넥쏘 책임보증 카페", "nexoguarantee", "FE"],
   ["넥쏘 오너스", "fmsn98", "NH2 / FE"],
+  ["캐스퍼 일렉트릭 클럽", "lastchaos2", "AX EV"], // 넥쏘 오너스 뒤, 스타리아EV & ST1 클럽 앞 (담당자 지정 2026-12-03)
   ["스타리아EV & ST1 클럽", "steamgunz", "US4 EV / ST1"],
   ["현대모터클럽", "hmckorea", ""],
   ["영운모", "truckerking", "QZ / QV / QT"],
@@ -393,7 +393,7 @@ const MODELS = [
 ];
 
 // 예전 버전에서 저장한 설정에 새 기본값을 보태 준다
-const SETTINGS_VERSION = 20;
+const SETTINGS_VERSION = 21;
 function migrateSettings(s) {
   if ((s.settingsVersion || 1) < 2 && typeof s.keywords === "string") {
     const add = "출고 대기, 출고대기, 출고 기다, 검수 업체, 검수업체, 검수 대행, 검수대행, 광고, 홍보, 오일교환, 오일 교환".split(", ");
@@ -413,6 +413,16 @@ function migrateSettings(s) {
         const missing = add.filter((w) => !line.includes(w));
         return missing.length ? `${line}, ${missing.join(", ")}` : line;
       });
+    }
+  }
+  if ((s.settingsVersion || 1) < 21 && Array.isArray(s.cafes)) {
+    // 카페 순서: 캐스퍼 일렉트릭 클럽은 넥쏘 오너스 뒤, 스타리아EV & ST1 클럽 앞 (담당자 지정 2026-12-03) — 수집·엑셀 순서
+    const i = s.cafes.findIndex((c) => c.id === "lastchaos2");
+    if (i >= 0) {
+      const [c] = s.cafes.splice(i, 1);
+      let at = s.cafes.findIndex((x) => x.id === "steamgunz");
+      if (at < 0) { at = s.cafes.findIndex((x) => x.id === "fmsn98"); at = at < 0 ? s.cafes.length : at + 1; }
+      s.cafes.splice(at, 0, c);
     }
   }
   if ((s.settingsVersion || 1) < 20) {
