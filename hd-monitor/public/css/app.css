@@ -1329,3 +1329,15 @@ button, input, textarea, select { letter-spacing: inherit; }
 /* 가로로 넘기는 줄(설정 탭·기간 버튼 등)이 위아래로 움직이지 않게 */
 .tabs, .seg { overflow-y: hidden; touch-action: pan-x; overscroll-behavior-x: contain; }
 .tabs .tab-ind { bottom: 0; }
+/* 폰 알림 설정 안내 (아이폰 캡처 + 안드로이드) */
+.og-phones { margin-top: 10px; }
+.og-shot { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: start; }
+.og-img { position: relative; display: block; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-2), 0 6px 16px rgba(0, 0, 0, .35); }
+.og-img img { display: block; width: 100%; height: auto; }
+.og-img .mk { position: absolute; left: 4px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 9.5px; font-weight: 800; color: #fff; background: #ff3b30; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+.og-img .mk { transform: translateY(-50%); } .og-img .m1 { top: 12.2%; } .og-img .m2 { top: 37.7%; } .og-img .m3 { top: 43.5%; left: auto; right: 4px; } .og-img .m4 { top: 49.4%; left: auto; right: 4px; } .og-img .m5 { top: 84.2%; left: auto; right: 4px; }
+@media (max-width: 420px) { .og-shot { grid-template-columns: 96px minmax(0, 1fr); } }
+
+.os-guide { grid-template-columns: repeat(2, minmax(0, 1fr)); } .os-guide > .og-col { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .os-guide { grid-template-columns: minmax(0, 1fr); } }
+.os-guide.og-phones { grid-template-columns: minmax(0, 1fr); }

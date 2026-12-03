@@ -69,6 +69,32 @@ export async function render(root, store) {
             </ol>
           </div>
         </div>
+        <div class="os-guide og-phones">
+          <div class="og-col og-ios">
+            <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.24 1.83-3.32 1.91-3.37-1.04-1.52-2.66-1.73-3.24-1.75-1.38-.14-2.69.81-3.39.81-.7 0-1.78-.79-2.92-.77-1.5.02-2.89.87-3.66 2.22-1.56 2.71-.4 6.72 1.12 8.92.75 1.07 1.63 2.28 2.79 2.24 1.12-.05 1.54-.72 2.89-.72s1.73.72 2.91.7c1.2-.02 1.96-1.09 2.7-2.17.85-1.24 1.2-2.45 1.22-2.51-.03-.01-2.34-.9-2.36-3.58zM14.15 6.03c.62-.75 1.03-1.78.92-2.82-.89.04-1.97.59-2.6 1.34-.57.66-1.07 1.71-.94 2.73.99.08 2.01-.5 2.62-1.25z"/></svg></span><div><b>iPhone · iPad</b><small>홈 화면 아이콘으로 연 앱만 · <em>잠금화면</em>에도 뜸</small></div></div>
+            <div class="og-shot">
+              <a class="og-img" href="/img/guide-ios-notif.jpg" target="_blank" rel="noopener" title="크게 보기"><img src="/img/guide-ios-notif.jpg" alt="아이폰 알림 설정 화면 예시" loading="lazy"><i class="mk m1">2</i><i class="mk m2">3</i><i class="mk m3">3</i><i class="mk m4">4</i><i class="mk m5">4</i></a>
+              <ol>
+                <li>홈 화면 <b>현대차 이슈 모니터링</b> 아이콘으로 열고 <b>이 기기에서 알림 받기</b> <span>사파리 탭 안에선 안 됨</span></li>
+                <li>아이폰 <b>설정 → 알림 → 현대차 이슈 모니터링</b> → <b>알림 허용</b> 켜기</li>
+                <li><b>잠금 화면 · 알림 센터 · 배너</b> 모두 체크 → <b>배너 스타일: 지속적 표시</b> (영상 보다가도 안 놓침)</li>
+                <li><b>사운드</b> 켜기 · <b>미리보기 표시: 항상</b>(잠긴 화면에서도 제목 보임)</li>
+                <li><b>설정 → 알림 → 시간 지정 요약</b>은 끔 · <b>집중 모드</b>(방해금지)도 끄기</li>
+              </ol>
+            </div>
+          </div>
+          <div class="og-col og-and">
+            <div class="og-h"><span class="og-ico">🤖</span><div><b>Android</b><small>크롬 또는 설치한 앱 · <em>위에서 내려옴</em></small></div></div>
+            <ol>
+              <li>크롬(또는 홈 화면 아이콘)에서 열고 <b>이 기기에서 알림 받기</b> → <b>허용</b></li>
+              <li>폰 <b>설정 → 애플리케이션 → Chrome</b>(앱을 설치했으면 <b>현대차 이슈 모니터링</b>) → <b>알림</b> 켜기</li>
+              <li>같은 화면의 알림 종류에서 <b>소리</b>와 <b>팝업으로 표시</b>(삼성: '소리 및 팝업') 켜기</li>
+              <li>크롬 <b>⋮ → 설정 → 사이트 설정 → 알림</b>에서 <b>hd-issue-monitor.web.app</b>이 '허용'인지 확인</li>
+              <li><b>배터리 → 백그라운드 사용 제한</b>에서 크롬을 <b>제한 없음</b>으로 (절전이 알림을 늦춤) · <b>방해 금지</b> 끄기</li>
+              <li>제조사마다 메뉴 이름이 조금 달라요 · 설정 위 <b>검색창에 '알림'</b>을 넣으면 빨리 찾아요</li>
+            </ol>
+          </div>
+        </div>
         <p class="hint og-foot">설정 후 위 <b>🔔 시험 알림 보내기</b>로 확인해 보세요. 그래도 안 오면 이 화면을 캡처해 관리자에게 보내 주세요.</p>
       </div>
       <div class="card span-5" style="--i:2"><h3>👤 내 정보</h3><div style="display:flex;flex-direction:column;gap:12px">
