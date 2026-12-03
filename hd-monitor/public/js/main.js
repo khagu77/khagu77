@@ -70,6 +70,7 @@ async function boot() {
     }
     if (store.me.status !== "active") return renderPending(document.body, store);
     await startShell();
+    pushGuard().catch(() => {});
   });
 }
 
@@ -582,4 +583,35 @@ function kakaoBand(doc) {
   }
   clearInterval(kkAgoTimer);
   kkAgoTimer = setInterval(() => el.querySelectorAll(".ago[data-at]").forEach((a) => { const ms = +a.dataset.at; a.textContent = kkAgo(ms); a.classList.toggle("fresh", Date.now() - ms < 10 * 60e3); }), 30e3);
+}
+
+// 폰 알림 지킴이: 알림을 허용해 둔 기기인데 폰(아이폰 등)이 등록을 잃어버렸으면 바로 알려 주고 한 번 눌러 다시 켜게 함
+// 등록이 살아 있으면 하루 한 번 서버 목록도 새로 맞춤 (서버에서 빠진 경우 대비)
+const b64Bytes = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
+async function pushGuard() {
+  if (IS_DEMO || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+  if (Notification.permission !== "granted") return; // 알림을 한 번도 켠 적 없는 기기는 건드리지 않음
+  const reg = await navigator.serviceWorker.register("/sw.js").catch(() => null);
+  if (!reg) return;
+  const sub = await reg.pushManager.getSubscription().catch(() => null);
+  const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  if (sub) {
+    if (Date.now() - +(ls("pushSync") || 0) > 12 * 3600e3) { await store.be.pushSubscribe(sub.toJSON(), navigator.userAgent).catch(() => {}); ls("pushSync", String(Date.now())); }
+    return;
+  }
+  if ($("#pushLost")) return;
+  const bar = h(`<div class="push-lost" id="pushLost"><span>🔕 <b>이 기기 알림 등록이 풀렸어요</b><small>카톡 알림을 폰으로 받으려면 다시 켜 주세요</small></span><button class="btn primary sm" id="plOn">다시 켜기</button><button class="pl-x" id="plX" aria-label="닫기">✕</button></div>`);
+  document.body.append(bar);
+  $("#plX").onclick = () => bar.remove();
+  $("#plOn").onclick = async () => {
+    try {
+      const { publicKey } = await store.be.pushKey();
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Bytes(publicKey) });
+      await store.be.pushSubscribe(s.toJSON(), navigator.userAgent);
+      ls("pushSync", String(Date.now()));
+      bar.remove();
+      toast("이 기기에서 다시 알림을 받습니다 📱");
+      store.be.pushTest().catch(() => {});
+    } catch (err) { toast(`알림 등록 실패: ${err.message}`, "err", 6000); }
+  };
 }

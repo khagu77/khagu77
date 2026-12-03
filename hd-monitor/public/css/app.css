@@ -1260,3 +1260,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .rp-info .rp-tag { color: #c9b38a; font-weight: 700; }
 .rp-info b { font-weight: 800; color: #f3e6c8; font-variant-numeric: tabular-nums; }
 .rp-info .rp-meta { font-size: 12px; color: #b8a887; }
+/* 폰 알림 등록이 풀렸을 때 아래쪽 안내 */
+.push-lost { position: fixed; z-index: 90; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-radius: 14px; background: var(--panel-solid); border: 1px solid rgba(255, 120, 100, .5); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); animation: fadeIn .3s ease both; }
+.push-lost > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.push-lost small { color: var(--text-3); font-size: 12px; }
+.push-lost .pl-x { border: 0; background: transparent; color: var(--text-3); font-size: 16px; cursor: pointer; padding: 4px 6px; }
