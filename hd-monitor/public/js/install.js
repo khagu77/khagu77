@@ -74,6 +74,7 @@ export function askInstallOnce() {
 
 // 바로가기 만드는 법 안내 (설정 · 내 알림 · 정보에서 씀) — 지금 기기 칸은 테두리로 표시
 const WIN_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#00A4EF" d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>`;
+export const ANDROID_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="#A4C639"><path d="M5.9 9.9a6.1 5.6 0 0 1 12.2 0z"/><path d="M8.3 3.1l1.2 2M15.7 3.1l-1.2 2" stroke="#A4C639" stroke-width=".8" stroke-linecap="round"/><path d="M5.9 10.6h12.2v7.6a1.4 1.4 0 0 1-1.4 1.4H7.3a1.4 1.4 0 0 1-1.4-1.4z"/><rect x="2.6" y="10.6" width="2.5" height="6.6" rx="1.25"/><rect x="18.9" y="10.6" width="2.5" height="6.6" rx="1.25"/><rect x="8.4" y="17" width="2.5" height="5.4" rx="1.25"/><rect x="13.1" y="17" width="2.5" height="5.4" rx="1.25"/></g><circle cx="9.5" cy="7.6" r=".7" fill="#fff"/><circle cx="14.5" cy="7.6" r=".7" fill="#fff"/></svg>`;
 const APPLE_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.24 1.83-3.32 1.91-3.37-1.04-1.52-2.66-1.73-3.24-1.75-1.38-.14-2.69.81-3.39.81-.7 0-1.78-.79-2.92-.77-1.5.02-2.89.87-3.66 2.22-1.56 2.71-.4 6.72 1.12 8.92.75 1.07 1.63 2.28 2.79 2.24 1.12-.05 1.54-.72 2.89-.72s1.73.72 2.91.7c1.2-.02 1.96-1.09 2.7-2.17.85-1.24 1.2-2.45 1.22-2.51-.03-.01-2.34-.9-2.36-3.58zM14.15 6.03c.62-.75 1.03-1.78.92-2.82-.89.04-1.97.59-2.6 1.34-.57.66-1.07 1.71-.94 2.73.99.08 2.01-.5 2.62-1.25z"/></svg>`;
 const os = () => (isIOS() ? "ios" : /Android/i.test(ua) ? "and" : /Mac/.test(ua) ? "mac" : /Windows/.test(ua) ? "win" : "");
 export function guideHtml() {
@@ -88,7 +89,7 @@ export function guideHtml() {
     ${col("mac", "og-mac", APPLE_SVG, "Mac", "Dock · 응용 프로그램(Launchpad)",
       `<div class="ig-br">사파리 (Safari · macOS 14 이상)</div>${ol([`위쪽 메뉴 <b>파일 → Dock에 추가</b> (또는 공유 버튼 <span class="ins-key">${SHARE}</span> → Dock에 추가)`, "이름 <b>현대차 이슈 모니터링</b> 확인 후 <b>추가</b>"])}
        <div class="ig-br">크롬 (Chrome)</div>${ol(["주소창 오른쪽 <b>설치 아이콘</b> 또는 <b>⋮ → 전송, 저장 및 공유 → 페이지를 앱으로 설치</b>", "<b>설치</b> → 응용 프로그램 › Chrome 앱 폴더에 생김", "Dock에 둘 때: Dock 아이콘 <b>마우스 오른쪽 → 옵션 → Dock에 유지</b>"])}`)}
-    ${col("and", "og-and", "🤖", "Android", "홈 화면 · 앱 서랍",
+    ${col("and", "og-and", ANDROID_SVG, "Android", "홈 화면 · 앱 서랍",
       ol(["크롬에서 사이트 열기", "<b>⋮ → 홈 화면에 추가 → 설치</b> (또는 아래에 뜨는 '앱 설치' 누르기)", "홈 화면 아이콘으로 열기"]))}
     ${col("ios", "og-ios", APPLE_SVG, "iPhone · iPad", "홈 화면 · 잠금화면 알림도 이 아이콘으로",
       ol(["사파리(또는 크롬)에서 사이트 열기", `<b>공유 버튼 <span class="ins-key">${SHARE}</span></b> (사파리는 아래쪽, 크롬은 주소창 오른쪽)`, "목록을 내려 <b>홈 화면에 추가</b> → <b>추가</b>", "새 아이콘으로 열어 로그인 → <b>내 알림 · 정보 → 이 기기에서 알림 받기</b>"]))}

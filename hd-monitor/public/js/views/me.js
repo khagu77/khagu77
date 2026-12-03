@@ -85,7 +85,7 @@ export async function render(root, store) {
             </div>
           </div>
           <div class="og-col og-and">
-            <div class="og-h"><span class="og-ico">🤖</span><div><b>Android</b><small>크롬 또는 설치한 앱 · <em>위에서 내려옴</em></small></div></div>
+            <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="#A4C639"><path d="M5.9 9.9a6.1 5.6 0 0 1 12.2 0z"/><path d="M8.3 3.1l1.2 2M15.7 3.1l-1.2 2" stroke="#A4C639" stroke-width=".8" stroke-linecap="round"/><path d="M5.9 10.6h12.2v7.6a1.4 1.4 0 0 1-1.4 1.4H7.3a1.4 1.4 0 0 1-1.4-1.4z"/><rect x="2.6" y="10.6" width="2.5" height="6.6" rx="1.25"/><rect x="18.9" y="10.6" width="2.5" height="6.6" rx="1.25"/><rect x="8.4" y="17" width="2.5" height="5.4" rx="1.25"/><rect x="13.1" y="17" width="2.5" height="5.4" rx="1.25"/></g><circle cx="9.5" cy="7.6" r=".7" fill="#fff"/><circle cx="14.5" cy="7.6" r=".7" fill="#fff"/></svg></span><div><b>Android</b><small>크롬 또는 설치한 앱 · <em>위에서 내려옴</em></small></div></div>
             <div class="og-shot">
               <div class="og-img and-mock" role="img" aria-label="삼성 갤럭시 알림 설정 화면 예시">
                 <div class="am-top"><span>‹</span><b>알림</b></div>
