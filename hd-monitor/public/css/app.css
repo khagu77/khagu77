@@ -1251,3 +1251,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .seg button.seg-rp::before { content: "📊 "; }
 .seg button.seg-rp.on { color: #f3e6c8; }
 .seg.rp-on .seg-ind { background: rgba(201, 170, 110, .16); box-shadow: inset 0 0 0 1px rgba(201, 170, 110, .45); }
+/* 실적보고 기간 안내 줄 */
+.rp-info { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; padding: 6px 12px; border-radius: 10px; background: rgba(201, 170, 110, .10); border: 1px solid rgba(201, 170, 110, .38); font-size: 13px; color: #e9dcc0; animation: fadeIn .35s var(--ease) both; }
+.rp-info[hidden] { display: none; }
+.rp-info .rp-tag { color: #c9b38a; font-weight: 700; }
+.rp-info b { font-weight: 800; color: #f3e6c8; font-variant-numeric: tabular-nums; }
+.rp-info .rp-meta { font-size: 12px; color: #b8a887; }

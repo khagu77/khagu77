@@ -17,10 +17,20 @@ export async function render(root, store) {
   const PL = () => (monthly ? `${rp.month}월 실적(${md(rp.start)}~${md(rp.end)})` : period === 1 ? "오늘" : `최근 ${period}일`);
   const PQ = () => (monthly ? `custom&from=${ymd(rp.start)}T00:00&to=${ymd(rp.end)}T23:59` : period === 1 ? "today" : period === 30 ? "30d" : "7d");
   const PLs = () => (monthly ? `${rp.month}월 실적` : PL()); // 숫자 카드용 짧은 이름
+  // 실적보고 기간 안내 줄 (제목 아래)
+  const fullD = (d) => `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}(${"일월화수목금토"[d.getDay()]})`;
+  function drawRp() {
+    const el = root.querySelector("#rpInfo");
+    if (!el) return;
+    el.hidden = !monthly;
+    if (!monthly) return;
+    const total = Math.round((rp.end - rp.start) / 86400e3) + 1, left = Math.max(0, total - rp.days);
+    el.innerHTML = `<span class="rp-tag">📊 ${rp.month}월 실적보고 기간</span><b>${fullD(rp.start)} ~ ${fullD(rp.end)}</b><span class="rp-meta">${rp.days}일째 / ${total}일${left ? ` · 마감까지 ${left}일` : " · 오늘 마감"}</span>`;
+  }
   const PREV = () => (monthly ? "전월 실적" : period === 1 ? "어제" : `이전 ${period}일`);
   root.innerHTML = `
     <div class="page-head">
-      <div><h1>모니터링 <span class="grad">대시보드</span></h1><p id="sub">현대차·제네시스 온라인 이슈 현황</p></div>
+      <div><h1>모니터링 <span class="grad">대시보드</span></h1><p id="sub">현대차·제네시스 온라인 이슈 현황</p><div id="rpInfo" class="rp-info" hidden></div></div>
       <div class="actions dash-actions">
         <div class="now-clock" id="nowClock"></div>
         <div class="dash-btns"><div class="seg" id="period"><button data-v="1" class="on">오늘</button><button data-v="7">7일</button><button data-v="30">30일</button><button data-v="m" class="seg-rp" title="온라인 오전 일일동향 월간 실적보고와 같은 기간: 전월 25일 다음 날 ~ 당월 25일(25일이 주말·공휴일이면 그 전 근무일)">월간 실적보고 기준</button></div>
@@ -55,7 +65,7 @@ export async function render(root, store) {
   let lastSig = "";
   async function load(first = true) {
     const seq = ++loadSeq;
-    if (monthly) { rp = reportPeriod(); period = rp.days; } // 날짜가 바뀌어도 실적 기간을 다시 계산
+    if (monthly) { rp = reportPeriod(); period = rp.days; drawRp(); } // 날짜가 바뀌어도 실적 기간을 다시 계산
     const n = Math.max(period, 7);
     const cur = days(n);
     let prevEnd = new Date(Date.now() - period * 86400e3);
@@ -462,6 +472,7 @@ export async function render(root, store) {
     rp = reportPeriod();
     period = monthly ? rp.days : +v;
     $q("#period").classList.toggle("rp-on", monthly);
+    drawRp();
     load();
   });
   $q("#runNow")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
