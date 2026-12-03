@@ -55,7 +55,7 @@ export async function applyCafeAuthors(map) {
     // 지역 분포 통계 (이슈 글만 · 글이 수집된 날짜에 더함)
     if (r && (p.isIssue || p.must) && !p.excluded && p.collectedAt?.toDate) {
       const day = kstParts(p.collectedAt.toDate()).day;
-      batch.set(db.doc(`stats/${day}`), { region: { [r.sido]: FieldValue.increment(1) }, regionModel: { [r.sido]: { [modelOf(p)]: FieldValue.increment(1) } } }, { merge: true });
+      const m = modelOf(p); batch.set(db.doc(`stats/${day}`), { region: { [r.sido]: FieldValue.increment(1) }, ...(m ? { regionModel: { [r.sido]: { [m]: FieldValue.increment(1) } } } : {}) }, { merge: true });
       withRegion++;
     }
   }

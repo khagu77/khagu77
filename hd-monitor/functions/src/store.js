@@ -161,7 +161,7 @@ export function statsDelta(posts) {
     for (const k of p.kw || []) inc(d.kw, k.replace(/[.~*/[\]]/g, " ").trim() || "기타");
     // 대시보드 '차량 안전 이슈 추이': 이슈 글을 화재 · 급발진/돌진 · 시동꺼짐으로 (글 하나는 종류마다 한 번만)
     if (p.isIssue || p.must) for (const k of safeKinds(p)) inc(d.safe, k);
-    if ((p.isIssue || p.must) && p.region) { inc(d.region, p.region); inc((d.regionModel[p.region] ||= {}), modelOf(p)); } // 동호회 닉네임으로 추정한 지역 · 지역별 차종
+    if ((p.isIssue || p.must) && p.region) { inc(d.region, p.region); const m = modelOf(p); if (m) inc((d.regionModel[p.region] ||= {}), m); } // 동호회 닉네임으로 추정한 지역 · 지역별 차종
     for (const g of p.kwGroups || []) inc(d.grp, g);
     // 카페 주소 ID·채널 ID 를 모르면 이름으로 (빈 이름표는 통계에서 빠지던 문제)
     const favKey = (x) => String(x.sourceId || x.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 100) || "기타";

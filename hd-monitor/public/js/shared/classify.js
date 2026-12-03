@@ -198,7 +198,7 @@ const MODEL_ALIAS = {
   US4: "스타리아", AX1: "캐스퍼", HR: "포터", FE: "넥쏘", NH2: "넥쏘", QX: "베뉴",
   RG3: "G80", DH: "G80", RS4: "G90", HI: "G90", JX1: "GV80", JX2: "GV80", JK1: "GV70", JK2: "GV70", JW1: "GV60", IK: "G70",
 };
-// 아이오닉 세부 구분: 5·6·9 · 5 N·6 N · 숫자 없으면 기존 아이오닉(AE) — 제목·설명에서 찾음
+// 아이오닉 세부 구분: 5·6·9 · 5 N·6 N · AE는 확실할 때만 · 숫자를 못 찾으면 '아이오닉(모델 미상)' — 제목·설명에서 찾음
 // 띄어쓰기는 살려서 봄: '아이오닉5 20일'을 붙이면 '아이오닉520일'이 돼 5를 놓침 · '아이오닉 5'처럼 띄운 것도 인정
 // 'N'은 영문 N 또는 '엔'(엔진·엔카 등은 제외) · 'N라인(N Line)'은 일반 트림이라 N 아님
 function ioniqOf(p, m) {
@@ -206,7 +206,10 @@ function ioniqOf(p, m) {
   for (const n of ["5", "6", "9"]) if (new RegExp(`(아이오닉|ioniq)\\s?${n}\\s?(n(?![a-z0-9]|\\s?(라인|line))|엔(?![진카트지]|\\s?라인))`).test(t)) return `아이오닉${n} N`;
   const d = /^(아이오닉|IONIQ)\s*(\d)/i.exec(m)?.[2] || /(아이오닉|ioniq)\s?([569])(?![0-9a-z])/.exec(t)?.[2];
   if (d && "569".includes(d)) return `아이오닉${d}`;
-  return "아이오닉(AE)";
+  // AE(2016~2022 구형)는 확실한 표시가 있을 때만: 아이오닉 일렉트릭·하이브리드·플러그인, 더 뉴 아이오닉, 더 뉴 일렉트릭, AE (일릭트릭 같은 오타 포함)
+  const z = t.replace(/\s+/g, "");
+  if (/(아이오닉|ioniq)(일렉트릭|일릭트릭|일렉|하이브리드|hev|phev|플러그인|electric|hybrid|plug)|(일렉트릭|일릭트릭|하이브리드)아이오닉|더뉴(아이오닉|일렉트릭|일릭트릭)|(?<![a-z0-9])ae(?![a-z0-9])/.test(z) || /(?<![a-z0-9])ae(?![a-z0-9])/.test(t)) return "아이오닉(AE)";
+  return "아이오닉(모델 미상)";
 }
 // 실제 차종 이름 (차종 칸에는 이것만 · 하이테크센터·블루핸즈 같은 정비소·브랜드 이름은 건너뜀)
 const MODEL_NAMES = ["그랜저", "쏘나타", "아반떼", "싼타페", "팰리세이드", "투싼", "코나", "베뉴", "캐스퍼", "캐스퍼 일렉트릭", "스타리아", "스타렉스", "포터", "마이티", "카운티", "쏠라티", "넥쏘", "엑센트", "벨로스터", "i30", "아이오닉",
@@ -227,13 +230,26 @@ const asModel = (w) => {
   if (MODEL_SET.has(m.replace(/\s+/g, "").toUpperCase())) return m;
   return null;
 };
+// 타사(기아 포함) 차 이름이 제목·설명에 있는지 — 영문은 단어 경계로 (mini·vw 등이 다른 단어에 섞여 잡히지 않게)
+const OTHER_MODEL_KO = [...OTHER_BRAND_KO, "니로", "모하비", "타스만", "봉고"];
+const OTHER_MODEL_EN = [...OTHER_BRAND_EN, "ev2", "ev4", "ev5", "pv5"];
+function otherBrandIn(p) {
+  const t = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase();
+  if (OTHER_MODEL_KO.some((w) => t.includes(w))) return true;
+  return OTHER_MODEL_EN.some((w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(t));
+}
+// 대표 차종 · 타사 차 글이면 null (지역별 차종 통계에서 뺌)
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();
     if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase()) || /^관심/.test(String(t))) continue;
     const m = asModel(w);
+    // 글에는 없는 차종(동호회 이름 등에서 붙은 것)인데 타사 차가 적혀 있으면 그 차종으로 보지 않음
+    if (m && otherBrandIn(p) && !String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "").includes(w.toLowerCase().replace(/\s+/g, ""))) continue;
     if (m) return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : evOf(p, m)).slice(0, 30);
   }
+  // 글에 현대차 차종이 없는데 타사(기아 포함) 차가 적혀 있으면 차종 통계에서 뺌 (동호회 이름으로 짐작하지 않음)
+  if (otherBrandIn(p)) return null;
   // 글에 차종이 없으면 동호회·채널 이름에서 (예: '더뉴 그랜저 공식 동호회' → 그랜저)
   const src = String(p.source || "").replace(/\s+/g, "").toUpperCase();
   const alias = Object.keys(MODEL_ALIAS).find((k) => k.length >= 3 && src.includes(k.toUpperCase()));

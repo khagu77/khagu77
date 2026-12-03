@@ -82,7 +82,7 @@ function stats() {
     const inc = (o, key) => { o[key] = (o[key] || 0) + 1; };
     s.total++; inc(s.ch, p.channel); inc(s.sent, p.sentiment); inc(s.hour, String(p.collectedAt.getHours()).padStart(2, "0"));
     for (const c of p.cats) { inc(s.cat, c); if (p.short) inc((s.shortCat ||= {}), c); }
-    if (p.isIssue || p.must) { s.issue++; inc(s.chIssue, p.channel); inc(s.sentIssue, p.sentiment); for (const k of safeKinds(p)) inc((s.safe ||= {}), k); if (p.region) { inc((s.region ||= {}), p.region); inc(((s.regionModel ||= {})[p.region] ||= {}), modelOf(p)); } } else s.garbage++;
+    if (p.isIssue || p.must) { s.issue++; inc(s.chIssue, p.channel); inc(s.sentIssue, p.sentiment); for (const k of safeKinds(p)) inc((s.safe ||= {}), k); if (p.region) { inc((s.region ||= {}), p.region); const m = modelOf(p); if (m) inc(((s.regionModel ||= {})[p.region] ||= {}), m); } } else s.garbage++;
     for (const w of p.kw) inc(s.kw, w);
     for (const g of p.kwGroups) inc(s.grp, g);
     if (p.fav && p.channel === "cafe") inc(s.favCafe, p.sourceId);
