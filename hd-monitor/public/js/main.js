@@ -285,7 +285,7 @@ function buildNav() {
   if (!nav) return;
   const cats = store.settings.categories || [];
   const top = cats.filter((c) => !c.parent);
-  let html = `<span class="nav-indicator"></span><div class="nav-sec">메뉴</div><a href="#/dashboard" data-route="dashboard"><span class="ico">◎</span>대시보드</a><div class="nav-sec">카테고리 <span style="float:right;text-transform:none;letter-spacing:0" title="오늘 작성된 글 수 (예전에 쓰였지만 오늘 처음 수집된 글은 빠짐) · 누르면 같은 기준의 목록">오늘 작성 ⓘ</span></div>`;
+  let html = `<span class="nav-indicator"></span><div class="nav-sec">메뉴</div><a href="#/dashboard" data-route="dashboard"><span class="ico"><span class="nav-dash"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="2" y="9" width="2.4" height="5" rx=".8"/><rect x="6.8" y="6" width="2.4" height="8" rx=".8"/><rect x="11.6" y="3" width="2.4" height="11" rx=".8"/><path d="M2.4 6.4 7 3.2l2.6 1.6 4.2-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg></span></span>대시보드</a><div class="nav-sec">카테고리 <span style="float:right;text-transform:none;letter-spacing:0" title="오늘 작성된 글 수 (예전에 쓰였지만 오늘 처음 수집된 글은 빠짐) · 누르면 같은 기준의 목록">오늘 작성 ⓘ</span></div>`;
   for (const c of top) {
     html += `<a href="#/posts/${esc(c.id)}?period=today" data-cat="${esc(c.id)}"><span class="ico">${catIcon(c)}</span>${esc(c.name)}${ytCat(c) ? nsBadge(c.id) : ""}<span class="cnt">${fmtN(store.today?.cat?.[c.id])}</span></a>`;
     for (const ch of cats.filter((x) => x.parent === c.id)) {
