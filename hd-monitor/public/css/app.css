@@ -1451,3 +1451,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .now-clock .wk-in b { margin-left: 0; font-weight: 900; -webkit-text-fill-color: currentColor; }
 .now-clock .wk-in b.k-wk { color: #6a2fd6; }
 .now-clock .wk-in b.k-mon { color: #a36d00; }
+.kpi .k-val small.kpi-fit { white-space: nowrap; }
+.kpi:has(.kpi-fit) .k-val { white-space: nowrap; }
+.kpi .k-val small.kpi-fit.fit-wrap { display: block; margin: 2px 0 0; font-size: 11px; }

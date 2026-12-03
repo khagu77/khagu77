@@ -337,7 +337,7 @@ export async function render(root, store) {
     const series = (f) => data.cur.map((k) => f(data.by[k] || {}));
     const neg = (s) => (s.sentIssue?.neg || 0) + (s.sentIssue?.abuse || 0);
     const kpis = [
-      { label: "전체 수집", icon: "🗂", v: A.total, p: P.total, sp: series((s) => s.total || 0), color: "--s1", href: `#/posts/all?${pq()}` },
+      { label: "전체 수집", icon: "🗂", suffix: monthly ? { cls: "kpi-ns kpi-fit", pre: "가비지 포함 ", n: A.total + A.garbage, post: "건" } : null, v: A.total, p: P.total, sp: series((s) => s.total || 0), color: "--s1", href: `#/posts/all?${pq()}` },
       { label: "이슈 게시물", icon: "🚨", v: A.issue, p: P.issue, sp: series((s) => s.issue || 0), color: "--s2", href: `#/posts/all?issue=1&${pq()}` },
       { label: "부정·단순비난", icon: "😠", v: neg(A), p: neg(P), sp: series(neg), color: "--s8", href: sentHref("neg,abuse"), suffix: A.issue ? { cls: "kpi-ns kpi-pct", n: Math.round((neg(A) / A.issue) * 100), post: "%" } : null },
       { label: "가비지", icon: "🗑", v: A.garbage, p: P.garbage, sp: series((s) => s.garbage || 0), color: "--s7", href: `#/posts/garbage?${pq()}`, good: true },
@@ -345,6 +345,18 @@ export async function render(root, store) {
       { label: "관심 유튜브", icon: "▶️", suffix: { cls: "kpi-ns", pre: "숏츠 제외 ", n: Math.max(0, (A.cat.youtube_fav || 0) - (A.shortCat?.youtube_fav || 0)) }, v: A.cat.youtube_fav || 0, p: P.cat.youtube_fav || 0, sp: series((s) => s.cat?.youtube_fav || 0), color: "--s5", href: `#/posts/youtube_fav?${pq()}` },
     ];
     const kEl = $q("#kpis");
+    // 옆 작은 숫자가 카드 폭을 넘으면 글자를 조금씩 줄임 (한 줄 유지)
+    const fitSuf = (sf) => {
+      const card = sf.closest(".kpi");
+      if (!card) return;
+      sf.style.fontSize = ""; sf.classList.remove("fit-wrap");
+      let fs = parseFloat(getComputedStyle(sf).fontSize);
+      const edge = () => { const r = card.getBoundingClientRect(); return r.right - parseFloat(getComputedStyle(card).paddingRight || 0); };
+      while (sf.getBoundingClientRect().right > edge() + 1 && fs > 9.5) { fs -= 0.5; sf.style.fontSize = `${fs}px`; }
+      // 그래도 넘치면(카드가 아주 좁을 때) 큰 숫자 아래 줄로
+      if (sf.getBoundingClientRect().right > edge() + 1) { sf.style.fontSize = ""; sf.classList.add("fit-wrap"); }
+    };
+    if (!kEl.dataset.fitBound) { kEl.dataset.fitBound = "1"; window.addEventListener("resize", () => kEl.querySelectorAll(".kpi-fit").forEach(fitSuf)); }
     if (first || kEl.children.length !== kpis.length || kEl.querySelector(".skeleton")) {
       kEl.innerHTML = kpis.map((k, i) => `<a class="card kpi hover" style="--i:${i};--accent:var(${k.color})" href="${k.href || "#/dashboard"}">
         <div class="k-label"><span class="k-ttl">${k.icon} ${esc(k.label)}</span><small class="k-basis">${PLs()} 수집</small></div><div class="k-val"><span data-k="${i}">0</span><small class="k-suf" data-s="${i}"></small></div>
@@ -367,6 +379,7 @@ export async function render(root, store) {
         sf.style.setProperty("--sd", `${wait}ms`);
         sf.classList.remove("in"); void sf.offsetWidth; sf.classList.add("in");
         setTimeout(() => countUp(sf.querySelector("em"), k.suffix.n, { dur: 900 }), wait);
+        if (k.suffix.cls.includes("kpi-fit")) [0, wait + 950].forEach((t) => setTimeout(() => fitSuf(sf), t));
       } else if (sf && !k.suffix) { sf.className = "k-suf"; sf.innerHTML = ""; delete sf.dataset.n; }
       const d = kEl.querySelector(`[data-d="${i}"]`);
       const diff = k.v - k.p;
