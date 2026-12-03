@@ -81,7 +81,7 @@ export function guideHtml() {
   const me = os();
   const col = (k, cls, ico, name, sub, body) => `<div class="og-col ${cls}${me === k ? " me" : ""}"><div class="og-h"><span class="og-ico">${ico}</span><div><b>${name}</b><small>${sub}</small></div>${me === k ? `<span class="ig-me">지금 이 기기</span>` : ""}</div>${body}</div>`;
   const ol = (a) => `<ol>${a.map((x) => `<li>${x}</li>`).join("")}</ol>`;
-  return `<div class="ig-top"><img src="/img/app-192.png?v=5" alt=""><div><b>현대차 이슈 모니터링 바로가기</b><small>아이콘으로 브라우저 탭 없이 앱처럼 바로 열려요 · 기기마다 한 번씩</small></div>${isStandalone() ? `<span class="hint">이미 앱으로 열려 있어요</span>` : `<button class="btn primary" data-mk>📲 지금 이 기기에 만들기</button>`}</div>
+  return `<div class="ig-top"><img src="/img/app-192.png?v=5" alt=""><div><b>현대차 이슈 모니터링 바로가기</b><small>아이콘으로 브라우저 탭 없이 앱처럼 바로 열려요 · 기기마다 한 번씩</small></div>${isStandalone() ? `<span class="ig-open"><i>✅</i><b>이미 앱으로 열려 있어요</b></span>` : `<button class="btn primary" data-mk>📲 지금 이 기기에 만들기</button>`}</div>
   <div class="ig-wrap">
     ${col("win", "og-win", WIN_SVG, "Windows", "바탕화면 · 시작 메뉴 · 작업 표시줄",
       `<div class="ig-br">크롬 (Chrome)</div>${ol(["주소창 오른쪽 <b>설치 아이콘</b>(모니터 모양) 또는 <b>⋮ → 전송, 저장 및 공유 → 페이지를 앱으로 설치</b>", "<b>설치</b> → 바탕화면·시작 메뉴에 생김", "작업 표시줄에 둘 때: 앱 아이콘 <b>마우스 오른쪽 → 작업 표시줄에 고정</b>"])}
