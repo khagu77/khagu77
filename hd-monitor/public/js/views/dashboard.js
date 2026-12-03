@@ -32,7 +32,7 @@ export async function render(root, store) {
     <div class="page-head">
       <div><h1>모니터링 <span class="grad">대시보드</span></h1><p id="sub">현대차·제네시스 온라인 이슈 현황</p><div id="rpInfo" class="rp-info" hidden></div></div>
       <div class="actions dash-actions">
-        <div class="now-clock" id="nowClock"></div>
+        <div class="clock-row"><div class="wk-rep" id="wkRep" hidden></div><div class="now-clock" id="nowClock"></div></div>
         <div class="dash-btns"><div class="seg" id="period"><button data-v="1" class="on">오늘</button><button data-v="7">7일</button><button data-v="30">30일</button><button data-v="m" class="seg-rp" title="온라인 오전 일일동향 월간 실적보고와 같은 기간: 전월 25일 다음 날 ~ 당월 25일(25일이 주말·공휴일이면 그 전 근무일)">월간 실적보고 기준</button></div>
         ${store.isAdmin() ? `<button class="btn" id="runNow">⚡ 지금 수집</button>` : ""}</div>
       </div>
@@ -519,6 +519,20 @@ export async function render(root, store) {
   // 공휴일(대체공휴일 포함) — 일요일과 함께 빨간색
   const HOLI = new Set(["2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-01", "2026-03-02", "2026-05-05", "2026-05-24", "2026-05-25", "2026-06-03", "2026-06-06", "2026-08-15", "2026-08-17", "2026-09-24", "2026-09-25", "2026-09-26", "2026-10-03", "2026-10-05", "2026-10-09", "2026-12-25",
     "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-05", "2027-05-13", "2027-06-06", "2027-08-15", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-03", "2027-10-04", "2027-10-09", "2027-10-11", "2027-12-25", "2027-12-27"]);
+  // 이번 주 마지막 근무일(보통 금요일 · 금요일이 쉬면 그 전 근무일)이면 '주간 보고서 작성 날' 표시 — 날짜가 바뀔 때만 다시 그림
+  const isWork = (x) => { const y = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; return !(HOLI.has(y) || x.getDay() === 0 || x.getDay() === 6 || y.slice(5) === "05-01"); };
+  let wkDay = "";
+  const drawWk = (d, ymd, kind) => {
+    if (wkDay === ymd) return;
+    wkDay = ymd;
+    let last = kind === "근무일";
+    for (let i = 1; last && d.getDay() + i <= 7; i++) { const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i); if (n.getDay() !== 0 && isWork(n)) last = false; }
+    if (/[?&]wk=1/.test(location.search)) last = true; // 화면 확인용
+    const w = $q("#wkRep");
+    if (!w) return;
+    w.hidden = !last;
+    w.innerHTML = last ? `<i>📝</i><span>오늘은 <b>'주간 보고서'</b> 작성 날입니다!</span>` : "";
+  };
   const drawClock = () => {
     const d = new Date();
     const el = $q("#nowClock");
@@ -527,6 +541,7 @@ export async function render(root, store) {
     // 노동절(5/1)은 회사 휴무일
     const kind = HOLI.has(ymd) ? "공휴일" : d.getDay() === 0 || d.getDay() === 6 || ymd.slice(5) === "05-01" ? "휴무일" : "근무일";
     const red = kind !== "근무일";
+    drawWk(d, ymd, kind);
     if (el) el.innerHTML = `<span class="day-pill${red ? " off" : ""}">${kind}</span><span class="d${red ? " red" : ""}">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})</span><b>${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<span class="sec">:${String(d.getSeconds()).padStart(2, "0")}</span></b>`;
   };
   // 시계 상자 폭을 위 '모니터링 대시보드' 글자 폭에 맞춤
