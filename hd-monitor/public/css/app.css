@@ -1409,3 +1409,6 @@ button, input, textarea, select { letter-spacing: inherit; }
   .runs-tbl td:not(.status-log) { font-size: 10.5px; letter-spacing: -.03em; }
   .runs-tbl td:nth-child(4) { font-size: 12px; }
 }
+/* 버튼을 빠르게 두 번 눌러도 화면이 확대되지 않게 (아이폰 더블탭 확대 막기) */
+button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulation; }
+.tabs, .seg { touch-action: pan-x; }
