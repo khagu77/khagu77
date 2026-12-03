@@ -1326,3 +1326,6 @@ button, input, textarea, select { letter-spacing: inherit; }
   .ig-top > div { flex: 1 1 180px; }
   .ig-top .btn { flex: 1 1 100%; justify-content: center; }
 }
+/* 가로로 넘기는 줄(설정 탭·기간 버튼 등)이 위아래로 움직이지 않게 */
+.tabs, .seg { overflow-y: hidden; touch-action: pan-x; overscroll-behavior-x: contain; }
+.tabs .tab-ind { bottom: 0; }
