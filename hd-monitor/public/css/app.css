@@ -1179,3 +1179,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .og-title { display: flex; align-items: center; gap: 7px; margin: 24px 0 0; padding-top: 16px; border-top: 1px dashed var(--line-2); font-size: 13px; font-weight: 800; letter-spacing: -.03em; color: var(--text); }
 .og-title span { font-size: 14px; }
 .og-title + .os-guide { margin-top: 10px; }
+/* 알림 안내 머리: 제목·설명을 아이콘 높이(28px) 한 줄에 */
+.og-h { height: 28px; }
+.og-h > div { display: flex; align-items: baseline; gap: 7px; min-width: 0; white-space: nowrap; }
+.og-h b { display: inline; font-size: 14px; }
+.og-h small { min-width: 0; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.04em; }
