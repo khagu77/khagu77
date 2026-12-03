@@ -1342,14 +1342,14 @@ button, input, textarea, select { letter-spacing: inherit; }
 @media (max-width: 760px) { .os-guide { grid-template-columns: minmax(0, 1fr); } }
 .os-guide.og-phones { grid-template-columns: minmax(0, 1fr); }
 /* 안드로이드 알림 설정 예시(그린 화면) */
-.and-mock { background: #f6f6f8; color: #111; padding: 7px 11px 6px; font-size: 7.4px; line-height: 1.25; letter-spacing: -.03em; }
-.and-mock .am-top { display: flex; gap: 5px; align-items: center; font-size: 9px; margin: 0 0 6px 2px; } .and-mock .am-top span { font-size: 11px; color: #444; }
-.and-mock .am-app { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-bottom: 6px; } .and-mock .am-app img { width: 22px; height: 22px; border-radius: 7px; } .and-mock .am-app b { font-size: 6.6px; font-weight: 700; }
-.and-mock .am-row { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 7px; } .and-mock .am-row small { color: #6b7280; font-size: 7px; }
+.and-mock { background: #f6f6f8; color: #111; padding: 7px 11px 6px; font-size: 5.8px; line-height: 1.25; letter-spacing: -.03em; }
+.and-mock .am-top { display: flex; gap: 4px; align-items: center; font-size: 7.2px; margin: 0 0 6px 2px; } .and-mock .am-top span { font-size: 9px; color: #444; }
+.and-mock .am-app { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-bottom: 6px; } .and-mock .am-app img { width: 22px; height: 22px; border-radius: 7px; } .and-mock .am-app b { font-size: 5.8px; font-weight: 700; }
+.and-mock .am-row { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4.5px 6px; } .and-mock .am-row small { color: #6b7280; font-size: 5.4px; }
 .and-mock .am-card { background: #fff; border-radius: 9px; } .and-mock .am-card .am-row + .am-row { border-top: 1px solid #eceef1; }
 .and-mock .am-hl { background: #fff; border-radius: 9px; box-shadow: 0 0 0 1.5px #3e91ff; margin-bottom: 4px; }
-.and-mock .am-sec { color: #3e7bd9; font-size: 6.6px; font-weight: 700; margin: 5px 0 3px 7px; }
-.and-mock .tg { flex: none; width: 15px; height: 8.5px; border-radius: 9px; background: #c7cad1; position: relative; } .and-mock .tg.on { background: #3e91ff; }
-.and-mock .tg::after { content: ""; position: absolute; top: 1.25px; left: 1.25px; width: 6px; height: 6px; border-radius: 50%; background: #fff; } .and-mock .tg.on::after { left: auto; right: 1.25px; }
-.and-mock .am-cap { text-align: center; color: #9aa0a8; font-size: 6.2px; margin-top: 6px; }
+.and-mock .am-sec { color: #3e7bd9; font-size: 5.2px; font-weight: 700; margin: 5px 0 3px 7px; }
+.and-mock .tg { flex: none; width: 13px; height: 7.5px; border-radius: 9px; background: #c7cad1; position: relative; } .and-mock .tg.on { background: #3e91ff; }
+.and-mock .tg::after { content: ""; position: absolute; top: 1.25px; left: 1.25px; width: 5px; height: 5px; border-radius: 50%; background: #fff; } .and-mock .tg.on::after { left: auto; right: 1.25px; }
+.and-mock .am-cap { text-align: center; color: #9aa0a8; font-size: 5px; margin-top: 6px; }
 .and-mock .mk { left: 0; right: auto; width: 12px; height: 12px; font-size: 8px; } .and-mock .m1 { top: 31.5%; } .and-mock .m2 { top: 54%; } .and-mock .m3 { top: 79.3%; }
