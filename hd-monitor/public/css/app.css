@@ -1192,3 +1192,46 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @keyframes rgTop { 0%, 100% { filter: brightness(1) drop-shadow(0 0 0 rgba(120, 180, 255, 0)); } 50% { filter: brightness(1.45) drop-shadow(0 0 8px rgba(120, 180, 255, .95)); } }
 .region-map a:has(path.top1) { position: relative; }
 @media (prefers-reduced-motion: reduce) { .region-map path.top1 { animation: none; } }
+
+/* ── 그래프 꾸밈: 그라데이션·광택·색 번짐 · 최고치 · 평균선 · 진행 중 ── */
+.chart.sbars .col { transform-box: fill-box; transform-origin: bottom; animation: grow .9s var(--spring) both; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gc) 38%, transparent)); transition: opacity .2s, filter .2s; }
+.chart.sbars .gloss { pointer-events: none; }
+.chart.sbars .cap { fill: rgba(255, 255, 255, .55); pointer-events: none; }
+.chart.sbars .band { fill: rgba(127, 160, 255, .07); opacity: 0; transition: opacity .2s; }
+.chart.sbars .band.on { opacity: 1; }
+.chart.sbars.hov .col:not(.on) { opacity: .38; filter: none; }
+.chart.sbars .col.on { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--gc) 70%, transparent)) brightness(1.12); }
+.chart.sbars .col.peak { animation: grow .9s var(--spring) both, peakGlow 2.4s 1s ease-in-out infinite; }
+@keyframes peakGlow { 0%, 100% { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gc) 40%, transparent)); } 50% { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--gc) 85%, transparent)) brightness(1.15); } }
+.chart.sbars .col.live { animation: grow .9s var(--spring) both, liveBreath 1.6s 1s ease-in-out infinite; }
+@keyframes liveBreath { 50% { opacity: .55; } }
+.chart.sbars .tv { fill: var(--text-2); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0; animation: fadeIn .5s var(--ease) forwards; pointer-events: none; }
+.chart.sbars .tv.pk { fill: var(--text); font-size: 12px; font-weight: 800; }
+.chart.sbars .avg line { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; animation: dash 1.2s linear infinite; }
+.chart.sbars .avg text { fill: var(--text-3); font-size: 10.5px; font-weight: 700; }
+.chart.sbars .avg { opacity: 0; animation: fadeIn .6s .9s var(--ease) forwards; pointer-events: none; }
+@keyframes dash { to { stroke-dashoffset: -16; } }
+
+.donut-svg { overflow: visible; }
+.donut-seg { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 55%, transparent)); }
+.donut-svg.hov .donut-seg:not(:hover) { opacity: .4; filter: none; }
+.donut-seg:hover { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c) 90%, transparent)) brightness(1.1); }
+.donut-svg .donut-seg { transition: opacity .2s; }
+.dn-ring { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 1.5 5; opacity: .45; transform-origin: 85px 85px; animation: spin 40s linear infinite; }
+.dn-ring2 { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 22 8 2 8; opacity: .5; transform-origin: 85px 85px; animation: spin 60s linear infinite reverse; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dlegend .bar-bg { overflow: visible; }
+.dlegend .bar-bg div { box-shadow: 0 0 9px -1px currentColor; }
+
+.st-stack { position: relative; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); transition: transform .25s var(--spring), filter .2s; }
+.st-stack i + i { box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .28); }
+.st-stack::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,.22), rgba(255,255,255,.04) 45%, rgba(0,0,0,.08)); }
+.st-stack::before { content: ""; position: absolute; left: 0; right: 0; height: 40%; top: -40%; z-index: 1; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(255,255,255,.28), transparent); animation: stSweep 1.4s calc(var(--i) * 80ms + .8s) ease-out both; }
+@keyframes stSweep { from { top: -40%; } to { top: 110%; } }
+.st-col:hover .st-stack { transform: translateY(-3px); }
+.st-col.today .st-stack { outline: 1.5px solid rgba(160, 200, 255, .75); outline-offset: 2px; animation: growy .8s var(--ease, ease) both, todayGlow 2.4s 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 50ms), 1.2s; }
+@keyframes todayGlow { 50% { box-shadow: 0 0 16px rgba(120, 180, 255, .55), 0 4px 14px rgba(0,0,0,.22); } }
+.st-col.today small { color: var(--text); font-weight: 800; }
+.calm .st-stack::before, .calm .dn-ring, .calm .dn-ring2 { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .chart.sbars .col, .chart.sbars .avg line, .st-stack, .st-stack::before, .dn-ring, .dn-ring2 { animation: none !important; } .chart.sbars .tv, .chart.sbars .avg { opacity: 1; } }
+.calm .chart.sbars .tv, .calm .chart.sbars .avg { opacity: 1; }

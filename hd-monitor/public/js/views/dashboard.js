@@ -333,7 +333,7 @@ export async function render(root, store) {
     if (period === 1) {
       const hrs = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
       const today = data.by[dayKey()] || {};
-      stackedBars($q("#trend"), { labels: hrs.map((x) => `${+x}시`), series: [{ key: "all", name: "수집", color: "--s1", values: hrs.map((x) => today.hour?.[x] || 0) }] });
+      stackedBars($q("#trend"), { labels: hrs.map((x) => `${+x}시`), series: [{ key: "all", name: "수집", color: "--s1", values: hrs.map((x) => today.hour?.[x] || 0) }], live: new Date(Date.now() + 9 * 3600e3).getUTCHours() });
       $q("#trendSub").textContent = "오늘 시간대별 (전체 수집)";
       $q("#trendLegend").innerHTML = "";
     } else {
@@ -359,7 +359,7 @@ export async function render(root, store) {
           const t = SENT_ORDER.reduce((a, x) => a + (s[x] || 0), 0);
           const segs = SENT_ORDER.map((x) => (t && s[x] ? `<i style="height:${(s[x] / t) * 100}%;background:var(${SENT[x].color})"></i>` : "")).join("");
           const tip = esc(`<b>${k.slice(5).replace("-", "/")}</b>${SENT_ORDER.map((x) => `${SENT[x].name} ${fmtNum(s[x] || 0)}`).join(" · ")}`);
-          return `<div class="st-col" style="--i:${i}" data-tip="${tip}"><div class="st-stack">${segs || `<i class="empty"></i>`}</div><small>${dense && i % 5 && i !== days.length - 1 ? "" : k.slice(5).replace("-", "/")}</small></div>`;
+          return `<div class="st-col${i === days.length - 1 ? " today" : ""}" style="--i:${i}" data-tip="${tip}"><div class="st-stack">${segs || `<i class="empty"></i>`}</div><small>${dense && i % 5 && i !== days.length - 1 ? "" : k.slice(5).replace("-", "/")}</small></div>`;
         }).join("")}</div>`;
       $q("#sentTrend").querySelectorAll("[data-tip]").forEach((c) => {
         c.addEventListener("mousemove", (e) => showTip(e, c.dataset.tip));
@@ -367,7 +367,7 @@ export async function render(root, store) {
       });
     }
     $q("#dlegend").innerHTML = parts.map((p, i) => `<a class="dl-link" href="${sentHref(SENT_ORDER[i])}" title="${p.name} 게시물 보기"><div class="r"><span class="badge ${SENT[SENT_ORDER[i]].cls}">${p.name}</span><b>${fmtNum(p.value)}</b><span class="hint">${tot ? Math.round((p.value / tot) * 100) : 0}%</span></div>
-      <div class="bar-bg"><div style="width:${tot ? (p.value / tot) * 100 : 0}%;background:var(${p.color});animation-delay:${i * 120}ms"></div></div></a>`).join("");
+      <div class="bar-bg"><div style="width:${tot ? (p.value / tot) * 100 : 0}%;background:var(${p.color});color:var(${p.color});animation-delay:${i * 120}ms"></div></div></a>`).join("");
 
     // 키워드
     const kws = Object.entries(A.kw).sort((a, b) => b[1] - a[1]).slice(0, 10);

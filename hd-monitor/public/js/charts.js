@@ -41,11 +41,11 @@ const niceMax = (v) => {
   return 10 * p;
 };
 
-// 누적 막대 (x축: 날짜/시간, 계열: 채널)
-export function stackedBars(el, { labels, series, height = 260, hidden = new Set() }) {
+// 누적 막대 (x축: 날짜/시간, 계열: 채널) — 그라데이션·광택·색 번짐 · 최고치 강조 · 평균선 · 진행 중 막대
+export function stackedBars(el, { labels, series, height = 260, hidden = new Set(), live = -1 }) {
   const W = Math.max(320, el.clientWidth || 600);
   const H = height;
-  const pad = { l: 40, r: 10, t: 12, b: 26 };
+  const pad = { l: 40, r: 10, t: 22, b: 26 };
   const vis = series.filter((s) => !hidden.has(s.key));
   const totals = labels.map((_, i) => vis.reduce((a, s) => a + (s.values[i] || 0), 0));
   const max = niceMax(Math.max(1, ...totals));
@@ -54,6 +54,7 @@ export function stackedBars(el, { labels, series, height = 260, hidden = new Set
   const bw = iw / labels.length;
   const barW = Math.max(3, Math.min(34, bw * 0.62));
   const y = (v) => pad.t + ih - (v / max) * ih;
+  const uid = Math.random().toString(36).slice(2, 7);
   let g = "";
   for (let k = 0; k <= 4; k++) {
     const v = (max / 4) * k;
@@ -62,10 +63,20 @@ export function stackedBars(el, { labels, series, height = 260, hidden = new Set
   const every = Math.ceil(labels.length / Math.max(4, Math.floor(iw / 56)));
   let xl = "";
   labels.forEach((l, i) => { if (i % every === 0 || i === labels.length - 1) xl += `<text x="${pad.l + bw * i + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>`; });
-  let bars = "";
+  // 계열마다 위는 진하고 아래로 갈수록 은은한 색 + 왼쪽 위 광택
+  let defs = vis.map((s, si) => `<linearGradient id="sb${uid}${si}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(${s.color})"/><stop offset="1" style="stop-color:var(${s.color});stop-opacity:.62"/></linearGradient>`).join("");
+  defs += `<linearGradient id="gl${uid}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  const peak = totals.indexOf(Math.max(...totals));
+  const showAll = labels.length <= 14; // 칸이 적으면 막대마다 합계 표시
+  const nz = totals.filter((v) => v > 0);
+  const avg = nz.length > 1 ? nz.reduce((a, v) => a + v, 0) / nz.length : 0;
+  let bars = "", bands = "", tops = "";
   labels.forEach((_, i) => {
     let acc = 0;
     const x = pad.l + bw * i + (bw - barW) / 2;
+    bands += `<rect class="band" data-i="${i}" x="${pad.l + bw * i + 2}" y="${pad.t - 6}" width="${Math.max(0, bw - 4)}" height="${ih + 6}" rx="8"/>`;
+    if (!totals[i]) return;
+    let segs = "", topColor = "";
     vis.forEach((s, si) => {
       const v = s.values[i] || 0;
       if (!v) return;
@@ -74,18 +85,28 @@ export function stackedBars(el, { labels, series, height = 260, hidden = new Set
       acc += v;
       const hgt = Math.max(0, y0 - y1 - (si ? 1.5 : 0));
       const top = acc === totals[i];
-      bars += `<rect class="bar" style="animation-delay:${i * 22}ms" x="${x}" y="${y1}" width="${barW}" height="${hgt}" rx="${top ? 4 : 0}" fill="var(${s.color})"/>`;
+      if (top) topColor = s.color;
+      segs += `<rect x="${x}" y="${y1}" width="${barW}" height="${hgt}" rx="${top ? 4 : 0}" fill="url(#sb${uid}${si})"/>`;
     });
-    bars += `<rect class="hot" data-i="${i}" x="${pad.l + bw * i}" y="${pad.t}" width="${bw}" height="${ih}" fill="transparent"/>`;
+    const yt = y(totals[i]), hAll = y(0) - yt;
+    segs += `<rect class="gloss" x="${x}" y="${yt}" width="${barW}" height="${hAll}" rx="4" fill="url(#gl${uid})"/>`;
+    if (hAll > 3) segs += `<rect class="cap" x="${x + 1.5}" y="${yt + 0.5}" width="${Math.max(0, barW - 3)}" height="1.6" rx=".8"/>`;
+    const cls = `col${i === peak ? " peak" : ""}${i === live ? " live" : ""}`;
+    bars += `<g class="${cls}" data-i="${i}" style="--gc:var(${topColor});animation-delay:${i * 28}ms">${segs}</g>`;
+    if (i === peak || showAll) tops += `<text class="tv${i === peak ? " pk" : ""}" x="${x + barW / 2}" y="${yt - 6}" text-anchor="middle" style="animation-delay:${600 + i * 28}ms">${fmtNum(totals[i])}</text>`;
   });
-  el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" height="${H}"><g class="axis">${g}${xl}</g>${bars}</svg>`;
+  const avgLine = avg ? `<g class="avg"><line x1="${pad.l}" x2="${W - pad.r}" y1="${y(avg)}" y2="${y(avg)}"/><text x="${W - pad.r - 2}" y="${y(avg) - 5}" text-anchor="end">평균 ${fmtNum(Math.round(avg))}</text></g>` : "";
+  el.innerHTML = `<svg class="chart sbars" viewBox="0 0 ${W} ${H}" height="${H}"><defs>${defs}</defs><g class="axis">${g}${xl}</g>${bands}${bars}${avgLine}${tops}${labels.map((_, i) => `<rect class="hot" data-i="${i}" x="${pad.l + bw * i}" y="${pad.t}" width="${bw}" height="${ih}" fill="transparent"/>`).join("")}</svg>`;
+  const svg = el.querySelector("svg");
   el.querySelectorAll(".hot").forEach((r) => {
+    const i = +r.dataset.i;
     r.addEventListener("mousemove", (e) => {
-      const i = +r.dataset.i;
+      svg.classList.add("hov");
+      svg.querySelectorAll(`[data-i="${i}"]:not(.hot)`).forEach((n) => n.classList.add("on"));
       const rows = vis.map((s) => `<div class="row"><span><i style="background:var(${s.color})"></i>${esc(s.name)}</span><b>${fmtNum(s.values[i] || 0)}</b></div>`).join("");
       showTip(e, `<b>${esc(labels[i])} · 합계 ${fmtNum(totals[i])}</b>${rows}`);
     });
-    r.addEventListener("mouseleave", hideTip);
+    r.addEventListener("mouseleave", () => { hideTip(); svg.classList.remove("hov"); svg.querySelectorAll(".on").forEach((n) => n.classList.remove("on")); });
   });
 }
 
@@ -151,19 +172,28 @@ export function donut(el, { parts, center, sub, onClick }) {
     const len = (p.value / total) * C;
     if (!p.value) return;
     const gap = parts.filter((x) => x.value).length > 1 ? 2 : 0;
-    segs += `<circle class="donut-seg" data-i="${i}" cx="85" cy="85" r="${R}" fill="none" stroke="var(${p.color})" stroke-width="20"
-      stroke-dasharray="0 ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 85 85)" data-len="${Math.max(0, len - gap)}" style="transition: stroke-dasharray 1.1s ${i * 0.12}s cubic-bezier(.2,.8,.2,1), stroke-width .25s"/>`;
+    segs += `<circle class="donut-seg" data-i="${i}" cx="85" style="--c:var(${p.color})" cy="85" r="${R}" fill="none" stroke="var(${p.color})" stroke-width="20"
+      stroke-dasharray="0 ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 85 85)" data-len="${Math.max(0, len - gap)}" data-t="transition: stroke-dasharray 1.1s ${i * 0.12}s cubic-bezier(.2,.8,.2,1), stroke-width .25s"/>`;
     off += len;
   });
-  el.innerHTML = `<svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="${R}" fill="none" stroke="var(--line)" stroke-width="20"/>${segs}
+  el.innerHTML = `<svg class="donut-svg" viewBox="0 0 170 170"><circle class="dn-ring" cx="85" cy="85" r="47" fill="none"/><circle class="dn-ring2" cx="85" cy="85" r="78" fill="none"/><circle cx="85" cy="85" r="${R}" fill="none" stroke="var(--line)" stroke-width="20"/>${segs}
     <text class="donut-center" x="85" y="88" text-anchor="middle">${esc(center)}</text><text class="donut-sub" x="85" y="106" text-anchor="middle">${esc(sub)}</text></svg>`;
+  el.querySelectorAll(".donut-seg").forEach((c) => c.setAttribute("style", `${c.getAttribute("style")};${c.dataset.t}`));
   requestAnimationFrame(() => requestAnimationFrame(() => {
     el.querySelectorAll(".donut-seg").forEach((c) => c.setAttribute("stroke-dasharray", `${c.dataset.len} ${C}`));
   }));
+  // 가운데 숫자: 0부터 올라감
+  const ct = el.querySelector(".donut-center"), target = +String(center).replace(/[^0-9]/g, "");
+  if (ct && target && String(center).match(/^[0-9,]+$/) && !document.querySelector(".calm")) {
+    const t0 = performance.now(), dur = 1100;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); ct.textContent = fmtNum(Math.round(target * e)); if (k < 1) requestAnimationFrame(step); };
+    ct.textContent = "0"; requestAnimationFrame(step);
+  }
   el.querySelectorAll(".donut-seg").forEach((c) => {
     const p = parts[+c.dataset.i];
     c.addEventListener("mousemove", (e) => showTip(e, `<b>${esc(p.name)}</b><div class="row"><span>${fmtNum(p.value)}건</span><b>${((p.value / total) * 100).toFixed(1)}%</b></div>`));
-    c.addEventListener("mouseleave", hideTip);
+    c.addEventListener("mouseenter", () => el.querySelector("svg").classList.add("hov"));
+    c.addEventListener("mouseleave", () => { hideTip(); el.querySelector("svg").classList.remove("hov"); });
     if (onClick) c.addEventListener("click", () => { hideTip(); onClick(+c.dataset.i); });
   });
 }
