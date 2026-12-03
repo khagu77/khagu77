@@ -82,6 +82,9 @@ jobs:
           find public/js -name "*.js" -not -path "*/vendor/*" -print0 | xargs -0 perl -pi -e 's{((?:\bfrom|\bimport)\s*\(?\s*["\x27])(\.{1,2}/[^"\x27?]+?\.js)(["\x27])}{$1$2?v='"$V"'$3}g'
           perl -pi -e 's{src="/js/main\.js"}{src="/js/main.js?v='"$V"'"}; s{href="/css/app\.css"}{href="/css/app.css?v='"$V"'"}' public/index.html
           grep -c "?v=$V" public/js/main.js public/index.html
+          # 새 버전 알림: 화면이 지금 버전을 알고, 배포된 버전(version.json)과 다르면 '새 버전' 안내
+          perl -pi -e 's{__APP_VERSION__}{'"$V"'}g' public/js/main.js
+          printf '{"v":"%s"}' "$V" > public/version.json
 
       - name: Firebase CLI 설치
         run: npm i -g firebase-tools

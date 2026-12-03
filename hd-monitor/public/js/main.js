@@ -71,6 +71,7 @@ async function boot() {
     if (store.me.status !== "active") return renderPending(document.body, store);
     await startShell();
     pushGuard().catch(() => {});
+    versionWatch();
   });
 }
 
@@ -614,4 +615,26 @@ async function pushGuard() {
       store.be.pushTest().catch(() => {});
     } catch (err) { toast(`알림 등록 실패: ${err.message}`, "err", 6000); }
   };
+}
+
+// 새 버전 알림: 배포된 버전(version.json)이 지금 화면 버전과 다르면 위쪽에 '새로고침' 안내
+// (홈 화면 앱은 새로고침 버튼이 없어서) · 5분마다 + 앱으로 돌아올 때 확인
+const APP_V = "__APP_VERSION__";
+function versionWatch() {
+  if (IS_DEMO || APP_V.startsWith("__")) return; // 배포본에서만
+  let last = 0;
+  const check = async () => {
+    if (document.hidden || Date.now() - last < 60e3 || $("#newVer")) return;
+    last = Date.now();
+    const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+    const v = r?.ok ? (await r.json().catch(() => ({}))).v : null;
+    if (!v || v === APP_V) return;
+    const bar = h(`<div class="new-ver" id="newVer"><span>✨ <b>새 버전이 있어요</b></span><button class="btn primary sm" id="nvGo">새로고침</button><button class="pl-x" id="nvX" aria-label="닫기">✕</button></div>`);
+    document.body.append(bar);
+    $("#nvGo").onclick = () => location.reload();
+    $("#nvX").onclick = () => bar.remove();
+  };
+  setInterval(check, 5 * 60e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  setTimeout(check, 30e3);
 }
