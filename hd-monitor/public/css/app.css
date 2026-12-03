@@ -108,7 +108,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand { display: flex; align-items: center; justify-content: center; gap: 14px; height: 108px; margin: -14px 0 0; padding: 0 4px; }
 .brand + .nav { margin-top: -15px; }
 .brand-logo { height: 40px; width: auto; flex: none; display: block; filter: drop-shadow(0 2px 8px rgba(0, 170, 210, .25)); }
-:root[data-theme="light"] .brand-logo { filter: brightness(0) saturate(100%) invert(12%) sepia(64%) saturate(3200%) hue-rotate(214deg) brightness(88%); }
+:root[data-theme="light"] .brand-logo { opacity: 0; filter: none; }
+:root[data-theme="light"] .brand-logo-wrap::before { content: ""; position: absolute; inset: 0; background: #002c5f; -webkit-mask: url(/img/hyundai-logo-white.png) center / contain no-repeat; mask: url(/img/hyundai-logo-white.png) center / contain no-repeat; filter: drop-shadow(0 2px 6px rgba(0, 44, 95, .18)); }
+:root[data-theme="light"] .brand-logo-wrap::after { background-image: linear-gradient(105deg, transparent 34%, #00aad2 42%, #3d8fe6 47%, #8cc8ff 50%, #3d8fe6 53%, #00aad2 58%, transparent 66%); }
 .brand-mark {
   width: 38px; height: 38px; border-radius: 12px; background: var(--grad);
   display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 17px; letter-spacing: -1px;
