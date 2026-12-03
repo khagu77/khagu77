@@ -50,8 +50,14 @@ function bgFx() {
   if (!$(".bg-fx")) document.body.prepend(h(`<div class="bg-fx"><div class="grid"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>`));
 }
 
+// 새로 열기: 같은 화면을 새 주소로 다시 엶 (아이폰 홈 화면 앱은 단순 reload 뒤 멈추는 경우가 있어)
+const freshOpen = () => location.replace(`/?r=${Date.now()}${IS_DEMO ? "&demo" : ""}${location.hash || "#/dashboard"}`);
 async function boot() {
   bgFx();
+  // 시작 중 표시 + 8초 넘게 화면이 안 뜨면 '다시 열기'
+  const ld = h(`<div class="boot-load" id="bootLoad"><div class="bl-spin"></div><div class="bl-t">불러오는 중…</div><button class="btn sm" id="blRetry" hidden>다시 열기</button></div>`);
+  document.body.append(ld);
+  setTimeout(() => { if (ld.isConnected) { ld.querySelector(".bl-t").textContent = "불러오는 데 오래 걸려요"; const b = ld.querySelector("#blRetry"); b.hidden = false; b.onclick = freshOpen; } }, 8000);
   if (IS_DEMO) document.body.append(h(`<div class="demo-flag">DEMO · 예시 데이터</div>`));
   try {
     store.be = await createBackend();
@@ -77,6 +83,7 @@ async function boot() {
 
 let shellSubs = [];
 function cleanupShell() {
+  $("#bootLoad")?.remove();
   shellSubs.forEach((f) => f && f());
   shellSubs = [];
   $(".app")?.remove();
@@ -631,7 +638,7 @@ function versionWatch() {
     if (!v || v === APP_V) return;
     const bar = h(`<div class="new-ver" id="newVer"><span>✨ <b>새 버전이 있어요</b></span><button class="btn primary sm" id="nvGo">새로고침</button><button class="pl-x" id="nvX" aria-label="닫기">✕</button></div>`);
     document.body.append(bar);
-    $("#nvGo").onclick = () => location.reload();
+    $("#nvGo").onclick = freshOpen;
     $("#nvX").onclick = () => bar.remove();
   };
   setInterval(check, 5 * 60e3);

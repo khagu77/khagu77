@@ -1280,3 +1280,6 @@ html, body { overflow-x: clip; }
 @media (min-width: 901px) and (max-width: 1100px) and (pointer: coarse) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 폭 601~1100(접이식 펼친 화면·태블릿): 기간 버튼 줄은 오른쪽 정렬 */
 @media (min-width: 601px) and (max-width: 1100px) { .page-head .actions.dash-actions { margin-left: auto; align-items: flex-end !important; } .dash-actions .now-clock { top: -12px; } .dash-btns { justify-content: flex-end; } }
+/* 시작 중 표시 */
+.boot-load { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--text-2); font-size: 14px; }
+.boot-load .bl-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(127, 160, 255, .18); border-top-color: #5aa0ff; animation: spin .9s linear infinite; }
