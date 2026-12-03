@@ -199,10 +199,12 @@ const MODEL_ALIAS = {
   RG3: "G80", DH: "G80", RS4: "G90", HI: "G90", JX1: "GV80", JX2: "GV80", JK1: "GV70", JK2: "GV70", JW1: "GV60", IK: "G70",
 };
 // 아이오닉 세부 구분: 5·6·9 · 5 N·6 N · 숫자 없으면 기존 아이오닉(AE) — 제목·설명에서 찾음
+// 띄어쓰기는 살려서 봄: '아이오닉5 20일'을 붙이면 '아이오닉520일'이 돼 5를 놓침 · '아이오닉 5'처럼 띄운 것도 인정
+// 'N'은 영문 N 또는 '엔'(엔진·엔카 등은 제외) · 'N라인(N Line)'은 일반 트림이라 N 아님
 function ioniqOf(p, m) {
-  const t = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "");
-  for (const n of ["5", "6", "9"]) if (new RegExp(`(아이오닉|ioniq)${n}n(?![a-z0-9])|(아이오닉|ioniq)${n}엔`).test(t)) return `아이오닉${n} N`;
-  const d = /^(아이오닉|IONIQ)\s*(\d)/i.exec(m)?.[2] || /(아이오닉|ioniq)([569])(?!\d)/.exec(t)?.[2];
+  const t = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, " ");
+  for (const n of ["5", "6", "9"]) if (new RegExp(`(아이오닉|ioniq)\\s?${n}\\s?(n(?![a-z0-9]|\\s?(라인|line))|엔(?![진카트지]|\\s?라인))`).test(t)) return `아이오닉${n} N`;
+  const d = /^(아이오닉|IONIQ)\s*(\d)/i.exec(m)?.[2] || /(아이오닉|ioniq)\s?([569])(?![0-9a-z])/.exec(t)?.[2];
   if (d && "569".includes(d)) return `아이오닉${d}`;
   return "아이오닉(AE)";
 }
