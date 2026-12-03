@@ -1368,8 +1368,9 @@ button, input, textarea, select { letter-spacing: inherit; }
 /* 좌우로 밀리는 줄 안내 (« » + 양끝 페이드) */
 .sh-wrap { position: relative; max-width: 100%; min-width: 0; }
 .sh-wrap.sh-block { display: block; } .sh-wrap.sh-inline { display: inline-block; vertical-align: middle; }
-.sh-wrap > :first-child { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
-.sh-wrap.can-l > :first-child { --fl: 44px; } .sh-wrap.can-r > :first-child { --fr: 44px; }
+.sh-mask { display: block; max-width: 100%; } .sh-inline > .sh-mask { display: inline-block; vertical-align: middle; }
+.sh-wrap > .sh-mask { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
+.sh-wrap.can-l > .sh-mask { --fl: 44px; } .sh-wrap.can-r > .sh-mask { --fr: 44px; }
 .sh-arr { position: absolute; top: 0; bottom: 0; z-index: 3; width: 30px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
 .sh-l { left: -3px; } .sh-r { right: -3px; }
 /* 물방울(리퀴드 글래스) 버튼 */

@@ -9,15 +9,19 @@ function attach(el) {
   w.className = "sh-wrap " + (cs.display.startsWith("inline") ? "sh-inline" : "sh-block");
   w.style.margin = cs.margin; // 바깥 여백은 감싼 쪽으로 옮김
   el.style.margin = "0";
+  // 페이드(마스크)는 스크롤되는 줄 자체가 아니라 바깥 칸에 — 아이폰 사파리에서 스크롤 줄에 마스크를 걸면 내용이 엉뚱한 위치에 그려지는 문제
+  const m = document.createElement("span");
+  m.className = "sh-mask";
   el.parentNode.insertBefore(w, el);
-  w.appendChild(el);
+  w.appendChild(m);
+  m.appendChild(el);
   const mk = (dir) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = `sh-arr sh-${dir}`;
     b.setAttribute("aria-label", dir === "l" ? "왼쪽으로 넘기기" : "오른쪽으로 넘기기");
     b.innerHTML = `<span class="sh-drop"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${dir === "l" ? "M9.8 3.8 5.6 8l4.2 4.2" : "M6.2 3.8 10.4 8l-4.2 4.2"}"/></svg></span>`;
-    b.addEventListener("click", (e) => { e.stopPropagation(); el.scrollBy({ left: (dir === "l" ? -1 : 1) * el.clientWidth * 0.7, behavior: "smooth" }); });
+    b.addEventListener("click", (e) => { e.stopPropagation(); const max = el.scrollWidth - el.clientWidth; const to = Math.round(Math.min(max, Math.max(0, el.scrollLeft + (dir === "l" ? -1 : 1) * el.clientWidth * 0.7))); el.scrollTo({ left: to, behavior: "smooth" }); });
     w.appendChild(b);
   };
   mk("l"); mk("r");
