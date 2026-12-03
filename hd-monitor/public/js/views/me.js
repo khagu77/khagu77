@@ -85,7 +85,19 @@ export async function render(root, store) {
           </div>
           <div class="og-col og-and">
             <div class="og-h"><span class="og-ico">🤖</span><div><b>Android</b><small>크롬 또는 설치한 앱 · <em>위에서 내려옴</em></small></div></div>
-            <ol>
+            <div class="og-shot">
+              <div class="og-img and-mock" role="img" aria-label="삼성 갤럭시 알림 설정 화면 예시">
+                <div class="am-top"><span>‹</span><b>알림</b></div>
+                <div class="am-app"><img src="/img/app-192.png?v=5" alt=""><b>현대차 이슈 모니터링</b></div>
+                <div class="am-row am-hl"><b>알림 받기</b><i class="tg on"></i></div>
+                <div class="am-sec">알림 유형</div>
+                <div class="am-card"><div class="am-row"><span>잠금화면</span><i class="tg on"></i></div><div class="am-row"><span>팝업</span><i class="tg on"></i></div><div class="am-row"><span>배지</span><i class="tg on"></i></div></div>
+                <div class="am-sec">기타</div>
+                <div class="am-card"><div class="am-row"><span>소리 및 진동</span><small>기본</small></div><div class="am-row"><span>알림 카테고리</span><small>›</small></div></div>
+                <div class="am-cap">예시 화면 · 삼성 갤럭시</div>
+                <i class="mk m1">2</i><i class="mk m2">3</i><i class="mk m3">3</i>
+              </div>
+              <ol>
               <li>크롬(또는 홈 화면 아이콘)에서 열고 <b>이 기기에서 알림 받기</b> → <b>허용</b></li>
               <li>폰 <b>설정 → 애플리케이션 → Chrome</b>(앱을 설치했으면 <b>현대차 이슈 모니터링</b>) → <b>알림</b> 켜기</li>
               <li>같은 화면의 알림 종류에서 <b>소리</b>와 <b>팝업으로 표시</b>(삼성: '소리 및 팝업') 켜기</li>
@@ -93,6 +105,7 @@ export async function render(root, store) {
               <li><b>배터리 → 백그라운드 사용 제한</b>에서 크롬을 <b>제한 없음</b>으로 (절전이 알림을 늦춤) · <b>방해 금지</b> 끄기</li>
               <li>제조사마다 메뉴 이름이 조금 달라요 · 설정 위 <b>검색창에 '알림'</b>을 넣으면 빨리 찾아요</li>
             </ol>
+            </div>
           </div>
         </div>
         <p class="hint og-foot">설정 후 위 <b>🔔 시험 알림 보내기</b>로 확인해 보세요. 그래도 안 오면 이 화면을 캡처해 관리자에게 보내 주세요.</p>
