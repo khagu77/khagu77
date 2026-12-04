@@ -430,7 +430,7 @@ export async function render(root, store, { arg }) {
           <textarea class="input" id="naverKeys" rows="4" style="width:100%" placeholder="ClientID:ClientSecret&#10;ClientID2:ClientSecret2"></textarea></div>
         <div class="card span-6"><h3>YouTube Data API</h3><p class="hint">Google Cloud 콘솔(linesquare--monitor) → API 및 서비스 → 사용자 인증 정보 → API 키 만들기 → API 제한사항 'YouTube Data API v3'. 하루 할당량은 키가 아니라 프로젝트 단위라 기존 유튜브 모니터링 시스템과 나눠 씁니다.</p>
           <textarea class="input" id="youtubeKeys" rows="2" style="width:100%" placeholder="AIza..."></textarea></div>
-        <div class="card span-6"><h3>Google Gemini (AI 1순위)</h3><p class="hint">aistudio.google.com → Get API key</p><input class="input" id="geminiKey" style="width:100%" placeholder="AIza..."></div>
+        <div class="card span-6"><h3>Google Gemini (AI 1순위)</h3><p class="hint">aistudio.google.com → Get API key</p><input class="input" id="geminiKey" style="width:100%" placeholder="AI Studio에서 받은 API 키 붙여넣기"></div>
         <div class="card span-6"><h3>Claude API (AI 2순위)</h3><p class="hint">platform.claude.com → API Keys</p><input class="input" id="claudeKey" style="width:100%" placeholder="sk-ant-..."></div>
         <div class="card span-12"><h3>카카오톡 (나에게 보내기 · 무료)</h3>
           <ol class="hint" style="line-height:1.9;margin:0 0 12px;padding-left:18px">
