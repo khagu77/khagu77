@@ -232,6 +232,26 @@ async function collectNewsComments(cfg, out, status) {
   status.news = `뉴스 댓글수 ${ok}건${fail ? ` (못 읽음 ${fail}: ${lastErr})` : ""}`;
 }
 
+// ── 구글·언론사 주소로 들어온 이슈 기사의 네이버 뉴스 판 찾기: 기사 제목으로 네이버 뉴스를 검색해 결과(네이버 뉴스 주소가 있는 것)를 시스템에 넘김 · 같은 기사인지는 시스템이 고름 ──
+async function collectNewsFind(cfg, out, status) {
+  const list = (cfg.newsFind || []).slice(0, 3);
+  if (!list.length) return;
+  const { naverPauseUntil } = await chrome.storage.local.get("naverPauseUntil");
+  if (naverPauseUntil > Date.now()) return;
+  await ensureOffscreen();
+  let n = 0;
+  for (const a of list) {
+    const r = await fetch(HDNaver.searchUrl("news", a.q), { credentials: "include", cache: "no-store" });
+    const html = await r.text();
+    if (HDNaver.isBlocked(html, r.status)) { await chrome.storage.local.set({ naverPauseUntil: Date.now() + 30 * 60e3 }); break; }
+    const { rows = [] } = await chrome.runtime.sendMessage({ target: "offscreen", type: "parseNaver", html, kind: "news" });
+    out[a.id] = rows.filter((x) => /n\.news\.naver\.com\/mnews\/article\//.test(x.url)).slice(0, 20).map((x) => ({ title: x.title, url: x.url, extUrl: x.extUrl || "" }));
+    n++;
+    await sleep(2500 + Math.random() * 3000);
+  }
+  status.find = `네이버판 찾기 ${n}건`;
+}
+
 // ── 동호회 이슈 글 작성자 닉네임 (시스템이 닉네임 속 지역명으로 지역을 추정) ──
 function readCafeNick() {
   const sels = [".ArticleWriterProfile .nickname", ".WriterInfo .nickname", ".article_writer .nickname", ".nick_box .nickname", ".profile_area .nickname", "[class*='WriterInfo'] [class*='nick']", ".writer .nick"]; // 댓글 단 사람 닉네임이 잘못 잡히지 않게 글쓴이 자리만
@@ -273,6 +293,8 @@ async function run() {
     } catch (e) {
       status.naver = `네이버 오류: ${e.message || e}`;
     }
+    const newsFind = {};
+    try { await collectNewsFind(rcfg, newsFind, status); } catch (e) { status.find = `네이버판 찾기 오류: ${e.message || e}`; }
     try { await collectNewsComments(rcfg, newsComments, status); } catch (e) { status.news = `뉴스 댓글수 오류: ${e.message || e}`; }
     try { await collectCafeAuthors(rcfg, cafeAuthors, status); } catch (e) { status.cafeNick = `동호회 닉네임 오류: ${e.message || e}`; }
     const before = items.length;
@@ -311,11 +333,11 @@ async function run() {
       await sleep(1000 + Math.random() * 1500);
     }
     status.ppomppu = `뽐뿌 게시판 ${boardsRead}곳, 새 글 ${items.length - before}건`;
-    if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(cafeAuthors).length || counts.length || debugRows.length) {
+    if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(newsFind).length || Object.keys(cafeAuthors).length || counts.length || debugRows.length) {
       const r = await fetch(c.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
-        body: JSON.stringify({ items, counts: counts.slice(0, 300), debugRows, cafeNames, newsComments, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
+        body: JSON.stringify({ items, counts: counts.slice(0, 300), debugRows, cafeNames, newsComments, newsFind, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.find, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `시스템 응답 ${r.status}`);

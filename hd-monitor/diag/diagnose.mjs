@@ -1,23 +1,2 @@
-// 점검(읽기 전용): 뉴스 댓글수 대기열 — 값이 0보다 큰 비율, 못 읽음 상태, 검색으로 찾은 네이버판 기사 수
-import { initializeApp } from "firebase-admin/app";
-initializeApp();
-const { db } = await import("./src/db.js");
-const now = Date.now();
-const st = (await db.doc("state/news_cmt_queue").get()).data() || {};
-const items = st.items || [];
-const live = items.filter((x) => now - x.at < 48 * 3600e3);
-const asked = live.filter((x) => (x.asks || 0) > 0);
-console.log("대기열", items.length, "· 48시간 안", live.length, "· 지금 답 기다리는(못 읽음 누적) 기사", asked.length, asked.slice(0, 6).map((x) => `${x.oid}/${x.aid} ${x.asks}회`).join(" | "));
-const ids = live.map((x) => x.id).slice(-300);
-const snaps = ids.length ? await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)), { fieldMask: ["comments", "title", "url", "collectedAt"] }) : [];
-const rows = snaps.filter((s) => s.exists).map((s) => ({ id: s.id, ...s.data() }));
-const has = rows.filter((p) => Number.isFinite(p.comments));
-const pos = has.filter((p) => p.comments > 0);
-console.log("대기열 기사", rows.length, "· 댓글수 있음", has.length, "· 0보다 큼", pos.length);
-const t = (p) => p.collectedAt?.toDate?.() || new Date(0);
-const recent = rows.filter((p) => now - t(p) < 12 * 3600e3);
-const rh = recent.filter((p) => Number.isFinite(p.comments));
-console.log("최근 12시간 들어온 대기열 기사", recent.length, "· 값 있음", rh.length, "· 0보다 큼", rh.filter((p) => p.comments > 0).length);
-const viaSearch = rows.filter((p) => !/n\.news\.naver\.com\/mnews\/article/.test(p.url || ""));
-console.log("네이버판 검색으로 찾아 넣은 기사", viaSearch.length, "· 그중 값 있음", viaSearch.filter((p) => Number.isFinite(p.comments)).length, "· 0보다 큼", viaSearch.filter((p) => p.comments > 0).length);
-console.log("댓글 많은 순 8:", pos.sort((a, b) => b.comments - a.comments).slice(0, 8).map((p) => `${p.comments} ${String(p.title).slice(0, 28)}`).join(" | "));
+// 점검(읽기 전용) — 필요할 때만 내용을 바꿔 올림
+console.log("noop");
