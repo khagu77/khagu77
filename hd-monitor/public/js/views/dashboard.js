@@ -525,7 +525,15 @@ export async function render(root, store) {
       <div class="bar-bg"><div style="width:${tot ? (p.value / tot) * 100 : 0}%;background:var(${p.color});color:var(${p.color});animation-delay:${i * 120}ms"></div></div></a>`).join("");
 
     // 키워드
-    const kws = Object.entries(A.kw).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    // 이슈 글만 센 키워드(kwIssue): 이 칸이 생긴 뒤 처음부터 쌓인 날(12/6~)·다시 계산한 날만 쓰고, 그 전 날은 예전 칸(가비지 포함)으로
+    const KWI_FROM = "2026-12-06", KWI_AT = Date.parse("2026-12-04T23:40:00Z");
+    const kwAll = {};
+    for (const k of data.inPeriod) {
+      const s = data.by[k]; if (!s) continue;
+      const ok = s.kwIssue && (k >= KWI_FROM || (s.rebuiltAt?.toMillis ? s.rebuiltAt.toMillis() : +new Date(s.rebuiltAt || 0)) >= KWI_AT);
+      add(kwAll, ok ? s.kwIssue : s.kw);
+    }
+    const kws = Object.entries(kwAll).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const kmax = kws[0]?.[1] || 1;
     $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?kw=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${PQ()}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
 

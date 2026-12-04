@@ -144,7 +144,7 @@ export async function ingest(items, ctx, log) {
 
 export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
-  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, region: {}, regionModel: {} };
+  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, region: {}, regionModel: {} };
   for (const p of posts) {
     const hr = String(kstParts(p.collectedAt?.toDate ? p.collectedAt.toDate() : new Date()).hour).padStart(2, "0");
     d.total++;
@@ -156,6 +156,7 @@ export function statsDelta(posts) {
     if (p.isIssue || p.must) {
       d.issue++;
       inc(d.hourIssue, hr); // 대시보드 '오늘' 시간대별 이슈 게시물
+      for (const k of p.kw || []) inc(d.kwIssue, k.replace(/[.~*/[\]]/g, " ").trim() || "기타"); // 대시보드 '많이 걸린 키워드' (이슈 글만)
       inc(d.chIssue, p.channel);
       inc(d.sentIssue, p.sentiment);
     } else d.garbage++;
