@@ -59,10 +59,19 @@ export async function queueNews(created) {
 }
 
 // 수집 도우미에게 줄 기사 (확인할 때가 된 것부터)
+// 못 읽은 기사(지워진 기사 등)가 맨 앞에서 칸을 계속 차지하지 않게: 물어본 뒤 답이 없으면 30분→1시간→2시간… 뒤로 미루고, 6번 연속 못 읽으면 뺌
+const MAX_ASK = 6;
 export async function dueNews(n = 30) {
   const now = Date.now();
-  const items = ((await getState(KEY)).items || []).filter((x) => now - x.at < HOLD && x.next <= now);
-  return items.sort((a, b) => a.next - b.next).slice(0, n).map(({ id, oid, aid }) => ({ id, oid, aid }));
+  const st = await getState(KEY);
+  const all = (st.items || []).filter((x) => now - x.at < HOLD && (x.asks || 0) < MAX_ASK);
+  const pick = all.filter((x) => x.next <= now).sort((a, b) => a.next - b.next).slice(0, n);
+  if (!pick.length) return [];
+  const ids = new Set(pick.map((x) => x.id));
+  // 답(applyNewsComments)이 오면 next·asks가 다시 정해짐 · 안 오면 이 뒤로 미룬 시각이 그대로 남음
+  const items = all.map((x) => (ids.has(x.id) ? { ...x, asks: (x.asks || 0) + 1, next: now + 30 * 60e3 * 2 ** (x.asks || 0) } : x));
+  await setState(KEY, { items });
+  return pick.map(({ id, oid, aid }) => ({ id, oid, aid }));
 }
 
 // 받은 댓글 수 반영: 처음 6시간은 30분마다, 그 뒤엔 3시간마다 다시 확인
@@ -71,7 +80,7 @@ export async function applyNewsComments(counts) {
   if (!ids.length) return 0;
   const now = Date.now();
   const st = await getState(KEY);
-  const list = (st.items || []).map((x) => (ids.includes(x.id) ? { ...x, next: now + (now - x.at < 6 * 3600e3 ? 30 : 180) * 60e3 } : x));
+  const list = (st.items || []).map((x) => (ids.includes(x.id) ? { ...x, asks: 0, next: now + (now - x.at < 6 * 3600e3 ? 30 : 180) * 60e3 } : x));
   await setState(KEY, { items: list });
   const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
   const batch = db.batch();

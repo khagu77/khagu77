@@ -6,6 +6,11 @@ import { compileLexicon, ruleSentiment } from "./sentiment.js";
 const NO_ACCIDENT = /무사고|사고(이력|기록|경력|내역)?(없|무)|단순교환|완전무사고/g;
 const INSURER_FIRE = /(삼성|메리츠|흥국|한화|롯데|db|mg|엠지|농협|kb|현대해상)화재(해상)?(보험)?|현대해상|화재보험|화재해상|화재손해|화재보장|화재특약|문화재|무형문화재|문화재단|문화재청/g; // 보험사 이름·'문화재' 속 '화재'는 화재로 안 봄
 
+// 현대차가 아닌 '현대': 낱말 한가운데(노무현대통령·근현대 — 앞에 한글이 붙음, '범현대'는 인정) · 현대사·현대인·현대미술·현대적…
+// 띄어쓰기를 지우기 전 원문에서 지움 ('현대가'·'현대는'·'현대차'처럼 뒤에 조사·차가 붙는 건 그대로 현대차로 봄)
+const NOT_HYUNDAI = /(?<=[가-힣])(?<![범아])현대|현대(?=사(?![장측옥원])|인(?!증)|미술|적(?!자|재)|식(?!구)|판(?!매)|화(?!재)|문학|음악|무용|극|어(?![가-힣]*차)|물리|철학|시대|사회|건축)/g;
+const stripFakeHyundai = (s) => String(s || "").replace(NOT_HYUNDAI, " ");
+
 export function buildContext(settings) {
   return {
     settings,
@@ -68,7 +73,9 @@ export function classify(item, ctx) {
   const exempt = fav || ["news", "bobae", "clien", "ppomppu"].includes(item.channel);
   if (!exempt && matchRules(text, compiled.exclude, tk).length) return null;
 
-  const targets = matchRules(text, compiled.target, tk);
+  // 대상(현대차) 판단은 '노무현대통령' 같은 가짜 '현대'를 지운 글로
+  const tText = norm(stripFakeHyundai(`${item.title} ${item.desc || ""}`)).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
+  const targets = matchRules(tText, compiled.target, tk);
   // 관심 채널·동호회 이름이 나오는 글 (예: '모트라인이랑 오토기어 영상들…')
   const favMentions = (ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.raw).slice(0, 5);
   // '현대차 단어 가까이' 판단용: 걸린 현대차 단어들(차종명 등)
