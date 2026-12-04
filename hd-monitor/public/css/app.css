@@ -544,7 +544,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 
 /* ── 반응형 ─────────────────────────────── */
 /* 새 글로 다시 그릴 때는 애니메이션 없이 (깜빡임 방지) */
-.calm .chart *, .calm .heat div, .calm .rank .track div, .calm .dlegend .bar-bg div { animation: none !important; stroke-dashoffset: 0 !important; opacity: 1; }
+.calm .chart :not(.avg > line), .calm .heat div, .calm .rank .track div, .calm .dlegend .bar-bg div { animation: none !important; stroke-dashoffset: 0 !important; opacity: 1; }
 .calm .donut-seg { transition: none !important; }
 @media (max-width: 1280px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
