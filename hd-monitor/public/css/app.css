@@ -1640,3 +1640,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 
 /* TOP 목록 출처 줄의 숏츠 배지: 작은 글씨에 맞춘 크기 */
 .tp-t small .tp-sh { display: inline-flex; align-items: center; margin-left: 6px; padding: 0 5px; height: 15px; font-size: 9.5px; line-height: 1; border-radius: 4px; vertical-align: 1px; }
+
+/* 지역별 순위: 색 순위 밖 차종 = 회청색 · 차종 미상 = 줄무늬 (막대와 아래 목록 같은 표시) */
+.r3-mx { --mx-other: #8e9bbd; }
+:root[data-theme="light"] .r3-mx { --mx-other: #7b88a8; }
+.mxr .rbar i.etc { background: repeating-linear-gradient(135deg, var(--mx-etc) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1px var(--mx-etc); }
+.mxr .mxc.unk { color: var(--text-3); }
+.mxr .mxc.unk u { color: var(--text-3); }

@@ -276,23 +276,23 @@ export async function render(root, store) {
     // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
     const PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff"];
     const colOf = {}; ms.slice(0, PAL.length).forEach(([m], i) => (colOf[m] = PAL[i]));
-    const col = (m) => colOf[m] || "var(--mx-etc)";
+    const col = (m) => colOf[m] || "var(--mx-other)"; // 색 순위 밖 차종은 연한 회청색 (차종 미상 줄무늬와 구분)
     const car = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
     const rows = rs.slice(0, 5);
-    const etcN = (parts, rest) => rest + parts.filter(([m]) => !colOf[m]).reduce((a, [, v]) => a + v, 0); // 색 없는 차종은 막대에서 회색 한 칸으로 묶음
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
         <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
       <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 TOP 5 · 차종 <small>많은 차종부터</small></div>
         <div class="mx-regs">${rows.map(([r, n], i) => {
-          const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
+          // 많은 차종부터 (같으면 색 있는 차종 먼저) — 막대 칸과 아래 차종 목록을 같은 순서·같은 색으로
+          const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || Number(!!colOf[b[0]]) - Number(!!colOf[a[0]]));
           const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
           return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(r)}</b>
-            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.filter(([m]) => colOf[m]).map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${etcN(parts, rest) ? `<i class="etc" style="flex:${etcN(parts, rest)}"></i>` : ""}</span>
+            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}" title="차종 미상 ${rest}"></i>` : ""}</span>
             <em>${fmtNum(n)}</em>
-            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
+            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest && parts.length <= 3 ? `<span class="mxc unk" title="글에서 차종을 알 수 없음">차종 미상<u>${rest}</u></span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
         }).join("")}</div>
         ${rs.length > rows.length ? `<div class="hint mx-more">그 밖에 ${rs.slice(rows.length).map(([r, n]) => `${r} ${fmtNum(n)}`).join(" · ")}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
