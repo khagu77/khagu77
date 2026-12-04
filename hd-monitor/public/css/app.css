@@ -1605,3 +1605,16 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .kpi .k-val small.kpi-fit { display: inline-flex; flex-direction: column; vertical-align: middle; position: relative; top: -2px; line-height: 1.2; margin-left: 10px; letter-spacing: -.04em; }
 .kpi .k-val small.kpi-fit .pre { font-size: .82em; font-weight: 600; opacity: .8; }
 .kpi .k-val small.kpi-fit.fit-wrap { display: inline-flex; margin: 0 0 0 10px; }
+
+/* 가비지로 이동(부서지는 쓰레기) · 가비지에서 제외(반짝이는 마법): 메뉴로 깔때기처럼 빨려 들어가는 글 */
+.suck-layer { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; }
+.suck-ghost { position: fixed; margin: 0; pointer-events: none; overflow: hidden; background: #18223d; border-radius: 0; will-change: transform, opacity, filter; animation: none !important; }
+:root[data-theme="light"] .suck-ghost { background: #fff; }
+.suck-dust { position: fixed; width: 5px; height: 5px; border-radius: 1px; background: #8b8f99; box-shadow: 0 0 3px rgba(0, 0, 0, .4); }
+.suck-spark { position: fixed; font-style: normal; line-height: 1; text-shadow: 0 0 6px rgba(255, 230, 140, .95), 0 0 12px rgba(255, 200, 80, .7); }
+#nav a.suck-hit, .menu-btn.suck-hit { animation: suckHit .7s cubic-bezier(.3, 1.6, .5, 1); }
+#nav a.suck-hit .cnt { animation: suckCnt .7s ease; }
+#nav a.suck-hit.magic { animation: suckMagic .9s ease; }
+@keyframes suckHit { 0% { transform: scale(1); } 30% { transform: scale(1.08) rotate(-1deg); background: rgba(140, 145, 160, .3); } 55% { transform: scale(.98) rotate(1deg); } 100% { transform: scale(1); } }
+@keyframes suckMagic { 0% { transform: scale(1); } 30% { transform: scale(1.1); background: rgba(255, 215, 90, .28); box-shadow: 0 0 18px rgba(255, 210, 90, .7); } 100% { transform: scale(1); } }
+@keyframes suckCnt { 30% { transform: scale(1.4); color: #fff; } }

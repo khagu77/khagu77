@@ -3,6 +3,103 @@ import { XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, 
 import { exportExcel } from "../excel.js";
 import { safeKinds } from "../shared/classify.js";
 
+// 가비지로 이동 · 가비지에서 제외: 고른 글이 왼쪽 메뉴의 해당 카테고리로 엿가락처럼 늘어나며 한 점으로 '슈우욱' 빨려 들어감 (지니 효과)
+// 글을 가는 세로 조각으로 잘라, 메뉴에 가까운 조각부터 높이가 좁아지며 메뉴 쪽으로 모임 → 넓은 데서 좁은 데로 깔때기 모양
+// mode "trash": 금 가며 흔들리다 회색으로 바래 빨려 들어감(먼지) · mode "magic": 빛나며 반짝이 가루와 함께 빨려 들어감
+// (메뉴가 안 보이는 폰 화면에서는 ☰ 버튼으로) · 움직임 줄이기 설정이면 생략
+function suckInto(ids, catFor, mode = "trash") {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const pt = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? { x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2, el } : null; };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const trash = mode === "trash";
+  const layer = document.createElement("div");
+  layer.className = `suck-layer ${mode}`;
+  document.body.appendChild(layer);
+  const jobs = [];
+  const PREP = trash ? 320 : 380, DUR = 950, GAP = 150;
+  [...ids].slice(0, 6).forEach((id, k) => {
+    const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
+    const r = row?.getBoundingClientRect();
+    if (!r || r.bottom < 0 || r.top > innerHeight) return;
+    const t = pt(document.querySelector(`#nav a[data-cat="${CSS.escape(catFor(id) || "all")}"]`)) || pt(document.querySelector(`#nav a[data-cat="all"]`)) || pt(document.getElementById("menuBtn"));
+    if (!t) return;
+    const COLS = Math.max(30, Math.min(60, Math.round(r.width / 20)));
+    const near = t.x < r.left + r.width / 2;
+    const cols = [];
+    for (let i = 0; i < COLS; i++) {
+      const x0 = (i / COLS) * r.width, x1 = ((i + 1) / COLS) * r.width + 1;
+      const g = row.cloneNode(true);
+      g.className = `${row.className} suck-ghost`;
+      g.removeAttribute("data-id");
+      g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${(x0 + x1) / 2}px ${r.height / 2}px;clip-path:inset(0 ${r.width - x1}px 0 ${x0}px)`;
+      layer.appendChild(g);
+      const u = near ? i / (COLS - 1) : 1 - i / (COLS - 1); // 0 = 메뉴에 가장 가까운 조각
+      cols.push({ g, cx: r.left + (x0 + x1) / 2, u, crack: trash ? rnd(-1, 1) : 0 });
+    }
+    jobs.push({ cols, r, t, start: k * GAP });
+    // 먼지 · 반짝이 가루
+    const N = trash ? 16 : 30;
+    for (let n = 0; n < N; n++) {
+      const d = document.createElement("i");
+      d.className = trash ? "suck-dust" : "suck-spark";
+      if (!trash) d.textContent = ["✦", "✧", "✨", "⋆", "✦"][n % 5];
+      const sx = r.left + rnd(0, r.width), sy = r.top + rnd(0, r.height);
+      d.style.cssText = `left:${sx}px;top:${sy}px;${trash ? "" : `font-size:${rnd(9, 18)}px;color:${["#ffe27a", "#fff", "#ffd1f5", "#b8e6ff"][n % 4]}`}`;
+      layer.appendChild(d);
+      const tx = t.x - sx, ty = t.y - sy, st = k * GAP + rnd(trash ? 120 : 0, PREP + 500);
+      d.animate(trash
+        ? [{ transform: "scale(0)", opacity: 0 }, { transform: `translate(${rnd(-16, 16)}px, ${rnd(-10, 14)}px) scale(1)`, opacity: .85, offset: .3 }, { transform: `translate(${tx}px, ${ty}px) scale(.2)`, opacity: 0 }]
+        : [{ transform: "scale(0) rotate(0)", opacity: 0 }, { transform: `translate(${rnd(-14, 14)}px, ${rnd(-22, 6)}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: .3 }, { transform: `translate(${tx}px, ${ty}px) scale(.1) rotate(360deg)`, opacity: 0 }],
+        { duration: 1000, delay: st, easing: "cubic-bezier(.55,0,.75,.3)", fill: "both" });
+    }
+  });
+  if (!jobs.length) { layer.remove(); return; }
+  const lerp = (a, b, q) => a + (b - a) * q;
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const ease = (q) => q * q * (3 - 2 * q);
+  const t0 = performance.now();
+  const end = Math.max(...jobs.map((j) => j.start)) + PREP + DUR + 60;
+  const hit = new Set();
+  const frame = (now) => {
+    const el = now - t0;
+    for (const j of jobs) {
+      const e = el - j.start;
+      if (e < 0) continue;
+      const prep = clamp(e / PREP);
+      const T = clamp((e - PREP) / DUR); // 빨려 들어가는 진행
+      const cy = j.r.top + j.r.height / 2;
+      for (const c of j.cols) {
+        // 메뉴에 가까운 조각이 먼저 출발 → 깔때기
+        const q = ease(clamp(T * 1.75 - c.u * 0.75));
+        const x = lerp(c.cx, j.t.x, Math.pow(q, 1.25));
+        const y = lerp(cy, j.t.y, Math.pow(q, 0.8));
+        const sy = lerp(1, 0.04, Math.pow(q, 0.55));
+        const sx = lerp(1.02, 0.9, q); // 조각 폭은 거의 그대로 → 서로 겹쳐 끊김 없이 늘어남
+        let shake = "", filt = "";
+        if (trash) {
+          const amp = prep < 1 ? Math.sin(e / 18) * 2.2 * (1 - T) : 0;
+          shake = ` translateY(${c.crack * 3 * prep}px) rotate(${c.crack * 2.5 * prep}deg) translateX(${amp}px)`;
+          filt = `grayscale(${Math.min(1, prep + q)}) brightness(${1 - 0.35 * prep - 0.25 * q})`;
+        } else {
+          const glow = Math.sin(prep * Math.PI) * 0.5 + q;
+          filt = `brightness(${1 + 0.45 * prep + 0.6 * q}) saturate(${1 + 0.6 * glow}) drop-shadow(0 0 ${4 + 8 * glow}px rgba(255,215,110,${0.5 + 0.5 * Math.min(1, glow)}))`;
+          shake = ` translateY(${-4 * Math.sin(prep * Math.PI / 2) * (1 - q)}px)`;
+        }
+        c.g.style.transform = `translate(${x - c.cx}px, ${y - cy}px)${shake} scale(${sx}, ${sy})`;
+        c.g.style.filter = filt;
+        c.g.style.opacity = q > 0.85 ? String(1 - (q - 0.85) / 0.15) : "1";
+      }
+      if (T > 0.7 && !hit.has(j)) {
+        hit.add(j);
+        const n = j.t.el;
+        n.classList.remove("suck-hit", "magic"); void n.offsetWidth; n.classList.add("suck-hit", ...(trash ? [] : ["magic"]));
+        setTimeout(() => n.classList.remove("suck-hit", "magic"), 900);
+      }
+    }
+    if (el < end) requestAnimationFrame(frame); else layer.remove();
+  };
+  requestAnimationFrame(frame);
+}
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 const SAFE_NAME = { fire: "🔥 화재", sudden: "💥 급발진·돌진", stall: "⚠️ 시동꺼짐" };
 const PERIODS = [["today", "오늘"], ["24h", "24시간"], ["3d", "3일"], ["7d", "7일"], ["30d", "30일"], ["custom", "직접"]];
@@ -22,6 +119,8 @@ function rangeOf(p, from, to) {
 }
 
 export async function render(root, store, { arg, qs }) {
+  // 이슈로 옮긴 글이 들어갈 메뉴: 그 글의 채널만 담는 카테고리 → 채널을 담는 카테고리 → 전체
+  const chanCat = (p) => { const cs = (store.settings.categories || []).filter((c) => !c.fav && c.id !== "garbage" && (c.channels || []).includes(p?.channel)); return (cs.find((c) => c.channels.length === 1) || cs[0])?.id || "all"; };
   // '이슈 글만'은 서버에서 거름 (지역 조건일 땐 지역 색인으로 이미 좁혀져 화면에서 거름)
   const srvIssue = () => !!(st.issueOnly && !st.region);
   const catId = arg || "all";
@@ -499,6 +598,7 @@ export async function render(root, store, { arg, qs }) {
         if (!ok) return;
         await busy(b, async () => {
           const r = await store.be.moveToGarbage(ids, allG);
+          suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
           toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
           if (!allG && cat.id !== "all" && cat.id !== "garbage") { all = all.filter((p) => !sel.has(p.id)); }
           for (const p of selected()) Object.assign(p, { manualGarbage: !allG, isIssue: allG });
@@ -512,6 +612,7 @@ export async function render(root, store, { arg, qs }) {
         if (!ok) return;
         await busy(b, async () => {
           const r = await store.be.moveToGarbage(g.map((p) => p.id), false, "issue");
+          suckInto(g.map((p) => p.id), (id) => chanCat(g.find((p) => p.id === id)), "magic");
           toast(`${r.moved}건을 이슈 글로 옮겼습니다`);
           if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); all = all.filter((p) => !gs.has(p.id)); }
           for (const p of g) Object.assign(p, { manualGarbage: false, manualIssue: true, isIssue: true });
