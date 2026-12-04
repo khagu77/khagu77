@@ -71,12 +71,18 @@ async function boot() {
   }
   store.be.onAuth(async (user) => {
     cleanupShell();
-    if (!user) return renderLogin(document.body, store);
-    try {
-      store.me = await store.be.me(store.pendingProfile || {});
-    } catch (e) {
-      toast(e.message, "err");
-      return renderLogin(document.body, store);
+    if (!user) { renderLogin(document.body, store); return fitBrand(); }
+    // 내 정보 불러오기 (모바일·서버 깨어나는 중엔 가끔 실패 → 몇 번 다시 시도)
+    let err;
+    store.me = null;
+    for (let t = 0; t < 3; t++) {
+      try { store.me = await store.be.me(store.pendingProfile || {}); err = null; break; } catch (e) { err = e; if (t < 2) await new Promise((r) => setTimeout(r, 1200 * (t + 1))); }
+    }
+    if (err) {
+      toast(`로그인 정보를 불러오지 못했어요. 다시 로그인해 주세요 (${err.message})`, "err", 6000);
+      // 로그인된 채로 로그인 화면만 보이면, 다시 눌러도 아무 일도 안 일어나던 문제 → 로그아웃해서 다시 로그인되게
+      try { await store.be.signOut(); } catch {}
+      return;
     }
     if (store.me.status !== "active") return renderPending(document.body, store);
     await startShell();
