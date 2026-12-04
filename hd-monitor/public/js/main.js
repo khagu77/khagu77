@@ -31,6 +31,8 @@ function sfxUnlock() {
 }
 for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, sfxUnlock, { capture: true, passive: true });
 import { renderLogin, renderPending } from "./views/login.js";
+import { categoriesFor } from "./shared/classify.js";
+const toMs = (v) => (v?.toMillis ? v.toMillis() : v?.toDate ? v.toDate().getTime() : v ? new Date(v).getTime() : 0);
 
 const store = { be: null, me: null, settings: null, live: { items: [] }, status: {}, today: null, listeners: new Set() };
 store.emit = (ev) => store.listeners.forEach((f) => f(ev));
@@ -159,7 +161,23 @@ async function startShell() {
   const onAck = (ev) => { if (ev.type === "statusAck") updateNavAlert(); };
   store.listeners.add(onAck);
   // 가비지로 이동 · 가비지에서 제외 뒤: 사이드바 숫자를 바로 다시 셈 (5분 기다리지 않음)
-  const onMoved = (ev) => { if (ev.type === "moved") { todayAt = Date.now(); refreshToday(); } };
+  // 1) 화면에서 바로: 오늘 작성된 글이면 옮기기 전 카테고리 -1, 옮긴 뒤 카테고리 +1 (반짝)  2) 곧 서버에서 다시 세어 확인
+  const onMoved = (ev) => {
+    if (ev.type !== "moved") return;
+    const sod = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+    const cats = store.settings.categories || [];
+    const cur = { ...(store.today?.cat || {}) }, prev = { ...cur };
+    for (const { before, after } of ev.changes || []) {
+      const t = toMs(after.time || after.postedAt);
+      if (!t || t < sod) continue;
+      for (const c of categoriesFor(before, cats)) cur[c] = Math.max(0, (cur[c] || 0) - 1);
+      for (const c of categoriesFor(after, cats)) cur[c] = (cur[c] || 0) + 1;
+    }
+    store.today = { ...(store.today || {}), cat: cur };
+    drawNavCounts(prev, true);
+    todayAt = Date.now();
+    setTimeout(() => refreshToday(), 1200);
+  };
   store.listeners.add(onMoved);
   shellSubs.push(() => store.listeners.delete(onMoved));
   shellSubs.push(() => store.listeners.delete(onAck));
@@ -273,6 +291,9 @@ async function refreshToday(bump = false) {
   }));
   if (seq !== todaySeq) return;
   store.today = { ...t, cat, shortCat };
+  drawNavCounts(prev, bump);
+}
+function drawNavCounts(prev = {}, bump = false) {
   let shineN = 0;
   for (const a of $$("#nav a[data-cat]")) {
     const c = a.querySelector(".cnt");

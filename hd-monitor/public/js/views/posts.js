@@ -600,10 +600,12 @@ export async function render(root, store, { arg, qs }) {
           const r = await store.be.moveToGarbage(ids, allG);
           suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
           toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
-          store.emit({ type: "moved" });
-          // 가비지로 옮긴 글은 이슈 카테고리 · '이슈 글만' 목록에서 바로 빠짐 (서버와 같게 must·alert도 끔)
-          if (!allG && cat.id !== "garbage" && (cat.id !== "all" || st.issueOnly)) { all = all.filter((p) => !sel.has(p.id)); }
-          for (const p of selected()) Object.assign(p, allG ? { manualGarbage: false, isIssue: true } : { manualGarbage: true, manualIssue: false, isIssue: false, must: false, alert: false });
+          const changes = [];
+          for (const p of selected()) { const before = { ...p }; Object.assign(p, allG ? { manualGarbage: false, isIssue: true } : { manualGarbage: true, manualIssue: false, isIssue: false, must: false, alert: false }); changes.push({ before, after: { ...p } }); }
+          store.emit({ type: "moved", changes });
+          // 가비지로 옮긴 글은 이슈 카테고리 · '이슈 글만' 목록에서 바로 빠짐 / 되돌린 글은 가비지 목록에서 빠짐
+          const gone = allG ? cat.id === "garbage" : cat.id !== "garbage" && (cat.id !== "all" || st.issueOnly);
+          if (gone) { all = all.filter((p) => !sel.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - changes.length); }
           sel.clear();
         });
       }
@@ -616,9 +618,9 @@ export async function render(root, store, { arg, qs }) {
           const r = await store.be.moveToGarbage(g.map((p) => p.id), false, "issue");
           suckInto(g.map((p) => p.id), (id) => chanCat(g.find((p) => p.id === id)), "magic");
           toast(`${r.moved}건을 이슈 글로 옮겼습니다`);
-          store.emit({ type: "moved" });
-          if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); all = all.filter((p) => !gs.has(p.id)); }
-          for (const p of g) Object.assign(p, { manualGarbage: false, manualIssue: true, isIssue: true });
+          const changes = g.map((p) => { const before = { ...p }; Object.assign(p, { manualGarbage: false, manualIssue: true, isIssue: true }); return { before, after: { ...p } }; });
+          store.emit({ type: "moved", changes });
+          if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); all = all.filter((p) => !gs.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - g.length); }
           sel.clear();
         });
       }
