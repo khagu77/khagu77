@@ -189,6 +189,7 @@ export async function render(root, store, { arg, qs }) {
     // 대시보드 지도에서 누른 지역 (동호회 닉네임으로 추정한 시·도)
     region: qs.get("region") || "",
     // 숏츠 보기: all 전체 · no 숏츠 제외 · only 숏츠만 (예전 '숏츠 제외' 켬 값도 이어받음)
+    noFavYt: (() => { try { return localStorage.getItem("hdmon-nofavyt") === "1"; } catch { return false; } })(),
     shorts: (() => { try { const v = localStorage.getItem("hdmon-shorts"); return v || (localStorage.getItem("hdmon-noshorts") === "1" ? "no" : "all"); } catch { return "all"; } })(),
     ch: new Set((qs.get("ch") || "").split(",").filter((c) => CH[c])), sent: new Set((qs.get("sent") || "").split(",").filter((s) => SENT[s])), grp: "", naverOnly: false, dedupe: false, star: false, showHidden: false,
   };
@@ -228,7 +229,8 @@ export async function render(root, store, { arg, qs }) {
         ${st.region ? `<button class="chip on" id="regionChip" title="눌러서 조건 지우기">📍 ${esc(st.region)} (닉네임 추정) ✕</button>` : ""}
         ${st.safe ? `<button class="chip on" id="safeChip" title="눌러서 조건 지우기">${SAFE_NAME[st.safe]} ✕</button>` : ""}
         ${st.kw ? `<button class="chip on" id="kwChip" title="눌러서 키워드 조건 지우기">🔑 ${esc(st.kw)} ✕</button>` : ""}
-        ${hasYt ? `<div class="seg" id="shortsSeg">${[["all", "전체"], ["no", "숏츠 제외"], ["only", "숏츠만"]].map(([v, l]) => `<button data-v="${v}" class="${st.shorts === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+        ${hasYt ? `<div class="seg" id="shortsSeg">${[["all", "전체"], ["no", "숏츠 제외"], ["only", "숏츠만"]].map(([v, l]) => `<button data-v="${v}" class="${st.shorts === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <label class="toggle-row" title="관심 유튜브 채널(설정 › 유튜브)의 영상을 목록에서 뺌"><span class="switch"><input type="checkbox" id="noFavYt" ${st.noFavYt ? "checked" : ""}><span></span></span>관심 유튜브 제외</label>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="issueOnly" ${st.issueOnly ? "checked" : ""}><span></span></span>이슈 글만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="alertedOnly" ${st.alertedOnly ? "checked" : ""}><span></span></span>💬 카톡 발송만</label>
         <label class="toggle-row" title="댓글 수가 1개 이상인 글 (언론은 네이버 뉴스 댓글 · 수집 도우미 1.4.0부터)"><span class="switch"><input type="checkbox" id="commented" ${st.commented ? "checked" : ""}><span></span></span>💬 댓글 달린 글만</label>
@@ -307,6 +309,7 @@ export async function render(root, store, { arg, qs }) {
     const x = e.target.closest("[data-qx]");
     if (x) { st.qs.splice(+x.dataset.qx); drawQ(); apply(); ensureEnough(); }
   });
+  if ($q("#noFavYt")) $q("#noFavYt").onchange = (e) => { st.noFavYt = e.target.checked; try { localStorage.setItem("hdmon-nofavyt", st.noFavYt ? "1" : "0"); } catch {} apply(); };
   if ($q("#shortsSeg")) segmented($q("#shortsSeg"), (v) => { st.shorts = v; try { localStorage.setItem("hdmon-shorts", v); } catch {} apply(); });
   $q("#srcChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#regionChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
@@ -409,6 +412,7 @@ export async function render(root, store, { arg, qs }) {
       if (st.issueOnly && !(p.isIssue || p.must)) return false;
       if (st.shorts === "no" && isShorts(p)) return false;
       if (st.shorts === "only" && !isShorts(p)) return false;
+      if (hasYt && st.noFavYt && p.channel === "youtube" && p.fav) return false;
       if (st.src && (sourceName(p) || p.source) !== st.src && p.source !== st.src) return false;
       if (st.alertedOnly && !p.alerted) return false;
       if (st.dedupe && p.dupOf) return false;
