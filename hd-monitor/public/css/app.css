@@ -1501,3 +1501,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 :root[data-theme="light"] .mx-tbl td.on { color: #1d3f8f; background: rgba(47, 110, 235, var(--a)); box-shadow: inset 0 0 0 1px rgba(47, 110, 235, .25); }
 :root[data-theme="light"] .mx-tbl td.on.hi { color: #fff; }
 :root[data-theme="light"] .mx-tbl td.max { box-shadow: 0 0 0 1px rgba(47, 110, 235, .7), 0 4px 12px rgba(47, 110, 235, .35); }
+/* 30일 등 촘촘한 막대: 날짜는 오늘부터 7일 간격 · 글자가 옆 막대에 가려지지 않게 위로 */
+.safe-bars.dense .safe-col small, .st-bars.dense .st-col small { position: relative; z-index: 2; overflow: visible; font-size: 10px; letter-spacing: -.04em; }
+.safe-bars.dense .safe-col small, .st-bars.dense .st-col small { height: 13px; line-height: 13px; flex: none; }

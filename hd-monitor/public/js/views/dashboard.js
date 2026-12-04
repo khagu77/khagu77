@@ -272,7 +272,7 @@ export async function render(root, store) {
       const base = `#/posts/all?safe=${k}&issue=1&sort=collectedAt`;
       const all = `${base}&period=custom&from=${ds[0]}T00:00&to=${ds[ds.length - 1]}T23:59`;
       return `<div class="safe-box"><a class="safe-h" href="${all}" title="이 기간 ${name} 게시물 보기"><b>${name}</b><span class="safe-sum" style="color:${col}">${fmtNum(sum)}<small>건</small></span></a>
-        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<a class="safe-col" href="${base}&period=custom&from=${d}T00:00&to=${d}T23:59" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건 — 눌러서 게시물 보기"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i class="${vals[i] && vals[i] === Math.max(...vals) ? "pk" : ""}${i === ds.length - 1 ? " now" : ""}" style="height:${(vals[i] / max) * 100}%;--c:${col};animation-delay:${i * 40}ms"></i><small>${dense && i % 5 && i !== ds.length - 1 ? "" : d.slice(5).replace("-", "/")}</small></a>`).join("")}</div></div>`;
+        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<a class="safe-col" href="${base}&period=custom&from=${d}T00:00&to=${d}T23:59" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건 — 눌러서 게시물 보기"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i class="${vals[i] && vals[i] === Math.max(...vals) ? "pk" : ""}${i === ds.length - 1 ? " now" : ""}" style="height:${(vals[i] / max) * 100}%;--c:${col};animation-delay:${i * 40}ms"></i><small>${dense && (ds.length - 1 - i) % 7 ? "" : d.slice(5).replace("-", "/")}</small></a>`).join("")}</div></div>`;
     }).join("");
   }
   async function loadTop() {
@@ -454,7 +454,7 @@ export async function render(root, store) {
           const t = SENT_ORDER.reduce((a, x) => a + (s[x] || 0), 0);
           const segs = SENT_ORDER.map((x) => (t && s[x] ? `<i style="height:${(s[x] / t) * 100}%;background:var(${SENT[x].color})"></i>` : "")).join("");
           const tip = esc(`<b>${k.slice(5).replace("-", "/")}</b>${SENT_ORDER.map((x) => `${SENT[x].name} ${fmtNum(s[x] || 0)}`).join(" · ")}`);
-          return `<div class="st-col${i === days.length - 1 ? " today" : ""}" style="--i:${i}" data-tip="${tip}"><div class="st-stack">${segs || `<i class="empty"></i>`}</div><small>${dense && i % 5 && i !== days.length - 1 ? "" : k.slice(5).replace("-", "/")}</small></div>`;
+          return `<div class="st-col${i === days.length - 1 ? " today" : ""}" style="--i:${i}" data-tip="${tip}"><div class="st-stack">${segs || `<i class="empty"></i>`}</div><small>${dense && (days.length - 1 - i) % 7 ? "" : k.slice(5).replace("-", "/")}</small></div>`;
         }).join("")}</div>`;
       $q("#sentTrend").querySelectorAll("[data-tip]").forEach((c) => {
         c.addEventListener("mousemove", (e) => showTip(e, c.dataset.tip));
