@@ -118,7 +118,7 @@ function suckInto(ids, catFor, mode = "trash") {
       const pos = j.cols.map((c) => {
         // 메뉴 반대쪽으로 살짝 당겼다가(준비) → 가까운 조각부터 빨려 감
         // 지니 효과: 곡선 경로를 따라 가까운 쪽부터 목이 좁아지며 흘러 들어감
-        const q = Math.pow(clamp(T * 1.55 - c.u * 0.55), 2.6); // 천천히 끌려가다 끝에서 빠르게 쪽!
+        const q = Math.pow(clamp(T * 1.4 - c.u * 0.4), 2.6); // 천천히 끌려가다 끝에서 빠르게 쪽!
         const pull = (1 - T) * Math.sin(prep * Math.PI / 2) * (trash ? 0 : 6) * (1 - c.u);
         const cx = lerp(c.cx, j.t.x, 0.62), cyc = cy; // 처음엔 수평으로 → 끝에서 휘어 들어감
         const m = 1 - q;
@@ -135,7 +135,7 @@ function suckInto(ids, catFor, mode = "trash") {
         if (trash) {
           const ch = c.ch, crack = ease(clamp((prep - ch.lag) / (1 - ch.lag)));
           const shake = prep < 1 ? Math.sin(e / 22 + ch.dx * 3) * 1.2 * prep : 0;
-          extra = ` translate(${ch.dx * crack + shake}px, ${ch.dy * crack}px) rotate(${ch.rot * crack * (1 - q)}deg)`;
+          extra = ` translate(${ch.dx * crack + shake}px, ${ch.dy * crack + 7 * prep * (1 - q)}px) rotate(${ch.rot * crack * (1 - q)}deg)`; // 무겁게 툭 가라앉았다가 버려짐
           filt = `grayscale(${Math.min(1, prep * 0.7 + q)}) brightness(${1 - 0.22 * prep - 0.35 * q})`;
         } else {
           const glow = Math.sin(prep * Math.PI) * 0.6 + q;
