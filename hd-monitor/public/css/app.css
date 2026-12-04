@@ -1600,3 +1600,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .r2 .medal-sh { animation-delay: .25s; } .r3 .medal-sh { animation-delay: .5s; }
 @keyframes medalSh { 0%, 70% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .medal-sh { animation: none; display: none; } }
+
+/* 전체 수집: '가비지 포함 / 000건'을 큰 숫자 오른쪽에 2줄로 */
+.kpi .k-val small.kpi-fit { display: inline-flex; flex-direction: column; vertical-align: middle; position: relative; top: -2px; line-height: 1.2; margin-left: 10px; letter-spacing: -.04em; }
+.kpi .k-val small.kpi-fit .pre { font-size: .82em; font-weight: 600; opacity: .8; }
+.kpi .k-val small.kpi-fit.fit-wrap { display: inline-flex; margin: 0 0 0 10px; }

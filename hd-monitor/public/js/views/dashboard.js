@@ -461,7 +461,7 @@ export async function render(root, store) {
         const from = em0 ? +em0.dataset.v || 0 : 0;
         sf.dataset.n = k.suffix.n;
         sf.className = `k-suf ${k.suffix.cls}`;
-        sf.innerHTML = `${k.suffix.pre || ""}<em data-v="${from}">${fmtNum(from)}</em>${k.suffix.post || ""}`;
+        sf.innerHTML = k.suffix.cls.includes("kpi-fit") ? `<span class="pre">${(k.suffix.pre || "").trim()}</span><span><em data-v="${from}">${fmtNum(from)}</em>${k.suffix.post || ""}</span>` : `${k.suffix.pre || ""}<em data-v="${from}">${fmtNum(from)}</em>${k.suffix.post || ""}`; // 가비지 포함 → 숫자 오른쪽에 2줄
         const wait = cardDelay.get(i) + 650;
         sf.style.setProperty("--sd", `${wait}ms`);
         sf.classList.remove("in"); void sf.offsetWidth; sf.classList.add("in");
