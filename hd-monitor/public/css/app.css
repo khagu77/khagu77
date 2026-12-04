@@ -1504,3 +1504,48 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 30일 등 촘촘한 막대: 날짜는 오늘부터 7일 간격 · 글자가 옆 막대에 가려지지 않게 위로 */
 .safe-bars.dense .safe-col small, .st-bars.dense .st-col small { position: relative; z-index: 2; overflow: visible; font-size: 10px; letter-spacing: -.04em; }
 .safe-bars.dense .safe-col small, .st-bars.dense .st-col small { height: 13px; line-height: 13px; flex: none; }
+/* ── 한 줄 3칸: 카드 높이가 같을 때 안쪽 내용이 아래까지 채우도록 (붕 뜬 빈칸 없이) ── */
+@media (min-width: 901px) {
+  .r3-safe, .r3-region, .r3-mx { display: flex; flex-direction: column; }
+  .r3-safe .safe-grid { flex: 1; grid-auto-rows: 1fr; }
+  .r3-safe .safe-box { display: flex; flex-direction: column; }
+  .r3-safe .safe-bars { flex: 1; height: auto; min-height: 66px; }
+  .r3-region .region-wrap { flex: 1; align-items: stretch; }
+  .r3-region .region-map { justify-content: center; }
+  .r3-region .region-list.rank { justify-content: space-evenly; }
+  .r3-mx .mx-wrap { flex: 1; }
+  .r3-mx .mx-regs { flex: 1; justify-content: space-between; }
+}
+/* ── 지역 × 차종: 차량 이미지 + 차종별 색 막대 ── */
+.r3-mx { --mx-etc: rgba(127, 150, 220, .28); }
+.mx-car { flex: none; width: 46px; height: 22px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.mx-car.sm { width: 30px; height: 14px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+.mx-car-none { display: inline-grid; place-items: center; color: var(--text-3); opacity: .7; }
+.mx-car-none svg { width: 100%; height: 100%; }
+.mxm { grid-template-columns: 18px 46px minmax(56px, 96px) minmax(0, 1fr) 30px; gap: 7px; }
+.mxm .mb i, .mxm.top .mb i { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+.mxm.top .mn { background: var(--c); box-shadow: 0 2px 8px color-mix(in srgb, var(--c) 55%, transparent); }
+.mx-regs { display: flex; flex-direction: column; gap: 9px; }
+.mxr { display: grid; grid-template-columns: 18px 34px minmax(0, 1fr) 28px; column-gap: 8px; row-gap: 3px; align-items: center; padding: 3px 4px; margin: 0 -4px; border-radius: 8px; color: inherit; text-decoration: none; letter-spacing: -.04em; animation: mxIn .5s ease both; animation-delay: var(--d); }
+.mxr:hover { background: rgba(127, 150, 220, .08); }
+.mxr .rk { font-size: 10.5px; font-weight: 800; color: var(--text-3); text-align: center; }
+.mxr .rk.t { color: #7fb4ff; }
+.mxr .rn { font-size: 13px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.mxr .rbar { display: flex; gap: 2px; height: 9px; min-width: 6px; border-radius: 99px; overflow: hidden; transform-origin: left; animation: mxBar .9s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
+.mxr .rbar i { min-width: 3px; background: var(--c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.mxr .rbar i.etc { background: var(--mx-etc); }
+.mxr em { font-style: normal; font-size: 12.5px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.mxr .rms { grid-column: 2 / -1; display: flex; flex-wrap: nowrap; overflow: hidden; gap: 10px; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.mxr .mxc { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.mxr .mxc u { text-decoration: none; font-weight: 800; color: var(--c); margin-left: 1px; }
+.mxr .mxc.more { color: var(--text-3); }
+:root[data-theme="light"] .r3-mx { --mx-etc: rgba(30, 60, 140, .18); }
+:root[data-theme="light"] .mx-car, :root[data-theme="light"] .mx-car.sm { filter: drop-shadow(0 1px 2px rgba(20, 40, 90, .18)); }
+@media (prefers-reduced-motion: reduce) { .mxr, .mxr .rbar { animation: none; } }
+.mxr .mxc + .mxc { padding-left: 10px; border-left: 1px solid var(--line); }
+.mxr .mxc.more { padding-left: 0; border: 0; }
+/* 차가 어두운 색이어도 보이게: 차 밑에 은은한 바닥 빛 */
+.mxm .mx-car { background: radial-gradient(50% 30% at 50% 85%, rgba(160, 190, 255, .22), transparent 70%); }
+@media (min-width: 901px) { .r3-region .region-wrap { grid-template-columns: minmax(190px, 1.15fr) minmax(0, 1fr); } .r3-region .region-map svg { max-width: 100%; max-height: 520px; } }
+/* 좁은 폭: 차종이 끝에서 잘리면 부드럽게 흐려지게 */
+@media (max-width: 560px) { .mxr .rms { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); } .mxr .mxc + .mxc { padding-left: 8px; } .mxr .rms { gap: 8px; } }

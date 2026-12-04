@@ -9,6 +9,13 @@ const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 const add = (into, o) => { for (const [k, v] of Object.entries(o || {})) into[k] = (into[k] || 0) + v; return into; };
 const days = (n, end = new Date()) => Array.from({ length: n }, (_, i) => dayKey(new Date(end.getTime() - (n - 1 - i) * 86400e3)));
 
+
+// 차종 → 현대차·제네시스 공식 사이트 측면 이미지(작게 줄여 /img/cars에 둠) · 없는 차종(단종 등)은 실루엣
+const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avante", 싼타페: "santafe", 팰리세이드: "palisade", 투싼: "tucson", 코나: "kona", "코나 EV": "kona-ev", 베뉴: "venue", 캐스퍼: "casper", "캐스퍼 EV": "casper-ev", "캐스퍼 일렉트릭": "casper-ev", 스타리아: "staria", "스타리아 EV": "staria-ev", 포터: "porter", "포터 EV": "porter-ev", 카운티: "county", 쏠라티: "solati", 넥쏘: "nexo", 아이오닉5: "ioniq5", 아이오닉6: "ioniq6", 아이오닉9: "ioniq9", "아이오닉5 N": "ioniq5n", "아이오닉6 N": "ioniq6n",
+  G70: "g70", G80: "g80", "G80 EV": "g80-ev", G90: "g90", EQ900: "g90", GV60: "gv60", GV70: "gv70", "GV70 EV": "gv70-ev", GV80: "gv80", GV90: "gv90" };
+const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
+const CAR_SVG = `<svg viewBox="0 0 64 24" aria-hidden="true"><path d="M4 17.5c0-2.6 1.4-4 4-4.6l8.2-1.8 7.6-5.1c1.4-.9 3-1.4 4.7-1.4h10.3c2 0 3.9.8 5.3 2.2l4.6 4.5 7.1 1.3c2.4.5 4.2 2.5 4.2 5v1.6c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z" fill="currentColor" opacity=".55"/><circle cx="16" cy="19" r="4.2" fill="currentColor"/><circle cx="48" cy="19" r="4.2" fill="currentColor"/></svg>`;
+
 export async function render(root, store) {
   let period = 1; // 기본: 오늘 (월간 실적보고 기준이면 실적 기간 시작~오늘 일수)
   let monthly = false, rp = reportPeriod();
@@ -247,15 +254,27 @@ export async function render(root, store) {
     if (!tot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 지역을 알 수 있는 이슈 글이 없습니다.</div>`; return; }
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
     const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
-    const cols = ms.slice(0, 5).map(([m]) => m), rows = rs.slice(0, 7).map(([r]) => r);
-    const cMax = Math.max(1, ...rows.flatMap((r) => cols.map((m) => cell[r]?.[m] || 0)));
     const short = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
+    // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
+    const PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff"];
+    const colOf = {}; ms.slice(0, PAL.length).forEach(([m], i) => (colOf[m] = PAL[i]));
+    const col = (m) => colOf[m] || "var(--mx-etc)";
+    const car = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
+    const rows = rs.slice(0, 7);
+    const rMax = Math.max(1, ...rows.map(([, n]) => n));
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
-        <div class="mx-models">${ms.slice(0, 6).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}" style="--d:${i * 70}ms"><span class="mn">${i + 1}</span><b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
-      <div class="mx-sec"><div class="mx-h">🗺 지역별 · 차종 <small>칸이 진할수록 많음</small></div>
-        <div class="mx-tbl-w"><table class="mx-tbl"><thead><tr><th></th>${cols.map((m) => `<th title="${esc(m)}"><span>${esc(short(m))}</span></th>`).join("")}<th class="mx-sum">합계</th></tr></thead>
-        <tbody>${rows.map((r, i) => `<tr><th><a href="${href(r)}"><span class="mr">${i + 1}</span>${esc(r)}</a></th>${cols.map((m) => { const v = cell[r]?.[m] || 0; const al = 0.14 + 0.86 * (v / cMax); return `<td${v ? ` style="--a:${al.toFixed(2)}"` : ""} class="${v ? "on" : ""}${al > 0.55 ? " hi" : ""}${v === cMax ? " max" : ""}">${v || "·"}</td>`; }).join("")}<td class="mx-sum"><a href="${href(r)}">${fmtNum(reg[r])}</a></td></tr>`).join("")}</tbody></table></div>
+        <div class="mx-models">${ms.slice(0, 6).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn">${i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
+      <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 · 차종 <small>많은 차종부터</small></div>
+        <div class="mx-regs">${rows.map(([r, n], i) => {
+          const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
+          const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
+          return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
+            <span class="rk${i < 3 ? " t" : ""}">${i + 1}</span><b class="rn">${esc(r)}</b>
+            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}"></i>` : ""}</span>
+            <em>${fmtNum(n)}</em>
+            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${parts.length > 3 ? `<span class="mxc more">+${parts.length - 3}</span>` : ""}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span></a>`;
+        }).join("")}</div>
         ${rs.length > rows.length ? `<div class="hint mx-more">그 밖에 ${rs.slice(rows.length).map(([r, n]) => `${r} ${fmtNum(n)}`).join(" · ")}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
   }
