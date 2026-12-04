@@ -51,8 +51,9 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:7"><h3>📡 채널별 이슈 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="chs"></div></div>
       <div class="card span-4" style="--i:8"><h3>☕ 관심 동호회 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favCafe"></div></div>
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
-      <div class="card span-6" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
-      <div class="card span-6" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
+      <div class="card r3-safe" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
+      <div class="card r3-region" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
+      <div class="card r3-mx" style="--i:10"><h3>🧭 지역 × 차종 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
@@ -222,6 +223,41 @@ export async function render(root, store) {
         showTip(e, tipHtml(k, "한 번 더 누르면 게시물 보기 👆"));
       });
     });
+  }
+  // 지역 × 차종: 위쪽 기간 선택을 따름 — 차종별 수량 막대 + 지역(행)·차종(열) 히트맵
+  function drawMx() {
+    const el = $q("#mx");
+    if (!el || !data) return;
+    const ds = data.inPeriod, pq = PQ();
+    const reg = {}, mod = {}, cell = {};
+    for (const d of ds) {
+      const s = data.by[d] || {};
+      for (const [r, n] of Object.entries(s.region || {})) reg[r] = (reg[r] || 0) + n;
+      for (const [r, ms] of Object.entries(s.regionModel || {})) for (const [m, n] of Object.entries(ms)) {
+        mod[m] = (mod[m] || 0) + n;
+        (cell[r] ||= {})[m] = (cell[r][m] || 0) + n;
+      }
+    }
+    const tot = Object.values(reg).reduce((a, b) => a + b, 0);
+    const UNK = (m) => m === "차종 미상";
+    const unk = Object.entries(mod).filter(([m]) => UNK(m)).reduce((a, [, n]) => a + n, 0);
+    const ms = Object.entries(mod).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
+    const rs = Object.entries(reg).sort((a, b) => b[1] - a[1]);
+    $q("#mxSub").textContent = `${PL()} · 이슈 글 ${fmtNum(tot)}건`;
+    if (!tot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 지역을 알 수 있는 이슈 글이 없습니다.</div>`; return; }
+    const mMax = Math.max(1, ...ms.map(([, n]) => n));
+    const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
+    const cols = ms.slice(0, 5).map(([m]) => m), rows = rs.slice(0, 7).map(([r]) => r);
+    const cMax = Math.max(1, ...rows.flatMap((r) => cols.map((m) => cell[r]?.[m] || 0)));
+    const short = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
+    const html = `
+      <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
+        <div class="mx-models">${ms.slice(0, 6).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}" style="--d:${i * 70}ms"><span class="mn">${i + 1}</span><b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
+      <div class="mx-sec"><div class="mx-h">🗺 지역별 · 차종 <small>칸이 진할수록 많음</small></div>
+        <div class="mx-tbl-w"><table class="mx-tbl"><thead><tr><th></th>${cols.map((m) => `<th title="${esc(m)}"><span>${esc(short(m))}</span></th>`).join("")}<th class="mx-sum">합계</th></tr></thead>
+        <tbody>${rows.map((r, i) => `<tr><th><a href="${href(r)}"><span class="mr">${i + 1}</span>${esc(r)}</a></th>${cols.map((m) => { const v = cell[r]?.[m] || 0; const al = 0.14 + 0.86 * (v / cMax); return `<td${v ? ` style="--a:${al.toFixed(2)}"` : ""} class="${v ? "on" : ""}${al > 0.55 ? " hi" : ""}${v === cMax ? " max" : ""}">${v || "·"}</td>`; }).join("")}<td class="mx-sum"><a href="${href(r)}">${fmtNum(reg[r])}</a></td></tr>`).join("")}</tbody></table></div>
+        ${rs.length > rows.length ? `<div class="hint mx-more">그 밖에 ${rs.slice(rows.length).map(([r, n]) => `${r} ${fmtNum(n)}`).join(" · ")}</div>` : ""}</div>`;
+    if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
   }
   function drawSafe() {
     const el = $q("#safe");
@@ -440,6 +476,7 @@ export async function render(root, store) {
     const gDays = (period === 1 ? data.cur.slice(-7) : data.inPeriod).map((k) => { const s = data.by[k] || {}; const n = neg(s); return { label: k.slice(5).replace("-", "/"), pct: s.issue ? (n / s.issue) * 100 : 0, n, issue: s.issue || 0 }; });
     drawSafe();
     drawRegion();
+    drawMx();
     negGauge($q("#negline"), { neg: A.sentIssue?.neg || 0, abuse: A.sentIssue?.abuse || 0, issue: A.issue || 0, prevPct: P.issue ? (neg(P) / P.issue) * 100 : null, days: gDays });
 
     // 히트맵
