@@ -190,6 +190,10 @@ export async function render(root, store) {
     const models = Object.fromEntries(SIDO_ORDER.map((k) => {
       const m = {};
       for (const d of days) for (const [name, n] of Object.entries(data.by[d]?.regionModel?.[k] || {})) m[name] = (m[name] || 0) + n;
+      // 차종을 못 찾은 글은 통계에 차종 없이 지역만 쌓임 → 지역 건수와의 차이를 '차종 미상'으로
+      const known = Object.entries(m).filter(([name]) => name !== "차종 미상").reduce((a, [, n]) => a + n, 0);
+      const unk = Math.max(0, cnt[k] - known);
+      if (unk) m["차종 미상"] = unk; else delete m["차종 미상"];
       return [k, Object.entries(m).sort((a, b) => (a[0] === "차종 미상") - (b[0] === "차종 미상") || b[1] - a[1])];
     }));
     const modelTxt = (k) => {
