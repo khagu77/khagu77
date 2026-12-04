@@ -4,14 +4,13 @@ export const CH = {
   news: { name: "언론", short: "언", color: "--s1" },
   cafe: { name: "동호회", short: "N", color: "--s6" },
   blog: { name: "블로그", short: "B", color: "--s3" },
-  post: { name: "포스트", short: "P", color: "--s3" },
   youtube: { name: "유튜브", short: "▶", color: "--s8" },
   bobae: { name: "보배드림", short: "보", color: "--s2" },
   clien: { name: "클리앙", short: "C", color: "--s7" },
   ppomppu: { name: "뽐뿌", short: "뽐", color: "--s5" },
   instagram: { name: "인스타그램", short: "IG", color: "--s5" },
 };
-export const CH_ORDER = ["news", "cafe", "blog", "youtube", "bobae", "clien", "ppomppu", "instagram", "post"];
+export const CH_ORDER = ["news", "cafe", "blog", "youtube", "bobae", "clien", "ppomppu", "instagram"];
 export const SENT = {
   pos: { name: "긍정", cls: "b-pos", color: "--pos" },
   neu: { name: "중립", cls: "b-neu", color: "--neu" },
@@ -44,7 +43,7 @@ window.__logoCheck = (img) => {
 const SITE_LOGO = { bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" };
 export const logoSite = (ch, p) => SITE_LOGO[ch] || (ch === "news" && p ? p.site || siteOf({ channel: "news", url: p.url, extUrl: p.extUrl }) : null);
 // 카페·블로그는 정해 준 아이콘 그림
-export const CH_IMG = { cafe: "/img/ch-cafe.png", blog: "/img/ch-blog.png", instagram: "/img/ch-instagram.png", youtube: "/img/ch-youtube.png", post: "/img/ch-post.png", news: "/img/ch-news.png" };
+export const CH_IMG = { cafe: "/img/ch-cafe.png", blog: "/img/ch-blog.png", instagram: "/img/ch-instagram.png", youtube: "/img/ch-youtube.png", news: "/img/ch-news.png" };
 export const chIcon = (ch, small = false, p = null) => {
   const site = logoSite(ch, p);
   const size = small ? ' style="width:22px;height:22px;font-size:10px;border-radius:6px"' : "";

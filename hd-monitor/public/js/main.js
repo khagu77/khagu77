@@ -317,7 +317,7 @@ const fmtN = (n) => Number(n || 0).toLocaleString("ko-KR"); // 1,234
 const nsBadge = (id) => `<span class="cnt-ns">숏츠 제외 ${fmtN(Math.max(0, (store.today?.cat?.[id] || 0) - (store.today?.shortCat?.[id] || 0)))}</span>`;
 function catIcon(c) {
   if (CAT_ICO[c.id]) return CAT_ICO[c.id];
-  const chs = (c.channels || []).filter((x) => x !== "*" && x !== "post");
+  const chs = (c.channels || []).filter((x) => x !== "*");
   if (chs.length === 1 && (CH_IMG[chs[0]] || chs[0] === "news")) return chIcon(chs[0], true);
   return "▪";
 }

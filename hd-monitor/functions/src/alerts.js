@@ -33,7 +33,7 @@ export function issueEmoji(p) {
 const FAVICON = (d) => `https://www.google.com/s2/favicons?domain=${d}&sz=128`;
 export function channelIcon(ch, site = SITE_URL) {
   // 뽐뿌는 구글 아이콘 서비스 그림을 카카오가 못 불러와 우리 사이트에 같은 모양 그림을 둠
-  const own = { youtube: "ch-youtube", cafe: "ch-cafe", news: "ch-news", blog: "ch-blog", post: "ch-post", instagram: "ch-instagram", ppomppu: "ch-ppomppu" };
+  const own = { youtube: "ch-youtube", cafe: "ch-cafe", news: "ch-news", blog: "ch-blog", instagram: "ch-instagram", ppomppu: "ch-ppomppu" };
   if (own[ch]) return `${site}/img/${own[ch]}.png`;
   return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
 }
@@ -44,7 +44,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
   const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden" }[issueEmoji(p)];
-  const BANDS = new Set(["news", "cafe", "blog", "post", "instagram", "bobae", "clien", "ppomppu"]);
+  const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg`)
     : kind ? `${site}/img/kakao/${kind}.jpg` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };

@@ -6,7 +6,7 @@ const REF = "status/top";
 const ms = (t) => (t?.toMillis ? t.toMillis() : t instanceof Date ? t.getTime() : +t || 0);
 
 // 채널 묶음별로 따로 남김 — 한 목록에 섞어 120개만 남기면 숫자가 큰 유튜브에 밀려 커뮤니티 글이 들어왔다 빠졌다 함
-const GROUP = { youtube: "youtube", cafe: "cafe", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram", news: "news", blog: "blog", post: "blog" };
+const GROUP = { youtube: "youtube", cafe: "cafe", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram", news: "news", blog: "blog" };
 const PER_GROUP = 30;
 
 export async function updateTop(posts) {

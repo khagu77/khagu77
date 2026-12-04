@@ -345,7 +345,7 @@ export async function render(root, store, { arg }) {
     v.innerHTML = `<div class="dash-grid">
       <div class="card span-6"><h3>📡 수집</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-c="enabled" ${c.enabled ? "checked" : ""}><span></span></span><b>자동 수집 (5분마다)</b></label>
-        <div class="frow"><span class="lbl">네이버</span>${[["news", "뉴스"], ["blog", "블로그"], ["cafe", "카페글"], ["post", "포스트(웹문서)"]].map(([k, l]) => `<label class="toggle-row"><span class="switch"><input type="checkbox" data-n="${k}" ${c.naver[k] ? "checked" : ""}><span></span></span>${l}</label>`).join("")}</div>
+        <div class="frow"><span class="lbl">네이버</span>${[["news", "뉴스"], ["blog", "블로그"], ["cafe", "카페글"]].map(([k, l]) => `<label class="toggle-row"><span class="switch"><input type="checkbox" data-n="${k}" ${c.naver[k] ? "checked" : ""}><span></span></span>${l}</label>`).join("")}</div>
         <div class="field">설치 없이 서버만으로 (네이버·뽐뿌가 서버 접속을 막아 공식 경로로 대신)</div>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-c="googleNews" ${c.googleNews !== false ? "checked" : ""}><span></span></span>언론: Google 뉴스 RSS (5분마다 검색어 ${c.googleNewsPerTick ?? 20}개씩)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-c="daumBlog" ${c.daumBlog !== false ? "checked" : ""}><span></span></span>블로그: 다음(카카오) 블로그 검색 (카카오 REST API 키 사용)</label>

@@ -6,7 +6,6 @@ export const CHANNELS = {
   news: { name: "언론", icon: "📰" },
   cafe: { name: "동호회", icon: "☕" },
   blog: { name: "블로그", icon: "✍️" },
-  post: { name: "포스트", icon: "📝" },
   youtube: { name: "유튜브", icon: "▶️" },
   bobae: { name: "보배드림", icon: "🚗" },
   clien: { name: "클리앙", icon: "💬" },
@@ -96,7 +95,7 @@ export const DEFAULT_CATEGORIES = [
   { id: "news", name: "언론", parent: null, channels: ["news"], filter: "issue", fav: null },
   { id: "cafe", name: "동호회 (네이버 전체)", parent: null, channels: ["cafe"], filter: "issue", fav: null },
   { id: "cafe_fav", name: "관심 동호회", parent: "cafe", channels: ["cafe"], filter: "issue", fav: "cafe" },
-  { id: "blog", name: "블로그·포스트", parent: null, channels: ["blog", "post"], filter: "issue", fav: null },
+  { id: "blog", name: "블로그", parent: null, channels: ["blog"], filter: "issue", fav: null },
   { id: "youtube", name: "유튜브 (전체)", parent: null, channels: ["youtube"], filter: "issue", fav: null },
   { id: "youtube_fav", name: "관심 유튜브", parent: "youtube", channels: ["youtube"], filter: "issue", fav: "youtube" },
   { id: "community", name: "자동차 커뮤니티", parent: null, channels: ["bobae", "clien", "ppomppu"], filter: "issue", fav: null },
@@ -243,7 +242,7 @@ export const DEFAULT_SETTINGS = {
   lexicon: DEFAULT_LEXICON,
   collect: {
     enabled: true,
-    naver: { news: true, blog: true, cafe: true, post: false },
+    naver: { news: true, blog: true, cafe: true },
     naverDailyBudget: 24000,      // 네이버 검색 API 1개 앱당 하루 25,000회 (여유분 제외)
     googleNews: true,              // 언론: Google 뉴스 RSS (서버만으로)
     googleNewsPerTick: 20,         // 5분마다 검색어 수 (5개씩 OR 로 묶어 4~7초 간격 · 많으면 Google 이 429 로 잠시 거절)

@@ -278,7 +278,6 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .ch-news { background: linear-gradient(135deg, #2f7bff, #1a4fd0); }
 .ch-cafe { background: linear-gradient(135deg, #03c75a, #02a24a); }
 .ch-blog { background: linear-gradient(135deg, #17b978, #0f8c5b); }
-.ch-post { background: linear-gradient(135deg, #12a5a5, #0b7b7b); }
 .ch-youtube { background: linear-gradient(135deg, #ff3b3b, #c4161c); }
 .ch-bobae { background: linear-gradient(135deg, #ff8a1f, #e25d00); }
 .ch-clien { background: linear-gradient(135deg, #3a6df0, #2848b8); }

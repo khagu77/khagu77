@@ -1,9 +1,9 @@
-// 네이버 검색 API (공식·무료: 앱 1개당 하루 25,000회) — 뉴스 · 블로그 · 카페글 · (선택) 웹문서 중 네이버 포스트
+// 네이버 검색 API (공식·무료: 앱 1개당 하루 25,000회) — 뉴스 · 블로그 · 카페글
 // 로그인이 필요 없고 차단 걱정이 없는 공식 경로. 카페글은 비가입 카페 글도 제목·요약이 나온다.
 import { decodeHtml, fetchWithTimeout, hash, kstParts } from "../util.js";
 import { getState, setState } from "../db.js";
 
-const ENDPOINT = { news: "news", blog: "blog", cafe: "cafearticle", post: "webkr" };
+const ENDPOINT = { news: "news", blog: "blog", cafe: "cafearticle" };
 const TICKS_PER_DAY = 288; // 5분마다
 
 const PRESS = {
@@ -54,9 +54,7 @@ export function normalizeItem(source, it) {
     try { clubId = new URL(it.cafeurl || it.link).pathname.split("/").filter(Boolean)[0] || ""; } catch {}
     return { channel: "cafe", title, desc, url: String(it.link || "").replace(/^http:/, "https:"), source: decodeHtml(it.cafename), sourceId: clubId, postedAt: null };
   }
-  // 웹문서 중 네이버 포스트만
-  if (!/post\.naver\.com/.test(it.link || "")) return null;
-  return { channel: "post", title, desc, url: it.link, source: "네이버 포스트", sourceId: "", postedAt: null };
+  return null;
 }
 
 async function search(source, query, key, start = 1) {
@@ -72,7 +70,7 @@ async function search(source, query, key, start = 1) {
 export async function collectNaver({ queries, settings, secrets, log }) {
   const keys = parseKeys(secrets.naverKeys);
   if (!keys.length) { log.push("네이버: API 키 없음 (설정 → API 키)"); return []; }
-  const sources = Object.entries(settings.collect.naver || {}).filter(([, on]) => on).map(([s]) => s);
+  const sources = Object.entries(settings.collect.naver || {}).filter(([s, on]) => on && ENDPOINT[s]).map(([s]) => s);
   const calls = [];
   for (const q of queries) for (const s of sources) calls.push({ q, s });
   if (!calls.length) return [];
