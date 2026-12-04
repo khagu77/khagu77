@@ -1611,11 +1611,12 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .suck-ghost { position: fixed; margin: 0; pointer-events: none; overflow: hidden; background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0; will-change: transform, opacity, filter; animation: none !important; }
 .suck-dust { position: fixed; width: 5px; height: 5px; border-radius: 1px; background: #8b8f99; box-shadow: 0 0 3px rgba(0, 0, 0, .4); }
 .suck-spark { position: fixed; font-style: normal; line-height: 1; text-shadow: 0 0 6px rgba(255, 230, 140, .95), 0 0 12px rgba(255, 200, 80, .7); }
-#nav a.suck-hit, .menu-btn.suck-hit { animation: suckHit .7s cubic-bezier(.3, 1.6, .5, 1); }
-#nav a.suck-hit .cnt { animation: suckCnt .7s ease; }
-#nav a.suck-hit.magic { animation: suckMagic .9s ease; }
-@keyframes suckHit { 0% { transform: scale(1); } 30% { transform: scale(1.08) rotate(-1deg); background: rgba(140, 145, 160, .3); } 55% { transform: scale(.98) rotate(1deg); } 100% { transform: scale(1); } }
-@keyframes suckMagic { 0% { transform: scale(1); } 30% { transform: scale(1.1); background: rgba(255, 215, 90, .28); box-shadow: 0 0 18px rgba(255, 210, 90, .7); } 100% { transform: scale(1); } }
+#nav a.suck-hit, .menu-btn.suck-hit { animation: suckGulp .75s cubic-bezier(.35, 0, .3, 1); transform-origin: 20% 50%; }
+#nav a.suck-hit .cnt { animation: suckCnt .75s ease; }
+#nav a.suck-hit.magic { animation: suckGulp .75s cubic-bezier(.35, 0, .3, 1), suckGlow .9s ease; }
+/* 꿀꺽: 볼이 불룩 → 쭉 삼키며 오므라듦 → 살짝 출렁 */
+@keyframes suckGulp { 0% { transform: scale(1, 1); } 18% { transform: scale(1.05, 1.22); } 42% { transform: scale(.96, .82); } 62% { transform: scale(1.02, 1.06); } 80% { transform: scale(.995, .98); } 100% { transform: scale(1, 1); } }
+@keyframes suckGlow { 30% { background: rgba(255, 215, 90, .28); box-shadow: 0 0 18px rgba(255, 210, 90, .7); } }
 @keyframes suckCnt { 30% { transform: scale(1.4); color: #fff; } }
 
 /* 빨려 들어가는 효과 꾸밈: 금 · 빛줄기 · 파편 · 소용돌이 · +N */
@@ -1625,18 +1626,3 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .suck-plus { position: fixed; pointer-events: none; font: 900 15px/1 inherit; letter-spacing: -.03em; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
 .suck-plus.trash { background: #3a3f4c; color: #e6e9f0; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .suck-plus.magic { background: linear-gradient(135deg, #ffe27a, #ffb33a); color: #4a2d00; box-shadow: 0 0 16px rgba(255, 200, 70, .8); }
-
-/* 이동 이펙트 포털 */
-.suck-portal { position: fixed; width: 76px; height: 76px; pointer-events: none; }
-.suck-portal b { position: absolute; inset: 0; border-radius: 50%; }
-.suck-portal .pt-halo { inset: -22px; filter: blur(10px); }
-.suck-portal .pt-ring { -webkit-mask: radial-gradient(circle, transparent 46%, #000 52%, #000 63%, transparent 70%); mask: radial-gradient(circle, transparent 46%, #000 52%, #000 63%, transparent 70%); animation: ptSpin .9s linear infinite; }
-.suck-portal .pt-ring.r2 { inset: 12px; animation-duration: .6s; animation-direction: reverse; opacity: .85; }
-.suck-portal .pt-core { inset: 22px; }
-.trash .pt-halo { background: radial-gradient(circle, rgba(120, 90, 200, .55), rgba(40, 30, 80, .25) 55%, transparent 72%); }
-.trash .pt-ring { background: conic-gradient(from 0deg, #1a1630, #8f7cff, #2a2350, #c3b6ff, #1a1630, #7a68e8, #1a1630); filter: drop-shadow(0 0 6px rgba(150, 120, 255, .9)); }
-.trash .pt-core { background: radial-gradient(circle, #000 35%, #120e24 65%, rgba(40, 30, 80, .8)); box-shadow: inset 0 0 12px #000, 0 0 10px rgba(130, 110, 230, .7); }
-.magic .pt-halo { background: radial-gradient(circle, rgba(255, 220, 120, .75), rgba(255, 150, 220, .3) 55%, transparent 72%); }
-.magic .pt-ring { background: conic-gradient(from 0deg, #fff6c8, #ffc94a, #ff9be0, #9fd8ff, #c9ffb8, #fff6c8); filter: drop-shadow(0 0 8px rgba(255, 210, 90, 1)); }
-.magic .pt-core { background: radial-gradient(circle, #fff 20%, #fff2b8 50%, rgba(255, 200, 90, .6) 80%); box-shadow: 0 0 18px rgba(255, 230, 150, 1); }
-@keyframes ptSpin { to { transform: rotate(360deg); } }

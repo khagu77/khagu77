@@ -73,19 +73,6 @@ function suckInto(ids, catFor, mode = "trash") {
     }
   });
   if (!jobs.length) { layer.remove(); return; }
-  // 메뉴 쪽 포털: 먼저 열리고 → 다 들어가면 번쩍 닫힘
-  const life = PREP + DUR + (jobs.length - 1) * GAP + 200;
-  for (const { t, first } of targets.values()) {
-    const v = add("suck-portal", `left:${t.x}px;top:${t.y}px`, `<b class="pt-halo"></b><b class="pt-ring"></b><b class="pt-ring r2"></b><b class="pt-core"></b>`);
-    v.animate([
-      { transform: "translate(-50%,-50%) scale(0)", opacity: 0 },
-      { transform: "translate(-50%,-50%) scale(1.15)", opacity: 1, offset: .16 },
-      { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .24 },
-      { transform: "translate(-50%,-50%) scale(1.06)", opacity: 1, offset: .82 },
-      { transform: "translate(-50%,-50%) scale(1.35)", opacity: .9, offset: .88 },
-      { transform: "translate(-50%,-50%) scale(0)", opacity: 0 },
-    ], { duration: life, delay: Math.max(0, first - 120), easing: "ease-in-out", fill: "both" });
-  }
   const lerp = (a, b, q) => a + (b - a) * q;
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const ease = (q) => q * q * (3 - 2 * q);
@@ -146,7 +133,7 @@ function suckInto(ids, catFor, mode = "trash") {
         c.g.style.filter = filt;
         c.g.style.opacity = q > 0.88 ? String(1 - (q - 0.88) / 0.12) : "1";
       });
-      if (T > 0.66) land(j);
+      if (T > 0.9) land(j); // 다 삼킨 뒤 꿀꺽
     }
     if (el < end) requestAnimationFrame(frame); else layer.remove();
   };
