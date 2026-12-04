@@ -19,7 +19,7 @@ function suckInto(ids, catFor, mode = "trash") {
   document.body.appendChild(layer);
   const add = (cls, css, html = "") => { const e = document.createElement("i"); e.className = cls; e.style.cssText = css; e.innerHTML = html; layer.appendChild(e); return e; };
   const jobs = [];
-  const PREP = trash ? 520 : 560, DUR = 900, GAP = 170;
+  const PREP = trash ? 480 : 520, DUR = 1150, GAP = 150;
   const targets = new Map();
   [...ids].slice(0, 5).forEach((id, k) => {
     const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
@@ -39,22 +39,25 @@ function suckInto(ids, catFor, mode = "trash") {
       g.removeAttribute("data-id");
       g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${(x0 + x1) / 2}px ${r.height / 2}px;clip-path:inset(0 ${r.width - x1}px 0 ${x0}px)`;
       layer.appendChild(g);
-      cols.push({ g, cx: r.left + (x0 + x1) / 2, u: near ? i / (COLS - 1) : 1 - i / (COLS - 1), j: trash ? rnd(-1, 1) : 0 });
+      cols.push({ g, cx: r.left + (x0 + x1) / 2, u: near ? i / (COLS - 1) : 1 - i / (COLS - 1), j: 0 });
     }
-    // 준비 동작: 가비지 = 금 가는 선 · 제외 = 빛줄기
-    let over;
+    // 가비지: 불규칙한 덩어리로 나눠 서로 살짝 어긋나게 → 선 없이 자연스럽게 깨진 틈
     if (trash) {
-      const W = r.width, H = r.height, cracks = [];
-      for (let c = 0; c < 6; c++) { let x = rnd(W * .1, W * .9), y = rnd(0, H), d = `M${x} ${y}`; for (let q = 0; q < 6; q++) { x = Math.max(2, Math.min(W - 2, x + rnd(-W * .06, W * .06))); y = Math.max(2, Math.min(H - 2, y + rnd(-H * .35, H * .35))); d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; } cracks.push(`<path d="${d}"/>`); }
-      over = add("suck-crack", `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`, `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${cracks.join("")}</svg>`);
-      over.animate([{ opacity: 0, clipPath: "inset(0 100% 0 0)" }, { opacity: 1, clipPath: "inset(0 0 0 0)", offset: .45 }, { opacity: 1, clipPath: "inset(0 0 0 0)", offset: .78 }, { opacity: 0, clipPath: "inset(0 0 0 0)" }], { duration: PREP + 260, delay: k * GAP, easing: "ease-out", fill: "both" });
-    } else {
+      for (let i = 0; i < COLS;) {
+        const len = Math.round(rnd(3, 9)), ch = { dx: rnd(-2.5, 2.5), dy: rnd(-3.5, 3.5), rot: rnd(-1.6, 1.6), lag: rnd(0, .25) };
+        for (let q = i; q < Math.min(COLS, i + len); q++) cols[q].ch = ch;
+        i += len;
+      }
+    }
+    // 준비 동작: 제외 = 빛줄기
+    let over;
+    if (!trash) {
       over = add("suck-sweep", `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`);
       over.animate([{ backgroundPosition: "-60% 0", opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { backgroundPosition: "160% 0", opacity: 0 }], { duration: PREP, delay: k * GAP, easing: "ease-in-out", fill: "both" });
     }
     jobs.push({ cols, r, t, start: k * GAP, over });
     // 먼지·파편 / 반짝이 가루
-    const N = trash ? 22 : 36;
+    const N = trash ? 14 : 22;
     for (let n = 0; n < N; n++) {
       const sx = r.left + rnd(0, r.width), sy = r.top + rnd(0, r.height);
       const d = trash
@@ -70,11 +73,18 @@ function suckInto(ids, catFor, mode = "trash") {
     }
   });
   if (!jobs.length) { layer.remove(); return; }
-  // 메뉴 쪽 소용돌이 (가비지 = 어두운 · 제외 = 금빛)
+  // 메뉴 쪽 포털: 먼저 열리고 → 다 들어가면 번쩍 닫힘
+  const life = PREP + DUR + (jobs.length - 1) * GAP + 200;
   for (const { t, first } of targets.values()) {
-    const v = add("suck-vortex", `left:${t.x}px;top:${t.y}px`);
-    v.animate([{ transform: "translate(-50%,-50%) scale(0) rotate(0)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1) rotate(240deg)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-50%) scale(1.1) rotate(900deg)", opacity: 1, offset: .8 }, { transform: "translate(-50%,-50%) scale(0) rotate(1260deg)", opacity: 0 }],
-      { duration: PREP + DUR + (jobs.length - 1) * GAP + 300, delay: first + 120, easing: "linear", fill: "both" });
+    const v = add("suck-portal", `left:${t.x}px;top:${t.y}px`, `<b class="pt-halo"></b><b class="pt-ring"></b><b class="pt-ring r2"></b><b class="pt-core"></b>`);
+    v.animate([
+      { transform: "translate(-50%,-50%) scale(0)", opacity: 0 },
+      { transform: "translate(-50%,-50%) scale(1.15)", opacity: 1, offset: .16 },
+      { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .24 },
+      { transform: "translate(-50%,-50%) scale(1.06)", opacity: 1, offset: .82 },
+      { transform: "translate(-50%,-50%) scale(1.35)", opacity: .9, offset: .88 },
+      { transform: "translate(-50%,-50%) scale(0)", opacity: 0 },
+    ], { duration: life, delay: Math.max(0, first - 120), easing: "ease-in-out", fill: "both" });
   }
   const lerp = (a, b, q) => a + (b - a) * q;
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -107,22 +117,26 @@ function suckInto(ids, catFor, mode = "trash") {
       const cy = j.r.top + j.r.height / 2;
       const pos = j.cols.map((c) => {
         // 메뉴 반대쪽으로 살짝 당겼다가(준비) → 가까운 조각부터 빨려 감
-        const q = ease(clamp(T * 1.7 - c.u * 0.7));
+        // 지니 효과: 곡선 경로를 따라 가까운 쪽부터 목이 좁아지며 흘러 들어감
+        const q = Math.pow(clamp(T * 1.55 - c.u * 0.55), 2.6); // 천천히 끌려가다 끝에서 빠르게 쪽!
         const pull = (1 - T) * Math.sin(prep * Math.PI / 2) * (trash ? 0 : 6) * (1 - c.u);
-        return { q, x: lerp(c.cx, j.t.x, Math.pow(q, 1.3)) + pull * Math.sign(c.cx - j.t.x), y: lerp(cy, j.t.y, Math.pow(q, 0.75)) };
+        const cx = lerp(c.cx, j.t.x, 0.62), cyc = cy; // 처음엔 수평으로 → 끝에서 휘어 들어감
+        const m = 1 - q;
+        return { q, x: m * m * c.cx + 2 * m * q * cx + q * q * j.t.x + pull * Math.sign(c.cx - j.t.x), y: m * m * cy + 2 * m * q * cyc + q * q * j.t.y };
       });
       j.cols.forEach((c, i) => {
         const { q, x, y } = pos[i];
         const a = pos[Math.max(0, i - 1)], b = pos[Math.min(pos.length - 1, i + 1)];
         const ang = Math.abs(b.x - a.x) > 0.5 ? Math.atan2(b.y - a.y, b.x - a.x) : 0;
         const skew = Math.max(-1.35, Math.min(1.35, ang)) * (q > 0 && q < 1 ? 1 : 0);
-        const sy = lerp(1, 0.03, Math.pow(q, 0.5));
+        const sy = lerp(1, 0.05, Math.pow(q, 0.85));
         const gapFix = q > 0 ? Math.max(1, Math.hypot(b.x - a.x, b.y - a.y) / 2 / Math.max(0.5, (j.r.width / j.cols.length))) : 1;
         let extra = "", filt;
         if (trash) {
-          const shake = prep < 1 ? Math.sin(e / 16 + i) * 2.4 * prep : 0;
-          extra = ` translate(${shake}px, ${c.j * 4 * prep}px) rotate(${c.j * 3 * prep * (1 - q)}deg)`;
-          filt = `grayscale(${Math.min(1, prep * 0.8 + q)}) brightness(${1 - 0.3 * prep - 0.35 * q}) contrast(${1 + 0.2 * prep})`;
+          const ch = c.ch, crack = ease(clamp((prep - ch.lag) / (1 - ch.lag)));
+          const shake = prep < 1 ? Math.sin(e / 22 + ch.dx * 3) * 1.2 * prep : 0;
+          extra = ` translate(${ch.dx * crack + shake}px, ${ch.dy * crack}px) rotate(${ch.rot * crack * (1 - q)}deg)`;
+          filt = `grayscale(${Math.min(1, prep * 0.7 + q)}) brightness(${1 - 0.22 * prep - 0.35 * q})`;
         } else {
           const glow = Math.sin(prep * Math.PI) * 0.6 + q;
           extra = ` translateY(${-5 * Math.sin(prep * Math.PI / 2) * (1 - q)}px)`;
@@ -132,7 +146,7 @@ function suckInto(ids, catFor, mode = "trash") {
         c.g.style.filter = filt;
         c.g.style.opacity = q > 0.88 ? String(1 - (q - 0.88) / 0.12) : "1";
       });
-      if (T > 0.62) land(j);
+      if (T > 0.66) land(j);
     }
     if (el < end) requestAnimationFrame(frame); else layer.remove();
   };

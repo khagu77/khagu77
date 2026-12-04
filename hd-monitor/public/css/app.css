@@ -1619,15 +1619,24 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes suckCnt { 30% { transform: scale(1.4); color: #fff; } }
 
 /* 빨려 들어가는 효과 꾸밈: 금 · 빛줄기 · 파편 · 소용돌이 · +N */
-.suck-crack { position: fixed; pointer-events: none; overflow: hidden; border-radius: 12px; }
-.suck-crack svg { display: block; overflow: visible; }
-.suck-crack path { fill: none; stroke: rgba(235, 240, 255, .8); stroke-width: 1.1; stroke-linejoin: bevel; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); }
 .suck-sweep { position: fixed; pointer-events: none; border-radius: 12px; background: linear-gradient(105deg, transparent 30%, rgba(255, 244, 200, .0) 38%, rgba(255, 240, 190, .55) 48%, rgba(255, 255, 255, .85) 50%, rgba(255, 220, 140, .5) 53%, transparent 64%) no-repeat; background-size: 60% 100%; mix-blend-mode: screen; }
 .suck-shard { position: fixed; background: linear-gradient(135deg, #a9b0bf, #5b6170); clip-path: polygon(0 20%, 70% 0, 100% 60%, 30% 100%); }
 .suck-dust { border-radius: 50%; }
-.suck-vortex { position: fixed; width: 58px; height: 58px; border-radius: 50%; pointer-events: none; }
-.trash .suck-vortex { background: conic-gradient(from 0deg, rgba(20, 22, 30, .95), rgba(120, 125, 140, .55), rgba(20, 22, 30, .95), rgba(120, 125, 140, .55), rgba(20, 22, 30, .95)); -webkit-mask: radial-gradient(circle, #000 18%, rgba(0, 0, 0, .85) 40%, transparent 70%); mask: radial-gradient(circle, #000 18%, rgba(0, 0, 0, .85) 40%, transparent 70%); box-shadow: 0 0 22px rgba(0, 0, 0, .6); }
-.magic .suck-vortex { background: conic-gradient(from 0deg, #fff6c8, #ffc94a, #ff9be0, #9fd8ff, #c9ffb8, #fff6c8); -webkit-mask: radial-gradient(circle, transparent 14%, #000 22%, rgba(0, 0, 0, .7) 46%, transparent 70%); mask: radial-gradient(circle, transparent 14%, #000 22%, rgba(0, 0, 0, .7) 46%, transparent 70%); filter: drop-shadow(0 0 10px rgba(255, 210, 90, .9)); }
 .suck-plus { position: fixed; pointer-events: none; font: 900 15px/1 inherit; letter-spacing: -.03em; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
 .suck-plus.trash { background: #3a3f4c; color: #e6e9f0; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .suck-plus.magic { background: linear-gradient(135deg, #ffe27a, #ffb33a); color: #4a2d00; box-shadow: 0 0 16px rgba(255, 200, 70, .8); }
+
+/* 이동 이펙트 포털 */
+.suck-portal { position: fixed; width: 76px; height: 76px; pointer-events: none; }
+.suck-portal b { position: absolute; inset: 0; border-radius: 50%; }
+.suck-portal .pt-halo { inset: -22px; filter: blur(10px); }
+.suck-portal .pt-ring { -webkit-mask: radial-gradient(circle, transparent 46%, #000 52%, #000 63%, transparent 70%); mask: radial-gradient(circle, transparent 46%, #000 52%, #000 63%, transparent 70%); animation: ptSpin .9s linear infinite; }
+.suck-portal .pt-ring.r2 { inset: 12px; animation-duration: .6s; animation-direction: reverse; opacity: .85; }
+.suck-portal .pt-core { inset: 22px; }
+.trash .pt-halo { background: radial-gradient(circle, rgba(120, 90, 200, .55), rgba(40, 30, 80, .25) 55%, transparent 72%); }
+.trash .pt-ring { background: conic-gradient(from 0deg, #1a1630, #8f7cff, #2a2350, #c3b6ff, #1a1630, #7a68e8, #1a1630); filter: drop-shadow(0 0 6px rgba(150, 120, 255, .9)); }
+.trash .pt-core { background: radial-gradient(circle, #000 35%, #120e24 65%, rgba(40, 30, 80, .8)); box-shadow: inset 0 0 12px #000, 0 0 10px rgba(130, 110, 230, .7); }
+.magic .pt-halo { background: radial-gradient(circle, rgba(255, 220, 120, .75), rgba(255, 150, 220, .3) 55%, transparent 72%); }
+.magic .pt-ring { background: conic-gradient(from 0deg, #fff6c8, #ffc94a, #ff9be0, #9fd8ff, #c9ffb8, #fff6c8); filter: drop-shadow(0 0 8px rgba(255, 210, 90, 1)); }
+.magic .pt-core { background: radial-gradient(circle, #fff 20%, #fff2b8 50%, rgba(255, 200, 90, .6) 80%); box-shadow: 0 0 18px rgba(255, 230, 150, 1); }
+@keyframes ptSpin { to { transform: rotate(360deg); } }
