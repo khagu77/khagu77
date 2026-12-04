@@ -6,15 +6,54 @@ const KEY = "news_cmt_queue";
 const HOLD = 48 * 3600e3;
 const art = (url) => String(url || "").match(/n\.news\.naver\.com\/mnews\/article\/(\d{3})\/(\d{6,})/);
 
+// 구글 뉴스·언론사 주소로 들어온 기사: 네이버 검색 API(공식)로 같은 기사의 네이버 뉴스 판을 찾아 그 댓글 수를 읽음
+// 제목이 같은(또는 한쪽이 다른 쪽을 거의 다 품은) 네이버 뉴스 기사만 인정 · 원문 주소가 같으면 바로 인정
+const norm = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, " ").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+const cleanTitle = (p) => {
+  let t = String(p.title || "");
+  if (/news\.google\./.test(p.url || "") || (p.source && t.endsWith(` - ${p.source}`))) t = t.replace(/\s+-\s+[^-]{1,40}$/, ""); // 구글 뉴스 제목 끝 ' - 언론사'
+  return t.replace(/\[[^\]]{1,20}\]|\([^)]{1,20}\)|【[^】]{1,20}】/g, " ").replace(/\s+/g, " ").trim();
+};
+async function findNaverArticle(p, key) {
+  const t = cleanTitle(p);
+  if (norm(t).length < 8) return null;
+  const u = `https://openapi.naver.com/v1/search/news.json?${new URLSearchParams({ query: t.slice(0, 80), display: "20", sort: "sim" })}`;
+  const r = await fetch(u, { headers: { "X-Naver-Client-Id": key.id, "X-Naver-Client-Secret": key.secret }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return null;
+  const items = (await r.json()).items || [];
+  const a = norm(t), mine = String(p.url || "").split(/[?#]/)[0];
+  for (const it of items) {
+    if (!art(it.link)) continue;
+    const b = norm(it.title);
+    const same = (it.originallink && mine && String(it.originallink).split(/[?#]/)[0] === mine)
+      || a === b || (Math.min(a.length, b.length) >= 14 && (a.includes(b) || b.includes(a)) && Math.min(a.length, b.length) / Math.max(a.length, b.length) >= 0.8);
+    if (same) return art(it.link);
+  }
+  return null;
+}
+
 export async function queueNews(created) {
-  const add = created.filter((p) => p && p.id && p.channel === "news" && (p.isIssue || p.must) && art(p.url));
+  const issue = created.filter((p) => p && p.id && p.channel === "news" && (p.isIssue || p.must));
+  const add = issue.filter((p) => art(p.url));
+  // 네이버 주소가 아닌 기사 → 네이버 뉴스 판 찾기 (한 번에 최대 20건 · 검색 API 1회씩)
+  const other = issue.filter((p) => !art(p.url)).slice(0, 20);
+  const found = {};
+  if (other.length) {
+    const { getSecrets } = await import("./db.js");
+    const { parseKeys } = await import("./collectors/naver.js");
+    const keys = parseKeys((await getSecrets()).naverKeys);
+    if (keys.length) for (const [i, p] of other.entries()) {
+      const m = await findNaverArticle(p, keys[i % keys.length]).catch(() => null);
+      if (m) { found[p.id] = m; add.push(p); }
+    }
+  }
   if (!add.length) return 0;
   const st = await getState(KEY);
   const now = Date.now();
   const list = (st.items || []).filter((x) => now - x.at < HOLD);
   const have = new Set(list.map((x) => x.id));
   let n = 0;
-  for (const p of add) if (!have.has(p.id)) { const m = art(p.url); list.push({ id: p.id, oid: m[1], aid: m[2], at: now, next: now }); n++; }
+  for (const p of add) if (!have.has(p.id)) { const m = found[p.id] || art(p.url); list.push({ id: p.id, oid: m[1], aid: m[2], at: now, next: now }); n++; }
   await setState(KEY, { items: list.slice(-800) });
   return n;
 }
