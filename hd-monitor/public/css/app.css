@@ -1562,3 +1562,20 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 지역×차종: 두 번째 묶음(지역별 순위) 위에 여백 + 옅은 구분선 */
 .mx-sec + .mx-sec { margin-top: 6px; padding-top: 14px; border-top: 1px dashed var(--line); }
 @container (min-width: 640px) { .mx-sec + .mx-sec { margin-top: 0; padding-top: 0; border-top: 0; } }
+/* '+N' 나머지 차종 말풍선 */
+.mxr { position: relative; }
+.mxr .mx-plus { cursor: pointer; padding: 0 6px; border-radius: 6px; color: var(--text-2); font-weight: 800; }
+.mxr .mx-plus:hover, .mxr.pop-on .mx-plus { color: var(--text); background: rgba(127, 150, 220, .14); }
+.mx-pop { position: absolute; z-index: 30; top: calc(100% + 2px); right: 0; display: flex; flex-direction: column; gap: 5px; min-width: 150px; padding: 9px 12px; border-radius: 12px; background: var(--panel-solid); border: 1px solid var(--line-2, var(--line)); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); font-size: 11.5px; font-weight: 600; color: var(--text-2); letter-spacing: -.04em; opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .15s, transform .15s; }
+.mx-pop-h { font-size: 10.5px; font-weight: 700; color: var(--text-3); margin-bottom: 1px; }
+.mx-pop .mxc { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mx-pop .mxc u { text-decoration: none; font-weight: 800; color: var(--c); margin-left: auto; padding-left: 8px; }
+.mx-pop .mxc.more { color: var(--text-3); }
+.mxr:has(.mx-plus:hover) .mx-pop, .mxr.pop-on .mx-pop { opacity: 1; transform: none; }
+:root[data-theme="light"] .mx-pop { box-shadow: 0 10px 28px rgba(20, 40, 90, .18); }
+.mxr:has(.mx-plus:hover), .mxr.pop-on { z-index: 40; }
+.mxr .rms { overflow: clip; } /* +N을 눌러도 줄 안 글자가 옆으로 밀리지 않게 */
+.mx-pop .mxc + .mxc { padding-left: 0; border-left: 0; }
+.mxr .rms { grid-row: 2; grid-column: 2 / -1; }
+.mxr:has(.mx-plus) .rms { grid-column: 2 / 4; }
+.mxr .mx-plus { grid-row: 2; grid-column: 4; justify-self: end; font-size: 11.5px; line-height: 18px; }

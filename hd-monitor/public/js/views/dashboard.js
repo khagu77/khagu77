@@ -276,10 +276,23 @@ export async function render(root, store) {
             <span class="rk${i < 3 ? " t" : ""}">${i + 1}</span><b class="rn">${esc(r)}</b>
             <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}"></i>` : ""}</span>
             <em>${fmtNum(n)}</em>
-            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${parts.length > 3 ? `<span class="mxc more">+${parts.length - 3}</span>` : ""}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span></a>`;
+            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
         }).join("")}</div>
         ${rs.length > rows.length ? `<div class="hint mx-more">그 밖에 ${rs.slice(rows.length).map(([r, n]) => `${r} ${fmtNum(n)}`).join(" · ")}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
+    // '+N' — 마우스를 올리면 나머지 차종(CSS) · 휴대폰은 눌러서 열고 닫음(줄의 게시물 링크로 넘어가지 않게)
+    if (!el._pop) {
+      el._pop = true;
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest(".mx-plus");
+        if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        const r = b.closest(".mxr"), on = !r.classList.contains("pop-on");
+        el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on"));
+        r.classList.toggle("pop-on", on);
+      });
+      document.addEventListener("click", (e) => { if (!e.target.closest?.(".mx-plus")) el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on")); });
+    }
   }
   function drawSafe() {
     const el = $q("#safe");
