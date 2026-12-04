@@ -95,8 +95,10 @@ export function stackedBars(el, { labels, series, height = 260, hidden = new Set
     bars += `<g class="${cls}" data-i="${i}" style="--gc:var(${topColor});animation-delay:${i * 28}ms">${segs}</g>`;
     if (i === peak || showAll) tops += `<text class="tv${i === peak ? " pk" : ""}" x="${x + barW / 2}" y="${yt - 6}" text-anchor="middle" style="animation-delay:${600 + i * 28}ms">${fmtNum(totals[i])}</text>`;
   });
-  const avgLine = avg ? `<g class="avg"><line x1="${pad.l}" x2="${W - pad.r}" y1="${y(avg)}" y2="${y(avg)}"/><text x="${W - pad.r - 2}" y="${y(avg) - 5}" text-anchor="end">평균 ${fmtNum(Math.round(avg))}</text></g>` : "";
-  el.innerHTML = `<svg class="chart sbars" viewBox="0 0 ${W} ${H}" height="${H}"><defs>${defs}</defs><g class="axis">${g}${xl}</g>${bands}${bars}${avgLine}${tops}${labels.map((_, i) => `<rect class="hot" data-i="${i}" x="${pad.l + bw * i}" y="${pad.t}" width="${bw}" height="${ih}" fill="transparent"/>`).join("")}</svg>`;
+  // 평균 점선은 막대 뒤로 지나가고, '평균 N' 글자만 막대 위에 (가려지지 않게)
+  const avgLine = avg ? `<g class="avg"><line x1="${pad.l}" x2="${W - pad.r}" y1="${y(avg)}" y2="${y(avg)}"/></g>` : "";
+  const avgText = avg ? `<g class="avg"><text x="${W - pad.r - 2}" y="${y(avg) - 5}" text-anchor="end">평균 ${fmtNum(Math.round(avg))}</text></g>` : "";
+  el.innerHTML = `<svg class="chart sbars" viewBox="0 0 ${W} ${H}" height="${H}"><defs>${defs}</defs><g class="axis">${g}${xl}</g>${bands}${avgLine}${bars}${avgText}${tops}${labels.map((_, i) => `<rect class="hot" data-i="${i}" x="${pad.l + bw * i}" y="${pad.t}" width="${bw}" height="${ih}" fill="transparent"/>`).join("")}</svg>`;
   const svg = el.querySelector("svg");
   el.querySelectorAll(".hot").forEach((r) => {
     const i = +r.dataset.i;
