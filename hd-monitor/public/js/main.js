@@ -106,7 +106,7 @@ async function startShell() {
       <a class="side-link" href="https://linesquare--monitor.web.app/" target="_blank" rel="noopener" title="새 창으로 열기"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#fff"/><path d="M11.2 5.6 19 10l-7.8 4.4z" fill="#ff0000"/></svg><span>유튜브 영상 분석 시스템</span><i>↗</i></a>
       <div class="powered">Powered by <b>LINESQUARE</b></div>
       <div class="side-foot">
-        <div class="live-pill"><span class="dot" id="liveDot"></span><span id="liveText">연결 중…</span></div>
+        <div class="live-wrap"><div class="live-pill"><span class="dot" id="liveDot"></span><span id="liveText">연결 중…</span></div><div class="ext-ver" id="extVerLine" hidden></div></div>
         <button class="btn sm ghost" id="themeBtn" style="justify-content:flex-start">🌓 화면 밝기 바꾸기</button>
       </div>
     </aside>
@@ -221,7 +221,23 @@ function updateLiveDot() {
   if (!dot) return;
   dot.className = `dot ${min < 12 ? "" : min < 60 ? "warn" : "err"}`;
   $("#liveText").textContent = d ? `실시간 수집 중 · ${Math.max(0, Math.round(min))}분 전 수집` : "수집 기록 없음";
+  drawExtVer();
 }
+// 지금 보고하는 크롬 수집 도우미 버전 (최신보다 낮으면 업데이트 안내)
+let extLatest = null;
+const verNum = (v) => String(v || "").split(".").reduce((a, x) => a * 1000 + (+x || 0), 0);
+function drawExtVer() {
+  const el = $("#extVerLine");
+  if (!el) return;
+  const cur = (String(store.status?.extLast?.client || "").match(/\d+\.\d+\.\d+/) || [])[0];
+  el.hidden = !cur;
+  if (!cur) return;
+  const old = extLatest && verNum(extLatest) > verNum(cur);
+  el.className = `ext-ver${old ? " old" : ""}`;
+  el.textContent = `수집 도우미 v${cur}${old ? ` · 최신 v${extLatest} 업데이트 필요` : ""}`;
+  el.title = old ? "설정 → API 키 → 크롬 수집 도우미에서 새 버전을 받아 다시 설치하세요" : "지금 수집을 보내는 크롬 수집 도우미 버전";
+}
+if (!/[?&]demo/.test(location.search)) fetch("/download/extension-version.json", { cache: "no-store" }).then((r) => r.json()).then((j) => { extLatest = j.version || null; drawExtVer(); }).catch(() => {});
 
 // 사이드바 숫자 새로 세기는 5분에 한 번까지 · 화면이 보일 때만 (글이 들어올 때마다 세면 읽기 사용량이 커짐)
 let todayAt = 0, todayTimer = null;

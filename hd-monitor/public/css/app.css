@@ -1584,3 +1584,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-pop { max-height: min(300px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .mxr:has(.mx-pop:hover) .mx-pop, .mxr:has(.mx-plus:hover) .mx-pop, .mxr.pop-on .mx-pop { opacity: 1; transform: none; pointer-events: auto; }
 .mxr:has(.mx-pop:hover), .r3-row:has(.mx-pop:hover), .r3-mx:has(.mx-pop:hover) { position: relative; z-index: 60; }
+
+/* 사이드바 아래 · 지금 쓰는 크롬 수집 도우미 버전 */
+.live-wrap { display: flex; flex-direction: column; gap: 1px; }
+.ext-ver { font-size: 10.5px; letter-spacing: -.02em; color: var(--text-3, var(--text-2)); opacity: .75; padding-left: 16px; line-height: 1.3; }
+.ext-ver.old { color: var(--warn); opacity: 1; }
