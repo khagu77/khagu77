@@ -56,7 +56,8 @@ async function channelUploadsApi(c, key) {
 // (검색은 하루 할당량이 작아 놓치는 영상이 있음 → 이슈 영상을 자주 올리는 채널은 RSS(무료)로 새 영상을 바로 확인)
 async function autoChannels(settings) {
   const st = await getState("yt_auto");
-  if (st.at && Date.now() - st.at < 6 * 3600e3) return st.list || [];
+  const max = Math.max(0, Number(settings.collect.youtubeAutoMax) || 150);
+  if (st.at && st.max === max && Date.now() - st.at < 6 * 3600e3) return st.list || [];
   const favIds = new Set((settings.favYoutube || []).map((c) => c.id));
   const since = new Date(Date.now() - 30 * 86400e3);
   const { db } = await import("../db.js");
@@ -68,9 +69,8 @@ async function autoChannels(settings) {
     const e = m.get(p.sourceId) || { id: p.sourceId, name: p.source || "", n: 0 };
     e.n++; m.set(p.sourceId, e);
   }
-  const max = Math.max(0, Number(settings.collect.youtubeAutoMax) || 60);
   const list = [...m.values()].filter((e) => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, max);
-  await setState("yt_auto", { at: Date.now(), list });
+  await setState("yt_auto", { at: Date.now(), max, list });
   return list;
 }
 
