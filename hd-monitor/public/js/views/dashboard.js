@@ -58,9 +58,11 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:7"><h3>📡 채널별 이슈 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="chs"></div></div>
       <div class="card span-4" style="--i:8"><h3>☕ 관심 동호회 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favCafe"></div></div>
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
+      <div class="r3-row">
       <div class="card r3-safe" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
       <div class="card r3-region" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
       <div class="card r3-mx" style="--i:10"><h3>🧭 지역 × 차종 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
+      </div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
@@ -261,12 +263,12 @@ export async function render(root, store) {
     const colOf = {}; ms.slice(0, PAL.length).forEach(([m], i) => (colOf[m] = PAL[i]));
     const col = (m) => colOf[m] || "var(--mx-etc)";
     const car = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
-    const rows = rs.slice(0, 7);
+    const rows = rs.slice(0, 5);
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     const html = `
-      <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
-        <div class="mx-models">${ms.slice(0, 6).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn">${i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
-      <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 · 차종 <small>많은 차종부터</small></div>
+      <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
+        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn">${i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
+      <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 TOP 5 · 차종 <small>많은 차종부터</small></div>
         <div class="mx-regs">${rows.map(([r, n], i) => {
           const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
           const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);

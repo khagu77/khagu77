@@ -1549,3 +1549,13 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (min-width: 901px) { .r3-region .region-wrap { grid-template-columns: minmax(190px, 1.15fr) minmax(0, 1fr); } .r3-region .region-map svg { max-width: 100%; max-height: 520px; } }
 /* 좁은 폭: 차종이 끝에서 잘리면 부드럽게 흐려지게 */
 @media (max-width: 560px) { .mxr .rms { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); } .mxr .mxc + .mxc { padding-left: 8px; } .mxr .rms { gap: 8px; } }
+/* 3칸 줄: 12칸 격자 대신 비율로 — 안전 이슈 좁게 · 지역 분포 넓게 · 지역×차종 조금 좁게 */
+.r3-row { grid-column: 1 / -1; display: grid; gap: 14px; grid-template-columns: minmax(0, 23fr) minmax(0, 45fr) minmax(0, 32fr); }
+.r3-row > .card { grid-column: auto; }
+@media (max-width: 1500px) and (min-width: 901px) { .r3-row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .r3-row > .r3-mx { grid-column: 1 / -1; } }
+@media (max-width: 900px), (max-width: 1100px) and (pointer: coarse) { .r3-row { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 901px) {
+  .r3-mx .mx-wrap { gap: 12px; }
+  .r3-mx .mx-regs { gap: 6px; }
+  .r3-mx .mx-models { gap: 3px; }
+}
