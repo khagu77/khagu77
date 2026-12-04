@@ -144,7 +144,7 @@ export async function ingest(items, ctx, log) {
 
 export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
-  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, kw: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, region: {}, regionModel: {} };
+  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, region: {}, regionModel: {} };
   for (const p of posts) {
     const hr = String(kstParts(p.collectedAt?.toDate ? p.collectedAt.toDate() : new Date()).hour).padStart(2, "0");
     d.total++;
@@ -155,6 +155,7 @@ export function statsDelta(posts) {
     for (const c of p.cats || []) inc(d.cat, c);
     if (p.isIssue || p.must) {
       d.issue++;
+      inc(d.hourIssue, hr); // 대시보드 '오늘' 시간대별 이슈 게시물
       inc(d.chIssue, p.channel);
       inc(d.sentIssue, p.sentiment);
     } else d.garbage++;

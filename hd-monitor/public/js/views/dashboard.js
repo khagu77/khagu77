@@ -62,7 +62,7 @@ export async function render(root, store) {
     <details class="basis-wrap"><summary>ⓘ 기준값 안내</summary><div class="basis-note" id="basisNote"></div></details>
     <div class="kpis stagger" id="kpis"></div>
     <div class="dash-grid stagger" id="grid">
-      <div class="card span-8" style="--i:1"><h3>📈 채널별 이슈 게시물 <span class="sub" id="trendSub"></span></h3><div id="trend" style="min-height:260px"></div><div class="legend" id="trendLegend"></div></div>
+      <div class="card span-8" style="--i:1"><h3>📈 <span id="trendTitle">채널별 이슈 게시물</span> <span class="sub" id="trendSub"></span></h3><div id="trend" style="min-height:260px"></div><div class="legend" id="trendLegend"></div></div>
       <div class="card span-4 feed-card" style="--i:2;grid-row:span 2"><h3><span class="dot"></span> 실시간 수집 피드 <span class="sub">새 글이 들어오면 바로 표시</span></h3><div class="feed-wrap"><div class="feed" id="feed"></div></div></div>
       <div class="card span-4" style="--i:3"><h3>🎭 성향 분포 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="donut-wrap"><div id="donut"></div><div class="dlegend" id="dlegend"></div></div><div class="sent-trend" id="sentTrend"></div></div>
       <div class="card span-4" style="--i:4"><h3>🔑 많이 걸린 키워드 TOP 10 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="kw"></div></div>
@@ -479,13 +479,16 @@ export async function render(root, store) {
     if (period === 1) {
       const hrs = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
       const today = data.by[dayKey()] || {};
-      stackedBars($q("#trend"), { labels: hrs.map((x) => `${+x}시`), series: [{ key: "all", name: "수집", color: "--s1", values: hrs.map((x) => today.hour?.[x] || 0) }], live: new Date(Date.now() + 9 * 3600e3).getUTCHours() });
-      $q("#trendSub").textContent = "오늘 시간대별 (전체 수집)";
+      const hi = today.hourIssue; // 시간대별 이슈 글 (없던 날은 전체 수집으로)
+      stackedBars($q("#trend"), { labels: hrs.map((x) => `${+x}시`), series: [{ key: "all", name: hi ? "이슈" : "수집", color: "--s1", values: hrs.map((x) => (hi ? hi[x] : today.hour?.[x]) || 0) }], live: new Date(Date.now() + 9 * 3600e3).getUTCHours() });
+      $q("#trendTitle").textContent = hi ? "시간대별 이슈 게시물" : "시간대별 게시물";
+      $q("#trendSub").textContent = hi ? "오늘 · 수집 시각 기준" : "오늘 · 전체 수집 (가비지 포함)";
       $q("#trendLegend").innerHTML = "";
     } else {
       const labels = data.inPeriod.map((k) => k.slice(5).replace("-", "/"));
       const ser = CH_ORDER.filter((c) => A.chIssue[c] || A.ch[c]).map((c) => ({ key: c, name: CH[c].name, color: CH[c].color, values: data.inPeriod.map((k) => data.by[k]?.chIssue?.[c] || 0) }));
       stackedBars($q("#trend"), { labels, series: ser, hidden: hiddenSeries });
+      $q("#trendTitle").textContent = "채널별 이슈 게시물";
       $q("#trendSub").textContent = `${PL()} · 막대에 마우스를 올려 보세요`;
       $q("#trendLegend").innerHTML = ser.map((s) => `<span data-s="${s.key}" class="${hiddenSeries.has(s.key) ? "off" : ""}"><i style="background:var(${s.color})"></i>${esc(s.name)} ${fmtNum(A.chIssue[s.key] || 0)}</span>`).join("");
       $q("#trendLegend").querySelectorAll("[data-s]").forEach((sp) => sp.onclick = () => { hiddenSeries.has(sp.dataset.s) ? hiddenSeries.delete(sp.dataset.s) : hiddenSeries.add(sp.dataset.s); draw(); });
