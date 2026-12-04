@@ -25,11 +25,11 @@ const MEDAL = [
 let medalSeq = 0;
 function medal(rank) {
   const c = MEDAL[rank - 1], id = `md${++medalSeq}`;
-  return `<svg class="medal" viewBox="0 0 20 26" aria-label="${rank}위"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1">${c.m.map((v, i) => `<stop offset="${[0, .25, .5, .68, 1][i]}" stop-color="${v}"/>`).join("")}</linearGradient><clipPath id="${id}c"><circle cx="10" cy="17" r="7.6"/></clipPath><linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-<path d="M2.5 0h5.2l3.6 10.2-3.9 1.6z" fill="${c.rib[0]}"/><path d="M2.5 0h1.6l3.9 11.2-.6.6z" fill="#fff" opacity=".35"/><path d="M17.5 0h-5.2L8.7 10.2l3.9 1.6z" fill="${c.rib[1]}"/><path d="M17.5 0h-1.6L12 11.2l.6.6z" fill="#000" opacity=".22"/>
-<circle cx="10" cy="17" r="8.2" fill="${c.edge}"/><circle cx="10" cy="17" r="7.6" fill="url(#${id}g)"/><circle cx="10" cy="17" r="5.7" fill="none" stroke="${c.ring}" stroke-width=".7" opacity=".85"/><circle cx="10" cy="17" r="5.2" fill="none" stroke="${c.edge}" stroke-width=".45" opacity=".55"/>
-<text x="10" y="20.1" text-anchor="middle" font-size="8.6" font-weight="900" fill="${c.ink}" stroke="${c.ring}" stroke-width=".35" paint-order="stroke">${rank}</text>
-<g clip-path="url(#${id}c)"><rect class="medal-sh" x="0" y="8" width="20" height="18" fill="url(#${id}s)"/></g></svg>`;
+  return `<svg class="medal" viewBox="0 0 20 23" aria-label="${rank}위"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1">${c.m.map((v, i) => `<stop offset="${[0, .25, .5, .68, 1][i]}" stop-color="${v}"/>`).join("")}</linearGradient><clipPath id="${id}c"><circle cx="10" cy="14" r="7.6"/></clipPath><linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path d="M2.5 0h5.2l3.6 7.2-3.9 1.4z" fill="${c.rib[0]}"/><path d="M2.5 0h1.6l3.9 8.4-.6.5z" fill="#fff" opacity=".35"/><path d="M17.5 0h-5.2L8.7 7.2l3.9 1.4z" fill="${c.rib[1]}"/><path d="M17.5 0h-1.6L12 8.4l.6.5z" fill="#000" opacity=".22"/>
+<circle cx="10" cy="14" r="8.2" fill="${c.edge}"/><circle cx="10" cy="14" r="7.6" fill="url(#${id}g)"/><circle cx="10" cy="14" r="5.7" fill="none" stroke="${c.ring}" stroke-width=".7" opacity=".85"/><circle cx="10" cy="14" r="5.2" fill="none" stroke="${c.edge}" stroke-width=".45" opacity=".55"/>
+<text x="10" y="17.1" text-anchor="middle" font-size="8.6" font-weight="900" fill="${c.ink}" stroke="${c.ring}" stroke-width=".35" paint-order="stroke">${rank}</text>
+<g clip-path="url(#${id}c)"><rect class="medal-sh" x="0" y="5" width="20" height="18" fill="url(#${id}s)"/></g></svg>`;
 }
 export async function render(root, store) {
   let period = 1; // 기본: 오늘 (월간 실적보고 기준이면 실적 기간 시작~오늘 일수)
