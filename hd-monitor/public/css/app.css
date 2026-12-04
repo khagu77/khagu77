@@ -1611,11 +1611,11 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .suck-ghost { position: fixed; margin: 0; pointer-events: none; overflow: hidden; background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0; will-change: transform, opacity, filter; animation: none !important; }
 .suck-dust { position: fixed; width: 5px; height: 5px; border-radius: 1px; background: #8b8f99; box-shadow: 0 0 3px rgba(0, 0, 0, .4); }
 .suck-spark { position: fixed; font-style: normal; line-height: 1; text-shadow: 0 0 6px rgba(255, 230, 140, .95), 0 0 12px rgba(255, 200, 80, .7); }
-#nav a.suck-hit, .menu-btn.suck-hit { animation: suckGulp .75s cubic-bezier(.35, 0, .3, 1); transform-origin: 20% 50%; }
+#nav a.suck-hit, .menu-btn.suck-hit { animation: suckGulp 1.15s ease-in-out; transform-origin: 20% 50%; }
 #nav a.suck-hit .cnt { animation: suckCnt .75s ease; }
-#nav a.suck-hit.magic { animation: suckGulp .75s cubic-bezier(.35, 0, .3, 1), suckGlow .9s ease; }
-/* 꿀꺽: 볼이 불룩 → 쭉 삼키며 오므라듦 → 살짝 출렁 */
-@keyframes suckGulp { 0% { transform: scale(1, 1); } 18% { transform: scale(1.05, 1.22); } 42% { transform: scale(.96, .82); } 62% { transform: scale(1.02, 1.06); } 80% { transform: scale(.995, .98); } 100% { transform: scale(1, 1); } }
+#nav a.suck-hit.magic { animation: suckGulp 1.15s ease-in-out, suckGlow .9s ease; }
+/* 오물오물: 불룩 → 오므림을 몇 번 반복하며 잦아듦 */
+@keyframes suckGulp { 0% { transform: scale(1, 1); } 12% { transform: scale(1.06, 1.24); } 26% { transform: scale(.95, .84); } 40% { transform: scale(1.04, 1.14); } 54% { transform: scale(.97, .9); } 68% { transform: scale(1.02, 1.07); } 82% { transform: scale(.99, .96); } 100% { transform: scale(1, 1); } }
 @keyframes suckGlow { 30% { background: rgba(255, 215, 90, .28); box-shadow: 0 0 18px rgba(255, 210, 90, .7); } }
 @keyframes suckCnt { 30% { transform: scale(1.4); color: #fff; } }
 

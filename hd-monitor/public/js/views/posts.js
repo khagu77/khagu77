@@ -85,7 +85,7 @@ function suckInto(ids, catFor, mode = "trash") {
     landed.add(j.t.el);
     const n = j.t.el;
     n.classList.remove("suck-hit", "magic"); void n.offsetWidth; n.classList.add("suck-hit", ...(trash ? [] : ["magic"]));
-    setTimeout(() => n.classList.remove("suck-hit", "magic"), 1000);
+    setTimeout(() => n.classList.remove("suck-hit", "magic"), 1250);
     const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${T.n}`);
     plus.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-90%) scale(1.25)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-200%) scale(.9)", opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "both" });
     for (let q = 0; q < (trash ? 10 : 18); q++) {
