@@ -1559,3 +1559,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .r3-mx .mx-regs { gap: 6px; }
   .r3-mx .mx-models { gap: 3px; }
 }
+/* 지역×차종: 두 번째 묶음(지역별 순위) 위에 여백 + 옅은 구분선 */
+.mx-sec + .mx-sec { margin-top: 6px; padding-top: 14px; border-top: 1px dashed var(--line); }
+@container (min-width: 640px) { .mx-sec + .mx-sec { margin-top: 0; padding-top: 0; border-top: 0; } }
