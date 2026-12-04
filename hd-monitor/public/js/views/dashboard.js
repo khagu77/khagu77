@@ -268,13 +268,13 @@ export async function render(root, store) {
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
-        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn">${i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
+        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn">${i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
       <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 TOP 5 · 차종 <small>많은 차종부터</small></div>
         <div class="mx-regs">${rows.map(([r, n], i) => {
           const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
           const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
           return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
-            <span class="rk${i < 3 ? " t" : ""}">${i + 1}</span><b class="rn">${esc(r)}</b>
+            <span class="rk${i < 3 ? ` t r${i + 1}` : ""}">${i + 1}</span><b class="rn">${esc(r)}</b>
             <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.filter(([m]) => colOf[m]).map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${etcN(parts, rest) ? `<i class="etc" style="flex:${etcN(parts, rest)}"></i>` : ""}</span>
             <em>${fmtNum(n)}</em>
             <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
