@@ -601,8 +601,9 @@ export async function render(root, store, { arg, qs }) {
           suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
           toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
           store.emit({ type: "moved" });
-          if (!allG && cat.id !== "all" && cat.id !== "garbage") { all = all.filter((p) => !sel.has(p.id)); }
-          for (const p of selected()) Object.assign(p, { manualGarbage: !allG, isIssue: allG });
+          // 가비지로 옮긴 글은 이슈 카테고리 · '이슈 글만' 목록에서 바로 빠짐 (서버와 같게 must·alert도 끔)
+          if (!allG && cat.id !== "garbage" && (cat.id !== "all" || st.issueOnly)) { all = all.filter((p) => !sel.has(p.id)); }
+          for (const p of selected()) Object.assign(p, allG ? { manualGarbage: false, isIssue: true } : { manualGarbage: true, manualIssue: false, isIssue: false, must: false, alert: false });
           sel.clear();
         });
       }
