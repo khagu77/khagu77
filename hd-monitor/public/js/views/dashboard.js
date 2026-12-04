@@ -264,6 +264,7 @@ export async function render(root, store) {
     const col = (m) => colOf[m] || "var(--mx-etc)";
     const car = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
     const rows = rs.slice(0, 5);
+    const etcN = (parts, rest) => rest + parts.filter(([m]) => !colOf[m]).reduce((a, [, v]) => a + v, 0); // 색 없는 차종은 막대에서 회색 한 칸으로 묶음
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
@@ -274,7 +275,7 @@ export async function render(root, store) {
           const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
           return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? " t" : ""}">${i + 1}</span><b class="rn">${esc(r)}</b>
-            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}"></i>` : ""}</span>
+            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.filter(([m]) => colOf[m]).map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${etcN(parts, rest) ? `<i class="etc" style="flex:${etcN(parts, rest)}"></i>` : ""}</span>
             <em>${fmtNum(n)}</em>
             <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
         }).join("")}</div>

@@ -1579,3 +1579,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mxr .rms { grid-row: 2; grid-column: 2 / -1; }
 .mxr:has(.mx-plus) .rms { grid-column: 2 / 4; }
 .mxr .mx-plus { grid-row: 2; grid-column: 4; justify-self: end; font-size: 11.5px; line-height: 18px; }
+/* 말풍선이 아래 카드(수집 상태 등)에 가려지지 않게: 열린 동안 카드·줄을 위로 */
+.r3-row:has(.mxr.pop-on, .mx-plus:hover), .r3-mx:has(.mxr.pop-on, .mx-plus:hover) { position: relative; z-index: 60; }
+.mx-pop { max-height: min(300px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mxr:has(.mx-pop:hover) .mx-pop, .mxr:has(.mx-plus:hover) .mx-pop, .mxr.pop-on .mx-pop { opacity: 1; transform: none; pointer-events: auto; }
+.mxr:has(.mx-pop:hover), .r3-row:has(.mx-pop:hover), .r3-mx:has(.mx-pop:hover) { position: relative; z-index: 60; }
