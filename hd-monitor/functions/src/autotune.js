@@ -165,7 +165,7 @@ export async function runAutoTune({ log = [], force = false } = {}) {
   const msg = `키워드 자동 고도화: 추가 ${addedNow.length}${addedNow.length ? ` (${addedNow.join(", ")})` : ""} · 삭제 ${removedNow.length}${removedNow.length ? ` (${removedNow.join(", ")})` : ""} · 삭제 추천 ${suggestedNow.length}`;
   log.push(msg);
   // 키워드·사전이 바뀌었으면 최근 31일 글 다시 분류
-  if (addedNow.length || removedNow.length) { try { const { reclassifyRange } = await import("./settingsTrack.js"); const r = await reclassifyRange(31); log.push(`31일 다시 분류: ${r.scanned}건 확인, ${r.changed}건 바뀜`); } catch (e) { log.push(`다시 분류 오류: ${e.message}`.slice(0, 120)); } }
+  if (addedNow.length || removedNow.length) { try { const { reclassifyRange } = await import("./settingsTrack.js"); const r = await reclassifyRange(31); log.push(`오늘 글 다시 분류: ${r.scanned}건 확인, ${r.changed}건 바뀜${r.queued ? ` · 지난 ${r.queued}일은 백그라운드에서` : ""}`); } catch (e) { log.push(`다시 분류 오류: ${e.message}`.slice(0, 120)); } }
   if ((addedNow.length || removedNow.length || suggestedNow.length) && cfg.kakao !== false) await notifyAdmins(settings, addedNow, removedNow, suggestedNow, log);
   return { added: addedNow, removed: removedNow, suggested: suggestedNow };
 }

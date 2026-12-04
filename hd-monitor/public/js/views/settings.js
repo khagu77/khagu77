@@ -53,7 +53,7 @@ export async function render(root, store, { arg }) {
       if (r?.needRe) {
         // 저장한 뒤 최근 31일 글을 자동으로 다시 분류 (기다리지 않고 뒤에서 · 끝나면 알림)
         toast("저장했습니다 · 최근 31일 글을 자동으로 다시 분류하는 중… (1~3분)", undefined, 5000);
-        store.be.reclassify(31).then((x) => toast(`31일 다시 분류 끝: ${fmtNum(x.scanned)}건 확인, ${fmtNum(x.changed)}건 바뀜`, undefined, 5000)).catch((err) => toast(`다시 분류 실패: ${err.message}`, "err", 6000));
+        store.be.reclassify(31).then((x) => toast(`오늘 글 다시 분류 끝: ${fmtNum(x.scanned)}건 확인, ${fmtNum(x.changed)}건 바뀜${x.queued ? ` · 지난 ${x.queued}일은 몇 분 안에 차례로 다시 분류돼요` : ""}`, undefined, 6000)).catch((err) => toast(`다시 분류 실패: ${err.message}`, "err", 6000));
       } else toast("저장했습니다");
     } catch (err) { toast(err.message, "err", 6000); }
   });
@@ -93,7 +93,7 @@ export async function render(root, store, { arg }) {
           <div class="kwlog" id="shist"><div class="skeleton" style="height:80px"></div></div></div>
       </div>
       <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · <b>!</b> = 이 단어 있으면 제외 (예: <code>급발진*!감정</code>) · <b>~</b> = 20글자 안에 붙어 있을 때 (예: <code>차량~화재</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
-      <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))"></div>
+      <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))"></div>
       <div style="margin-top:14px"><button class="btn" id="addG">＋ 키워드 그룹 추가</button> <button class="btn ghost" id="resetG">기본값으로</button></div>`;
     // ── 자동 고도화 기록 · 설정 변경 기록 ──
     // 어디에 바꿨는지: 현대차 기본어 · 성향 사전 · 학습된 이슈어 · 그룹 예외어
@@ -152,11 +152,11 @@ export async function render(root, store, { arg }) {
       if (k) {
         const op = k.dataset.op;
         if (!(await confirmBox(op === "apply" ? "이 단어를 키워드에서 지울까요?" : "이 자동 변경을 되돌릴까요? (되돌린 단어는 다시 자동으로 넣지 않습니다)", op === "apply" ? "삭제" : "되돌리기", op === "apply"))) return;
-        busy(k, async () => { try { await store.be.autoTuneAct(k.dataset.kl, op); toast("반영했습니다 · 31일 다시 분류까지 마쳤습니다"); drawKw(); drawHist(); } catch (err) { toast(err.message, "err", 6000); } });
+        busy(k, async () => { try { await store.be.autoTuneAct(k.dataset.kl, op); toast(`${op === "apply" ? "지웠습니다" : "되돌렸습니다"} · 오늘 글은 바로 다시 분류했고, 지난 30일은 몇 분 안에 차례로 다시 분류돼요`, undefined, 6000); drawKw(); drawHist(); } catch (err) { toast(err.message, "err", 6000); } });
       }
       if (r) {
         if (!(await confirmBox("이 변경이 있기 전 상태로 되돌릴까요? (그 뒤에 바꾼 같은 항목도 함께 되돌아갑니다)", "되돌리기", true))) return;
-        busy(r, async () => { try { await store.be.restoreSettings(r.dataset.rs); toast("되돌렸습니다 · 31일 다시 분류까지 마쳤습니다", undefined, 5000); drawHist(); } catch (err) { toast(err.message, "err", 6000); } });
+        busy(r, async () => { try { await store.be.restoreSettings(r.dataset.rs); toast("되돌렸습니다 · 오늘 글은 바로 다시 분류했고, 지난 30일은 몇 분 안에 차례로 다시 분류돼요", undefined, 6000); drawHist(); } catch (err) { toast(err.message, "err", 6000); } });
       }
     });
     const test = () => {
@@ -333,7 +333,7 @@ export async function render(root, store, { arg }) {
 
   function lexicon(v) {
     v.innerHTML = `<div class="hint" style="margin-bottom:10px">수집할 때 붙는 기본 성향입니다. 욕·비아냥 단어만 있고 구체적인 문제 단어가 없으면 '단순비난', 부정 단어가 더 많으면 '부정', 긍정 단어가 더 많으면 '긍정'. 더 정확한 판단은 목록에서 'AI 성향 재분석'을 쓰세요.<br>🤖 <b>자동 고도화</b>: 담당자가 고친 성향·AI 재분석 결과를 모아 매일 아침 새 단어를 자동으로 넣고, 자꾸 어긋나는 단어는 삭제 추천합니다. 기록·되돌리기는 <a href="#/settings/keywords">키워드 탭</a>에 있습니다.</div>
-      <div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${[["abuse", "단순비난"], ["negative", "부정"], ["positive", "긍정"]].map(([k, l]) => `
+      <div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))">${[["abuse", "단순비난"], ["negative", "부정"], ["positive", "긍정"]].map(([k, l]) => `
       <div class="card"><h3>${sentBadge(k === "negative" ? "neg" : k === "positive" ? "pos" : "abuse")} ${l} 단어</h3><textarea class="input" data-k="${k}" rows="12" style="width:100%">${esc(draft.lexicon[k])}</textarea></div>`).join("")}</div>`;
     v.addEventListener("input", (e) => { if (e.target.dataset.k) { draft.lexicon[e.target.dataset.k] = e.target.value; mark("lexicon"); } });
   }
@@ -508,7 +508,7 @@ export async function render(root, store, { arg }) {
       v.querySelector("#runs").innerHTML = runs.length ? `<table class="tbl runs-tbl"><thead><tr><th>시각</th><th>걸린<br class="rb"> 시간</th><th>받은<br class="rb"> 글</th><th>새 글</th><th>기록</th></tr></thead><tbody>${runs.map((r) => `<tr><td class="rt">${esc(fmtTime(r.at)).replace(" ", "<br>")}</td><td>${Math.round(r.ms / 1000)}초</td><td>${fmtNum(r.fetched)}</td><td><b>${fmtNum(r.created)}</b></td><td class="status-log" style="max-height:none">${(r.log || []).map((l) => `<div class="${isBadLog(l) ? "log-bad" : ""}">${isBadLog(l) ? "⚠" : "›"} ${esc(l)}</div>`).join("")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty"><div class="big">🛰</div>아직 수집 기록이 없습니다</div>`;
     };
     v.querySelector("#run").onclick = (e) => busy(e.currentTarget, async () => { try { const r = await store.be.runNow(); toast(`수집 완료 · 새 글 ${r.created}건`); drawRuns(); } catch (err) { toast(err.message, "err", 6000); } });
-    v.querySelector("#re").onclick = (e) => busy(e.currentTarget, async () => { try { const r = await store.be.reclassify(+v.querySelector("#reDays").value); toast(`다시 분류: ${fmtNum(r.scanned)}건 확인, ${fmtNum(r.changed)}건 바뀜`); } catch (err) { toast(err.message, "err", 6000); } });
+    v.querySelector("#re").onclick = (e) => busy(e.currentTarget, async () => { try { const r = await store.be.reclassify(+v.querySelector("#reDays").value); toast(`오늘 글 다시 분류: ${fmtNum(r.scanned)}건 확인, ${fmtNum(r.changed)}건 바뀜${r.queued ? ` · 지난 ${r.queued}일은 몇 분 안에 차례로 다시 분류돼요` : ""}`, undefined, 6000); } catch (err) { toast(err.message, "err", 6000); } });
     drawRuns().catch((e) => toast(e.message, "err"));
   }
 

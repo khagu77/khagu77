@@ -923,7 +923,8 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 @media (prefers-reduced-motion: reduce) { .nv-n::after { animation: none; opacity: 0; } }
 
 /* 설정 → 키워드: 자동 고도화 기록 · 설정 변경 기록 */
-.kwlog { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow: auto; padding-right: 4px; }
+.kwlog { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; min-width: 0; }
+.kwlog .kl-row, .kwlog .kl-top > *, .kwlog .kl-sm { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .kwlog .kl-row { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: rgba(127, 150, 220, .04); }
 .kwlog .kl-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kwlog .kl-top b { font-size: 13.5px; }

@@ -58,6 +58,12 @@ export const watchTick = onSchedule(
   async () => { const { runWatch } = await import("./src/watch.js"); const log = await runWatch(); if (log.length) console.log(log.join(" / ")); },
 );
 
+// 다시 분류 줄 처리 (1분마다): 설정 되돌리기·키워드 변경 뒤 지난 날들을 하루씩 다시 분류 (줄이 비면 문서 1건만 읽고 끝)
+export const reclassTick = onSchedule(
+  { schedule: "every 1 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retryCount: 0 },
+  async () => { const { runReclassQueue } = await import("./src/settingsTrack.js"); const r = await runReclassQueue(); if (r) console.log("다시 분류 줄", JSON.stringify(r)); },
+);
+
 // 키워드 자동 고도화 (매일 아침 6시 40분): 신차명·코드명 자동 추가 · 안 쓰는 자동 단어 정리 · 삭제 추천
 export const autoTuneDaily = onSchedule(
   { schedule: "40 6 * * *", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retryCount: 0 },

@@ -7,14 +7,13 @@ import { kstParts } from "./util.js";
 export const TRACK_KEYS = ["keywordGroups", "categories", "favCafes", "favYoutube", "lexicon"];
 const NAMES = { keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", lexicon: "성향 사전" };
 
-// 최근 N일 글을 지금 설정으로 다시 분류 + 일별 통계 다시 계산
-export async function reclassifyRange(days) {
-  const ctx = buildContext(await getSettings(true));
-  const { day: today } = kstParts();
-  const start = new Date(Date.parse(`${today}T00:00:00+09:00`) - (days - 1) * 86400e3);
-  const snap = await db.collection("posts").where("collectedAt", ">=", start).get();
-  const byDay = new Map();
-  let writer = db.bulkWriter();
+// 하루치 글을 지금 설정으로 다시 분류 + 그날 통계 다시 계산
+async function reclassDay(day, ctx) {
+  const start = new Date(Date.parse(`${day}T00:00:00+09:00`));
+  const end = new Date(start.getTime() + 86400e3);
+  const snap = await db.collection("posts").where("collectedAt", ">=", start).where("collectedAt", "<", end).get();
+  const keep = [];
+  const writer = db.bulkWriter();
   let changed = 0;
   for (const d of snap.docs) {
     const p = d.data();
@@ -29,17 +28,46 @@ export async function reclassifyRange(days) {
       writer.update(d.ref, { unknownModel: !!next.unknownModel, targets: next.targets || [], kw: next.kw || [], kwGroups: next.kwGroups || [], isIssue: !!next.isIssue, alert: !!next.alert, fav: !!next.fav, must: !!next.must, cats: next.cats, sentiment: next.sentiment, excluded: !!next.excluded });
       changed++;
     }
-    if (next.excluded) continue;
-    const k = kstParts(p.collectedAt.toDate()).day;
-    if (!byDay.has(k)) byDay.set(k, []);
-    byDay.get(k).push(next);
+    if (!next.excluded) keep.push(next);
   }
-  for (const [k, list] of byDay) writer.set(db.doc(`stats/${k}`), { day: k, ...statsDelta(list), rebuiltAt: new Date() });
+  if (snap.size) writer.set(db.doc(`stats/${day}`), { day, ...statsDelta(keep), rebuiltAt: new Date() });
   await writer.close();
-  // 조회수·댓글수 TOP 의 이슈 표시도 새 분류에 맞춤
-  let top = 0;
-  try { top = await (await import("./topStats.js")).syncTopFlags(); } catch (e) { console.error("syncTopFlags", e); }
-  return { scanned: snap.size, changed, days, top };
+  return { scanned: snap.size, changed };
+}
+
+const QREF = () => db.doc("state/reclass");
+
+// 최근 N일 다시 분류: 오늘 것은 바로 하고, 나머지 날은 줄에 넣어 백그라운드(1분마다)에서 하루씩
+// (한 번에 31일치를 다 하면 수십만 건이라 서버 시간 제한에 걸려 '되돌리기'가 계속 돌기만 하던 문제)
+export async function reclassifyRange(days) {
+  const ctx = buildContext(await getSettings(true));
+  const { day: today } = kstParts();
+  const t0 = Date.parse(`${today}T00:00:00+09:00`);
+  const list = Array.from({ length: Math.max(1, days) }, (_, i) => kstParts(new Date(t0 - i * 86400e3 + 3600e3)).day);
+  const r = await reclassDay(list[0], ctx);
+  const rest = list.slice(1);
+  if (rest.length) await QREF().set({ days: FieldValue.arrayUnion(...rest), at: new Date() }, { merge: true });
+  else { try { await (await import("./topStats.js")).syncTopFlags(); } catch (e) { console.error("syncTopFlags", e); } }
+  return { scanned: r.scanned, changed: r.changed, days, queued: rest.length };
+}
+
+// 줄에 남은 날을 최신 날부터 하루씩 (시간 예산 안에서) — 다 끝나면 TOP 표시도 맞춤
+export async function runReclassQueue(budgetMs = 420e3) {
+  const t0 = Date.now();
+  const q = (await QREF().get()).data() || {};
+  const days = [...new Set(q.days || [])].sort().reverse();
+  if (!days.length) return null;
+  const ctx = buildContext(await getSettings(true));
+  let done = 0, scanned = 0, changed = 0;
+  for (const d of days) {
+    if (Date.now() - t0 > budgetMs) break;
+    const r = await reclassDay(d, ctx);
+    scanned += r.scanned; changed += r.changed; done++;
+    await QREF().set({ days: FieldValue.arrayRemove(d), lastDay: d, lastAt: new Date() }, { merge: true });
+  }
+  const left = ((await QREF().get()).data()?.days || []).length;
+  if (!left) { try { await (await import("./topStats.js")).syncTopFlags(); } catch (e) { console.error("syncTopFlags", e); } }
+  return { done, scanned, changed, left };
 }
 
 
