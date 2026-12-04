@@ -71,7 +71,7 @@ export async function ingestFromExtension(body, secrets) {
   // 수집 도우미가 찾아 온 네이버 뉴스 판 (구글·언론사 주소로 들어온 이슈 기사)
   if (body.newsFind && typeof body.newsFind === "object") {
     const r = await (await import("./newsComments.js")).applyFind(body.newsFind);
-    log.push(`네이버판 찾기 ${r.tried}건 · 찾음 ${r.found}건`);
+    if (r.tried) log.push(`네이버판 찾기 ${r.tried}건 · 찾음 ${r.found}건`);
   }
   // 수집 도우미가 알아 온 네이버 뉴스 댓글 수
   if (body.newsComments && typeof body.newsComments === "object") {
