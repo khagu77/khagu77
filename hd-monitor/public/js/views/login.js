@@ -17,10 +17,17 @@ function hero() {
   </section>`;
 }
 
+// 인스타·카톡·페이스북·네이버 등 앱 안 브라우저 (저장 공간이 앱을 닫을 때 지워지기 쉬워 로그인이 풀림)
+function inApp() {
+  const u = navigator.userAgent;
+  return /Instagram/i.test(u) ? "인스타그램" : /KAKAOTALK/i.test(u) ? "카카오톡" : /FBAN|FBAV/i.test(u) ? "페이스북" : /NAVER\(inapp/i.test(u) ? "네이버" : /Line\//i.test(u) ? "라인" : /\bwv\)|; wv\b/.test(u) ? "다른" : "";
+}
+
 export function renderLogin(parent, store) {
   const el = h(`<div class="auth">${hero()}
     <section class="auth-box"><form class="card auth-card" autocomplete="on">
       <div class="seg" id="mode"><button type="button" class="on" data-v="in">로그인</button><button type="button" data-v="up">가입 신청</button></div>
+      ${inApp() ? `<div class="inapp-tip">⚠️ <b>${esc(inApp())} 앱 안에서 열린 화면</b>이에요. 이 화면은 앱을 닫으면 로그인이 자주 풀려요.<br>오른쪽 위 <b>⋯ → '${/iPhone|iPad/.test(navigator.userAgent) ? "Safari" : "다른 브라우저"}로 열기'</b>로 열어 주세요. (홈 화면에 추가해 두면 더 편해요)</div>` : ""}
       <h2 id="ttl">다시 오신 걸 환영해요 👋</h2>
       <p class="hint" style="margin:-6px 0 0">LINESQUARE 온라인 이슈 모니터링 · 승인된 담당자 전용 시스템입니다.</p>
       <label class="field">이메일<input class="input" name="email" type="email" required autocomplete="username" placeholder="name@company.com"></label>

@@ -1633,3 +1633,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .dash-grid.calm .chart.sbars .avg line, .calm .chart.sbars .avg line { animation: dash 1.2s linear infinite !important; }
 .calm .chart .dn-ring, .calm .dn-ring { animation: spin 40s linear infinite !important; }
 .calm .chart .dn-ring2, .calm .dn-ring2 { animation: spin 60s linear infinite reverse !important; }
+
+.inapp-tip { padding: 10px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; letter-spacing: -.03em; color: #ffe2a8; background: rgba(255, 180, 60, .12); box-shadow: inset 0 0 0 1px rgba(255, 180, 60, .35); }
+.inapp-tip b { color: #fff3d6; }
