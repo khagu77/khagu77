@@ -158,6 +158,10 @@ async function startShell() {
   shellSubs.push(store.be.watchStatus((s) => { store.status = s; updateLiveDot(); store.emit({ type: "status" }); }));
   const onAck = (ev) => { if (ev.type === "statusAck") updateNavAlert(); };
   store.listeners.add(onAck);
+  // 가비지로 이동 · 가비지에서 제외 뒤: 사이드바 숫자를 바로 다시 셈 (5분 기다리지 않음)
+  const onMoved = (ev) => { if (ev.type === "moved") { todayAt = Date.now(); refreshToday(); } };
+  store.listeners.add(onMoved);
+  shellSubs.push(() => store.listeners.delete(onMoved));
   shellSubs.push(() => store.listeners.delete(onAck));
   const dotTimer = setInterval(updateLiveDot, 30000);
   shellSubs.push(() => clearInterval(dotTimer));

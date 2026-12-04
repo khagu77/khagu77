@@ -29,7 +29,7 @@ function suckInto(ids, catFor, mode = "trash") {
     for (let i = 0; i < COLS; i++) {
       const x0 = (i / COLS) * r.width, x1 = ((i + 1) / COLS) * r.width + 1;
       const g = row.cloneNode(true);
-      g.className = `${row.className} suck-ghost`;
+      g.className = `${row.className.replace(/\b(sel|alerted)\b/g, "")} suck-ghost`;
       g.removeAttribute("data-id");
       g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${(x0 + x1) / 2}px ${r.height / 2}px;clip-path:inset(0 ${r.width - x1}px 0 ${x0}px)`;
       layer.appendChild(g);
@@ -600,6 +600,7 @@ export async function render(root, store, { arg, qs }) {
           const r = await store.be.moveToGarbage(ids, allG);
           suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
           toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
+          store.emit({ type: "moved" });
           if (!allG && cat.id !== "all" && cat.id !== "garbage") { all = all.filter((p) => !sel.has(p.id)); }
           for (const p of selected()) Object.assign(p, { manualGarbage: !allG, isIssue: allG });
           sel.clear();
@@ -614,6 +615,7 @@ export async function render(root, store, { arg, qs }) {
           const r = await store.be.moveToGarbage(g.map((p) => p.id), false, "issue");
           suckInto(g.map((p) => p.id), (id) => chanCat(g.find((p) => p.id === id)), "magic");
           toast(`${r.moved}건을 이슈 글로 옮겼습니다`);
+          store.emit({ type: "moved" });
           if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); all = all.filter((p) => !gs.has(p.id)); }
           for (const p of g) Object.assign(p, { manualGarbage: false, manualIssue: true, isIssue: true });
           sel.clear();

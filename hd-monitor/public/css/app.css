@@ -1608,8 +1608,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 
 /* 가비지로 이동(부서지는 쓰레기) · 가비지에서 제외(반짝이는 마법): 메뉴로 깔때기처럼 빨려 들어가는 글 */
 .suck-layer { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; }
-.suck-ghost { position: fixed; margin: 0; pointer-events: none; overflow: hidden; background: #18223d; border-radius: 0; will-change: transform, opacity, filter; animation: none !important; }
-:root[data-theme="light"] .suck-ghost { background: #fff; }
+.suck-ghost { position: fixed; margin: 0; pointer-events: none; overflow: hidden; background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0; will-change: transform, opacity, filter; animation: none !important; }
 .suck-dust { position: fixed; width: 5px; height: 5px; border-radius: 1px; background: #8b8f99; box-shadow: 0 0 3px rgba(0, 0, 0, .4); }
 .suck-spark { position: fixed; font-style: normal; line-height: 1; text-shadow: 0 0 6px rgba(255, 230, 140, .95), 0 0 12px rgba(255, 200, 80, .7); }
 #nav a.suck-hit, .menu-btn.suck-hit { animation: suckHit .7s cubic-bezier(.3, 1.6, .5, 1); }
