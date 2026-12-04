@@ -15,9 +15,10 @@ export async function createBackend() {
   ]);
   const app = initializeApp(cfg);
   // 이메일 로그인만 쓰므로 팝업·리디렉트용 숨은 창(firebaseapp.com iframe)을 띄우지 않음 → 인스타·카톡 앱 안 브라우저에서 로그인이 멈추던 문제 줄임
-  // 로그인 유지: IndexedDB → localStorage → (둘 다 막히면) 탭 세션 순서로 저장
+  // 로그인 유지: localStorage 를 먼저 (아이폰 Safari 는 다른 앱 갔다 돌아오면 IndexedDB 연결이 끊겨 로그인이 풀려 보이는 일이 잦음)
+  // 예전에 IndexedDB 에 저장된 로그인은 처음 열 때 localStorage 로 자동으로 옮겨짐
   let auth;
-  try { auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] }); } catch { auth = A.getAuth(app); }
+  try { auth = A.initializeAuth(app, { persistence: [A.browserLocalPersistence, A.indexedDBLocalPersistence, A.browserSessionPersistence] }); } catch { auth = A.getAuth(app); }
   const db = F.getFirestore(app, "hdmon");
   const fns = Fn.getFunctions(app, "asia-northeast3");
   const call = async (name, data) => {
