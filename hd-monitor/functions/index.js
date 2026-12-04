@@ -15,7 +15,7 @@ import { applySentiment } from "./src/sentimentApply.js";
 const SENT_LABELS = ["pos", "neu", "neg", "abuse"];
 import { kakaoExchange, kakaoSend, kakaoSendCard, kakaoDisconnect } from "./src/kakao.js";
 import { buildContext, classify, categoriesFor } from "./src/classify.js";
-import { statsDelta } from "./src/store.js";
+import { statsDelta, statsDiff } from "./src/store.js";
 import { kstParts } from "./src/util.js";
 import { SITE_URL, formatAlert, alertCard, goLink } from "./src/alerts.js";
 
@@ -308,9 +308,8 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
   const ctx = buildContext(await getSettings());
   const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
   const batch = db.batch();
-  const inc = {};
-  const bump = (day, f, k, n) => { ((inc[day] ||= {})[f] ||= {})[k] = (inc[day][f][k] || 0) + n; };
-  const top = (day, k, n) => { (inc[day] ||= {})[k] = (inc[day][k] || 0) + n; };
+  const inc = {}; // 날짜별 통계 차이 (statsDiff 를 더해 감)
+  const addDiff = (day, d) => { const t = (inc[day] ||= {}); const go = (src, dst) => { for (const [k, v] of Object.entries(src)) { if (typeof v === "object") go(v, (dst[k] ||= {})); else dst[k] = (dst[k] || 0) + v; } }; go(d, t); };
   let n = 0;
   for (const s of snaps) {
     if (!s.exists) continue;
@@ -332,27 +331,11 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
     next.editedAt = FieldValue.serverTimestamp();
     batch.update(s.ref, next);
     n++;
-    // 일별 통계: 카테고리 · 이슈/가비지 건수 옮김
-    if (p.collectedAt) {
-      const day = kstParts(p.collectedAt.toDate()).day;
-      for (const c of p.cats || []) if (!next.cats.includes(c)) bump(day, "cat", c, -1);
-      for (const c of next.cats) if (!(p.cats || []).includes(c)) bump(day, "cat", c, 1);
-      const was = !!(p.isIssue || p.must), now = !!(next.isIssue || next.must);
-      if (was !== now) {
-        top(day, "issue", now ? 1 : -1); top(day, "garbage", now ? -1 : 1);
-        bump(day, "chIssue", p.channel, now ? 1 : -1);
-        if (p.sentiment) bump(day, "sentIssue", p.sentiment, now ? 1 : -1);
-      }
-    }
+    // 일별 통계: 이 글이 바뀌기 전과 뒤의 차이를 그대로 (카테고리·이슈/가비지·채널·성향·시간대·지역·차종·안전 모두)
+    if (p.collectedAt) addDiff(kstParts(p.collectedAt.toDate()).day, statsDiff(p, { ...p, ...next }));
   }
-  for (const [day, fields] of Object.entries(inc)) {
-    const data = {};
-    for (const [f, v] of Object.entries(fields)) {
-      if (typeof v === "number") data[f] = FieldValue.increment(v);
-      else { data[f] = {}; for (const [k, x] of Object.entries(v)) if (x) data[f][k] = FieldValue.increment(x); }
-    }
-    batch.set(db.doc(`stats/${day}`), data, { merge: true });
-  }
+  const asInc = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) { if (typeof v === "object") { const sub = asInc(v); if (Object.keys(sub).length) r[k] = sub; } else if (v) r[k] = FieldValue.increment(v); } return r; };
+  for (const [day, fields] of Object.entries(inc)) { const data = asInc(fields); if (Object.keys(data).length) batch.set(db.doc(`stats/${day}`), data, { merge: true }); }
   if (n) await batch.commit();
   // 조회수·댓글수 TOP 의 이슈 표시도 맞춤
   if (n) { try { await (await import("./src/topStats.js")).syncTopFlags(ids); } catch (e) { console.error("syncTopFlags", e); } }

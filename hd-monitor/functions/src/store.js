@@ -173,6 +173,20 @@ export function statsDelta(posts) {
   return d;
 }
 
+// 글 하나가 바뀔 때 일별 통계 차이 (바뀐 뒤 − 바뀌기 전) — 이슈/가비지·채널·성향·시간대·지역·차종·안전 등 모든 항목이 함께 맞게
+export function statsDiff(before, after) {
+  const a = statsDelta([before]), b = statsDelta([after]), out = {};
+  const walk = (x, y, o) => {
+    for (const k of new Set([...Object.keys(x || {}), ...Object.keys(y || {})])) {
+      const u = x?.[k], v = y?.[k];
+      if (typeof u === "object" || typeof v === "object") { const sub = {}; walk(u, v, sub); if (Object.keys(sub).length) o[k] = sub; }
+      else { const d = (v || 0) - (u || 0); if (d) o[k] = d; }
+    }
+  };
+  walk(a, b, out);
+  return out;
+}
+
 // 주의: merge 저장에서 빈 묶음 {} 은 기존 값을 통째로 지움 → 빈 묶음은 아예 빼고 저장
 const asInc = (o) => {
   if (typeof o === "number") return FieldValue.increment(o);
