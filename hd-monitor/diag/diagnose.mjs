@@ -10,7 +10,7 @@ const cats = (s.categories || []).map((c) => (c.id === "community" ? { ...c, fil
 await ref.update({ categories: cats });
 console.log("설정: community →", cats.find((c) => c.id === "community")?.filter);
 const since = new Date(Date.now() - 31 * 86400e3);
-const qs = await db.collection("posts").where("cats", "array-contains", "community").where("collectedAt", ">=", since).select("isIssue", "must", "cats", "collectedAt").get();
+const qs = await db.collection("posts").where("cats", "array-contains", "community").where("collectedAt", ">=", since).orderBy("collectedAt", "desc").select("isIssue", "must", "cats", "collectedAt").get();
 const gone = qs.docs.filter((d) => { const p = d.data(); return !(p.isIssue || p.must); });
 console.log("커뮤니티 글", qs.size, "· 그중 가비지(빼야 할 것)", gone.length);
 const perDay = {};
