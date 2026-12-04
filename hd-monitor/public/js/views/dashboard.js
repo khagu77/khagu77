@@ -355,7 +355,7 @@ export async function render(root, store) {
     const max = shown[0]?.[kind] || 1;
     const html = shown.length ? shown.map((x, i) => `<a class="tp" href="${esc(x.url)}" target="_blank" rel="noopener" style="--i:${i}" title="${esc(x.title)}">
         <span class="tp-n">${i + 1}</span>${chIcon(x.channel, true)}
-        <span class="tp-t"><b>${esc(x.title)}</b><small>${esc(sourceName(x) || x.source || CH[x.channel]?.name || "")}${x.short ? " · 숏츠" : ""}</small></span>
+        <span class="tp-t"><b>${esc(x.title)}</b><small>${esc(sourceName(x) || x.source || CH[x.channel]?.name || "")}${x.short ? `<span class="badge b-shorts tp-sh">🎬 shorts</span>` : ""}</small></span>
         <span class="tp-v ${kind}">${TOP_ICON[kind]} <em data-to="${x[kind]}">${fmtNum(x[kind])}</em></span>
         <span class="tp-bar ${kind}"><i style="width:${Math.max(3, (x[kind] / max) * 100)}%"></i></span></a>`).join("")
       : `<div class="hint" style="padding:14px 2px">${topItems.length ? "이 기간·카테고리에 숫자가 있는 글이 없습니다" : "조회수·댓글수를 모으는 중입니다 (유튜브는 30분마다 갱신)"}</div>`;
