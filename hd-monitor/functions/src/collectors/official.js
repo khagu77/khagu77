@@ -66,7 +66,12 @@ export async function collectGoogleNews({ queries, settings, log }) {
       if (seen.has(h)) continue;
       let site = null;
       try { site = it.sourceUrl ? new URL(it.sourceUrl).hostname.replace(/^www\./, "") : null; } catch {}
-      out.push({ channel: "news", title: it.title, desc: "", url: it.url, source: it.source, sourceId: "", site, postedAt: it.postedAt, via: "gnews", query: g[0] });
+      // 구글 뉴스에 가끔 섞여 오는 블로그·카페 글은 언론이 아니라 블로그·동호회로 (알림 채널 설정이 그대로 먹게)
+      const src = `${it.source || ""} ${site || ""}`;
+      const channel = /blog\.naver|naver\s*blog|네이버\s*블로그|tistory|티스토리|brunch|브런치|blog\.daum|egloos|velog|medium\.com/i.test(src) ? "blog"
+        : /cafe\.naver|naver\s*cafe|네이버\s*카페|cafe\.daum|daum\s*cafe|다음\s*카페/i.test(src) ? "cafe" : "news";
+      const title = channel === "news" ? it.title : String(it.title || "").replace(/\s*[:|-]\s*(네이버\s*(블로그|카페)|naver\s*(blog|cafe)|티스토리|브런치(스토리)?|다음\s*카페)\s*$/i, "");
+      out.push({ channel, title, desc: "", url: it.url, source: it.source, sourceId: "", site, postedAt: it.postedAt, via: "gnews", query: g[0] });
     }
     seenDoc[key] = rows.map((x) => hash(x.url, 10)).slice(0, 100);
     await sleep(4000 + Math.random() * 3000); // 사람이 검색하는 정도의 간격
