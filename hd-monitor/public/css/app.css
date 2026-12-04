@@ -1237,7 +1237,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .st-col.today .st-stack { outline: 1.5px solid rgba(160, 200, 255, .75); outline-offset: 2px; animation: growy .8s var(--ease, ease) both, todayGlow 2.4s 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 50ms), 1.2s; }
 @keyframes todayGlow { 50% { box-shadow: 0 0 16px rgba(120, 180, 255, .55), 0 4px 14px rgba(0,0,0,.22); } }
 .st-col.today small { color: var(--text); font-weight: 800; }
-.calm .st-stack::before, .calm .dn-ring, .calm .dn-ring2 { animation: none !important; }
+.calm .st-stack::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .chart.sbars .col, .chart.sbars .avg line, .st-stack, .st-stack::before, .dn-ring, .dn-ring2 { animation: none !important; } .chart.sbars .tv, .chart.sbars .avg { opacity: 1; } }
 .calm .chart.sbars .tv, .calm .chart.sbars .avg { opacity: 1; }
 
@@ -1628,3 +1628,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 
 .full-bin { display: inline-block; vertical-align: -3px; transform-origin: 50% 80%; animation: fullBin 1.15s ease-in-out; }
 @keyframes fullBin { 0% { transform: scale(.6); } 12% { transform: scale(1.4, 1.3) rotate(-6deg); } 26% { transform: scale(.85, .8) rotate(3deg); } 40% { transform: scale(1.3, 1.22) rotate(-4deg); } 54% { transform: scale(.9) rotate(2deg); } 68% { transform: scale(1.15) rotate(-2deg); } 82% { transform: scale(.96); } 100% { transform: none; } }
+
+/* 점선(평균선·도넛 테두리)은 새로고침·실시간 갱신 뒤에도 늘 움직이게 */
+.dash-grid.calm .chart.sbars .avg line, .calm .chart.sbars .avg line { animation: dash 1.2s linear infinite !important; }
+.calm .chart .dn-ring, .calm .dn-ring { animation: spin 40s linear infinite !important; }
+.calm .chart .dn-ring2, .calm .dn-ring2 { animation: spin 60s linear infinite reverse !important; }
