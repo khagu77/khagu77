@@ -71,6 +71,7 @@ export function stackedBars(el, { labels, series, height = 260, hidden = new Set
   const nz = totals.filter((v) => v > 0);
   const avg = nz.length > 1 ? nz.reduce((a, v) => a + v, 0) / nz.length : 0;
   let bars = "", bands = "", tops = "";
+  const boxes = { tv: [], bar: [] }; // Avg 글자가 겹치지 않을 자리 찾기용
   labels.forEach((_, i) => {
     let acc = 0;
     const x = pad.l + bw * i + (bw - barW) / 2;
@@ -93,11 +94,21 @@ export function stackedBars(el, { labels, series, height = 260, hidden = new Set
     if (hAll > 3) segs += `<rect class="cap" x="${x + 1.5}" y="${yt + 0.5}" width="${Math.max(0, barW - 3)}" height="1.6" rx=".8"/>`;
     const cls = `col${i === peak ? " peak" : ""}${i === live ? " live" : ""}`;
     bars += `<g class="${cls}" data-i="${i}" style="--gc:var(${topColor});animation-delay:${i * 28}ms">${segs}</g>`;
+    boxes.bar.push({ x0: x, x1: x + barW, y0: yt, y1: y(0) });
+    if (i === peak || showAll) { const tw = String(fmtNum(totals[i])).length * 7 + 4; boxes.tv.push({ x0: x + barW / 2 - tw / 2, x1: x + barW / 2 + tw / 2, y0: yt - 18, y1: yt - 2 }); }
     if (i === peak || showAll) tops += `<text class="tv${i === peak ? " pk" : ""}" x="${x + barW / 2}" y="${yt - 6}" text-anchor="middle" style="animation-delay:${600 + i * 28}ms">${fmtNum(totals[i])}</text>`;
   });
   // 평균 점선은 막대 뒤로 지나가고, '평균 N' 글자만 막대 위에 (가려지지 않게)
   const avgLine = avg ? `<g class="avg"><line x1="${pad.l}" x2="${W - pad.r}" y1="${y(avg)}" y2="${y(avg)}"/></g>` : "";
-  const avgText = avg ? `<g class="avg"><text x="${W - pad.r - 2}" y="${y(avg) - 5}" text-anchor="end">Avg. ${fmtNum(Math.round(avg))}</text></g>` : "";
+  let avgText = "";
+  if (avg) {
+    const label = `Avg. ${fmtNum(Math.round(avg))}`, tw = label.length * 6.3 + 4, ay = y(avg);
+    const hit = (b, list) => list.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+    // 오른쪽 위 → 오른쪽 아래 → 왼쪽 위 → 왼쪽 아래 중 막대 숫자·막대와 안 겹치는 첫 자리
+    const spots = [[W - pad.r - 2, ay - 5, "end"], [W - pad.r - 2, ay + 13, "end"], [pad.l + 4, ay - 5, "start"], [pad.l + 4, ay + 13, "start"]].map(([tx, ty, an]) => ({ tx, ty, an, b: { x0: an === "end" ? tx - tw : tx, x1: an === "end" ? tx : tx + tw, y0: ty - 11, y1: ty + 2 } }));
+    const pick = spots.find((p) => !hit(p.b, boxes.tv) && !hit(p.b, boxes.bar)) || spots.find((p) => !hit(p.b, boxes.tv)) || spots[0];
+    avgText = `<g class="avg"><text x="${pick.tx}" y="${pick.ty}" text-anchor="${pick.an}">${label}</text></g>`;
+  }
   el.innerHTML = `<svg class="chart sbars" viewBox="0 0 ${W} ${H}" height="${H}"><defs>${defs}</defs><g class="axis">${g}${xl}</g>${bands}${avgLine}${bars}${avgText}${tops}${labels.map((_, i) => `<rect class="hot" data-i="${i}" x="${pad.l + bw * i}" y="${pad.t}" width="${bw}" height="${ih}" fill="transparent"/>`).join("")}</svg>`;
   const svg = el.querySelector("svg");
   el.querySelectorAll(".hot").forEach((r) => {

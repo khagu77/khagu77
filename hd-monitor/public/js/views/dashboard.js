@@ -479,7 +479,9 @@ export async function render(root, store) {
     if (period === 1) {
       const hrs = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
       const today = data.by[dayKey()] || {};
-      const hi = today.hourIssue; // 시간대별 이슈 글 (없던 날은 전체 수집으로)
+      // 시간대별 이슈 글: 하루치가 온전히 쌓인 날만 (중간부터 쌓인 날은 앞 시간이 0으로 보이므로 전체 수집으로)
+      const hiSum = Object.values(today.hourIssue || {}).reduce((a, v) => a + (v || 0), 0);
+      const hi = today.hourIssue && (today.issue || 0) > 0 && hiSum >= (today.issue || 0) * 0.9 ? today.hourIssue : null;
       stackedBars($q("#trend"), { labels: hrs.map((x) => `${+x}시`), series: [{ key: "all", name: hi ? "이슈" : "수집", color: "--s1", values: hrs.map((x) => (hi ? hi[x] : today.hour?.[x]) || 0) }], live: new Date(Date.now() + 9 * 3600e3).getUTCHours() });
       $q("#trendTitle").textContent = hi ? "시간대별 이슈 게시물" : "시간대별 게시물";
       $q("#trendSub").textContent = hi ? "오늘 · 수집 시각 기준" : "오늘 · 전체 수집 (가비지 포함)";
