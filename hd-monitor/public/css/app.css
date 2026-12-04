@@ -1626,3 +1626,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .suck-plus { position: fixed; pointer-events: none; font: 900 15px/1 inherit; letter-spacing: -.03em; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
 .suck-plus.trash { background: #3a3f4c; color: #e6e9f0; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .suck-plus.magic { background: linear-gradient(135deg, #ffe27a, #ffb33a); color: #4a2d00; box-shadow: 0 0 16px rgba(255, 200, 70, .8); }
+
+.full-bin { display: inline-block; vertical-align: -3px; animation: fullBin 1.15s ease-in-out; }
+@keyframes fullBin { 0% { transform: scale(.6); } 15% { transform: scale(1.2) rotate(-6deg); } 35% { transform: scale(1) rotate(4deg); } 55% { transform: rotate(-3deg); } 75% { transform: rotate(2deg); } 100% { transform: none; } }

@@ -9,6 +9,7 @@ import { safeKinds } from "../shared/classify.js";
 // mode "trash": 금이 쫙 가고 덜덜 떨다 회색으로 바래며 검은 소용돌이로 · 먼지·파편
 // mode "magic": 빛줄기가 훑고 금빛으로 빛나며 금빛 소용돌이로 · 반짝이 가루 · 도착하면 반짝 터짐
 // 메뉴가 안 보이는 폰 화면에서는 ☰ 버튼으로 · 움직임 줄이기 설정이면 생략
+const FULL_BIN = `<svg class="full-bin" viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><circle cx="7" cy="5.6" r="2.4" fill="#e8ebf0"/><path d="M5.8 5 7.4 6.6M7.6 4.5 6.4 6" stroke="#9aa1ad" stroke-width=".6"/><circle cx="12.6" cy="5" r="2.2" fill="#d4d8df"/><path d="M11.6 4.4 13.4 5.8" stroke="#8a919c" stroke-width=".6"/><path d="M9.4 2.2 12 1.6 11.4 4.8 8.8 5Z" fill="#f4f1e6"/><circle cx="10" cy="6.4" r="1.9" fill="#bfc4cc"/><rect x="2.6" y="7" width="14.8" height="2" rx=".9" fill="#8a909b"/><path d="M4 9.2h12l-1.1 9a1.3 1.3 0 0 1-1.3 1.1H6.4a1.3 1.3 0 0 1-1.3-1.1Z" fill="#6c727d"/><path d="M7.4 11v6.2M10 11v6.2M12.6 11v6.2" stroke="#4d525b" stroke-width="1" stroke-linecap="round"/></svg>`;
 function suckInto(ids, catFor, mode = "trash") {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const pt = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? { x: r.left + Math.min(r.width / 2, 34), y: r.top + r.height / 2, el } : null; };
@@ -85,7 +86,14 @@ function suckInto(ids, catFor, mode = "trash") {
     landed.add(j.t.el);
     const n = j.t.el;
     n.classList.remove("suck-hit", "magic"); void n.offsetWidth; n.classList.add("suck-hit", ...(trash ? [] : ["magic"]));
-    setTimeout(() => n.classList.remove("suck-hit", "magic"), 1250);
+    // 가비지 쓰레기통: 오물거리는 동안 꽉 찬 쓰레기통으로 잠깐 바뀜
+    const ico = trash && n.dataset.cat === "garbage" ? n.querySelector(".ico") : null;
+    const was = ico && !ico.dataset.full ? ico.innerHTML : null;
+    if (ico) { if (was != null) ico.dataset.was = was; ico.dataset.full = "1"; ico.innerHTML = FULL_BIN; }
+    setTimeout(() => {
+      n.classList.remove("suck-hit", "magic");
+      if (ico && ico.dataset.full) { ico.innerHTML = ico.dataset.was || "🗑"; delete ico.dataset.full; }
+    }, 1250);
     const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${T.n}`);
     plus.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-90%) scale(1.25)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-200%) scale(.9)", opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "both" });
     for (let q = 0; q < (trash ? 10 : 18); q++) {
@@ -123,7 +131,7 @@ function suckInto(ids, catFor, mode = "trash") {
           const ch = c.ch, crack = ease(clamp((prep - ch.lag) / (1 - ch.lag)));
           const shake = prep < 1 ? Math.sin(e / 22 + ch.dx * 3) * 1.2 * prep : 0;
           extra = ` translate(${ch.dx * crack + shake}px, ${ch.dy * crack + 7 * prep * (1 - q)}px) rotate(${ch.rot * crack * (1 - q)}deg)`; // 무겁게 툭 가라앉았다가 버려짐
-          filt = `grayscale(${Math.min(1, prep * 0.7 + q)}) brightness(${1 - 0.22 * prep - 0.35 * q})`;
+          filt = `grayscale(${Math.min(1, prep * 1.5 + q)}) brightness(${1 - 0.25 * prep - 0.35 * q}) contrast(${1 - 0.1 * prep})`; // 색이 빠진 채 버려짐
         } else {
           const glow = Math.sin(prep * Math.PI) * 0.6 + q;
           extra = ` translateY(${-5 * Math.sin(prep * Math.PI / 2) * (1 - q)}px)`;
