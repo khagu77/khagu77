@@ -3,98 +3,136 @@ import { XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, 
 import { exportExcel } from "../excel.js";
 import { safeKinds } from "../shared/classify.js";
 
-// 가비지로 이동 · 가비지에서 제외: 고른 글이 왼쪽 메뉴의 해당 카테고리로 엿가락처럼 늘어나며 한 점으로 '슈우욱' 빨려 들어감 (지니 효과)
-// 글을 가는 세로 조각으로 잘라, 메뉴에 가까운 조각부터 높이가 좁아지며 메뉴 쪽으로 모임 → 넓은 데서 좁은 데로 깔때기 모양
-// mode "trash": 금 가며 흔들리다 회색으로 바래 빨려 들어감(먼지) · mode "magic": 빛나며 반짝이 가루와 함께 빨려 들어감
-// (메뉴가 안 보이는 폰 화면에서는 ☰ 버튼으로) · 움직임 줄이기 설정이면 생략
+// 가비지로 이동 · 가비지에서 제외: 고른 글이 왼쪽 메뉴로 엿가락처럼 늘어나며 소용돌이 속으로 '슈우욱' 빨려 들어감 (지니 효과)
+// · 글을 가는 세로 조각으로 잘라, 메뉴에 가까운 조각부터 좁아지며 모임 → 넓은 데서 좁은 데로 깔때기
+// · 조각마다 이웃 조각과의 기울기만큼 비스듬히 기울여 끊김 없는 리본처럼 이어 보이게
+// mode "trash": 금이 쫙 가고 덜덜 떨다 회색으로 바래며 검은 소용돌이로 · 먼지·파편
+// mode "magic": 빛줄기가 훑고 금빛으로 빛나며 금빛 소용돌이로 · 반짝이 가루 · 도착하면 반짝 터짐
+// 메뉴가 안 보이는 폰 화면에서는 ☰ 버튼으로 · 움직임 줄이기 설정이면 생략
 function suckInto(ids, catFor, mode = "trash") {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const pt = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? { x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2, el } : null; };
+  const pt = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? { x: r.left + Math.min(r.width / 2, 34), y: r.top + r.height / 2, el } : null; };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const trash = mode === "trash";
   const layer = document.createElement("div");
   layer.className = `suck-layer ${mode}`;
   document.body.appendChild(layer);
+  const add = (cls, css, html = "") => { const e = document.createElement("i"); e.className = cls; e.style.cssText = css; e.innerHTML = html; layer.appendChild(e); return e; };
   const jobs = [];
-  const PREP = trash ? 320 : 380, DUR = 950, GAP = 150;
-  [...ids].slice(0, 6).forEach((id, k) => {
+  const PREP = trash ? 520 : 560, DUR = 900, GAP = 170;
+  const targets = new Map();
+  [...ids].slice(0, 5).forEach((id, k) => {
     const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
     const r = row?.getBoundingClientRect();
     if (!r || r.bottom < 0 || r.top > innerHeight) return;
     const t = pt(document.querySelector(`#nav a[data-cat="${CSS.escape(catFor(id) || "all")}"]`)) || pt(document.querySelector(`#nav a[data-cat="all"]`)) || pt(document.getElementById("menuBtn"));
     if (!t) return;
-    const COLS = Math.max(30, Math.min(60, Math.round(r.width / 20)));
+    if (!targets.has(t.el)) targets.set(t.el, { t, n: 0, first: k * GAP });
+    targets.get(t.el).n++;
+    const COLS = Math.max(36, Math.min(72, Math.round(r.width / 14)));
     const near = t.x < r.left + r.width / 2;
     const cols = [];
     for (let i = 0; i < COLS; i++) {
-      const x0 = (i / COLS) * r.width, x1 = ((i + 1) / COLS) * r.width + 1;
+      const x0 = (i / COLS) * r.width, x1 = ((i + 1) / COLS) * r.width + 1.5;
       const g = row.cloneNode(true);
       g.className = `${row.className.replace(/\b(sel|alerted)\b/g, "")} suck-ghost`;
       g.removeAttribute("data-id");
       g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${(x0 + x1) / 2}px ${r.height / 2}px;clip-path:inset(0 ${r.width - x1}px 0 ${x0}px)`;
       layer.appendChild(g);
-      const u = near ? i / (COLS - 1) : 1 - i / (COLS - 1); // 0 = 메뉴에 가장 가까운 조각
-      cols.push({ g, cx: r.left + (x0 + x1) / 2, u, crack: trash ? rnd(-1, 1) : 0 });
+      cols.push({ g, cx: r.left + (x0 + x1) / 2, u: near ? i / (COLS - 1) : 1 - i / (COLS - 1), j: trash ? rnd(-1, 1) : 0 });
     }
-    jobs.push({ cols, r, t, start: k * GAP });
-    // 먼지 · 반짝이 가루
-    const N = trash ? 16 : 30;
+    // 준비 동작: 가비지 = 금 가는 선 · 제외 = 빛줄기
+    let over;
+    if (trash) {
+      const W = r.width, H = r.height, cracks = [];
+      for (let c = 0; c < 6; c++) { let x = rnd(W * .1, W * .9), y = rnd(0, H), d = `M${x} ${y}`; for (let q = 0; q < 6; q++) { x = Math.max(2, Math.min(W - 2, x + rnd(-W * .06, W * .06))); y = Math.max(2, Math.min(H - 2, y + rnd(-H * .35, H * .35))); d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; } cracks.push(`<path d="${d}"/>`); }
+      over = add("suck-crack", `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`, `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${cracks.join("")}</svg>`);
+      over.animate([{ opacity: 0, clipPath: "inset(0 100% 0 0)" }, { opacity: 1, clipPath: "inset(0 0 0 0)", offset: .45 }, { opacity: 1, clipPath: "inset(0 0 0 0)", offset: .78 }, { opacity: 0, clipPath: "inset(0 0 0 0)" }], { duration: PREP + 260, delay: k * GAP, easing: "ease-out", fill: "both" });
+    } else {
+      over = add("suck-sweep", `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`);
+      over.animate([{ backgroundPosition: "-60% 0", opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { backgroundPosition: "160% 0", opacity: 0 }], { duration: PREP, delay: k * GAP, easing: "ease-in-out", fill: "both" });
+    }
+    jobs.push({ cols, r, t, start: k * GAP, over });
+    // 먼지·파편 / 반짝이 가루
+    const N = trash ? 22 : 36;
     for (let n = 0; n < N; n++) {
-      const d = document.createElement("i");
-      d.className = trash ? "suck-dust" : "suck-spark";
-      if (!trash) d.textContent = ["✦", "✧", "✨", "⋆", "✦"][n % 5];
       const sx = r.left + rnd(0, r.width), sy = r.top + rnd(0, r.height);
-      d.style.cssText = `left:${sx}px;top:${sy}px;${trash ? "" : `font-size:${rnd(9, 18)}px;color:${["#ffe27a", "#fff", "#ffd1f5", "#b8e6ff"][n % 4]}`}`;
-      layer.appendChild(d);
-      const tx = t.x - sx, ty = t.y - sy, st = k * GAP + rnd(trash ? 120 : 0, PREP + 500);
-      d.animate(trash
-        ? [{ transform: "scale(0)", opacity: 0 }, { transform: `translate(${rnd(-16, 16)}px, ${rnd(-10, 14)}px) scale(1)`, opacity: .85, offset: .3 }, { transform: `translate(${tx}px, ${ty}px) scale(.2)`, opacity: 0 }]
-        : [{ transform: "scale(0) rotate(0)", opacity: 0 }, { transform: `translate(${rnd(-14, 14)}px, ${rnd(-22, 6)}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: .3 }, { transform: `translate(${tx}px, ${ty}px) scale(.1) rotate(360deg)`, opacity: 0 }],
-        { duration: 1000, delay: st, easing: "cubic-bezier(.55,0,.75,.3)", fill: "both" });
+      const d = trash
+        ? add(n % 3 ? "suck-dust" : "suck-shard", `left:${sx}px;top:${sy}px;width:${rnd(3, 9)}px;height:${rnd(3, 7)}px`)
+        : add("suck-spark", `left:${sx}px;top:${sy}px;font-size:${rnd(9, 20)}px;color:${["#ffe27a", "#fff", "#ffc6f1", "#b8e6ff", "#c9ffb8"][n % 5]}`, ["✦", "✧", "✨", "⋆", "✦", "❋"][n % 6]);
+      const tx = t.x - sx, ty = t.y - sy, st = k * GAP + rnd(trash ? 180 : 0, PREP + 450), mid = rnd(.35, .6);
+      d.animate([
+        { transform: "translate(0,0) scale(0) rotate(0)", opacity: 0 },
+        { transform: `translate(${rnd(-26, 26)}px, ${trash ? rnd(4, 22) : rnd(-30, 4)}px) scale(${trash ? 1 : 1.3}) rotate(${rnd(-90, 90)}deg)`, opacity: 1, offset: .28 },
+        { transform: `translate(${tx * mid}px, ${ty * mid - (trash ? 0 : 26)}px) scale(.9) rotate(${rnd(90, 260)}deg)`, opacity: 1, offset: .7 },
+        { transform: `translate(${tx}px, ${ty}px) scale(.1) rotate(${rnd(300, 540)}deg)`, opacity: 0 },
+      ], { duration: rnd(950, 1250), delay: st, easing: "cubic-bezier(.5,0,.75,.35)", fill: "both" });
     }
   });
   if (!jobs.length) { layer.remove(); return; }
+  // 메뉴 쪽 소용돌이 (가비지 = 어두운 · 제외 = 금빛)
+  for (const { t, first } of targets.values()) {
+    const v = add("suck-vortex", `left:${t.x}px;top:${t.y}px`);
+    v.animate([{ transform: "translate(-50%,-50%) scale(0) rotate(0)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1) rotate(240deg)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-50%) scale(1.1) rotate(900deg)", opacity: 1, offset: .8 }, { transform: "translate(-50%,-50%) scale(0) rotate(1260deg)", opacity: 0 }],
+      { duration: PREP + DUR + (jobs.length - 1) * GAP + 300, delay: first + 120, easing: "linear", fill: "both" });
+  }
   const lerp = (a, b, q) => a + (b - a) * q;
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const ease = (q) => q * q * (3 - 2 * q);
   const t0 = performance.now();
-  const end = Math.max(...jobs.map((j) => j.start)) + PREP + DUR + 60;
-  const hit = new Set();
+  const end = Math.max(...jobs.map((j) => j.start)) + PREP + DUR + 400;
+  const landed = new Set();
+  const land = (j) => {
+    const T = targets.get(j.t.el);
+    if (landed.has(j.t.el)) return;
+    landed.add(j.t.el);
+    const n = j.t.el;
+    n.classList.remove("suck-hit", "magic"); void n.offsetWidth; n.classList.add("suck-hit", ...(trash ? [] : ["magic"]));
+    setTimeout(() => n.classList.remove("suck-hit", "magic"), 1000);
+    const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${T.n}`);
+    plus.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-90%) scale(1.25)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-200%) scale(.9)", opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "both" });
+    for (let q = 0; q < (trash ? 10 : 18); q++) {
+      const a = (q / (trash ? 10 : 18)) * Math.PI * 2, R = rnd(22, 46);
+      const s = trash ? add("suck-dust", `left:${j.t.x}px;top:${j.t.y}px;width:4px;height:4px`) : add("suck-spark", `left:${j.t.x}px;top:${j.t.y}px;font-size:${rnd(8, 15)}px;color:${["#ffe27a", "#fff", "#ffc6f1"][q % 3]}`, "✦");
+      s.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * R}px), calc(-50% + ${Math.sin(a) * R}px)) scale(1)`, opacity: 0 }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)", fill: "both" });
+    }
+  };
   const frame = (now) => {
     const el = now - t0;
     for (const j of jobs) {
       const e = el - j.start;
       if (e < 0) continue;
       const prep = clamp(e / PREP);
-      const T = clamp((e - PREP) / DUR); // 빨려 들어가는 진행
+      const T = clamp((e - PREP) / DUR);
       const cy = j.r.top + j.r.height / 2;
-      for (const c of j.cols) {
-        // 메뉴에 가까운 조각이 먼저 출발 → 깔때기
-        const q = ease(clamp(T * 1.75 - c.u * 0.75));
-        const x = lerp(c.cx, j.t.x, Math.pow(q, 1.25));
-        const y = lerp(cy, j.t.y, Math.pow(q, 0.8));
-        const sy = lerp(1, 0.04, Math.pow(q, 0.55));
-        const sx = lerp(1.02, 0.9, q); // 조각 폭은 거의 그대로 → 서로 겹쳐 끊김 없이 늘어남
-        let shake = "", filt = "";
+      const pos = j.cols.map((c) => {
+        // 메뉴 반대쪽으로 살짝 당겼다가(준비) → 가까운 조각부터 빨려 감
+        const q = ease(clamp(T * 1.7 - c.u * 0.7));
+        const pull = (1 - T) * Math.sin(prep * Math.PI / 2) * (trash ? 0 : 6) * (1 - c.u);
+        return { q, x: lerp(c.cx, j.t.x, Math.pow(q, 1.3)) + pull * Math.sign(c.cx - j.t.x), y: lerp(cy, j.t.y, Math.pow(q, 0.75)) };
+      });
+      j.cols.forEach((c, i) => {
+        const { q, x, y } = pos[i];
+        const a = pos[Math.max(0, i - 1)], b = pos[Math.min(pos.length - 1, i + 1)];
+        const ang = Math.abs(b.x - a.x) > 0.5 ? Math.atan2(b.y - a.y, b.x - a.x) : 0;
+        const skew = Math.max(-1.35, Math.min(1.35, ang)) * (q > 0 && q < 1 ? 1 : 0);
+        const sy = lerp(1, 0.03, Math.pow(q, 0.5));
+        const gapFix = q > 0 ? Math.max(1, Math.hypot(b.x - a.x, b.y - a.y) / 2 / Math.max(0.5, (j.r.width / j.cols.length))) : 1;
+        let extra = "", filt;
         if (trash) {
-          const amp = prep < 1 ? Math.sin(e / 18) * 2.2 * (1 - T) : 0;
-          shake = ` translateY(${c.crack * 3 * prep}px) rotate(${c.crack * 2.5 * prep}deg) translateX(${amp}px)`;
-          filt = `grayscale(${Math.min(1, prep + q)}) brightness(${1 - 0.35 * prep - 0.25 * q})`;
+          const shake = prep < 1 ? Math.sin(e / 16 + i) * 2.4 * prep : 0;
+          extra = ` translate(${shake}px, ${c.j * 4 * prep}px) rotate(${c.j * 3 * prep * (1 - q)}deg)`;
+          filt = `grayscale(${Math.min(1, prep * 0.8 + q)}) brightness(${1 - 0.3 * prep - 0.35 * q}) contrast(${1 + 0.2 * prep})`;
         } else {
-          const glow = Math.sin(prep * Math.PI) * 0.5 + q;
-          filt = `brightness(${1 + 0.45 * prep + 0.6 * q}) saturate(${1 + 0.6 * glow}) drop-shadow(0 0 ${4 + 8 * glow}px rgba(255,215,110,${0.5 + 0.5 * Math.min(1, glow)}))`;
-          shake = ` translateY(${-4 * Math.sin(prep * Math.PI / 2) * (1 - q)}px)`;
+          const glow = Math.sin(prep * Math.PI) * 0.6 + q;
+          extra = ` translateY(${-5 * Math.sin(prep * Math.PI / 2) * (1 - q)}px)`;
+          filt = `brightness(${1 + 0.35 * prep + 0.7 * q}) saturate(${1 + 0.7 * glow}) drop-shadow(0 0 ${3 + 9 * glow}px rgba(255,214,102,${0.45 + 0.5 * Math.min(1, glow)}))`;
         }
-        c.g.style.transform = `translate(${x - c.cx}px, ${y - cy}px)${shake} scale(${sx}, ${sy})`;
+        c.g.style.transform = `translate(${x - c.cx}px, ${y - cy}px)${extra} skewY(${skew}rad) scale(${Math.min(2.2, gapFix)}, ${sy})`;
         c.g.style.filter = filt;
-        c.g.style.opacity = q > 0.85 ? String(1 - (q - 0.85) / 0.15) : "1";
-      }
-      if (T > 0.7 && !hit.has(j)) {
-        hit.add(j);
-        const n = j.t.el;
-        n.classList.remove("suck-hit", "magic"); void n.offsetWidth; n.classList.add("suck-hit", ...(trash ? [] : ["magic"]));
-        setTimeout(() => n.classList.remove("suck-hit", "magic"), 900);
-      }
+        c.g.style.opacity = q > 0.88 ? String(1 - (q - 0.88) / 0.12) : "1";
+      });
+      if (T > 0.62) land(j);
     }
     if (el < end) requestAnimationFrame(frame); else layer.remove();
   };
