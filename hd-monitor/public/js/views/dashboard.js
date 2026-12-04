@@ -16,6 +16,21 @@ const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avant
 const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
 const CAR_SVG = `<svg viewBox="0 0 64 24" aria-hidden="true"><path d="M4 17.5c0-2.6 1.4-4 4-4.6l8.2-1.8 7.6-5.1c1.4-.9 3-1.4 4.7-1.4h10.3c2 0 3.9.8 5.3 2.2l4.6 4.5 7.1 1.3c2.4.5 4.2 2.5 4.2 5v1.6c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z" fill="currentColor" opacity=".55"/><circle cx="16" cy="19" r="4.2" fill="currentColor"/><circle cx="48" cy="19" r="4.2" fill="currentColor"/></svg>`;
 
+// 1~3위 리본 달린 메달 (금·은·동) — 직접 그린 SVG라 기기마다 똑같이 보임
+const MEDAL = [
+  { rib: ["#e2453c", "#2f6fe0"], m: ["#fff7cf", "#f6d24a", "#c58f0c", "#fbe48a", "#9c6600"], ring: "#fff3b0", ink: "#5a3900", edge: "#8a5a00" },
+  { rib: ["#2f6fe0", "#e2453c"], m: ["#ffffff", "#e3e8ee", "#97a1ae", "#f1f4f7", "#737d8b"], ring: "#ffffff", ink: "#353d4a", edge: "#5d6674" },
+  { rib: ["#2e9e5b", "#e2453c"], m: ["#ffe0c2", "#e2955c", "#9a4f1f", "#eaac78", "#713710"], ring: "#ffd9b5", ink: "#4a2206", edge: "#6a3210" },
+];
+let medalSeq = 0;
+function medal(rank) {
+  const c = MEDAL[rank - 1], id = `md${++medalSeq}`;
+  return `<svg class="medal" viewBox="0 0 20 26" aria-label="${rank}위"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1">${c.m.map((v, i) => `<stop offset="${[0, .25, .5, .68, 1][i]}" stop-color="${v}"/>`).join("")}</linearGradient><clipPath id="${id}c"><circle cx="10" cy="17" r="7.6"/></clipPath><linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path d="M2.5 0h5.2l3.6 10.2-3.9 1.6z" fill="${c.rib[0]}"/><path d="M2.5 0h1.6l3.9 11.2-.6.6z" fill="#fff" opacity=".35"/><path d="M17.5 0h-5.2L8.7 10.2l3.9 1.6z" fill="${c.rib[1]}"/><path d="M17.5 0h-1.6L12 11.2l.6.6z" fill="#000" opacity=".22"/>
+<circle cx="10" cy="17" r="8.2" fill="${c.edge}"/><circle cx="10" cy="17" r="7.6" fill="url(#${id}g)"/><circle cx="10" cy="17" r="5.7" fill="none" stroke="${c.ring}" stroke-width=".7" opacity=".85"/><circle cx="10" cy="17" r="5.2" fill="none" stroke="${c.edge}" stroke-width=".45" opacity=".55"/>
+<text x="10" y="20.1" text-anchor="middle" font-size="8.6" font-weight="900" fill="${c.ink}" stroke="${c.ring}" stroke-width=".35" paint-order="stroke">${rank}</text>
+<g clip-path="url(#${id}c)"><rect class="medal-sh" x="0" y="8" width="20" height="18" fill="url(#${id}s)"/></g></svg>`;
+}
 export async function render(root, store) {
   let period = 1; // 기본: 오늘 (월간 실적보고 기준이면 실적 기간 시작~오늘 일수)
   let monthly = false, rp = reportPeriod();
@@ -268,13 +283,13 @@ export async function render(root, store) {
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
-        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn">${i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
+        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
       <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 TOP 5 · 차종 <small>많은 차종부터</small></div>
         <div class="mx-regs">${rows.map(([r, n], i) => {
           const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
           const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
           return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
-            <span class="rk${i < 3 ? ` t r${i + 1}` : ""}">${i + 1}</span><b class="rn">${esc(r)}</b>
+            <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(r)}</b>
             <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.filter(([m]) => colOf[m]).map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${etcN(parts, rest) ? `<i class="etc" style="flex:${etcN(parts, rest)}"></i>` : ""}</span>
             <em>${fmtNum(n)}</em>
             <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${!parts.length ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
