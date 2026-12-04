@@ -146,6 +146,8 @@ export const saveSecrets = onCall(wrap(async (req) => {
   const patch = {};
   for (const k of SECRET_KEYS) if (typeof req.data?.[k] === "string") patch[k] = req.data[k].trim();
   if (Object.keys(patch).length) await SECRETS_REF().set(patch, { merge: true });
+  // Gemini 키를 다시 넣으면 한도 초과로 잠시 쉬던 것도 바로 풀어 줌
+  if (patch.geminiKey) await db.doc("state/ai").set({ geminiBlockedUntil: 0 }, { merge: true });
   // 카카오 REST API 키는 로그인 주소에 그대로 보이는 공개 값이라 화면에서도 쓸 수 있게 설정에 복사
   const site = typeof req.data?.siteUrl === "string" && /^https:\/\//.test(req.data.siteUrl) ? req.data.siteUrl.replace(/\/$/, "") : null;
   if ("kakaoRestKey" in patch || site) {

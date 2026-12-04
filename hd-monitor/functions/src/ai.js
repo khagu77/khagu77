@@ -96,7 +96,13 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
         log.push(`Claude: ${e.message}`);
       }
     }
-    if (!res) throw new Error(`AI 분석 실패: ${log.slice(-2).join(" / ") || "Gemini·Claude API 키를 설정에서 넣어 주세요"}`);
+    if (!res) {
+      // 키가 없는 것과, 무료 한도를 넘어 잠시 쉬는 중인 것을 구분해서 알림
+      const paused = secrets.geminiKey && st.geminiBlockedUntil > Date.now();
+      const why = log.slice(-2).join(" / ")
+        || (paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : "Gemini·Claude API 키를 설정에서 넣어 주세요");
+      const e = new Error(`AI 분석 실패: ${why}`); e.paused = !!paused; throw e;
+    }
     const ids = new Set(chunk.map((p) => p.id));
     for (const r of res) if (ids.has(r.id) && LABELS.includes(r.sentiment)) out.push({ ...r, reason: String(r.reason || "").slice(0, 80), by });
   }
@@ -112,7 +118,8 @@ export async function autoAnalyze(created, settings, secrets, log) {
   try {
     res = await analyzePosts(targets, settings, secrets, [], { geminiOnly: true });
   } catch (e) {
-    log.push(`자동 AI 분석 건너뜀: ${String(e.message).slice(0, 80)}`);
+    if (e.paused) return; // Gemini 무료 한도로 잠시 쉬는 중 → 경고 없이 다음에 다시
+    log.push(`자동 AI 분석 건너뜀: ${String(e.message).slice(0, 120)}`);
     return;
   }
   const { applySentiment } = await import("./sentimentApply.js");
