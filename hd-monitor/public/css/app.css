@@ -1512,7 +1512,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .r3-safe .safe-bars { flex: 1; height: auto; min-height: 66px; }
   .r3-region .region-wrap { flex: 1; align-items: stretch; }
   .r3-region .region-map { justify-content: center; }
-  .r3-region .region-list.rank { justify-content: space-evenly; }
+  .r3-region .region-list.rank { justify-content: center; gap: 4px; }
   .r3-mx .mx-wrap { flex: 1; }
   .r3-mx .mx-regs { flex: 1; justify-content: space-between; }
 }
