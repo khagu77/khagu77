@@ -157,13 +157,16 @@ async function collectNaver(cfg, items, status, names) {
 function readCommentCount() {
   const pick = (el) => { const m = String(el?.textContent || "").replace(/,/g, "").match(/\d+/); return m ? +m[0] : null; };
   const sels = ["#comment_count", ".media_end_head_cmtcount_button", "[class*='cmtcount'] [class*='count']", "[class*='cmtcount']", ".u_cbox_count", "[data-comment-count]"];
+  if (document.querySelector(".nocmt_p")) return 0; // 언론사 정책으로 댓글을 받지 않는 기사
   for (const s of sels) {
     const el = document.querySelector(s);
     if (!el) continue;
     if (el.dataset?.commentCount && /^\d+$/.test(el.dataset.commentCount)) return +el.dataset.commentCount;
     const n = pick(el);
     if (n !== null) return n;
-    if (/댓글/.test(el.textContent || "")) return 0; // '댓글' 만 있고 숫자가 없으면 0개
+    // '댓글' 글자만 있고 숫자가 없음: 숫자는 화면이 뜬 뒤 1~3초 늦게 채워지고, 댓글이 0개여도 이렇게 보임
+    // → 바로 0으로 정하지 않고 끝까지 기다려 본 뒤에도 숫자가 없을 때만 0 (예전엔 곧바로 0을 적어 대부분 0으로 잘못 저장됨)
+    if (/댓글/.test(el.textContent || "")) return "maybe0";
   }
   return null;
 }
@@ -201,11 +204,12 @@ async function readInTabs(list, urlOf, func, { allFrames = false, tries = 8 } = 
         }
         await waitTabLoaded(tabId);
         let v = null;
-        for (let k = 0; k < tries && v === null; k++) { // 값은 화면이 뜬 뒤 조금 늦게 채워짐
+        for (let k = 0; k < tries && (v === null || v === "maybe0"); k++) { // 값은 화면이 뜬 뒤 조금 늦게 채워짐
           await sleep(700);
           const rs = await chrome.scripting.executeScript({ target: { tabId, allFrames }, func }).catch(() => []);
-          v = rs.map((r) => r?.result).find((x) => x !== null && x !== undefined) ?? null;
+          v = rs.map((r) => r?.result).find((x) => x !== null && x !== undefined) ?? v;
         }
+        if (v === "maybe0") v = 0; // 끝까지 숫자가 안 나오면 정말 0개
         if (v === null) throw new Error("화면에서 값을 못 찾음");
         res[a.id] = v; ok++;
       } catch (e) { fail++; lastErr = e.message; res[a.id] = null; }
