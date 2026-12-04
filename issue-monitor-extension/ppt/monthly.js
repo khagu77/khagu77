@@ -471,8 +471,12 @@ async function loadStats() {
   // 차량 화재 / 급발진: 일일동향 엑셀 '내용'에 화재·급발진이 있는 글 수 (직접 고쳤으면 그대로)
   const fires = sel.filter(isFireRow);
   await markReportDays(fires); // 화재·급발진 줄 끝 (보고일)
-  // 모니터링 시스템 수집 (건) · 유튜브 채널 (건) — 두 사이트에서 차례로 (기다리지 않음)
-  refreshSites();
+  // 모니터링 시스템 수집 (건) · 유튜브 채널 (건): 열 때 자동으로 읽지 않음, 🔄 를 눌러야 사이트에서 읽음 (담당자 요청 2026-12-04)
+  for (const [id, el] of [["#hdInfo", "#moCollect"], ["#ytInfo", "#moYoutube"]]) {
+    if (siteBusy) break;
+    $(id).className = "auto-note";
+    $(id).textContent = $(el).value ? "저장된 값입니다 · 🔄 를 누르면 사이트에서 최신 수치로 바꿉니다" : "🔄 를 누르면 사이트에서 이 기간 수치를 읽어 넣습니다";
+  }
   stats.fires = fires;
   if (fireAuto || $("#moFire").value === "") {
     $("#moFire").value = String(fires.length);
@@ -661,12 +665,15 @@ async function hdDashCount() {
   let stable = Date.now();
   const t0 = Date.now();
   let out = null;
-  while (Date.now() - t0 < 20000) {
+  // 0 은 아직 불러오는 중으로 보고 기다림 (담당자 지적 2026-12-04: 로딩 중 '0건'을 읽어 넣지 못함)
+  const pos = (v) => (v != null && v > 0 ? v : null);
+  while (Date.now() - t0 < 45000) {
     await sleep(300);
     const b = band();
-    const n = total();
-    const g = total(/^\S{0,3}\s*가비지[^\d]{0,8}$/);
-    const inc = inclCount();
+    const n = pos(total());
+    const g = pos(total(/^\S{0,3}\s*가비지[^\d]{0,8}$/));
+    let inc = pos(inclCount());
+    if (inc != null && n != null && inc < n) inc = null; // 가비지 포함 값이 전체 수집보다 작으면 아직 덜 불러온 것
     const key = `${JSON.stringify(b)}|${n}|${g}|${inc}`;
     if (key !== last) {
       last = key;
@@ -697,11 +704,18 @@ async function fetchCollectCount(force = false) {
       const tab = await siteTab("https://hd-issue-monitor.web.app", HD_HOME, null);
       const cur = await chrome.tabs.get(tab.id).catch(() => tab);
       if (/#\/posts/.test(cur.url || "")) await chrome.tabs.update(tab.id, { url: HD_HOME });
-      const [r1] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdDashCount, args: [] });
-      const d = r1 && r1.result;
-      const want = { month: ctx.m, start: dkey(ctx.start), end: dkey(ctx.end) };
       const prevCollect = Number((ctx.tpl && ctx.tpl.info && ctx.tpl.info.s1 && ctx.tpl.info.s1.collect) || 0);
-      if (d && d.ok && prevCollect && d.count < prevCollect * 0.005) {
+      const tooSmall = (x) => x && x.ok && prevCollect && x.count < prevCollect * 0.005;
+      let [r1] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdDashCount, args: [] });
+      let d = r1 && r1.result;
+      // 아직 불러오는 중이라 너무 작거나 못 읽었으면 한 번 더 (5초 뒤)
+      if (!(d && d.ok) || tooSmall(d)) {
+        await new Promise((r) => setTimeout(r, 5000));
+        [r1] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdDashCount, args: [] });
+        d = (r1 && r1.result) || d;
+      }
+      const want = { month: ctx.m, start: dkey(ctx.start), end: dkey(ctx.end) };
+      if (tooSmall(d)) {
         res = { ok: false, why: `읽은 값 ${Number(d.count).toLocaleString()}건이 지난달(${prevCollect.toLocaleString()}건)보다 너무 작아 넣지 않았습니다. 사이트 화면을 확인하고 🔄 를 눌러 주세요` };
       } else if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
         res = { ok: true, count: d.count, all: d.all, garbage: d.garbage, incl: !!d.incl, how: "dash", site: d.site };
@@ -862,33 +876,29 @@ async function fetchYoutubeCount(force = false) {
 // 페이지를 열거나 메뉴를 누를 때마다 두 사이트에서 최신 값으로 (담당자 지시 2026-12-03). 2분 안에 또 부르면 건너뜀, 동시에 두 번 안 돌게
 let lastSiteFetch = 0;
 let siteBusy = false;
-async function refreshSites(force = false) {
+// 🔄 를 눌렀을 때만 (담당자 요청 2026-12-04: 접속할 때 자동 새로고침 하지 않음). which: "hd" | "yt"
+async function refreshSites(which) {
   if (siteBusy || !ctx || !ctx.start) return;
-  if (!force && Date.now() - lastSiteFetch < 120000) return;
   siteBusy = true;
   lastSiteFetch = Date.now();
+  const name = which === "yt" ? "유튜브 사이트" : "모니터링 사이트";
   // 진행 중: 위 안내 줄도 번쩍이게 (담당자 요청 2026-12-03: 모르고 다른 메뉴로 넘어가지 않게)
-  setSummary("⏳ 모니터링 사이트·유튜브 사이트에서 최신 수치를 읽는 중입니다… 끝날 때까지 다른 메뉴로 넘어가지 마세요", "busy");
+  setSummary(`⏳ ${name}에서 최신 수치를 읽는 중입니다… 끝날 때까지 다른 메뉴로 넘어가지 마세요`, "busy");
   try {
-    await fetchCollectCount(true).catch(() => {});
-    await fetchYoutubeCount(true).catch(() => {});
+    if (which === "yt") await fetchYoutubeCount(true).catch(() => {});
+    else await fetchCollectCount(true).catch(() => {});
   } finally {
     siteBusy = false;
   }
-  const ok = ["#hdInfo", "#ytInfo"].filter((id) => $(id).classList.contains("done")).length;
-  if (ok === 2) {
-    setSummary(`✅ 완료! 모니터링 시스템 수집 ${Number($("#moCollect").value || 0).toLocaleString()}건 · 유튜브 채널 ${Number($("#moYoutube").value || 0).toLocaleString()}건 최신 수치로 반영했습니다`, "ok done-big");
+  const [infoId, elId, label] = which === "yt" ? ["#ytInfo", "#moYoutube", "유튜브 채널"] : ["#hdInfo", "#moCollect", "모니터링 시스템 수집"];
+  if ($(infoId).classList.contains("done")) {
+    setSummary(`✅ 완료! ${label} ${Number($(elId).value || 0).toLocaleString()}건 최신 수치로 반영했습니다`, "ok done-big");
     if (typeof Celebrate !== "undefined") {
-      Celebrate.done($("#moCollect"), "✔ 반영!");
-      Celebrate.done($("#moYoutube"), "✔ 반영!");
+      Celebrate.done($(elId), "✔ 반영!");
       Celebrate.ding();
     }
-  } else setSummary(`⚠ 사이트 수치를 ${ok ? "일부만" : ""} 읽지 못했습니다 — 칸 아래 안내를 보고 🔄 를 눌러 주세요`, "err");
+  } else setSummary(`⚠ ${name} 수치를 읽지 못했습니다 — 칸 아래 안내를 보고 🔄 를 다시 눌러 주세요`, "err");
 }
-// 메뉴(5번 탭)를 다시 누르면 app 화면이 알려 줌
-window.addEventListener("message", (e) => {
-  if (e.data && e.data.type === "moShown") refreshSites();
-});
 let fireNotesAuto = true; // PPT '내용' 칸의 화재·급발진 내용이 자동 값인지 (직접 고치면 false)
 // 화재·급발진 글 → PPT 내용 칸 한 줄 "차종 짧은 내용" (담당자 요청 2026-11-25). AI 개요 쓰기 때 AI 가 더 다듬는다
 // 일일동향 엑셀 날짜(엑셀 일련번호) → "10/25" (담당자 요청 2026-11-25: 화재·급발진 내용 끝에 보고일)
@@ -1563,12 +1573,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#ytFetch").addEventListener("click", (e) => {
     e.preventDefault();
     ytAuto = true;
-    if (!siteBusy) fetchYoutubeCount(true);
+    refreshSites("yt");
   });
   $("#hdFetch").addEventListener("click", (e) => {
     e.preventDefault();
     collectAuto = true; // 🔄 누르면 사이트 값으로 다시
-    if (!siteBusy) fetchCollectCount(true);
+    refreshSites("hd");
   });
   $("#moFire").addEventListener("input", () => {
     fireAuto = false; // 직접 고친 값은 다시 집계해도 유지

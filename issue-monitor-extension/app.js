@@ -190,7 +190,7 @@ function showTab(name) {
   for (const t of ["collect", "ppt", "dtrend", "weekly", "monthly", "db", "prompt", "settings"]) $(`#tab-${t}`).hidden = t !== name;
   if (name === "dtrend" && !$("#dtrendFrame").getAttribute("src")) $("#dtrendFrame").setAttribute("src", "ppt/dtrend.html"); // 처음 열 때 불러옴
   if (name === "monthly" && !$("#monthlyFrame").getAttribute("src")) $("#monthlyFrame").setAttribute("src", "ppt/monthly.html");
-  else if (name === "monthly") $("#monthlyFrame").contentWindow?.postMessage({ type: "moShown" }, "*"); // 다시 열면 사이트 수치를 최신으로
+  else if (name === "monthly") $("#monthlyFrame").contentWindow?.postMessage({ type: "moShown" }, "*"); // (월간: 사이트 수치는 🔄 를 눌러야 읽음)
   if (name === "ppt") sendPptSource();
   if (name === "weekly" && !$("#weeklyFrame").getAttribute("src")) $("#weeklyFrame").setAttribute("src", "ppt/weekly.html"); // 처음 열 때 불러옴
   if (name === "db") renderDb();
