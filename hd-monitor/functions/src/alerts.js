@@ -187,8 +187,14 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const st = await getState("alert_recent");
   const recent = (st.items || []).filter((x) => x.at > now - (Number(cfg.dupHours) || 24) * 3600e3);
   const picked = [];
+  // 같은 사고 기사가 한 번에 여러 개 들어오면 차종이 확인되는 기사를 대표로 (글에 차종 → 그다음 먼저 나온 순)
+  const hasModel = (p) => !!(modelsIn(p, 1).length || (p.channel === "cafe" && sourceModel(p, true)));
+  cand.sort((a, b) => (hasModel(b) - hasModel(a)) || (a.time.toMillis() - b.time.toMillis()));
   for (const p of cand) {
     if (findSimilar(p.title, recent, th)) continue;
+    // 제목이 달라도 같은 종류·같은 사고(장소·상황 단어가 겹침)면 이번 묶음에서 한 건만
+    const kind = KIND[issueEmoji(p)];
+    if (kind && picked.some((q) => KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)))) continue;
     recent.push({ t: p.title, at: now, id: p.id });
     picked.push(p);
   }
