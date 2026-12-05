@@ -117,8 +117,8 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
   const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden" }[issueEmoji(p)];
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
-  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=6`)
-    : kind ? `${site}/img/kakao/${kind === "crash" ? "crash2" : kind}.jpg?v=6` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=6` : null;
+  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=7`)
+    : kind ? `${site}/img/kakao/${kind === "crash" ? "crash2" : kind}.jpg?v=7` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=7` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
