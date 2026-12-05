@@ -542,8 +542,9 @@ function avatarChar(name) {
     const io = new IntersectionObserver((ents) => {
       for (const en of ents) {
         const el = en.target;
-        if (en.isIntersecting) { if (!el.classList.contains("mq") && clipped(el)) start(el); }
-        else if (el.classList.contains("mq")) stop(el);
+        // 화면 밖으로 나가면 멈춤(위치 그대로) → 다시 보이면 이어서 흐름 (처음부터 다시 시작하며 툭 튀던 문제)
+        if (en.isIntersecting) { if (el._mq) el._mq.play(); else if (!el.classList.contains("mq") && clipped(el)) start(el); }
+        else if (el._mq) el._mq.pause();
       }
     });
     const seen = new WeakSet();
@@ -633,7 +634,8 @@ function kakaoBand(doc) {
   store.be.countPosts?.({ cat: "all", from: new Date(new Date().setHours(0, 0, 0, 0)), sort: "alertedAt" }).then((n) => { const b = el.querySelector(".kk-n"); if (b && Number.isFinite(n)) b.textContent = `오늘 ${fmtN(n)}`; }).catch(() => {});
   // 흐르는 속도: 글 길이에 맞춰 일정하게 (초당 약 60px)
   const roll = el.querySelector(".kk-roll");
-  if (roll) requestAnimationFrame(() => roll.style.setProperty("--kk-dur", `${Math.max(20, roll.scrollWidth / 2 / 60)}s`));
+  // 속도를 흐르기 시작하기 전에 정함 (시작 직후 속도가 바뀌며 툭 튀던 문제)
+  if (roll) roll.style.setProperty("--kk-dur", `${Math.max(20, roll.scrollWidth / 2 / 60)}s`);
   el.querySelector(".kk-mute").onclick = (e) => { e.preventDefault(); try { localStorage.setItem("hdmon-kk-mute", kkMuted() ? "0" : "1"); } catch {} kakaoBand(kkLast); if (!kkMuted()) kkSound(); };
   if (fresh.length) {
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");

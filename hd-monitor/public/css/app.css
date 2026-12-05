@@ -1792,3 +1792,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .mq .mx-car, .mq img { filter: none !important; }
   .mq .mxc.top { box-shadow: none; }
 }
+/* 카톡 알림 띠 흐름: GPU 층 이동 · 폰에서는 가장자리 흐림(mask) 뺌 */
+.kk-roll { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; animation-name: kkRoll3d; }
+@keyframes kkRoll3d { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@media (hover: none) { .kk-track { -webkit-mask-image: none; mask-image: none; } }
