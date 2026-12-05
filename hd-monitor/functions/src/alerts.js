@@ -39,17 +39,25 @@ export function channelIcon(ch, site = SITE_URL) {
   return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
 }
 
-const PEDAL_MISOP = /(가속\s*페달|엑셀|액셀|악셀|브레이크|페달)[^.。\n]{0,15}(착각|오인|혼동|헷갈|잘못\s*밟)|페달\s*(오조작|오인|조작\s*실수|실수)|(착각|혼동)[^.。\n]{0,6}(가속\s*페달|엑셀|액셀|브레이크)/;
+// 페달 오인 조작: '가속페달을 브레이크로 착각' · '페달 오조작' · 요약이 잘려 '가속페달을 브레이크로…'에서 끝난 경우 · 제목의 "가속페달 밟아"(운전자 진술)
+const PEDAL_MISOP = /(가속\s*페달|엑셀|액셀|악셀|브레이크|페달)[^.。\n]{0,15}(착각|오인|혼동|헷갈|잘못\s*밟)|페달\s*(오조작|오인|조작\s*실수|실수)|(착각|혼동)[^.。\n]{0,6}(가속\s*페달|엑셀|액셀|브레이크)|(가속\s*페달|엑셀|액셀|악셀)[을를]\s*브레이크로|브레이크[를을]?\s*(가속\s*페달|엑셀|액셀)로|["“'‘]\s*(가속\s*페달|엑셀|액셀)\s*밟/;
+const crashText = (p) => `${p.title || ""} ${p.desc || ""} ${(p.kw || []).join(" ")}`;
+// 같은 사고 기사 묶기: 제목에서 흔한 말을 뺀 두 글자 이상 낱말이 2개 이상 겹치면 같은 사고로 봄 (예: 광명 · 대기실)
+const CRASH_COMMON = new Set(["돌진", "사고", "차량", "경상", "부상", "중상", "사망", "운전자", "몰던", "운전", "들이받", "발생", "경찰", "70대", "60대", "80대", "50대", "4명", "3명", "2명", "1명", "5명", "급발진", "주장", "식당", "음식점", "SUV", "승용차", "택시", "트럭"]);
+const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) || []).map((w) => w.replace(/(에서|으로|로|에|서|의|가|이|을|를|은|는)$/, "")).filter((w) => w.length >= 2 && !CRASH_COMMON.has(w)));
+// '대기실'과 '외부대기실'처럼 한쪽이 다른 쪽을 품어도 같은 낱말로 셈
+const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
+export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
 // 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] / [ 차종 : 미상 ] · 돌진·급발진 글은 [ 급발진 주장 ] / [ 급발진 주장 여부 미상 ]
 export function infoLines(p) {
   const ms = modelsIn(p);
   const out = [`[ 차종 : ${ms.length ? ms.join(", ") : "미상"} ]`];
   const em = issueEmoji(p);
   if (em === "🚙💨💨" || em === "💥🚘") {
-    const t = `${p.title || ""} ${p.desc || ""} ${(p.kw || []).join(" ")}`;
-    const claim = /급발진/.test(t);
-    // 가속페달을 브레이크로 착각 · 페달 오조작 · 페달을 잘못 밟아 → 페달 오인 조작
-    const misop = PEDAL_MISOP.test(t);
+    const t = crashText(p);
+    // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._claim · p._pedal: 알림 보낼 때 채움)
+    const claim = /급발진/.test(t) || !!p._claim;
+    const misop = PEDAL_MISOP.test(t) || !!p._pedal;
     out.push(misop ? `[ ${claim ? "급발진 주장 · " : ""}페달 오인 조작 ]` : claim ? "[ 급발진 주장 ]" : "[ 급발진 주장 여부 미상 ]");
   }
   return out;
@@ -120,7 +128,21 @@ export async function sendAlerts(created, ctx, secrets, log) {
     recent.push({ t: p.title, at: now, id: p.id });
     picked.push(p);
   }
-  await setState("alert_recent", { items: recent.slice(-500) });
+  // 같은 사고 기사들의 단서(급발진 주장 · 페달 오인 조작)를 모음: 이번에 들어온 글 + 최근 24시간 동안 본 사고 기사
+  const crashes = (st.crashes || []).filter((x) => x.at > now - 24 * 3600e3);
+  for (const p of created) {
+    const em = issueEmoji(p);
+    if (em !== "🚙💨💨" && em !== "💥🚘") continue;
+    const t = crashText(p), pd = PEDAL_MISOP.test(t), cl = /급발진/.test(t);
+    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), pd, cl, at: now });
+  }
+  for (const p of picked) {
+    const em = issueEmoji(p);
+    if (em !== "🚙💨💨" && em !== "💥🚘") continue;
+    const mine = crashWords(p.title);
+    for (const x of crashes) if (sameCrash(mine, new Set(x.w))) { if (x.pd) p._pedal = true; if (x.cl) p._claim = true; }
+  }
+  await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300) });
   if (!picked.length) return;
 
   const site = ctx.settings.siteUrl || SITE_URL;
