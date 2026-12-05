@@ -1802,3 +1802,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .region-map path.top1-hi { animation-iteration-count: 3; }
   @keyframes rgGlowEnd { 50% { opacity: .95; } 100% { opacity: .55; } }
 }
+/* 폰·태블릿: 꾸밈용 반복 효과(번쩍임·빛남·반짝임 등)는 3번만 — 끝없이 다시 그리느라 흐르는 줄·카톡 띠가 버벅이던 문제 · 흐르는 띠와 로딩 표시는 계속 */
+@media (hover: none) {
+  *, *::before, *::after { animation-iteration-count: 3 !important; }
+  .kk-roll, .ticker .track, .btn.loading::after, .boot-load .bl-spin, .radar .sweep, .skeleton::after, .dot::after { animation-iteration-count: infinite !important; }
+  .bg-fx *, .bg-fx { animation: none !important; }
+}
