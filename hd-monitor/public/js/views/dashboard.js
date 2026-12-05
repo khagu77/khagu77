@@ -523,7 +523,7 @@ export async function render(root, store) {
         sf.style.setProperty("--sd", `${wait}ms`);
         sf.classList.remove("in"); void sf.offsetWidth; sf.classList.add("in");
         setTimeout(() => countUp(sf.querySelector("em"), k.suffix.n, { dur: 900 }), wait);
-        if (k.suffix.cls.includes("kpi-fit")) [0, wait + 950].forEach((t) => setTimeout(() => fitSuf(sf), t));
+        if (k.suffix.cls.includes("kpi-fit")) { [0, wait + 950, wait + 2200].forEach((t) => setTimeout(() => fitSuf(sf), t)); document.fonts?.ready.then(() => fitSuf(sf)); } // 큰 숫자 굴림·글꼴 로딩이 끝난 뒤에도 다시 맞춤
       } else if (sf && !k.suffix) { sf.className = "k-suf"; sf.innerHTML = ""; delete sf.dataset.n; }
       const d = kEl.querySelector(`[data-d="${i}"]`);
       const diff = k.v - k.p;
