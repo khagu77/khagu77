@@ -21,7 +21,8 @@ export async function updateTop(posts) {
     let touched = false;
     for (const p of list) {
       // 직접 가비지로 옮긴 글·제외된 글은 순위에서 뺌 (이슈가 아닌 글은 '전체 글' 보기용으로 남김)
-      if (p.manualGarbage || p.excluded) { if (by.delete(p.id)) touched = true; continue; }
+      // 같은 기사 중복(구글 뉴스판·네이버판)은 대표 글만 순위에
+      if (p.manualGarbage || p.excluded || p.sameOf) { if (by.delete(p.id)) touched = true; continue; }
       // 유튜브는 관심 유튜브 채널 영상만 TOP 에 (검색으로 들어온 영상은 뺌)
       if (p.channel === "youtube" && !p.fav) { if (by.delete(p.id)) touched = true; continue; }
       if (typeof p.views !== "number" && typeof p.comments !== "number") continue;
@@ -78,7 +79,7 @@ export async function syncTopFlags(onlyIds = null) {
     for (const x of cur) {
       if (!posts.has(x.id)) { next.push(x); continue; }
       const p = posts.get(x.id);
-      if (!p || p.manualGarbage || p.excluded || (p.channel === "youtube" && !p.fav)) { changed++; continue; }
+      if (!p || p.manualGarbage || p.excluded || p.sameOf || (p.channel === "youtube" && !p.fav)) { changed++; continue; }
       const iss = !!(p.isIssue || p.must);
       if (x.issue !== iss) changed++;
       next.push({ ...x, issue: iss });

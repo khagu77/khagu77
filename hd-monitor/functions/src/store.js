@@ -1,11 +1,16 @@
 // 수집한 글 저장: 분류 → 언론 유사 제목 묶기 → 새 글만 저장 → 일별 통계·실시간 피드 갱신
 import { db, FieldValue, Timestamp, getState, setState } from "./db.js";
 import { classify, safeKinds, modelOf } from "./classify.js";
-import { findSimilar } from "./similarity.js";
+import { findSimilar, normTitle } from "./similarity.js";
 import { canonicalUrl, hash, kstParts, pool } from "./util.js";
 
 import { siteOf } from "./site.js";
 export { siteOf };
+
+// 같은 기사 판단 (언론사 + 제목이 같음) · 'KBS 뉴스'와 'KBS', '노컷뉴스'와 '노컷'은 같은 언론사로
+const pressKey = (s) => String(s || "").toLowerCase().replace(/\s+/g, "").replace(/(뉴스|news)$/, "");
+export const sameKey = (title, source) => `${pressKey(source)}|${normTitle(title)}`;
+export const isNaverArticle = (u) => /n\.news\.naver\.com\/mnews\/article\//.test(String(u || ""));
 
 const num = (k, v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(+v) && +v >= 0 ? { [k]: Math.round(+v) } : {});
 const toTs = (d) => (d instanceof Date && !isNaN(d) ? Timestamp.fromDate(d) : null);
@@ -59,15 +64,30 @@ export async function ingest(items, ctx, log) {
   const recentDoc = await getState("news_recent");
   const cutoff = now.getTime() - 48 * 3600e3;
   const recent = (recentDoc.items || []).filter((x) => x.at > cutoff);
+  // 같은 기사 기억: 언론사+제목 → 저장된 글 (구글 뉴스는 같은 기사도 수집할 때마다 주소가 바뀌어 주소만으로는 못 거름)
+  const same = new Map(recent.filter((x) => x.k).map((x) => [x.k, x]));
+  const merges = [];
 
   const docs = [];
-  for (const [id, it] of byId) {
+  // 네이버 뉴스판을 먼저 처리 → 같은 기사는 네이버 주소 글이 기준이 됨
+  const entries = [...byId].sort((a, b) => isNaverArticle(b[1].url) - isNaverArticle(a[1].url));
+  for (const [id, it] of entries) {
     const cls = classify(it, ctx);
     if (!cls) continue;
     const data = buildPost(it, cls, now);
     if (data.channel === "news") {
-      const sim = findSimilar(data.title, recent, dupTh);
+      const k = sameKey(data.title, data.source);
+      const ex = same.get(k);
+      if (ex && ex.id !== id) {
+        // 같은 언론사·같은 제목 = 같은 기사 → 새 글로 저장하지 않음 · 기존 글이 구글 뉴스판이면 네이버 주소로 보강 (네이버 기준)
+        if (isNaverArticle(data.url) && !ex.nv) { merges.push({ id: ex.id, data }); ex.nv = true; }
+        continue;
+      }
+      const sim = findSimilar(data.title, recent.filter((x) => !x.d), dupTh);
       if (sim && sim.item.id !== id) data.dupOf = sim.item.id;
+      const mem = { id, t: data.title, at: now.getTime(), k, nv: isNaverArticle(data.url), ...(data.dupOf ? { d: 1 } : {}) };
+      same.set(k, mem);
+      data._mem = mem;
     }
     docs.push({ id, data });
   }
@@ -75,9 +95,12 @@ export async function ingest(items, ctx, log) {
   const created = [];
   const upgraded = [];
   await pool(docs, 12, async ({ id, data }) => {
+    const mem = data._mem;
+    delete data._mem;
     try {
       await db.doc(`posts/${id}`).create(data);
       created.push({ id, ...data });
+      if (mem) recent.push(mem); // 같은 기사 기억 (유사 기준 목록은 대표 기사만: d 없음)
     } catch (e) {
       if (e.code !== 6) throw e; // 6 = 이미 있음 (다른 검색어로 이미 저장된 글)
       // 이미 가비지로 저장된 글이 이번엔 이슈로 판단되면 이슈로 올림
@@ -127,10 +150,16 @@ export async function ingest(items, ctx, log) {
   for (const p of created) {
     if (p.channel !== "news") continue;
     if (p.dupOf) repInc.set(p.dupOf, (repInc.get(p.dupOf) || 0) + 1);
-    else recent.push({ id: p.id, t: p.title, at: now.getTime() });
   }
   await Promise.all([...repInc].map(([rid, n]) => db.doc(`posts/${rid}`).update({ dupCount: FieldValue.increment(n) }).catch(() => {})));
-  await setState("news_recent", { items: recent.slice(-700) });
+  // 구글 뉴스판으로 먼저 저장된 글에 같은 기사의 네이버 주소를 넣음 (N 표시 · 네이버 댓글 수 · 같은 글 한 건으로)
+  await Promise.all(merges.map(({ id, data }) => {
+    const patch = { url: data.url, via: data.via, site: data.site, naverMerged: true };
+    if (typeof data.comments === "number") patch.comments = data.comments;
+    return db.doc(`posts/${id}`).update(patch).catch(() => {});
+  }));
+  if (merges.length) log.push(`같은 기사 네이버판으로 합침: ${merges.length}건`);
+  await setState("news_recent", { items: recent.slice(-2500) });
 
   if (created.length) await updateStats(created, now);
   // 키워드 자동 고도화: 새 글 제목에서 신차명·코드명 후보를 셈 (실패해도 수집에는 영향 없음)
