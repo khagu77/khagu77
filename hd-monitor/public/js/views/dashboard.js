@@ -188,7 +188,11 @@ export async function render(root, store) {
       }
     }
     const UNK = (m) => m === "차종 미상";
-    const ms = Object.entries(mod).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
+    // 차종별 수량은 '차종이 확인된 동호회 이슈 글' 전체로 (아래 동호회 순위 합계와 같은 기준) — 그 통계가 없던 날은 지역 통계로
+    const cafeMod = {};
+    for (const d of data.inPeriod) for (const mm of Object.values(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) cafeMod[m] = (cafeMod[m] || 0) + n;
+    const base = Object.keys(cafeMod).length ? cafeMod : mod;
+    const ms = Object.entries(base).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
     const rs = Object.entries(reg).sort((a, b) => b[1] - a[1]);
     // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
     const colOf = {}; ms.slice(0, MX_PAL.length).forEach(([m], i) => (colOf[m] = MX_PAL[i]));
@@ -322,7 +326,7 @@ export async function render(root, store) {
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
     const cHref = (c) => (String(c).startsWith("이름:") ? `#/posts/all?ch=cafe&src=${encodeURIComponent(String(c).slice(3))}` : `#/posts/all?ch=cafe&club=${encodeURIComponent(c)}`) + `&issue=1&sort=collectedAt&period=${pq}`;
     const html = `
-      <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
+      <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종 · 동호회 이슈 글</small></div>
         <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${mxCar(m)}<b title="${esc(m)}">${esc(mxShort(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
       <div class="mx-sec"><div class="mx-h">☕ 동호회 이슈 순위 TOP 5 <small>차종 확인된 글 · 많은 차종부터</small></div>
         <div class="mx-regs mx-cafes">${cs.length ? mxRegRows(P, cs.slice(0, 5), cHref, cafeCell, false, cafeTitle) : `<div class="hint">차종이 확인된 동호회 이슈 글 집계를 모으는 중입니다</div>`}</div>
