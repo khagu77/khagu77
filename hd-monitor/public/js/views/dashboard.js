@@ -173,6 +173,7 @@ export async function render(root, store) {
   // 🚨 차량 안전 이슈 추이: 날짜별 이슈 글 중 화재 · 급발진/돌진 · 시동꺼짐 (오늘이면 최근 7일)
   // 지도 보이는 폭: 울릉도·독도(동쪽 끝)는 빼고 본토·제주까지만 (자리만 차지해서)
   const MAP_W = 392;
+  const MAP_X = 44; // 왼쪽 끝: 전남 서쪽 먼 섬은 지도에서 뺐으므로 본토·섬이 시작하는 곳부터 (지도를 더 크게)
   // 지역 × 차종 집계 (지도 옆 순위와 차종 TOP 이 같은 숫자·같은 색을 쓰도록 한곳에서)
   const MX_PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff", "#a3d94a", "#ff8a4c", "#d77bff", "#4fd1c5", "#f2c94c", "#7aa2ff"];
   const mxShort = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
@@ -262,7 +263,7 @@ export async function render(root, store) {
     };
     const mxP = mxPrep(); // 차종 색을 오른쪽 '차종 TOP'과 맞춤
     const RN = matchMedia("(min-width: 901px)").matches ? 10 : 8; // 넓은 화면(3칸 줄)에선 카드 높이만큼 더 보여 빈칸 없이
-    el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
+    el.innerHTML = `<div class="region-map"><svg viewBox="${MAP_X} 0 ${MAP_W - MAP_X} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}${rows[0] === k ? " top1" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
       <div class="region-list mx-regs">${rows.length ? mxRegRows(mxP, rows.slice(0, RN).map((k) => [k, cnt[k]]), href, mxP.cell, true) + (rows.length > RN ? `<div class="hint region-more">그 밖에 ${rows.slice(RN).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")

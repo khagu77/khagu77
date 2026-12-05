@@ -1704,3 +1704,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 흐르는 차종 중 가장 많은 차종(공동 1위 포함): 차종 색 라운딩 박스 */
 .mxr .rms.rms-flow .mxc.top, .mxr .rms.rms-flow .mxc + .mxc.top { padding: 1px 9px 1px 5px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-weight: 700; }
 .mxr .rms.rms-flow .mxc.top + .mxc { border-left: 0; }
+/* 넓은 화면: 지도는 카드 높이(오른쪽 순위 목록 높이)를 꽉 채우도록 — 카드는 키우지 않고 지도만 크게 */
+@media (min-width: 901px) {
+  .r3-region .region-wrap { align-items: stretch; }
+  .r3-region .region-map { position: relative; min-height: 480px; align-items: center; }
+  .r3-region .region-map svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; }
+}
