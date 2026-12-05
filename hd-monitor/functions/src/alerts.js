@@ -39,12 +39,19 @@ export function channelIcon(ch, site = SITE_URL) {
   return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
 }
 
+const PEDAL_MISOP = /(가속\s*페달|엑셀|액셀|악셀|브레이크|페달)[^.。\n]{0,15}(착각|오인|혼동|헷갈|잘못\s*밟)|페달\s*(오조작|오인|조작\s*실수|실수)|(착각|혼동)[^.。\n]{0,6}(가속\s*페달|엑셀|액셀|브레이크)/;
 // 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] / [ 차종 : 미상 ] · 돌진·급발진 글은 [ 급발진 주장 ] / [ 급발진 주장 여부 미상 ]
 export function infoLines(p) {
   const ms = modelsIn(p);
   const out = [`[ 차종 : ${ms.length ? ms.join(", ") : "미상"} ]`];
   const em = issueEmoji(p);
-  if (em === "🚙💨💨" || em === "💥🚘") out.push(/급발진/.test(`${p.title || ""} ${p.desc || ""} ${(p.kw || []).join(" ")}`) ? "[ 급발진 주장 ]" : "[ 급발진 주장 여부 미상 ]");
+  if (em === "🚙💨💨" || em === "💥🚘") {
+    const t = `${p.title || ""} ${p.desc || ""} ${(p.kw || []).join(" ")}`;
+    const claim = /급발진/.test(t);
+    // 가속페달을 브레이크로 착각 · 페달 오조작 · 페달을 잘못 밟아 → 페달 오인 조작
+    const misop = PEDAL_MISOP.test(t);
+    out.push(misop ? `[ ${claim ? "급발진 주장 · " : ""}페달 오인 조작 ]` : claim ? "[ 급발진 주장 ]" : "[ 급발진 주장 여부 미상 ]");
+  }
   return out;
 }
 
