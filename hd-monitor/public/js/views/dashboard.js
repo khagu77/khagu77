@@ -76,7 +76,7 @@ export async function render(root, store) {
       <div class="r3-row">
       <div class="card r3-safe" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
       <div class="card r3-region" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
-      <div class="card r3-mx" style="--i:10"><h3>🧭 지역 × 차종 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
+      <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 동호회 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
       </div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
@@ -173,6 +173,58 @@ export async function render(root, store) {
   // 🚨 차량 안전 이슈 추이: 날짜별 이슈 글 중 화재 · 급발진/돌진 · 시동꺼짐 (오늘이면 최근 7일)
   // 지도 보이는 폭: 울릉도·독도(동쪽 끝)는 빼고 본토·제주까지만 (자리만 차지해서)
   const MAP_W = 392;
+  // 지역 × 차종 집계 (지도 옆 순위와 차종 TOP 이 같은 숫자·같은 색을 쓰도록 한곳에서)
+  const MX_PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff"];
+  const mxShort = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
+  const mxCar = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
+  function mxPrep() {
+    const reg = {}, mod = {}, cell = {};
+    for (const d of data.inPeriod) {
+      const s = data.by[d] || {};
+      for (const [r, n] of Object.entries(s.region || {})) reg[r] = (reg[r] || 0) + n;
+      for (const [r, ms] of Object.entries(s.regionModel || {})) for (const [m, n] of Object.entries(ms)) {
+        mod[m] = (mod[m] || 0) + n;
+        (cell[r] ||= {})[m] = (cell[r][m] || 0) + n;
+      }
+    }
+    const UNK = (m) => m === "차종 미상";
+    const ms = Object.entries(mod).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
+    const rs = Object.entries(reg).sort((a, b) => b[1] - a[1]);
+    // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
+    const colOf = {}; ms.slice(0, MX_PAL.length).forEach(([m], i) => (colOf[m] = MX_PAL[i]));
+    const col = (m) => colOf[m] || "var(--mx-other)"; // 색 순위 밖 차종은 연한 회청색 (차종 미상 줄무늬와 구분)
+    const unk = Object.entries(mod).filter(([m]) => UNK(m)).reduce((a, [, n]) => a + n, 0);
+    return { reg, mod, cell, UNK, ms, rs, colOf, col, unk, tot: Object.values(reg).reduce((a, b) => a + b, 0) };
+  }
+  // 지역 순위 줄: 메달 · 지역 · 차종별 색 막대 · 건수 + 아래 차종 3개(+N)
+  function mxRegRows(P, rows, href) {
+    const { cell, UNK, colOf, col } = P;
+    const rMax = Math.max(1, ...rows.map(([, n]) => n));
+    return rows.map(([r, n], i) => {
+      // 많은 차종부터 (같으면 색 있는 차종 먼저) — 막대 칸과 아래 차종 목록을 같은 순서·같은 색으로
+      const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || Number(!!colOf[b[0]]) - Number(!!colOf[a[0]]));
+      const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
+      return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
+            <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(r)}</b>
+            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}" title="차종 미상 ${rest}"></i>` : ""}</span>
+            <em>${fmtNum(n)}</em>
+            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest && parts.length <= 3 ? `<span class="mxc unk" title="글에서 차종을 알 수 없음">차종 미상<u>${rest}</u></span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
+    }).join("");
+  }
+  // '+N' — 마우스를 올리면 나머지 차종(CSS) · 휴대폰은 눌러서 열고 닫음(줄의 게시물 링크로 넘어가지 않게)
+  function bindMxPlus(el) {
+    if (el._pop) return;
+    el._pop = true;
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest(".mx-plus");
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = b.closest(".mxr"), on = !r.classList.contains("pop-on");
+      el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on"));
+      r.classList.toggle("pop-on", on);
+    });
+    document.addEventListener("click", (e) => { if (!e.target.closest?.(".mx-plus")) el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on")); });
+  }
   function drawRegion() {
     const el = $q("#region");
     if (!el || !data) return;
@@ -204,14 +256,14 @@ export async function render(root, store) {
       const shown = l.map(([n, v]) => `<span class="rm${top && v === top && n !== "차종 미상" ? " rm-top" : ""}">${esc(n)} <b>${v}</b></span>`).join("");
       return `<span class="rm-list rm-touch rm-auto">${shown}</span>`;
     };
+    const mxP = mxPrep(); // 차종 색을 오른쪽 '차종 TOP'과 맞춤
     const RN = matchMedia("(min-width: 901px)").matches ? 12 : 8; // 넓은 화면(3칸 줄)에선 카드 높이만큼 더 보여 빈칸 없이
     el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}${rows[0] === k ? " top1" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
-      <div class="region-list rank">${rows.length ? rows.slice(0, RN).map((k, i) => `<a class="r" href="${href(k)}" title="${esc(`${k} ${cnt[k]}건 — ${models[k].map(([n, v]) => `${n} ${v}`).join(", ")}`)}"><span class="n">${i + 1}</span><span class="name"><b class="rg-name">${k}</b>${modelTxt(k)}</span><b>${fmtNum(cnt[k])}</b><span class="track"><div style="width:${(cnt[k] / max) * 100}%;animation-delay:${i * 60}ms"></div></span></a>`).join("") + (rows.length > RN ? `<div class="hint region-more">그 밖에 ${rows.slice(RN).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
+      <div class="region-list mx-regs">${rows.length ? mxRegRows(mxP, rows.slice(0, RN).map((k) => [k, cnt[k]]), href) + (rows.length > RN ? `<div class="hint region-more">그 밖에 ${rows.slice(RN).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
         : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br><small>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글의 작성자 닉네임을 읽으면 채워집니다.</small></div>`}</div>`;
-    // 차종 칸이 넘칠 때만 끝을 흐리게
-    // (차종 칸은 넘치면 저절로 흐름 — 흐리게 할 필요 없음)
+    bindMxPlus(el);
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)
     const svg = el.querySelector("svg"), g = svg.querySelector(".region-labels");
     const topA = svg.querySelector("path.top1")?.parentNode; // 1위 지역은 맨 위 층으로 (빛이 이웃 지역에 가려지지 않게)
@@ -257,62 +309,26 @@ export async function render(root, store) {
   function drawMx() {
     const el = $q("#mx");
     if (!el || !data) return;
-    const ds = data.inPeriod, pq = PQ();
-    const reg = {}, mod = {}, cell = {};
-    for (const d of ds) {
-      const s = data.by[d] || {};
-      for (const [r, n] of Object.entries(s.region || {})) reg[r] = (reg[r] || 0) + n;
-      for (const [r, ms] of Object.entries(s.regionModel || {})) for (const [m, n] of Object.entries(ms)) {
-        mod[m] = (mod[m] || 0) + n;
-        (cell[r] ||= {})[m] = (cell[r][m] || 0) + n;
-      }
-    }
-    const tot = Object.values(reg).reduce((a, b) => a + b, 0);
-    const UNK = (m) => m === "차종 미상";
-    const unk = Object.entries(mod).filter(([m]) => UNK(m)).reduce((a, [, n]) => a + n, 0);
-    const ms = Object.entries(mod).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
-    const rs = Object.entries(reg).sort((a, b) => b[1] - a[1]);
-    $q("#mxSub").textContent = `${PL()} · 이슈 글 ${fmtNum(tot)}건`;
-    if (!tot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 지역을 알 수 있는 이슈 글이 없습니다.</div>`; return; }
+    const pq = PQ();
+    const P = mxPrep();
+    const { ms, unk, col } = P;
+    // 동호회별 이슈 글 수 (수집일 기준 · 모든 동호회)
+    const cafe = {};
+    for (const d of data.inPeriod) for (const [c, n] of Object.entries(data.by[d]?.cafeIss || {})) cafe[c] = (cafe[c] || 0) + n;
+    const cs = Object.entries(cafe).sort((a, b) => b[1] - a[1]);
+    const cTot = cs.reduce((a, [, n]) => a + n, 0);
+    $q("#mxSub").textContent = `${PL()} · 동호회 이슈 글 ${fmtNum(cTot)}건`;
+    if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
-    const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
-    const short = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
-    // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
-    const PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff"];
-    const colOf = {}; ms.slice(0, PAL.length).forEach(([m], i) => (colOf[m] = PAL[i]));
-    const col = (m) => colOf[m] || "var(--mx-other)"; // 색 순위 밖 차종은 연한 회청색 (차종 미상 줄무늬와 구분)
-    const car = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
-    const rows = rs.slice(0, 5);
-    const rMax = Math.max(1, ...rows.map(([, n]) => n));
+    const cMax = Math.max(1, ...cs.map(([, n]) => n));
+    const cHref = (c) => `#/posts/all?ch=cafe&src=${encodeURIComponent(c)}&issue=1&sort=collectedAt&period=${pq}`;
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
-        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${car(m)}<b title="${esc(m)}">${esc(short(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
-      <div class="mx-sec"><div class="mx-h">🗺 지역별 순위 TOP 5 · 차종 <small>많은 차종부터</small></div>
-        <div class="mx-regs">${rows.map(([r, n], i) => {
-          // 많은 차종부터 (같으면 색 있는 차종 먼저) — 막대 칸과 아래 차종 목록을 같은 순서·같은 색으로
-          const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || Number(!!colOf[b[0]]) - Number(!!colOf[a[0]]));
-          const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
-          return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(r)} 이슈 글 ${n}건 — 눌러서 게시물 보기">
-            <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(r)}</b>
-            <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}" title="차종 미상 ${rest}"></i>` : ""}</span>
-            <em>${fmtNum(n)}</em>
-            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest && parts.length <= 3 ? `<span class="mxc unk" title="글에서 차종을 알 수 없음">차종 미상<u>${rest}</u></span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${car(m, " sm")}${esc(short(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
-        }).join("")}</div>
-        ${rs.length > rows.length ? `<div class="hint mx-more">그 밖에 ${rs.slice(rows.length).map(([r, n]) => `${r} ${fmtNum(n)}`).join(" · ")}</div>` : ""}</div>`;
+        <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${mxCar(m)}<b title="${esc(m)}">${esc(mxShort(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
+      <div class="mx-sec"><div class="mx-h">☕ 동호회 이슈 순위 TOP 5 <small>이슈 글 수 · 많은 순</small></div>
+        <div class="mx-cafes">${cs.slice(0, 5).map(([c, n], i) => `<a class="mxk${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" href="${cHref(c)}" style="--d:${i * 60}ms" title="${esc(c)} 이슈 글 ${fmtNum(n)}건 — 눌러서 게시물 보기"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b>${esc(c)}</b><em>${fmtNum(n)}</em><span class="mb"><i style="width:${(n / cMax) * 100}%"></i></span></a>`).join("") || `<div class="hint">동호회 이슈 글 집계를 모으는 중입니다</div>`}</div>
+        ${cs.length > 5 ? `<div class="hint mx-more">그 밖에 ${cs.slice(5, 12).map(([c, n]) => `${esc(c)} ${fmtNum(n)}`).join(" · ")}${cs.length > 12 ? ` 외 ${cs.length - 12}곳` : ""}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
-    // '+N' — 마우스를 올리면 나머지 차종(CSS) · 휴대폰은 눌러서 열고 닫음(줄의 게시물 링크로 넘어가지 않게)
-    if (!el._pop) {
-      el._pop = true;
-      el.addEventListener("click", (e) => {
-        const b = e.target.closest(".mx-plus");
-        if (!b) return;
-        e.preventDefault(); e.stopPropagation();
-        const r = b.closest(".mxr"), on = !r.classList.contains("pop-on");
-        el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on"));
-        r.classList.toggle("pop-on", on);
-      });
-      document.addEventListener("click", (e) => { if (!e.target.closest?.(".mx-plus")) el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on")); });
-    }
   }
   function drawSafe() {
     const el = $q("#safe");

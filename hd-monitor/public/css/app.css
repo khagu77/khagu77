@@ -1595,7 +1595,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 1~3위 순위 상자: 1위 가장 밝은 파랑 → 2·3위 점점 어두운 파랑 (차종·지역 공통) */
 .mxr .rk { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: rgba(127, 150, 220, .1); }
 /* 1~3위 리본 메달 (SVG) */
-.mxr .rk.md, .mxm .mn.md { background: none; box-shadow: none; overflow: visible; position: relative; }
+.mxr .rk.md, .mxm .mn.md, .mxk .mn.md { background: none; box-shadow: none; overflow: visible; position: relative; }
 .medal { position: absolute; left: 50%; top: 50%; width: 20px; height: 23px; transform: translate(-50%, -46%); filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .45)); overflow: visible; }
 .r1 .medal { filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .45)) drop-shadow(0 0 5px rgba(255, 200, 60, .45)); }
 .medal-sh { transform: translateX(-100%); animation: medalSh 4.5s ease-in-out infinite; }
@@ -1686,3 +1686,17 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   60% { color: #ffd257; transform: scale(1.05) rotate(0); }
 }
 @media (prefers-reduced-motion: reduce) { .badge.b-ai .ai-star { animation: none; } }
+
+/* 동호회 이슈 순위 (차종 · 동호회 카드): 메달 · 동호회 이름 · 건수 / 아래 막대 */
+.mx-cafes { display: flex; flex-direction: column; gap: 8px; }
+.mxk { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; align-items: center; padding: 3px 4px; margin: 0 -4px; border-radius: 8px; color: inherit; text-decoration: none; font-size: 12.5px; letter-spacing: -.04em; animation: mxIn .5s var(--spring, ease) both; animation-delay: var(--d); }
+.mxk:hover { background: rgba(127, 150, 220, .08); }
+.mxk .mn { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; color: var(--text-3); background: rgba(127, 150, 220, .1); }
+.mxk b { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mxk em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.mxk .mb { grid-column: 2 / 4; height: 7px; border-radius: 99px; background: rgba(127, 150, 220, .1); overflow: hidden; }
+.mxk .mb i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgba(3, 199, 90, .5), #20c4a4); box-shadow: 0 0 10px rgba(32, 196, 164, .4); transform-origin: left; animation: mxBar .9s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
+.mxk.top .mb i { background: linear-gradient(90deg, #03c75a, #20c4a4 60%, #38c6ff); }
+@media (prefers-reduced-motion: reduce) { .mxk, .mxk .mb i { animation: none; } }
+/* 지도 옆 지역 순위: 차종 카드와 같은 줄 모양 */
+.region-list.mx-regs { gap: 9px; min-width: 0; }
