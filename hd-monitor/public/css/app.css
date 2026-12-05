@@ -1753,3 +1753,15 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .rsegs { container-type: normal; }
 .mx-cafes .mxr .rseg { flex: 0 1 calc(var(--lw) + var(--t) * .6%); min-width: var(--lw); }
 .mx-sec .mx-models { margin-top: 6px; } /* 제목과 1위 사이를 동호회 순위와 같게 */
+/* 줄 길이 = 같은 바탕 폭 + 건수 비율 (차종명 길이와 상관없이 건수 순서대로) · 차종 칸은 건수 비율로 나눔 */
+.mx-cafes .mxr .rsegs { width: calc(var(--w0) + (100% - var(--w0)) * var(--w) / 100); min-width: max-content; max-width: 100%; overflow: visible; }
+.mx-cafes .mxr .rseg { flex-basis: 0; flex-shrink: 1; min-width: var(--lw); }
+/* 둘째 차종부터는 작은 차 그림 — 여러 차종 줄이 건수보다 길어지지 않게 */
+.mx-cafes .mxr .rseg.sub .mx-car.sm { width: 34px; height: 17px; margin: 0 4px 0 2px; }
+.mx-cafes .mxr .rseg.sub::before { left: 22px; }
+.mx-cafes .mxr .rsegs { min-width: 0; }
+@media (max-width: 560px) { /* 좁은 화면: 둘째 차종부터는 차 그림 없이 글자만 (여러 차종 줄이 건수보다 길어지지 않게) */
+  .mx-cafes .mxr .rseg.sub .mx-car.sm { display: none; }
+  .mx-cafes .mxr .rseg.sub { min-width: calc(var(--lw) - 40px); padding-left: 8px; }
+  .mx-cafes .mxr .rseg.sub::before { left: 0; border-radius: 99px; }
+}
