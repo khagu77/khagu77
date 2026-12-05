@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
 import { parseRss } from "../src/collectors/youtube.js";
 import { normalizeItem, pressName } from "../src/collectors/naver.js";
-import { formatAlert } from "../src/alerts.js";
+import { formatAlert, causeTags } from "../src/alerts.js";
 
 test("키워드 문법: + , OR / * AND / #숫자 무시", () => {
   const r = parseRules("그랜저#10+팰리세이드*끼임, 차량 화재");
@@ -667,4 +667,10 @@ test("유튜브 해외 영상(한글 없음)은 저장 안 함 · 관심 채널�
   const ctx = buildContext(structuredClone(DEFAULT_SETTINGS));
   assert.equal(classify({ channel: "youtube", title: "The Cowboys May Need To Pick Joey Porter Jr.", desc: "NFL episode as always", url: "https://y/1" }, ctx), null);
   assert.notEqual(classify({ channel: "youtube", title: "Hyundai Palisade review", desc: "", url: "https://y/2", fav: true, sourceId: "x" }, { ...ctx, favYt: new Set(["x"]) }) ?? "fav-skip", null);
+});
+
+test("화재 원인 요약: 타이어 발화 · 배터리", () => {
+  assert.deepEqual(causeTags("트럭 타이어에 불이 난 것으로 파악됐습니다", "fire"), ["타이어 발화 시작"]);
+  assert.deepEqual(causeTags("주차된 차량 배터리 열폭주 추정", "fire"), ["배터리 화재"]);
+  assert.deepEqual(causeTags("타이어 교체 후 주차장 화재", "fire"), []);
 });
