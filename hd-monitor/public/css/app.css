@@ -1678,3 +1678,11 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes issueSheen { 0% { left: -60%; } 55%, 100% { left: 130%; } }
 @keyframes issueGlow { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 196, 77, .25), 0 0 8px rgba(255, 176, 32, .12); } 50% { box-shadow: 0 0 0 1px rgba(255, 196, 77, .45), 0 0 16px rgba(255, 176, 32, .32); } }
 @media (prefers-reduced-motion: reduce) { .badge.b-shine, .badge.b-shine::after { animation: none; } }
+/* AI 분석 뱃지의 마름모 별: 금색으로 반짝 */
+.badge.b-ai .ai-star { display: inline-block; font-style: normal; margin-right: 3px; color: #ffd257; text-shadow: 0 0 4px rgba(255, 200, 60, .7); animation: aiTwinkle 2.4s ease-in-out infinite; }
+@keyframes aiTwinkle {
+  0%, 100% { color: #f5b829; transform: scale(1) rotate(0); text-shadow: 0 0 3px rgba(255, 190, 40, .5); }
+  45% { color: #fff3c4; transform: scale(1.22) rotate(18deg); text-shadow: 0 0 6px rgba(255, 220, 90, 1), 0 0 12px rgba(255, 190, 40, .8); }
+  60% { color: #ffd257; transform: scale(1.05) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) { .badge.b-ai .ai-star { animation: none; } }
