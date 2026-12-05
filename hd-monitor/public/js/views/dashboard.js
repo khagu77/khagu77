@@ -20,6 +20,8 @@ const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avant
 const NEW_CARS = ["GV90", "투싼", "아반떼", "그랜저", "스타리아 EV", "넥쏘", "아이오닉6 N", "아이오닉6", "GV60", "아이오닉9", "팰리세이드", "캐스퍼 일렉트릭", "캐스퍼 EV", "아이오닉5", "GV70", "GV70 EV", "G70", "G80", "G80 EV", "싼타페", "GV80", "쏘나타", "코나", "코나 EV", "아이오닉5 N", "스타리아", "G90", "캐스퍼", "포터 EV", "포터", "베뉴", "카운티", "쏠라티"];
 const newRank = (m) => { const i = NEW_CARS.indexOf(String(m)); const j = i >= 0 ? i : NEW_CARS.indexOf(String(m).replace(/\s+/g, "")); return j >= 0 ? j : 999; };
 const byNew = (a, b) => newRank(a) - newRank(b) || String(a).localeCompare(String(b), "ko");
+// 카드 제목 옆 설명: ' · '로 나뉜 덩어리는 중간에서 끊기지 않게 (길면 덩어리 단위로 2줄)
+const subH = (t) => String(t).split(" · ").map((x) => `<span class="nw">${esc(x)}</span>`).join(" · ");
 const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
 const CAR_SVG = `<svg viewBox="0 0 64 24" aria-hidden="true"><path d="M4 17.5c0-2.6 1.4-4 4-4.6l8.2-1.8 7.6-5.1c1.4-.9 3-1.4 4.7-1.4h10.3c2 0 3.9.8 5.3 2.2l4.6 4.5 7.1 1.3c2.4.5 4.2 2.5 4.2 5v1.6c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z" fill="currentColor" opacity=".55"/><circle cx="16" cy="19" r="4.2" fill="currentColor"/><circle cx="48" cy="19" r="4.2" fill="currentColor"/></svg>`;
 
@@ -261,7 +263,7 @@ export async function render(root, store) {
     const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.region?.[k] || 0), 0)]));
     const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...Object.values(cnt));
-    $q("#regionSub").textContent = `${PL()} · 닉네임으로 추정 · ${fmtNum(tot)}건`;
+    $q("#regionSub").innerHTML = subH(`${PL()} · 닉네임으로 추정 · ${fmtNum(tot)}건`);
     const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
     const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
     const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
@@ -346,7 +348,7 @@ export async function render(root, store) {
     const topCar = (c) => Object.entries(cafeCell[c] || {}).sort((x, y) => y[1] - x[1] || byNew(x[0], y[0]))[0]?.[0] || "";
     const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1] || newRank(topCar(a[0])) - newRank(topCar(b[0])) || cafeTitle(a[0]).localeCompare(cafeTitle(b[0]), "ko"));
     const cTot = cs.reduce((a, [, n]) => a + n, 0);
-    $q("#mxSub").textContent = `${PL()} · 차종 확인된 동호회 이슈 글 ${fmtNum(cTot)}건`;
+    $q("#mxSub").innerHTML = subH(`${PL()} · 차종 확인된 동호회 이슈 글 ${fmtNum(cTot)}건`);
     if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
     const cHref = (c) => (String(c).startsWith("이름:") ? `#/posts/all?ch=cafe&src=${encodeURIComponent(String(c).slice(3))}` : `#/posts/all?ch=cafe&club=${encodeURIComponent(c)}`) + `&issue=1&sort=collectedAt&period=${pq}`;
@@ -363,7 +365,7 @@ export async function render(root, store) {
     const el = $q("#safe");
     if (!el || !data) return;
     const ds = period === 1 ? data.cur.slice(-7) : data.inPeriod;
-    $q("#safeSub").textContent = `${period === 1 ? "최근 7일" : PL()} · 수집일 기준`;
+    $q("#safeSub").innerHTML = subH(`${period === 1 ? "최근 7일" : PL()} · 수집일 기준`);
     const KINDS = [["fire", "🔥 화재", "#e0322f"], ["sudden", "💥 급발진 · 돌진", "#ff8a1f"], ["stall", "⚠️ 시동꺼짐", "#e6b800"]];
     el.innerHTML = KINDS.map(([k, name, col]) => {
       const vals = ds.map((d) => data.by[d]?.safe?.[k] || 0);
@@ -535,14 +537,14 @@ export async function render(root, store) {
       const hi = today.hourIssue && (today.issue || 0) > 0 && hiSum >= (today.issue || 0) * 0.9 ? today.hourIssue : null;
       stackedBars($q("#trend"), { labels: hrs.map((x) => `${+x}시`), series: [{ key: "all", name: hi ? "이슈" : "수집", color: "--s1", values: hrs.map((x) => (hi ? hi[x] : today.hour?.[x]) || 0) }], live: new Date(Date.now() + 9 * 3600e3).getUTCHours() });
       $q("#trendTitle").textContent = hi ? "시간대별 이슈 게시물" : "시간대별 게시물";
-      $q("#trendSub").textContent = hi ? "오늘 · 수집 시각 기준" : "오늘 · 전체 수집 (가비지 포함)";
+      $q("#trendSub").innerHTML = subH(hi ? "오늘 · 수집 시각 기준" : "오늘 · 전체 수집 (가비지 포함)");
       $q("#trendLegend").innerHTML = "";
     } else {
       const labels = data.inPeriod.map((k) => k.slice(5).replace("-", "/"));
       const ser = CH_ORDER.filter((c) => A.chIssue[c] || A.ch[c]).map((c) => ({ key: c, name: CH[c].name, color: CH[c].color, values: data.inPeriod.map((k) => data.by[k]?.chIssue?.[c] || 0) }));
       stackedBars($q("#trend"), { labels, series: ser, hidden: hiddenSeries });
       $q("#trendTitle").textContent = "채널별 이슈 게시물";
-      $q("#trendSub").textContent = `${PL()} · 막대에 마우스를 올려 보세요`;
+      $q("#trendSub").innerHTML = subH(`${PL()} · 막대에 마우스를 올려 보세요`);
       $q("#trendLegend").innerHTML = ser.map((s) => `<span data-s="${s.key}" class="${hiddenSeries.has(s.key) ? "off" : ""}"><i style="background:var(${s.color})"></i>${esc(s.name)} ${fmtNum(A.chIssue[s.key] || 0)}</span>`).join("");
       $q("#trendLegend").querySelectorAll("[data-s]").forEach((sp) => sp.onclick = () => { hiddenSeries.has(sp.dataset.s) ? hiddenSeries.delete(sp.dataset.s) : hiddenSeries.add(sp.dataset.s); draw(); });
     }
@@ -597,7 +599,7 @@ export async function render(root, store) {
     // 히트맵
     const hrs = (o) => Array.from({ length: 24 }, (_, i) => o?.hour?.[String(i).padStart(2, "0")] || 0);
     radialHours($q("#heat"), hrs(A), hrs(P), PREV());
-    $q("#heatSub").textContent = period === 1 && !monthly ? "오늘 수집" : `${PL()} 수집 합계`;
+    $q("#heatSub").innerHTML = subH(period === 1 && !monthly ? "오늘 수집" : `${PL()} 수집 합계`);
     root.querySelectorAll(".basis-sub").forEach((e) => (e.textContent = `${PL()} 수집 · ${e.dataset.what}`));
     root.querySelectorAll(".k-basis").forEach((e) => (e.textContent = `${PLs()} 수집`));
     // 숫자 기준 안내: '찾아온 날' vs '올라온 날' 두 가지로 쉽게
@@ -634,7 +636,7 @@ export async function render(root, store) {
 
   function drawStatus() {
     const r = store.status?.lastRun;
-    $q("#runSub").textContent = r ? `마지막 수집 ${fmtTime(r.at)} (${ago(r.at)}) · ${Math.round((r.ms || 0) / 1000)}초 · 받은 글 ${fmtNum(r.fetched)} · 새 글 ${fmtNum(r.created)} · 검색어 ${fmtNum(store.status.queries || 0)}개` : "아직 수집 기록이 없습니다";
+    $q("#runSub").innerHTML = subH(r ? `마지막 수집 ${fmtTime(r.at)} (${ago(r.at)}) · ${Math.round((r.ms || 0) / 1000)}초 · 받은 글 ${fmtNum(r.fetched)} · 새 글 ${fmtNum(r.created)} · 검색어 ${fmtNum(store.status.queries || 0)}개` : "아직 수집 기록이 없습니다");
     const x = store.status?.extLast;
     const extLine = x ? `<div>› 🧩 크롬 수집 도우미(네이버·뽐뿌): ${esc(fmtTime(x.at))} (${esc(ago(x.at))}) · 받은 글 ${fmtNum(x.received)} · 새 글 ${fmtNum(x.created)}${x.naver ? ` · ${esc(x.naver)}` : ""}</div>` : `<div>› 🧩 크롬 수집 도우미(네이버·뽐뿌): 아직 받은 기록 없음 (설정 → API 키 → 크롬 수집 도우미)</div>`;
     $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine;

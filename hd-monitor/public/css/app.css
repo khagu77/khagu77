@@ -1775,3 +1775,4 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr:has(.mx-plus) .rsegs { grid-column: 2 / 4; }
 .mx-cafes .mxr .rseg.mx-plus { padding: 0 10px 0 8px; margin: 0; border-radius: 0; line-height: normal; background: none; cursor: pointer; justify-self: auto; font-size: inherit; }
 .mx-cafes .mxr .rseg.mx-plus:hover .sn, .mx-cafes .mxr.pop-on .rseg.mx-plus .sn { color: var(--text); }
+.card > h3 .sub .nw { white-space: nowrap; }
