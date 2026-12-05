@@ -3,12 +3,12 @@
 // - AI가 안 되면(키 없음·한도·오류·시간 초과) 지금처럼 규칙만으로 보냄 (진짜 사고 알림을 놓치지 않게)
 import { getState, setState } from "./db.js";
 import { asModel } from "./classify.js";
+import { BODY, LINEUP, bookText } from "./carBook.js";
 
 const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const KIND_KO = { fire: "차량 화재", crash: "돌진·역주행 사고", sudden: "급발진 주장 사고", stall: "주행 중 시동꺼짐(동력 상실)" };
-const LINEUP = "그랜저, 쏘나타, 아반떼, 싼타페, 팰리세이드, 투싼, 코나, 코나 EV, 베뉴, 캐스퍼, 캐스퍼 EV, 스타리아, 스타리아 EV, 스타렉스, 포터, 포터 EV, 마이티, 카운티, 쏠라티, 넥쏘, 아이오닉5, 아이오닉6, 아이오닉9, G70, G80, G90, GV60, GV70, GV80, GV90";
 
-const PROMPT = (items) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 각 글에 대해 다음 항목을 따로따로 판단하세요.
+const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 각 글에 대해 다음 항목을 따로따로 판단하세요.
 주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요.
 
 - vehicle: 제목의 사건이 '자동차(승용차·SUV·트럭·버스·택시 등) 자체에 불이 남', '차가 돌진·역주행·충돌함', '급발진 주장 사고', '주행 중 시동꺼짐·동력 상실(로 인한 사고 포함)' 중 하나인가. 시동 꺼짐 '기능'(ISG·오토스탑) 소개, 방전·겨울철 시동 팁은 false. 차 안 물건(부탄가스·라이터·보조배터리)이 터져 차에 불이 난 것도 true.
@@ -22,7 +22,7 @@ const PROMPT = (items) => `당신은 현대자동차 온라인 이슈 모니터�
   · 추측하지 마세요. 틀린 차종을 말하는 것보다 ""가 훨씬 낫습니다. 전기차 기사라고 해서 특정 전기차로 짐작하지 마세요. 확신이 없으면 model은 "", conf는 0.
 - conf: model 확신 정도 0~1 (사진이 흐리거나 다 탔거나 가려졌거나, 자료사진·소방차만 보이면 0.5 이하).
 
-글 목록(JSON):
+${photo ? `[차종 도감] 사진으로 차종을 볼 때 아래 특징과 실제로 맞춰 보세요. 도감 특징이 사진에서 2가지 이상 확인될 때만 그 차종입니다.\n${bookText()}\n\n` : ""}글 목록(JSON):
 ${JSON.stringify(items)}`;
 
 // 기사 원문의 대표 사진(og:image) — 평범한 요청만 (브라우저 흉내 없음) · 실패하면 사진 없이
@@ -55,7 +55,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   const list = posts.slice(0, 10);
   const imgs = await Promise.all(list.map((p) => (p.url && /^https?:/.test(p.url) ? ogImage(p.url) : null)));
   const items = list.map((p) => ({ id: p.id, kind: KIND_KO[kindOf(p)] || "사고", channel: p.channel, source: String(p.source || "").slice(0, 30), title: String(p.title || "").slice(0, 160), desc: String(p.desc || "").slice(0, 400), photo: !!imgs[list.indexOf(p)] }));
-  const parts = [{ text: PROMPT(items) }];
+  const parts = [{ text: PROMPT(items, imgs.some(Boolean)) }];
   list.forEach((p, i) => { if (imgs[i]) parts.push({ text: `[사진 id=${p.id}]` }, { inline_data: imgs[i] }); });
   const model = ai.alertModel || "gemini-flash-lite-latest";
   st.used = (st.used || 0) + 1;
@@ -93,11 +93,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   }
 }
 
-// 차종별 차체 형태 (기사에 'SUV'라고 했는데 세단으로 본 경우처럼 안 맞으면 버림)
-const BODY = { 그랜저: "세단", 쏘나타: "세단", 아반떼: "세단", G70: "세단", G80: "세단", G90: "세단", 아이오닉6: "세단",
-  싼타페: "SUV", 팰리세이드: "SUV", 투싼: "SUV", 코나: "SUV", "코나 EV": "SUV", 베뉴: "SUV", 캐스퍼: "SUV", "캐스퍼 EV": "SUV", 넥쏘: "SUV", GV60: "SUV", GV70: "SUV", GV80: "SUV", GV90: "SUV", 아이오닉9: "SUV",
-  아이오닉5: "해치백", 스타리아: "MPV", "스타리아 EV": "MPV", 스타렉스: "MPV", 포터: "트럭", "포터 EV": "트럭", 마이티: "트럭", 카운티: "버스", 쏠라티: "버스" };
-const TEXT_BODY = [["세단", /세단|승용차(?!.*SUV)/], ["SUV", /SUV|스포츠유틸리티/i], ["트럭", /트럭|화물차/], ["버스", /버스/]];
+const TEXT_BODY = [["세단", /세단|승용차(?!.*SUV)/], ["SUV", /SUV|스포츠유틸리티/i], ["트럭", /트럭|화물차|덤프|트레일러|탱크로리/], ["버스", /버스/]];
 // AI가 고른 차종 → 표시용 차종 (사진 근거 2가지 이상 · 확신 0.9 이상 · 라인업에 있는 이름 · 기사·사진의 차체 형태와 맞을 때만)
 export function photoModel(r) {
   if (!r || !r.model || r.model === "타사" || r.conf < 0.9 || (r.evidence && r.evidence.length < 2)) return null;

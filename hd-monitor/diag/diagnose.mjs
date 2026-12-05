@@ -1,4 +1,4 @@
-// 점검: 강화한 사진 차종 추정을 최근 72시간 카톡 나간 사고 글에 시험 (발송·글 수정 없음 · 알림 AI 횟수만 1회 씀)
+// 점검: 차종 도감 넣은 사진 차종 추정 시험 (발송·글 수정 없음 · 알림 AI 횟수만 1회 씀)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, getSettings, getSecrets } = await import("./src/db.js");
