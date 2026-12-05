@@ -123,7 +123,7 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
   const today = ptDay();
   if (st.day !== today) { st.day = today; st.used = 0; }
   const maxDay = Math.max(1, Number(ai.geminiDailyMax) || 18);
-  const SIZE = 40;
+  const SIZE = 100; // 요청 1번에 글 100건 (하루 무료 20회 × 100 ≈ 2,000건 · 입력 약 2만 토큰이라 분당 25만 한도 안)
   for (let i = 0; i < posts.length; i += SIZE) {
     const chunk = posts.slice(i, i + SIZE);
     let res = null;
@@ -173,10 +173,10 @@ const ALL_CH = ["news", "cafe", "blog", "youtube", "instagram", "bobae", "clien"
 const chansOf = (settings) => new Set(settings.ai?.autoChannels?.length ? settings.ai.autoChannels : ALL_CH);
 export async function autoAnalyze(created, settings, secrets, log) {
   const chans = chansOf(settings);
-  const targets = created.filter((p) => chans.has(p.channel) && p.sentimentBy === "rule" && (p.isIssue || p.must) && !p.manualGarbage).slice(0, 120);
+  const targets = created.filter((p) => chans.has(p.channel) && p.sentimentBy === "rule" && (p.isIssue || p.must) && !p.manualGarbage).slice(0, 100);
   const useClaude = settings.ai?.claudeFallback === true && !!secrets.claudeKey;
-  // 무료 한도가 하루 20회뿐이라 5분마다 몇 건씩 보내면 금방 바닥남 → 30건 넘게 모였을 때만 바로, 나머지는 aiBackfill 이 모아서 40건씩
-  if (targets.length < 30 || (!secrets.geminiKey && !useClaude)) return;
+  // 무료 한도가 하루 20회뿐이라 5분마다 몇 건씩 보내면 금방 바닥남 → 80건 넘게 모였을 때만 바로, 나머지는 aiBackfill 이 모아서 100건씩
+  if (targets.length < 80 || (!secrets.geminiKey && !useClaude)) return;
   let res;
   try {
     res = await analyzePosts(targets, settings, secrets, [], { geminiOnly: !useClaude });
@@ -198,12 +198,12 @@ export async function aiBackfill(settings, secrets) {
   const since = new Date(Date.now() - 31 * 86400e3);
   const chans = chansOf(settings);
   const qs = await db.collection("posts").where("sentimentBy", "==", "rule").where("isIssue", "==", true).where("collectedAt", ">=", since)
-    .orderBy("collectedAt", "desc").limit(80).select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage", "collectedAt").get();
+    .orderBy("collectedAt", "desc").limit(200).select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage", "collectedAt").get();
   const posts = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => chans.has(p.channel) && !p.manualGarbage);
   if (!posts.length) return { left: 0 };
-  // 요청 1번에 40건 → 30건 안 되게 모였으면 3시간 넘게 안 보냈을 때만 (하루 20회 무료 몫 아끼기)
+  // 요청 1번에 100건 → 80건 안 되게 모였으면 3시간 넘게 안 보냈을 때만 (하루 20회 무료 몫 아끼기)
   const st = await getState("ai");
-  if (posts.length < 30 && Date.now() - (st.lastAt || 0) < 3 * 3600e3) return { wait: posts.length };
+  if (posts.length < 80 && Date.now() - (st.lastAt || 0) < 3 * 3600e3) return { wait: posts.length };
   const log = [];
   let res;
   try { res = await analyzePosts(posts, settings, secrets, log, { geminiOnly: true, reserve: Number(settings.ai?.geminiReserve ?? 2) }); }
