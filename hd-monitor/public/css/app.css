@@ -1653,3 +1653,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .xls-dl { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -4px -6px 0; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-2); cursor: pointer; transition: background .2s, border-color .2s, box-shadow .2s, transform .2s; }
 .xls-dl .xls-ico { width: 20px; height: 20px; margin: 0; vertical-align: 0; }
 .xls-dl:hover { background: linear-gradient(135deg, #21a366, #107c41); border-color: #107c41; box-shadow: 0 6px 18px rgba(16, 124, 65, .4); transform: translateY(-1px); }
+/* 관심 동호회·유튜브 표: 바로가기 · 삭제 */
+.tbl th.fl-act, .tbl td.fl-act { text-align: center; white-space: nowrap; width: 1%; padding-left: 10px; padding-right: 10px; }
+.fl-open, .fl-del { min-width: 64px; justify-content: center; letter-spacing: -.02em; }
+.fl-del { color: #ff8a8a; border-color: color-mix(in srgb, #ff6b6b 35%, transparent); }
+.fl-del:hover { background: color-mix(in srgb, #ff6b6b 18%, transparent); border-color: #ff6b6b; color: #fff; }

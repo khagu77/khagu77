@@ -283,11 +283,11 @@ export async function render(root, store, { arg }) {
     const drawL = () => {
       const list = draft[key];
       v.innerHTML = `<div class="dash-grid"><div class="card span-8"><h3>${title} <span class="sub">${list.length}곳</span><button class="xls-dl" id="xlsL" title="목록 엑셀로 내려받기 (저장 안 한 변경 포함)">${XLS_ICON}</button></h3>
-        <div style="overflow-x:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>이름</th><th>${idLabel}</th><th title="${esc(flagHint)}">${flagLabel}</th>${flag2 ? `<th title="${esc(flag2Hint)}">${flag2Label}</th>` : ""}<th></th></tr></thead><tbody>
+        <div style="overflow-x:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>이름</th><th>${idLabel}</th><th title="${esc(flagHint)}">${flagLabel}</th>${flag2 ? `<th title="${esc(flag2Hint)}">${flag2Label}</th>` : ""}<th class="fl-act">바로가기</th><th class="fl-act">삭제</th></tr></thead><tbody>
         ${list.map((c, i) => `<tr data-i="${i}"><td class="hint">${i + 1}</td><td><input class="input" data-f="name" value="${esc(c.name)}"></td><td><input class="input" data-f="id" value="${esc(c.id)}"></td>
           <td><label class="switch"><input type="checkbox" data-f="${flag}" ${c[flag] ? "checked" : ""}><span></span></label></td>
           ${flag2 ? `<td><label class="switch"><input type="checkbox" data-f="${flag2}" ${c[flag2] ? "checked" : ""}><span></span></label></td>` : ""}
-          <td style="white-space:nowrap"><a class="btn sm ghost" href="${esc(link(c.id))}" target="_blank" rel="noopener">↗</a><button class="btn sm ghost danger" data-del>✕</button></td></tr>`).join("")}</tbody></table></div>
+          <td class="fl-act"><a class="btn sm fl-open" href="${esc(link(c.id))}" target="_blank" rel="noopener" title="${esc(c.name || c.id)} 새 창으로 열기">열기 ↗</a></td><td class="fl-act"><button class="btn sm fl-del" data-del title="이 줄 삭제 (저장해야 반영)">삭제</button></td></tr>`).join("")}</tbody></table></div>
         <button class="btn" id="addL" style="margin-top:10px">＋ 추가</button></div>
         <div class="card span-4"><h3>📋 한꺼번에 넣기</h3><p class="hint">한 줄에 <b>이름:${idLabel}</b> 형식으로 붙여 넣으세요. 같은 ${idLabel}는 이름만 바뀝니다.</p>
         <textarea class="input" id="bulkTxt" rows="12" placeholder="LX3 클럽:gamewinds"></textarea><div class="frow" style="margin-top:8px"><button class="btn" id="bulkAdd">추가</button><button class="btn ghost" id="bulkReplace">목록 전체 바꾸기</button></div>
