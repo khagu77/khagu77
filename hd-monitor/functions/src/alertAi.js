@@ -46,7 +46,7 @@ export async function ogImage(url) {
 }
 
 
-// Gemini 호출: 무료 키 먼저 → 무료 한도 초과(429)면 결제 연결된 유료 키로 한 번 더 (하루 상한 100회 · 상태 ai_paid)
+// Gemini 호출: 무료 키 먼저 → 무료 한도 초과(429)면 결제 연결된 유료 키로 한 번 더 (하루 상한 50회 · 상태 ai_paid)
 // skipFree: 무료 한도가 막힌 걸 이미 알 때 바로 유료로
 const kstDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
 const isQuota = (r, j) => r.status === 429 || /quota|exhausted/i.test(j?.error?.message || "");
@@ -62,7 +62,7 @@ async function gfetch(model, body, secrets, settings, timeout = 75000, skipFree 
   if (!secrets.geminiPaidKey) return res ? { ...res, paid: false, freeQuota: true } : { ok: false, status: 429, j: { error: { message: "무료 한도 막힘" } }, paid: false, freeQuota: true };
   const ps = await getState("ai_paid");
   if (ps.day !== kstDay()) { ps.day = kstDay(); ps.used = 0; }
-  if ((ps.used || 0) >= (Number(settings.ai?.paidDailyMax) || 100)) return { ok: false, status: 429, j: { error: { message: "유료 하루 상한" } }, paid: false, freeQuota: true };
+  if ((ps.used || 0) >= (Number(settings.ai?.paidDailyMax) || 50)) return { ok: false, status: 429, j: { error: { message: "유료 하루 상한" } }, paid: false, freeQuota: true };
   ps.used = (ps.used || 0) + 1; ps.lastAt = Date.now();
   await setState("ai_paid", ps);
   return { ...(await call(secrets.geminiPaidKey)), paid: true, freeQuota: true };

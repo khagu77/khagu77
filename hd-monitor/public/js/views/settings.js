@@ -435,7 +435,7 @@ export async function render(root, store, { arg }) {
         <div class="card span-6"><h3>YouTube Data API</h3><p class="hint">Google Cloud 콘솔(linesquare--monitor) → API 및 서비스 → 사용자 인증 정보 → API 키 만들기 → API 제한사항 'YouTube Data API v3'. 하루 할당량은 키가 아니라 프로젝트 단위라 기존 유튜브 모니터링 시스템과 나눠 씁니다.</p>
           <textarea class="input" id="youtubeKeys" rows="2" style="width:100%" placeholder="AIza..."></textarea></div>
         <div class="card span-6"><h3>Google Gemini (AI 1순위)</h3><p class="hint">aistudio.google.com → Get API key</p><input class="input" id="geminiKey" style="width:100%" placeholder="AI Studio에서 받은 API 키 붙여넣기"></div>
-        <div class="card span-6"><h3>Google Gemini 유료 키 <span class="badge b-info">선택</span></h3><p class="hint">결제가 연결된 프로젝트(예: HD Exhibition · Tier 1)의 API 키. 사고 알림 AI 확인·사진 차종 대조가 <b>무료 한도를 넘었을 때만</b> 이 키로 다시 불러요 (하루 상한 100회).</p><input class="input" id="geminiPaidKey" style="width:100%" placeholder="결제 연결된 프로젝트의 API 키"></div>
+        <div class="card span-6"><h3>Google Gemini 유료 키 <span class="badge b-info">선택</span></h3><p class="hint">결제가 연결된 프로젝트(예: HD Exhibition · Tier 1)의 API 키. 사고 알림 AI 확인·사진 차종 대조가 <b>무료 한도를 넘었을 때만</b> 이 키로 다시 불러요 (하루 상한 50회).</p><input class="input" id="geminiPaidKey" style="width:100%" placeholder="결제 연결된 프로젝트의 API 키"></div>
         <div class="card span-6"><h3>Claude API (AI 2순위)</h3><p class="hint">platform.claude.com → API Keys</p><input class="input" id="claudeKey" style="width:100%" placeholder="sk-ant-..."></div>
         <div class="card span-12"><h3>카카오톡 (나에게 보내기 · 무료)</h3>
           <ol class="hint" style="line-height:1.9;margin:0 0 12px;padding-left:18px">
