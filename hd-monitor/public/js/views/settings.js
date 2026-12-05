@@ -90,8 +90,8 @@ export async function render(root, store, { arg }) {
             <button class="btn sm" id="atRun">지금 실행</button><span class="hint" id="atLast" style="font-size:11.5px"></span>
           </div>
           <div class="kwlog" id="kwlog"><div class="skeleton" style="height:80px"></div></div></div>
-        <div class="card span-6"><h3>🕘 설정 변경 기록 <span class="sub">키워드·카테고리·관심 채널·성향 사전 · 바뀌기 전으로 되돌리기</span></h3>
-          <div class="kwlog" id="shist"><div class="skeleton" style="height:80px"></div></div></div>
+        <div class="card span-6 fill-card"><h3>🕘 설정 변경 기록 <span class="sub">키워드·카테고리·관심 채널·성향 사전 · 바뀌기 전으로 되돌리기</span></h3>
+          <div class="fill-box"><div class="kwlog" id="shist"><div class="skeleton" style="height:80px"></div></div></div></div>
       </div>
       <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · <b>!</b> = 이 단어 있으면 제외 (예: <code>급발진*!감정</code>) · <b>~</b> = 20글자 안에 붙어 있을 때 (예: <code>차량~화재</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
       <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))"></div>

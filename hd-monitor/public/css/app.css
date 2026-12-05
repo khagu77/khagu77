@@ -926,6 +926,12 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 
 /* 설정 → 키워드: 자동 고도화 기록 · 설정 변경 기록 */
 .kwlog { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; min-width: 0; }
+/* 옆 카드 높이에 맞춰 목록을 아래까지 늘림 (나란히 있을 때만 · 좁은 화면은 기존 높이) */
+@media (min-width: 1281px) {
+  .fill-card { display: flex; flex-direction: column; }
+  .fill-card .fill-box { flex: 1; position: relative; min-height: 340px; }
+  .fill-card .fill-box > .kwlog { position: absolute; inset: 0; max-height: none; }
+}
 .kwlog .kl-row, .kwlog .kl-top > *, .kwlog .kl-sm { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .kwlog .kl-row { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: rgba(127, 150, 220, .04); }
 .kwlog .kl-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
