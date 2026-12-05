@@ -5,7 +5,7 @@ import { parseRules, matchRules, norm } from "./keywords.js";
 import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
 import { kstParts } from "./util.js";
-import { modelsIn } from "./classify.js";
+import { modelsIn, sourceModel } from "./classify.js";
 
 export const SITE_URL = "https://hd-issue-monitor.web.app";
 // 카톡 '게시물 보기': 우리 사이트 /go?id=글ID → 서버가 저장된 원문 주소로 바로 이동 (아무 주소로나 넘기지 않음)
@@ -94,7 +94,9 @@ export function causeTags(t, kind) {
 const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire" };
 // 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] · [ 원인 : 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 export function infoLines(p, maxModels = 3) {
-  const ms = modelsIn(p, maxModels);
+  let ms = modelsIn(p, maxModels);
+  // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
+  if (!ms.length && p.channel === "cafe") { const m = sourceModel(p, true); if (m) ms = [m]; }
   // 차종 이름이 없으면 '2022년식 전기차'처럼 연식+차 종류가 나올 때 → '22년식 전기차'
   const yr = ms.length ? null : crashText(p).match(/(?:20)?(\d{2})\s*년\s*식\s*(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
   const head = `🛞 : ${ms.length ? ms.join(", ") : yr ? `${yr[1]}년식 ${yr[2].replace(/\s+/g, "")}` : "미상"}`;

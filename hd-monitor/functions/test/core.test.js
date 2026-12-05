@@ -682,3 +682,12 @@ test("차종 이름이 없으면 연식+차 종류로", () => {
   assert.equal(infoLines({ title: "주차장서 2022년식 전기차에 불이 붙었습니다", kwGroups: ["accident"] }, 2)[0], "[ 🛞 : 22년식 전기차 ]");
   assert.equal(infoLines({ title: "주차된 차량에서 불", kwGroups: ["accident"] }, 2)[0], "[ 🛞 : 미상 ]");
 });
+
+test("카톡 차종: 글에 없으면 차종이 분명한 동호회 이름으로", () => {
+  const f = (source, title = "문의") => infoLines({ channel: "cafe", source, title }, 2)[0];
+  assert.equal(f("그랜저리더스클럽", "B필러 고무몰딩 사이 벌어짐"), "[ 🛞 : 그랜저 ]");
+  assert.equal(f("아반떼 쏘나타 오너스"), "[ 🛞 : 미상 ]");
+  assert.equal(f("캐스퍼 일렉트릭 오너클럽"), "[ 🛞 : 캐스퍼 EV ]");
+  assert.equal(f("전기차 동호회"), "[ 🛞 : 미상 ]");
+  assert.equal(infoLines({ channel: "news", source: "그랜저일보", title: "문의" }, 2)[0], "[ 🛞 : 미상 ]");
+});

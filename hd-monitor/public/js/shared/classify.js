@@ -275,11 +275,24 @@ export function modelOf(p) {
   // 글에 현대차 차종이 없는데 타사(기아 포함) 차가 적혀 있으면 차종 통계에서 뺌 (동호회 이름으로 짐작하지 않음)
   if (otherBrandIn(p)) return null;
   // 글에 차종이 없으면 동호회·채널 이름에서 (예: '더뉴 그랜저 공식 동호회' → 그랜저)
+  return sourceModel(p) || "차종 미상";
+}
+
+// 동호회·채널 이름에 든 차종 (예: '그랜저리더스클럽' → 그랜저) · one: 이름에 차종이 딱 하나일 때만
+export function sourceModel(p, one = false) {
   const src = String(p.source || "").replace(/\s+/g, "").toUpperCase();
+  if (!src) return null;
   const alias = Object.keys(MODEL_ALIAS).find((k) => k.length >= 3 && src.includes(k.toUpperCase()));
-  const hit = MODEL_NAMES.map((x) => x.replace(/\s+/g, "")).sort((a, b) => b.length - a.length).find((x) => src.includes(x.toUpperCase())) || (alias && MODEL_ALIAS[alias]);
-  if (hit) return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : evOf(p, hit);
-  return "차종 미상";
+  const names = MODEL_NAMES.map((x) => x.replace(/\s+/g, "")).sort((a, b) => b.length - a.length);
+  const raw = names.find((x) => src.includes(x.toUpperCase()));
+  const hit = (raw && (MODEL_ALIAS[raw] || raw)) || (alias && MODEL_ALIAS[alias]);
+  if (!hit) return null;
+  if (one) {
+    // 다른 차종 이름이 또 있으면(예: '아반떼·쏘나타 클럽') 짐작하지 않음 · '캐스퍼 일렉트릭'처럼 겹치는 이름은 하나로 봄
+    const rest = src.split(String(raw || alias).toUpperCase()).join("");
+    if (names.some((x) => rest.includes(x.toUpperCase())) || Object.keys(MODEL_ALIAS).some((k) => k.length >= 3 && rest.includes(k.toUpperCase()) && MODEL_ALIAS[k] !== hit)) return null;
+  }
+  return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : evOf(p, hit);
 }
 
 // 글(제목·설명)에 이름이 직접 나온 현대차 차종들 (카톡 알림 '[ 차종 : … ]' · 동호회·채널 이름으로 짐작한 건 뺌 · 타사 차 글이면 없음)
