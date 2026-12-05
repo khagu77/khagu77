@@ -197,8 +197,8 @@ async function startShell() {
   route();
 }
 
-// 타이틀 'Intelligence Monitoring'과 'HYUNDAI · GENESIS'를 같은 폭(예전 한글 타이틀 폭)에 맞춤 — PC마다 글꼴 폭이 달라 실제로 재서 자간을 정함
-const BRAND_W = 147;
+// 타이틀 'Intelligence Monitoring'과 'HYUNDAI · GENESIS'를 같은 폭(로고 옆 남은 폭)에 맞춤 — PC마다 글꼴 폭이 달라 실제로 재서 자간을 정함
+const BRAND_W = 158;
 function fitBrand() {
   const fit = () => {
     const b = document.querySelector(".brand-text b"), s = document.querySelector(".brand-text span");
