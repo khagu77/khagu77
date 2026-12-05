@@ -336,7 +336,7 @@ function buildNav() {
   for (const c of top) {
     html += `<a href="#/posts/${esc(c.id)}?period=today" data-cat="${esc(c.id)}"><span class="ico">${catIcon(c)}</span>${esc(c.name)}${ytCat(c) ? nsBadge(c.id) : ""}<span class="cnt">${fmtN(store.today?.cat?.[c.id])}</span></a>`;
     for (const ch of cats.filter((x) => x.parent === c.id)) {
-      html += `<a class="child" href="#/posts/${esc(ch.id)}?period=today" data-cat="${esc(ch.id)}">${ch.fav ? `<span class="fav-warn">⚠️</span>` : ""}${esc(ch.name)}${ytCat(ch) ? nsBadge(ch.id) : ""}<span class="cnt">${fmtN(store.today?.cat?.[ch.id])}</span></a>`;
+      html += `<a class="child${ch.fav ? " fav-nav" : ""}" href="#/posts/${esc(ch.id)}?period=today" data-cat="${esc(ch.id)}">${ch.fav ? `<span class="fav-warn">⚠️</span>` : ""}${esc(ch.name)}${ytCat(ch) ? nsBadge(ch.id) : ""}<span class="cnt">${fmtN(store.today?.cat?.[ch.id])}</span></a>`;
     }
   }
   html += `<div class="nav-sec">관리</div>`;
