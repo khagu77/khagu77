@@ -1717,3 +1717,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .mx-plus { grid-row: 2; grid-column: 3; position: relative; z-index: 1; }
 .mx-cafes .mxr .mxc { color: var(--text); text-shadow: 0 0 1px var(--panel-solid), 1px 0 0 var(--panel-solid), -1px 0 0 var(--panel-solid), 0 1px 0 var(--panel-solid), 0 -1px 0 var(--panel-solid), 1px 1px 0 var(--panel-solid), -1px -1px 0 var(--panel-solid), 1px -1px 0 var(--panel-solid), -1px 1px 0 var(--panel-solid); }
 .mx-cafes .mxr .mxc + .mxc { border-left-color: transparent; }
+.mx-cafes .mxr .mx-car.sm { width: 50px; height: 24px; margin: -4px 0; }
+.mx-cafes .mxr .rms { min-height: 26px; }
+.mx-cafes .mxr .rbar { margin-left: 20px; max-width: calc(100% - 20px); } /* 막대 시작을 차 그림 뒤로 숨겨 차 왼쪽 밖으로 안 나오게 */
