@@ -20,7 +20,7 @@ export function alertWhen(p) {
   return `${k.slice(0, 10).replace(/-/g, "/")} ${k.slice(11, 16)}`;
 }
 
-// 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 돌진·역주행 💥🚘 · 화재 🔥
+// 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 급발진 돌진(돌진·역주행) 💥🚘 · 화재 🔥
 export function issueEmoji(p) {
   const g = p.kwGroups || [];
   const t = `${p.title || ""} ${(p.kw || []).join(" ")}`;
@@ -111,7 +111,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden" }[issueEmoji(p)];
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg`)
-    : kind ? `${site}/img/kakao/${kind}.jpg` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg` : null;
+    : kind ? `${site}/img/kakao/${kind === "crash" ? "crash2" : kind}.jpg` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
