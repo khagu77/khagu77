@@ -84,8 +84,8 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
       <div class="r3-row">
       <div class="card r3-safe" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
-      <div class="card r3-region" style="--i:10"><h3>📍 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
-      <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 동호회 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
+      <div class="card r3-region" style="--i:10"><h3>📍 관심 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
+      <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 관심 동호회 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
       </div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
@@ -187,12 +187,18 @@ export async function render(root, store) {
   const MX_PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff", "#a3d94a", "#ff8a4c", "#d77bff", "#4fd1c5", "#f2c94c", "#7aa2ff"];
   const mxShort = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
   const mxCar = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
+  // 관심 동호회인지 (통계 키 = 카페 주소 ID 소문자 · 주소를 모르는 글은 '이름:카페이름')
+  const isFavCafe = (c) => {
+    const fc = store.settings.favCafes || [];
+    const k = String(c).toLowerCase();
+    return k.startsWith("이름:") ? fc.some((x) => x.name && x.name === String(c).slice(3)) : fc.some((x) => String(x.id || "").toLowerCase() === k);
+  };
   function mxPrep() {
     const reg = {}, mod = {}, cell = {};
     for (const d of data.inPeriod) {
       const s = data.by[d] || {};
-      for (const [r, n] of Object.entries(s.region || {})) reg[r] = (reg[r] || 0) + n;
-      for (const [r, ms] of Object.entries(s.regionModel || {})) for (const [m, n] of Object.entries(ms)) {
+      for (const [r, n] of Object.entries(s.regionFav || {})) reg[r] = (reg[r] || 0) + n;
+      for (const [r, ms] of Object.entries(s.regionModelFav || {})) for (const [m, n] of Object.entries(ms)) {
         mod[m] = (mod[m] || 0) + n;
         (cell[r] ||= {})[m] = (cell[r][m] || 0) + n;
       }
@@ -200,7 +206,7 @@ export async function render(root, store) {
     const UNK = (m) => m === "차종 미상";
     // 차종별 수량은 '차종이 확인된 동호회 이슈 글' 전체로 (아래 동호회 순위 합계와 같은 기준) — 그 통계가 없던 날은 지역 통계로
     const cafeMod = {};
-    for (const d of data.inPeriod) for (const mm of Object.values(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) cafeMod[m] = (cafeMod[m] || 0) + n;
+    for (const d of data.inPeriod) for (const [c, mm] of Object.entries(data.by[d]?.cafeModel || {})) if (isFavCafe(c)) for (const [m, n] of Object.entries(mm)) cafeMod[m] = (cafeMod[m] || 0) + n;
     const base = Object.keys(cafeMod).length ? cafeMod : mod;
     const ms = Object.entries(base).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || byNew(a[0], b[0]));
     const rs = Object.entries(reg).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko"));
@@ -261,18 +267,18 @@ export async function render(root, store) {
     if (!el || !data) return;
     const days = data.inPeriod;
     const pq = PQ();
-    const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.region?.[k] || 0), 0)]));
+    const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.regionFav?.[k] || 0), 0)]));
     const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...Object.values(cnt));
     $q("#regionSub").innerHTML = subH(`${PL()} · 닉네임으로 추정 · ${fmtNum(tot)}건`);
     const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
-    const href = (k) => `#/posts/all?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
+    const href = (k) => `#/posts/cafe_fav?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
     const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
     const rows = SIDO_ORDER.filter((k) => cnt[k]).sort((a, b) => cnt[b] - cnt[a]);
     // 지역별 차종 (많은 순 · 최대 3개 + 그 밖 n)
     const models = Object.fromEntries(SIDO_ORDER.map((k) => {
       const m = {};
-      for (const d of days) for (const [name, n] of Object.entries(data.by[d]?.regionModel?.[k] || {})) m[name] = (m[name] || 0) + n;
+      for (const d of days) for (const [name, n] of Object.entries(data.by[d]?.regionModelFav?.[k] || {})) m[name] = (m[name] || 0) + n;
       // 차종을 못 찾은 글은 통계에 차종 없이 지역만 쌓임 → 지역 건수와의 차이를 '차종 미상'으로
       const known = Object.entries(m).filter(([name]) => name !== "차종 미상").reduce((a, [, n]) => a + n, 0);
       const unk = Math.max(0, cnt[k] - known);
@@ -289,7 +295,7 @@ export async function render(root, store) {
     };
     const mxP = mxPrep(); // 차종 색을 오른쪽 '차종 TOP'과 맞춤
     const RN = matchMedia("(min-width: 901px)").matches ? 10 : 8; // 넓은 화면(3칸 줄)에선 카드 높이만큼 더 보여 빈칸 없이
-    el.innerHTML = `<div class="region-map"><svg viewBox="${MAP_X} 0 ${MAP_W - MAP_X} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
+    el.innerHTML = `<div class="region-map"><svg viewBox="${MAP_X} 0 ${MAP_W - MAP_X} 631" role="img" aria-label="대한민국 시·도별 관심 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}${rows[0] === k ? " top1" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
       <div class="region-list mx-regs">${rows.length ? mxRegRows(mxP, rows.slice(0, RN).map((k) => [k, cnt[k]]), href, mxP.cell, true) + (rows.length > RN ? `<div class="hint region-more">그 밖에 ${rows.slice(RN).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
@@ -319,7 +325,7 @@ export async function render(root, store) {
     }
     // 설명창: PC는 마우스를 올리면 · 터치 화면은 첫 번째 누르면 설명만, 같은 곳을 한 번 더 누르면 게시물 목록으로
     const touch = matchMedia("(hover: none)").matches;
-    const tipHtml = (k, last) => `<b>${k}</b> · 동호회 이슈 글 ${fmtNum(cnt[k])}건${(models[k] || []).length ? `<br><small>${models[k].slice(0, 3).map(([n, v]) => `${esc(n)} ${fmtNum(v)}`).join(" · ")}</small>` : ""}${cnt[k] ? `<br><small>${last}</small>` : ""}`;
+    const tipHtml = (k, last) => `<b>${k}</b> · 관심 동호회 이슈 글 ${fmtNum(cnt[k])}건${(models[k] || []).length ? `<br><small>${models[k].slice(0, 3).map(([n, v]) => `${esc(n)} ${fmtNum(v)}`).join(" · ")}</small>` : ""}${cnt[k] ? `<br><small>${last}</small>` : ""}`;
     let armed = null, armedAt = 0;
     svg.querySelectorAll("a[data-k]").forEach((a) => {
       const k = a.dataset.k;
@@ -343,20 +349,20 @@ export async function render(root, store) {
     const pq = PQ();
     const P = mxPrep();
     const { ms, unk, col } = P;
-    // 동호회별 · 차종별 이슈 글 수 (차종이 확인된 글만 · 수집일 기준 · 모든 동호회)
+    // 동호회별 · 차종별 이슈 글 수 (차종이 확인된 글만 · 수집일 기준 · 관심 동호회만)
     const cafeCell = {};
-    for (const d of data.inPeriod) for (const [c, mm] of Object.entries(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) (cafeCell[c] ||= {})[m] = (cafeCell[c][m] || 0) + n;
+    for (const d of data.inPeriod) for (const [c, mm] of Object.entries(data.by[d]?.cafeModel || {})) if (isFavCafe(c)) for (const [m, n] of Object.entries(mm)) (cafeCell[c] ||= {})[m] = (cafeCell[c][m] || 0) + n;
     const topCar = (c) => Object.entries(cafeCell[c] || {}).sort((x, y) => y[1] - x[1] || byNew(x[0], y[0]))[0]?.[0] || "";
     const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1] || newRank(topCar(a[0])) - newRank(topCar(b[0])) || cafeTitle(a[0]).localeCompare(cafeTitle(b[0]), "ko"));
     const cTot = cs.reduce((a, [, n]) => a + n, 0);
-    $q("#mxSub").innerHTML = subH(`${PL()} · 차종 확인된 동호회 이슈 글 ${fmtNum(cTot)}건`);
-    if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
+    $q("#mxSub").innerHTML = subH(`${PL()} · 차종 확인된 관심 동호회 이슈 글 ${fmtNum(cTot)}건`);
+    if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 관심 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
     const cHref = (c) => (String(c).startsWith("이름:") ? `#/posts/all?ch=cafe&src=${encodeURIComponent(String(c).slice(3))}` : `#/posts/all?ch=cafe&club=${encodeURIComponent(c)}`) + `&issue=1&sort=collectedAt&period=${pq}`;
     const html = `
-      <div class="mx-sec"><div class="mx-h"><span class="mx-ic">🚗</span>차종별 수량 TOP 5 <small>${ms.length}종 · 동호회 이슈 글</small></div>
+      <div class="mx-sec"><div class="mx-h"><span class="mx-ic">🚗</span>차종별 수량 TOP 5 <small>${ms.length}종 · 관심 동호회 이슈 글</small></div>
         <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${mxCar(m)}<b title="${esc(m)}">${esc(mxShort(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
-      <div class="mx-sec"><div class="mx-h"><span class="mx-ic">☕</span>동호회 별 이슈 게시글 순위 TOP 5 <small>차종 확인된 글 · 많은 차종부터</small></div>
+      <div class="mx-sec"><div class="mx-h"><span class="mx-ic">☕</span>관심 동호회 이슈 순위 TOP 5 <small>차종 확인된 글 · 많은 차종부터</small></div>
         <div class="mx-regs mx-cafes">${cs.length ? mxRegRows(P, cs.slice(0, 5), cHref, cafeCell, false, cafeTitle, true) : `<div class="hint">차종이 확인된 동호회 이슈 글 집계를 모으는 중입니다</div>`}</div>
         ${cs.length > 5 ? `<div class="hint mx-more">그 밖에 ${cs.slice(5, 12).map(([c, n]) => `${esc(cafeTitle(c))} ${fmtNum(n)}`).join(" · ")}${cs.length > 12 ? ` 외 ${cs.length - 12}곳` : ""}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
