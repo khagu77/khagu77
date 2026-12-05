@@ -5,6 +5,7 @@ import { parseRules, matchRules, norm } from "./keywords.js";
 import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
 import { kstParts } from "./util.js";
+import { modelsIn } from "./classify.js";
 
 export const SITE_URL = "https://hd-issue-monitor.web.app";
 // 카톡 '게시물 보기': 우리 사이트 /go?id=글ID → 서버가 저장된 원문 주소로 바로 이동 (아무 주소로나 넘기지 않음)
@@ -57,7 +58,10 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   // 채널은 카드 그림(색 띠·아이콘)으로 구분되므로: '채널 · 이름'이 길면 이름만, 이름만으로도 길면 위엔 채널 · 날짜 위 줄에 [ 이름 ]
   const top = full.length <= 16 ? full : src && src.length <= 16 ? src : ch.name;
   const srcLine = src && !top.includes(src) ? `[ ${src} ]` : "";
-  const desc = [note, srcLine, line2].filter(Boolean).join("\n");
+  // 글에 차종 이름이 직접 나오면 따로 한 줄 (예: [ 차종 : 쏘나타 ])
+  const models = modelsIn(p);
+  const modelLine = models.length ? `[ 차종 : ${models.join(", ")} ]` : "";
+  const desc = [note, srcLine, line2, modelLine].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
@@ -72,7 +76,8 @@ export function formatAlert(p) {
   const ch = CHANNELS[p.channel] || { name: p.channel, icon: "🔔" };
   const head = `${ch.icon} [${ch.name}]${p.source ? ` ${p.source}` : ""}`.slice(0, 50);
   const w = alertWhen(p);
-  const when = w ? `\n[ 날짜 : ${w} ]` : "";
+  const ms = modelsIn(p);
+  const when = `${w ? `\n[ 날짜 : ${w} ]` : ""}${ms.length ? `\n[ 차종 : ${ms.join(", ")} ]` : ""}`;
   const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
   const em = issueEmoji(p);

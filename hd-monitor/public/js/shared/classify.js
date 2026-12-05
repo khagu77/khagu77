@@ -269,3 +269,20 @@ export function modelOf(p) {
   if (hit) return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : evOf(p, hit);
   return "차종 미상";
 }
+
+// 글(제목·설명)에 이름이 직접 나온 현대차 차종들 (카톡 알림 '[ 차종 : … ]' · 동호회·채널 이름으로 짐작한 건 뺌 · 타사 차 글이면 없음)
+export function modelsIn(p, max = 3) {
+  const text = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "");
+  const out = [];
+  for (const t of p.targets || []) {
+    const w = String(t).replace(/^관심:\s*/, "").trim();
+    if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase()) || /^관심/.test(String(t))) continue;
+    if (!text.includes(w.toLowerCase().replace(/\s+/g, ""))) continue;
+    const m0 = asModel(w);
+    if (!m0) continue;
+    const m = (/^(아이오닉|IONIQ)/i.test(m0) ? ioniqOf(p, m0) : evOf(p, m0)).slice(0, 30);
+    if (!out.includes(m)) out.push(m);
+    if (out.length >= max) break;
+  }
+  return out;
+}
