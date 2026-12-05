@@ -1785,3 +1785,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (max-width: 560px) { .mx-cafes .mxr .rseg.mx-plus > .mx-pop { left: auto; right: 0; } }
 .mx-cafes .mxr .rseg.mx-plus > .mx-pop { left: auto; right: 0; }
 .mx-cafes .mxr .rseg.mx-plus > .mx-pop .mx-pop-h { white-space: nowrap; }
+/* 전광판 흐름이 폰에서 떨리며 끊기던 문제: 흐르는 줄을 GPU 층으로 올리고, 폰에서는 매 장면 다시 그려야 하는 가장자리 흐림(mask)·차 그림자(filter)를 뺌 */
+.mq > .mq-in { transform: translate3d(0, 0, 0); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+@media (hover: none) {
+  .mq, .rm-list.rm-touch.mq { -webkit-mask-image: none; mask-image: none; }
+  .mq .mx-car, .mq img { filter: none !important; }
+  .mq .mxc.top { box-shadow: none; }
+}

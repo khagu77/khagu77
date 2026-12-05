@@ -525,7 +525,7 @@ function avatarChar(name) {
     el.appendChild(inner);
     el.classList.add("mq");
     const step = orig.offsetWidth + gap.offsetWidth;
-    el._mq = inner.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-step}px)` }], { duration: Math.max(2500, step * 30), iterations: Infinity, easing: "linear", delay: 250 });
+    el._mq = inner.animate([{ transform: "translate3d(0,0,0)" }, { transform: `translate3d(${-step}px,0,0)` }], { duration: Math.max(2500, step * 30), iterations: Infinity, easing: "linear", delay: 250 });
     if (!touch && !el.matches(AUTO)) el.addEventListener("mouseleave", () => stop(el), { once: true });
   };
   const stop = (el) => {
