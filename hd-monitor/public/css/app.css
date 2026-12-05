@@ -1702,5 +1702,5 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mxr .rms.rms-flow .mxc { display: inline-flex; vertical-align: middle; margin-right: 10px; }
 .mxr .rms.rms-flow .mq-in { display: inline-block; }
 /* 흐르는 차종 중 가장 많은 차종(공동 1위 포함): 차종 색 라운딩 박스 */
-.mxr .rms.rms-flow .mxc.top, .mxr .rms.rms-flow .mxc + .mxc.top { padding: 1px 9px 1px 5px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--text); font-weight: 700; }
+.mxr .rms.rms-flow .mxc.top, .mxr .rms.rms-flow .mxc + .mxc.top { padding: 1px 9px 1px 5px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-weight: 700; }
 .mxr .rms.rms-flow .mxc.top + .mxc { border-left: 0; }
