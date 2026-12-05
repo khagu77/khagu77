@@ -85,7 +85,7 @@ export function causeTags(t, kind) {
   return [...new Set(out)];
 }
 const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire" };
-// 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 · 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
+// 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] · [ 원인 : 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 export function infoLines(p, maxModels = 3) {
   const ms = modelsIn(p, maxModels);
   const head = `차종 : ${ms.length ? ms.join(", ") : "미상"}`;
@@ -94,10 +94,11 @@ export function infoLines(p, maxModels = 3) {
   const t = crashText(p);
   // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
   const tags = [...new Set([...causeTags(t, kind), ...(p._tags || [])])].slice(0, 2);
-  if (kind === "fire") return [tags.length ? `[ ${head} · ${tags.join(" · ")} ]` : `[ ${head} ]`];
+  // 차종 · 급발진 주장 · 원인을 각자 [ ] 칸으로 나눠 보여 줌: [ 차종 : 미상 ] · [ 원인 : 배터리 화재 ]
+  const cause = tags.length ? [`[ 원인 : ${tags.join(" · ")} ]`] : [];
+  if (kind === "fire") return [`[ ${head} ]`, ...cause];
   const claim = /급발진/.test(t) || !!p._claim;
-  const parts = [...(claim ? ["급발진 주장"] : []), ...tags];
-  return [`[ ${head} · ${parts.length ? parts.join(" · ") : "급발진 주장 여부 미상"} ]`];
+  return [`[ ${head} ]`, ...(claim ? ["[ 급발진 주장 ]"] : cause.length ? [] : ["[ 급발진 주장 여부 미상 ]"]), ...cause];
 }
 
 // 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [ 날짜 : … ] / 게시물 보기
@@ -120,8 +121,8 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const top = full.length <= 16 ? full : src && src.length <= 16 ? src : ch.name;
   const srcLine = src && !top.includes(src) ? `[ ${src} ]` : "";
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보여서, 차종·급발진 주장은 한 줄로 합침 (셋째 줄이 '…'로 잘리던 문제)
-  const info = infoLines(p, 2).map((x) => x.replace(/^\[\s*|\s*\]$/g, "")).join(" · ");
-  const desc = [note, info ? `[ ${info} ]` : "", line2, srcLine].filter(Boolean).join("\n");
+  const info = infoLines(p, 2).join(" · ");
+  const desc = [note, info, line2, srcLine].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
