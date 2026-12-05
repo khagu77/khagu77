@@ -222,10 +222,15 @@ export async function render(root, store) {
       const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
       // 동호회 순위: 차종마다 자기 막대(그 차종 건수만큼 · 차종 색) — 이어 붙인 길이 = 동호회 전체 건수
       if (seg) {
-        const more = parts.length > 3, oth = (more ? parts.slice(3).reduce((a, [, v]) => a + v, 0) : 0) + rest;
+        // 차종은 2개까지 막대로, 나머지(+차종 미상)는 '그 밖 N' 한 칸 — 누르면 나머지 차종 목록 (기간이 길어 차종이 많아도 카드 밖으로 안 밀리게)
+        const shown = parts.slice(0, 2), restParts = parts.slice(2);
+        const oth = restParts.reduce((a, [, v]) => a + v, 0) + rest;
+        const othSeg = !oth ? "" : restParts.length
+          ? `<span class="rseg unk mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${restParts.length}개 보기" style="--lw:${segW("그 밖", oth, false)}px;flex-grow:${oth}"><span class="sn">그 밖<u>${oth}</u></span></span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(label(r))} · 그 밖의 차종</span>${restParts.map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>`
+          : `<span class="rseg unk" title="글에서 차종을 알 수 없음" style="--lw:${segW("차종 미상", oth, false)}px;flex-grow:${oth}"><span class="sn">차종 미상<u>${oth}</u></span></span>`;
         return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(label(r))} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(label(r))}</b><em>${fmtNum(n)}</em>
-            <span class="rsegs" style="--w0:${W0}px;--w:${(n / rMax) * 100}">${parts.slice(0, 3).map(([m, v], k) => `<span class="rseg${k ? " sub" : ""}" style="--c:${col(m)};--lw:${segW(mxShort(m), v, !k) + (k ? 30 : 0)}px;flex-grow:${v}">${mxCar(m, " sm")}<span class="sn">${esc(mxShort(m))}<u>${v}</u></span></span>`).join("")}${oth ? `<span class="rseg unk" style="--lw:${segW(more ? "그 밖" : "차종 미상", oth, false)}px;flex-grow:${oth}"><span class="sn">${more ? "그 밖" : "차종 미상"}<u>${oth}</u></span></span>` : ""}</span>${more ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(label(r))} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
+            <span class="rsegs" style="--w0:${W0}px;--w:${(n / rMax) * 100}">${shown.map(([m, v], k) => `<span class="rseg${k ? " sub" : ""}" style="--c:${col(m)};--lw:${segW(mxShort(m), v, !k) + (k ? 30 : 0)}px;flex-grow:${v}">${mxCar(m, " sm")}<span class="sn">${esc(mxShort(m))}<u>${v}</u></span></span>`).join("")}${othSeg}</span></a>`;
       }
       return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(label(r))} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(label(r))}</b>
@@ -364,10 +369,12 @@ export async function render(root, store) {
       const vals = ds.map((d) => data.by[d]?.safe?.[k] || 0);
       const max = Math.max(1, ...vals), sum = vals.reduce((a, b) => a + b, 0);
       const dense = ds.length > 10;
+      // 날짜 글자: 7일 이하는 매일, 8~14일은 하루 걸러, 그 이상은 7일마다 (카드 밖으로 밀리지 않게)
+      const lblStep = ds.length <= 7 ? 1 : ds.length <= 14 ? 2 : 7;
       const base = `#/posts/all?safe=${k}&issue=1&sort=collectedAt`;
       const all = `${base}&period=custom&from=${ds[0]}T00:00&to=${ds[ds.length - 1]}T23:59`;
       return `<div class="safe-box"><a class="safe-h" href="${all}" title="이 기간 ${name} 게시물 보기"><b>${name}</b><span class="safe-sum" style="color:${col}">${fmtNum(sum)}<small>건</small></span></a>
-        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<a class="safe-col" href="${base}&period=custom&from=${d}T00:00&to=${d}T23:59" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건 — 눌러서 게시물 보기"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i class="${vals[i] && vals[i] === Math.max(...vals) ? "pk" : ""}${i === ds.length - 1 ? " now" : ""}" style="height:${(vals[i] / max) * 100}%;--c:${col};animation-delay:${i * 40}ms"></i><small>${dense && (ds.length - 1 - i) % 7 ? "" : d.slice(5).replace("-", "/")}</small></a>`).join("")}</div></div>`;
+        <div class="safe-bars${dense ? " dense" : ""}">${ds.map((d, i) => `<a class="safe-col" href="${base}&period=custom&from=${d}T00:00&to=${d}T23:59" title="${d.slice(5).replace("-", "/")} · ${vals[i]}건 — 눌러서 게시물 보기"><span class="safe-n">${vals[i] && !dense ? vals[i] : ""}</span><i class="${vals[i] && vals[i] === Math.max(...vals) ? "pk" : ""}${i === ds.length - 1 ? " now" : ""}" style="height:${(vals[i] / max) * 100}%;--c:${col};animation-delay:${i * 40}ms"></i><small>${(ds.length - 1 - i) % lblStep ? "" : d.slice(5).replace("-", "/")}</small></a>`).join("")}</div></div>`;
     }).join("");
   }
   async function loadTop() {
