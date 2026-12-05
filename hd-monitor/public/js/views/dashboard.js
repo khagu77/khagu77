@@ -225,12 +225,12 @@ export async function render(root, store) {
       // 동호회 순위: 차종마다 자기 막대(그 차종 건수만큼 · 차종 색) — 이어 붙인 길이 = 동호회 전체 건수
       if (seg) {
         // 차종은 2개까지 막대로, 나머지(+차종 미상)는 '그 밖 N' 한 칸 — 누르면 나머지 차종 목록 (기간이 길어 차종이 많아도 카드 밖으로 안 밀리게)
-        const shown = parts.slice(0, 2), restParts = parts.slice(2);
+        const few = parts.length <= 2, shown = parts.slice(0, 2), restParts = parts.slice(2); // 차종 2개까지인 줄은 폰에서도 둘째에 작은 차 그림 · 더 많으면 2개 + 그 밖(폰은 둘째 그림 뺌)
         const oth = restParts.reduce((a, [, v]) => a + v, 0) + rest;
         const othSeg = !oth ? "" : restParts.length
           ? `<span class="rseg unk mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${restParts.length}종 ${oth}건 보기" title="그 밖의 차종 ${restParts.length}종 · 이슈 글 ${oth}건" style="--lw:${segW("그 밖", oth, false)}px;flex-grow:${oth}"><span class="sn">그 밖<u>${oth}</u></span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(label(r))} · 그 밖의 차종 ${restParts.length}종 · ${oth}건</span>${restParts.map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span></span>`
           : `<span class="rseg unk" title="글에서 차종을 알 수 없음" style="--lw:${segW("차종 미상", oth, false)}px;flex-grow:${oth}"><span class="sn">차종 미상<u>${oth}</u></span></span>`;
-        return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(label(r))} 이슈 글 ${n}건 — 눌러서 게시물 보기">
+        return `<a class="mxr${few ? " few" : ""}" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(label(r))} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(label(r))}</b><em>${fmtNum(n)}</em>
             <span class="rsegs" style="--w0:${W0}px;--w:${(n / rMax) * 100}">${shown.map(([m, v], k) => `<span class="rseg${k ? " sub" : ""}" style="--c:${col(m)};--lw:${segW(mxShort(m), v, !k) + (k ? 30 : 0)}px;flex-grow:${v}">${mxCar(m, " sm")}<span class="sn">${esc(mxShort(m))}<u>${v}</u></span></span>`).join("")}${othSeg}</span></a>`;
       }

@@ -1761,9 +1761,13 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .rseg.sub::before { left: 22px; }
 .mx-cafes .mxr .rsegs { min-width: 0; }
 @media (max-width: 560px) { /* 좁은 화면: 둘째 차종부터는 차 그림 없이 글자만 (여러 차종 줄이 건수보다 길어지지 않게) */
-  .mx-cafes .mxr .rseg.sub .mx-car.sm { display: none; }
-  .mx-cafes .mxr .rseg.sub { min-width: calc(var(--lw) - 40px); padding-left: 8px; }
-  .mx-cafes .mxr .rseg.sub::before { left: 0; border-radius: 99px; }
+  .mx-cafes .mxr:not(.few) .rseg.sub .mx-car.sm { display: none; }
+  .mx-cafes .mxr:not(.few) .rseg.sub { min-width: calc(var(--lw) - 40px); padding-left: 8px; }
+  .mx-cafes .mxr:not(.few) .rseg.sub::before { left: 0; border-radius: 99px; }
+  /* 차종 2개까지인 줄: 둘째에 더 작은 차 그림 */
+  .mx-cafes .mxr.few .rseg.sub .mx-car.sm { width: 28px; height: 14px; margin: 0 3px 0 1px; }
+  .mx-cafes .mxr.few .rseg.sub { min-width: calc(var(--lw) - 6px); }
+  .mx-cafes .mxr.few .rseg.sub::before { left: 16px; }
 }
 /* 기간이 길어도 카드 밖으로 밀리지 않게: 막대 상자 최소 폭 0 · 수 글자 작게 */
 .safe-grid, .safe-box, .safe-bars { min-width: 0; }
