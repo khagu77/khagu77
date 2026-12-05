@@ -1827,8 +1827,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .kpi .k-val.k-d7 > span[data-k] { font-size: .82em; }
 .kpi .k-val.k-d6 .dd, .kpi .k-val.k-d7 .dd { margin-right: -.035em; }
 .kpi .k-val.k-d6 .dd-sep, .kpi .k-val.k-d7 .dd-sep { margin: 0 -.06em 0 -.04em; }
-.kpi .k-val.k-d6 small.kpi-ns, .kpi .k-val.k-d7 small.kpi-ns { margin-left: 6px; }
-@media (max-width: 560px) { .kpi .k-val.k-d6 > span[data-k] { font-size: .83em; } .kpi .k-val.k-d6 small.kpi-ns, .kpi .k-val.k-d7 small.kpi-ns { margin-left: 4px; font-size: 10.5px; } }
+.kpi .k-val.k-d6 small.kpi-ns, .kpi .k-val.k-d7 small.kpi-ns { margin-left: 14px; }
+@media (max-width: 560px) { .kpi .k-val.k-d6 > span[data-k] { font-size: .83em; } .kpi .k-val.k-d6 small.kpi-ns, .kpi .k-val.k-d7 small.kpi-ns { margin-left: 8px; font-size: 10.5px; } }
 /* 둘째 차종 라운딩 상자: 모바일에서도 차 앞머리까지 상자 안에 */
 .mx-cafes .mxr .rseg.sub { padding-left: 8px; }
 @media (max-width: 560px) {
