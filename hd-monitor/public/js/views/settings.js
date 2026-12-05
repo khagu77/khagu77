@@ -386,12 +386,13 @@ export async function render(root, store, { arg }) {
       </div>
       <h3 style="margin-top:20px">🤖 AI 성향 분석</h3><div style="display:flex;flex-direction:column;gap:12px">
         <label class="field">Gemini 모델 (먼저 사용 · 무료 한도)<input class="input" data-ai="geminiModel" value="${esc(draft.ai.geminiModel)}"></label>
-        <label class="field">Claude 모델 (Gemini 한도 초과·오류 시)<input class="input" data-ai="claudeModel" value="${esc(draft.ai.claudeModel)}"></label>
+        <label class="toggle-row"><span class="switch"><input type="checkbox" data-ai="claudeFallback" ${draft.ai.claudeFallback === true ? "checked" : ""}><span></span></span>Gemini 한도 초과·오류 시 <b>Claude</b> 로 이어서 분석 (유료 · 기본 꺼짐)</label>
+        <label class="field">Claude 모델 (위 스위치를 켰을 때만 사용)<input class="input" data-ai="claudeModel" value="${esc(draft.ai.claudeModel)}"></label>
         <label class="field">Claude 생각 깊이 (low 가 가장 빠르고 저렴)<select class="input" data-ai="claudeEffort">${["low", "medium", "high"].map((x) => `<option ${draft.ai.claudeEffort === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-        <div class="field">이슈 글 자동 AI 성향 분석 채널 (가비지 제외 · Gemini 무료 한도로만 · 한도가 차면 규칙 성향으로 두었다가 나중에 다시 판정 · 지난 31일 글도 20분마다 조금씩)</div>
+        <div class="field">이슈 글 자동 AI 성향 분석 채널 (가비지 제외 · Gemini 무료 한도 먼저 · 한도가 차면 (Claude 이어 쓰기가 꺼져 있으면) 규칙 성향으로 두었다가 나중에 다시 판정 · 지난 31일 글도 20분마다 조금씩)</div>
         <div class="chips" id="autoCh">${CH_ORDER.map((ch) => `<button class="chip ${(draft.ai.autoChannels?.length ? draft.ai.autoChannels : CH_ORDER).includes(ch) ? "on" : ""}" data-ch="${ch}">${CH[ch].name}</button>`).join("")}</div>
         <label class="field">Gemini 하루 최대 요청 수 (무료 한도 안 · 요청 1번에 글 40건)<input class="input" type="number" data-ai="geminiDailyMax" value="${esc(draft.ai.geminiDailyMax ?? 200)}"></label>
-        <p class="hint">자동 판정은 Gemini 무료 한도로만 해요 (Claude 는 '선택한 글 AI 분석' 버튼에만). 담당자가 성향을 직접 고치면 그 사례가 AI 판정 기준 예시로 들어가요.</p>
+        <p class="hint">Claude 이어 쓰기를 켜면 새 글 자동 판정과 '선택한 글 AI 분석' 버튼에서 Gemini 가 막혔을 때 Claude 를 써요 (지난 31일 글 다시 판정은 늘 Gemini 무료 한도로만). 끄면 Claude 는 전혀 쓰지 않아요. 담당자가 성향을 직접 고치면 그 사례가 AI 판정 기준 예시로 들어가요.</p>
       </div></div></div>`;
     const est = () => {
       const calls = qn * Object.values(c.naver).filter(Boolean).length;

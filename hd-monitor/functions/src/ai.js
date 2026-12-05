@@ -140,7 +140,8 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
       }
       await setState("ai", st);
     }
-    if (!res && secrets.claudeKey && !geminiOnly) {
+    // Claude 로 이어서는 설정에서 켠 경우에만 (기본: 사용 안 함)
+    if (!res && secrets.claudeKey && !geminiOnly && settings.ai?.claudeFallback === true) {
       try {
         res = await claude(chunk, secrets.claudeKey, ai.claudeModel || "claude-opus-5-5", ai.claudeEffort || "low", ex);
         by = "claude";
@@ -155,7 +156,7 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
       const capped = secrets.geminiKey && (st.used || 0) + reserve >= maxDay;
       const paused = secrets.geminiKey && (st.geminiBlockedUntil > Date.now() || capped);
       const why = log.slice(-2).join(" / ")
-        || (capped ? `오늘 Gemini 무료 사용 몫(${maxDay}회)을 다 써서 내일 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : "Gemini·Claude API 키를 설정에서 넣어 주세요");
+        || (capped ? `오늘 Gemini 무료 사용 몫(${maxDay}회)을 다 써서 내일 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : settings.ai?.claudeFallback === true ? "Gemini·Claude API 키를 설정에서 넣어 주세요" : "Gemini API 키를 설정에서 넣어 주세요 (Claude 이어 쓰기는 꺼져 있음)");
       const e = new Error(`AI 분석 실패: ${why}`); e.paused = !!paused; throw e;
     }
     const ids = new Set(chunk.map((p) => p.id));
@@ -170,10 +171,11 @@ const chansOf = (settings) => new Set(settings.ai?.autoChannels?.length ? settin
 export async function autoAnalyze(created, settings, secrets, log) {
   const chans = chansOf(settings);
   const targets = created.filter((p) => chans.has(p.channel) && p.sentimentBy === "rule" && (p.isIssue || p.must) && !p.manualGarbage).slice(0, 120);
-  if (!targets.length || !secrets.geminiKey) return;
+  const useClaude = settings.ai?.claudeFallback === true && !!secrets.claudeKey;
+  if (!targets.length || (!secrets.geminiKey && !useClaude)) return;
   let res;
   try {
-    res = await analyzePosts(targets, settings, secrets, [], { geminiOnly: true });
+    res = await analyzePosts(targets, settings, secrets, [], { geminiOnly: !useClaude });
   } catch (e) {
     if (e.paused) return; // Gemini 무료 한도로 잠시 쉬는 중 → 경고 없이 다음에 다시
     log.push(`자동 AI 분석 건너뜀: ${String(e.message).slice(0, 120)}`);
