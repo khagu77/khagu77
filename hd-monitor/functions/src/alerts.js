@@ -99,7 +99,7 @@ export function infoLines(p, maxModels = 3) {
   // [ 🚘 : 차종 ] · [ ⚠️ : 원인 ] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
   if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`];
   const claim = /급발진/.test(t) || !!p._claim;
-  const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상 🤔"]), ...tags];
+  const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
   return [`[ ${head} ]`, `[ ⚠️ : ${parts.join(" · ")} ]`];
 }
 
