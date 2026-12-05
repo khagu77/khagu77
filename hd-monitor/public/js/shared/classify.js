@@ -178,6 +178,8 @@ export function classify(item, ctx) {
     sentimentBy: "rule",
     ...(noAlert.length ? { noAlert: noAlert.slice(0, 3) } : {}),
   };
+  // 중고차·렌트·리스·화물차 채널(자동 추적)은 카톡이 갈 만큼 심각한 이슈 영상만 저장
+  if (item.strict && !out.alert && !must) return null;
   out.cats = categoriesFor({ ...out, channel: item.channel }, ctx.categories);
   return out;
 }
