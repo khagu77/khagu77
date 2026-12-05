@@ -194,3 +194,80 @@ export async function exportTable(name, cols, rows) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   toast(`엑셀 ${rows.length}곳을 내려받았습니다`);
 }
+
+// 관심 동호회 목록 — '모니터링 채널 리스트' 보고 양식 (제목 · 기준 시각 · 남색 머리글 · 줄무늬 · 구분은 카페 이름으로 추정)
+const CAFE_KIND = [
+  [/제네시스|제전클|GV\d|G\d0|genesis/i, "제네시스"],
+  [/아이오닉|넥쏘|전기차|EV|ST1|수소/i, "친환경"],
+  [/스타리아|MPV/i, "MPV"],
+  [/캐스퍼/, "경차"],
+  [/팰리세이드|싼타페|투싼|코나|베뉴|LX\d|NX\d|MX\d|SUV/i, "SUV"],
+  [/그랜저|쏘나타|아반떼|CN\d|N ?Club|N ?Crew|DN8|LF|GN7/i, "승용"],
+  [/포터|마이티|파비스|엑시언트|트럭|영운모|파일럿|버스|상용/, "상용"],
+  [/현대|모터/, "브랜드팬덤"],
+];
+const cafeKind = (name) => (CAFE_KIND.find(([re]) => re.test(name || "")) || [, "기타"])[1];
+
+export async function exportCafes(list) {
+  const rows = list.filter((c) => c.id || c.name);
+  if (!rows.length) return toast("내려받을 항목이 없습니다", "err");
+  const ExcelJS = await loadExcelJs();
+  const F = "Hyundai Sans Text KR";
+  const NAVY = "FF0B2A5B";
+  const thin = { style: "thin", color: { argb: "FF9AA3B2" } };
+  const border = { top: thin, left: thin, bottom: thin, right: thin };
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "온라인 이슈 모니터링";
+  const ws = wb.addWorksheet("관심 동호회", { views: [{ state: "frozen", ySplit: 3, showGridLines: false }] });
+  ws.columns = [7, 13, 40, 46, 40, 40].map((width) => ({ width }));
+  ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "3:3", margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } };
+  // 1행 제목
+  ws.mergeCells("A1:F1");
+  const t = ws.getCell("A1");
+  t.value = "관심 동호회 모니터링 채널 리스트";
+  t.font = { name: F, size: 18, bold: true, color: { argb: "FF1F3A8A" } };
+  t.alignment = { vertical: "middle", horizontal: "center" };
+  ws.getRow(1).height = 38;
+  // 2행 기준 시각 (한국 시간)
+  const k = new Date(Date.now() + 9 * 3600e3);
+  const p2 = (v) => String(v).padStart(2, "0");
+  ws.mergeCells("D2:F2");
+  const u = ws.getCell("D2");
+  u.value = `(기준 : ${k.getUTCFullYear()}년 ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${k.getUTCHours()}시 ${p2(k.getUTCMinutes())}분 · 총 ${rows.length}곳)`;
+  u.font = { name: F, size: 10, bold: true, color: { argb: "FF1F2937" } };
+  u.alignment = { vertical: "middle", horizontal: "right" };
+  ws.getRow(2).height = 20;
+  // 3행 머리글
+  const head = ws.getRow(3);
+  head.values = ["No", "구분", "동호회 및 커뮤니티명", "바로가기 링크", "특이사항 1", "특이사항 2"];
+  head.height = 26;
+  head.eachCell((c) => {
+    c.font = { name: F, size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+    c.alignment = { vertical: "middle", horizontal: "center" };
+    c.border = { top: { style: "medium", color: { argb: NAVY } }, bottom: { style: "medium", color: { argb: NAVY } }, left: { style: "thin", color: { argb: "FFFFFFFF" } }, right: { style: "thin", color: { argb: "FFFFFFFF" } } };
+  });
+  rows.forEach((c, i) => {
+    const url = c.id ? `https://cafe.naver.com/${c.id}` : "";
+    const r = ws.addRow([i + 1, cafeKind(c.name), c.name || "", url, c.joined ? "가입됨" : "", ""]);
+    r.height = 18;
+    const fill = i % 2 ? { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE4D6" } } : null;
+    r.eachCell({ includeEmpty: true }, (cell, ci) => {
+      cell.font = { name: F, size: 10, bold: ci === 3 };
+      cell.alignment = { vertical: "middle", horizontal: ci <= 2 ? "center" : "left", indent: ci > 2 ? 1 : 0 };
+      cell.border = border;
+      if (fill) cell.fill = fill;
+    });
+    if (url) { const lc = r.getCell(4); lc.value = { text: url, hyperlink: url }; lc.font = { name: F, size: 10, color: { argb: "FF1F5FBF" }, underline: true }; }
+  });
+  ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 6 } };
+  const buf = await wb.xlsx.writeBuffer();
+  const ymd = `${String(k.getUTCFullYear()).slice(2)}${p2(k.getUTCMonth() + 1)}${p2(k.getUTCDate())}`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = `${ymd}_관심_동호회_모니터링_채널_리스트_${rows.length}곳.xlsx`;
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast(`엑셀 ${rows.length}곳을 내려받았습니다`);
+}

@@ -1,6 +1,6 @@
 // 설정 (관리자): 키워드 그룹 · 카테고리 · 관심 동호회/유튜브 · 커뮤니티 게시판 · 성향 사전 · 수집/알림 · API 키 · 수집 현황
 import { isBadLog, badLogCount, ackStatus, statusState, h, esc, toast, busy, tabsIndicator, confirmBox, CH, CH_ORDER, SENT, sentBadge, fmtTime, fmtNum, XLS_ICON } from "../ui.js";
-import { exportTable } from "../excel.js";
+import { exportTable, exportCafes } from "../excel.js";
 import { parseRules, compileGroups, collectQueries } from "../shared/keywords.js";
 import { guideHtml, bindGuide } from "../install.js";
 import { buildContext, classify } from "../shared/classify.js";
@@ -292,7 +292,7 @@ export async function render(root, store, { arg }) {
         <div class="card span-4"><h3>📋 한꺼번에 넣기</h3><p class="hint">한 줄에 <b>이름:${idLabel}</b> 형식으로 붙여 넣으세요. 같은 ${idLabel}는 이름만 바뀝니다.</p>
         <textarea class="input" id="bulkTxt" rows="12" placeholder="LX3 클럽:gamewinds"></textarea><div class="frow" style="margin-top:8px"><button class="btn" id="bulkAdd">추가</button><button class="btn ghost" id="bulkReplace">목록 전체 바꾸기</button></div>
         <p class="hint" style="margin-top:12px">${flagHint}</p></div></div>`;
-      v.querySelector("#xlsL").onclick = () => exportTable(title.replace(/^\S+\s/, ""), [
+      v.querySelector("#xlsL").onclick = () => key === "favCafes" ? exportCafes(draft[key]) : exportTable(title.replace(/^\S+\s/, ""), [
         { t: "연번", w: 6, center: true }, { t: "이름", w: 30 }, { t: idLabel, w: 28 }, { t: "주소", w: 48, link: true },
         { t: flagLabel, w: 11, center: true }, ...(flag2 ? [{ t: flag2Label, w: 13, center: true }] : []),
       ], draft[key].filter((c) => c.id || c.name).map((c, i) => [i + 1, c.name || "", c.id || "", c.id ? link(c.id) : "", c[flag] ? "O" : "", ...(flag2 ? [c[flag2] ? "O" : ""] : [])]));
