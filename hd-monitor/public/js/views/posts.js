@@ -481,7 +481,7 @@ export async function render(root, store, { arg, qs }) {
   }
   function kwKey(k) { return String(k || "").replace(/[.~*/[\]]/g, " ").replace(/\s+/g, " ").trim(); }
   function rowHtml(p, i) {
-    const cafeJoined = p.channel === "cafe" && (store.settings.favCafes || []).some((c) => c.id.toLowerCase() === String(p.sourceId).toLowerCase() && c.joined);
+    const cafeJoined = p.channel === "cafe" && (store.settings.favCafes || []).some((c) => c.id.toLowerCase() === String(p.sourceId).toLowerCase() && c.joined && !c.viaSearch); // 가입했어도 '검색으로 열기'를 켠 카페(등급 제한 등)는 검색 뱃지 유지
     const badges = [
       p.alerted ? `<span class="badge b-kakao" title="${esc(`카톡 발송 ${fmtTime(p.alertedAt, true)} · ${(p.alertedTo || []).join(", ")}`)}">💬 카톡 발송${p.alertedAt ? ` <small class="k-at">${esc(fmtTime(p.alertedAt))}</small>` : ""}</span>` : "",
       sentBadge(p.sentiment, p.sentimentBy),

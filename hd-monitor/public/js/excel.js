@@ -212,8 +212,8 @@ export function exportCafes(list) {
   const rows = list.filter((c) => c.id || c.name);
   return exportReportList({
     title: "관심 동호회 모니터링 채널 리스트", sheet: "관심 동호회", file: "관심_동호회_모니터링_채널_리스트",
-    cols: [{ t: "No", w: 7 }, { t: "구분", w: 13, center: true }, { t: "동호회 및 커뮤니티명", w: 40, bold: true }, { t: "바로가기 링크", w: 46, link: true }, { t: "특이사항 1", w: 40 }, { t: "특이사항 2", w: 40 }],
-    rows: rows.map((c) => [cafeKind(c.name), c.name || "", c.id ? `https://cafe.naver.com/${c.id}` : "", c.joined ? "가입됨" : "", ""]),
+    cols: [{ t: "No", w: 7 }, { t: "구분", w: 13, center: true }, { t: "동호회 및 커뮤니티명", w: 40, bold: true }, { t: "바로가기 링크", w: 46, link: true }, { t: "특이사항 1", w: 16, center: true }, { t: "특이사항 2", w: 62 }],
+    rows: rows.map((c) => [cafeKind(c.name), c.name || "", c.id ? `https://cafe.naver.com/${c.id}` : "", c.joined ? "가입됨" : "", c.viaSearch ? "등급으로 게시글을 못 보면 네이버 통합 검색으로 게시글 제목으로 검색" : ""]),
   });
 }
 

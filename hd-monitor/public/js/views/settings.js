@@ -316,7 +316,7 @@ export async function render(root, store, { arg }) {
       mark(key); drawL();
     });
   }
-  const cafes = (v) => listEditor(v, "favCafes", { title: "☕ 관심 동호회 (네이버 카페)", idLabel: "카페 주소 ID", flag: "joined", flagLabel: "가입됨", flagHint: "가입된 카페는 목록에서 '🔍 검색' 뱃지를 숨깁니다. 가입하지 않은 카페 글은 '검색' 뱃지로 네이버 검색 결과에서 열어 볼 수 있어요.", link: (id) => `https://cafe.naver.com/${id}` });
+  const cafes = (v) => listEditor(v, "favCafes", { title: "☕ 관심 동호회 (네이버 카페)", idLabel: "카페 주소 ID", flag: "joined", flagLabel: "가입됨", flagHint: "가입된 카페는 목록에서 '🔍 검색' 뱃지를 숨깁니다. 가입하지 않은 카페 글은 '검색' 뱃지로 네이버 검색 결과에서 열어 볼 수 있어요. 가입했어도 등급 때문에 글이 안 열리는 카페는 '검색으로 열기'를 켜 두세요.", flag2: "viaSearch", flag2Label: "검색으로 열기", flag2Hint: "켜면 가입했어도 '🔍 검색' 뱃지를 계속 보여 줌 (등급 제한으로 글이 안 열리는 카페 · 네이버 통합검색에서 글 제목으로 열기)", link: (id) => `https://cafe.naver.com/${id}` });
   const youtube = (v) => listEditor(v, "favYoutube", { title: "▶️ 관심 유튜브 채널", idLabel: "채널 ID", flag: "must", flagLabel: "필수 수집", flagHint: "필수 수집을 켠 채널(예: 인싸케이)은 키워드와 관계없이 모든 새 영상을 수집하고 카톡 알림도 보냅니다. 채널 ID 는 UC 로 시작하는 24자입니다. '카톡 안 보냄'을 켠 채널(예: 한문철TV)은 영상은 그대로 수집·분류하고 카톡 알림만 보내지 않습니다.", flag2: "noAlert", flag2Label: "카톡 안 보냄", flag2Hint: "켜면 이 채널 영상은 카톡 알림을 보내지 않음 (수집·분류는 그대로)", link: (id) => `https://www.youtube.com/channel/${id}` });
 
   function boards(v) {
