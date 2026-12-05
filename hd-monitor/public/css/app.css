@@ -1723,3 +1723,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .mx-car.sm { width: 60px; height: 29px; margin: -6px 0; }
 .mx-cafes .mxr .rbar { margin-left: 24px; max-width: calc(100% - 24px); }
 .mx-cafes .mxr .rms { min-height: 30px; }
+/* 막대는 차 뒤쪽(뒷바퀴 뒤)에서 시작 — 차 밑·바퀴 사이로 막대가 비치지 않게 · 차종 칸 사이 끊김 선 없앰 */
+.mx-cafes .mxr .rbar { gap: 0; margin-left: 52px; max-width: none; width: max(10px, calc((100% - 52px) * var(--w) / 100)) !important; border-radius: 0 99px 99px 0; }
+.mx-cafes .mxr .rbar i { box-shadow: none; }
