@@ -67,7 +67,9 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   // 채널은 카드 그림(색 띠·아이콘)으로 구분되므로: '채널 · 이름'이 길면 이름만, 이름만으로도 길면 위엔 채널 · 날짜 위 줄에 [ 이름 ]
   const top = full.length <= 16 ? full : src && src.length <= 16 ? src : ch.name;
   const srcLine = src && !top.includes(src) ? `[ ${src} ]` : "";
-  const desc = [note, srcLine, line2, ...infoLines(p)].filter(Boolean).join("\n");
+  // 카톡 카드 설명은 제목 아래 2줄 정도만 보여서, 차종·급발진 주장은 한 줄로 합침 (셋째 줄이 '…'로 잘리던 문제)
+  const info = infoLines(p).map((x) => x.replace(/^\[\s*|\s*\]$/g, "")).join(" · ");
+  const desc = [note, srcLine, line2, info ? `[ ${info} ]` : ""].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
