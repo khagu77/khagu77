@@ -212,6 +212,7 @@ const MODEL_ALIAS = {
   NX4: "투싼", NX5: "투싼", SX2: "코나", OS: "코나", NE: "아이오닉5", CE: "아이오닉6", ME: "아이오닉9", NE1: "아이오닉5", CE1: "아이오닉6",
   US4: "스타리아", AX1: "캐스퍼", HR: "포터", FE: "넥쏘", NH2: "넥쏘", QX: "베뉴",
   RG3: "G80", DH: "G80", RS4: "G90", HI: "G90", JX1: "GV80", JX2: "GV80", JK1: "GV70", JK2: "GV70", JW1: "GV60", IK: "G70",
+  JG: "GV90", JX: "GV80", JK: "GV70", JW: "GV60", ME1: "아이오닉9", AX: "캐스퍼",
 };
 // 아이오닉 세부 구분: 5·6·9 · 5 N·6 N · AE는 확실할 때만 · 숫자를 못 찾으면 '아이오닉(모델 미상)' — 제목·설명에서 찾음
 // 띄어쓰기는 살려서 봄: '아이오닉5 20일'을 붙이면 '아이오닉520일'이 돼 5를 놓침 · '아이오닉 5'처럼 띄운 것도 인정
@@ -244,7 +245,10 @@ function evOf(p, m) {
 }
 const asModel = (w) => {
   const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
-  const m = MODEL_ALIAS[name] || name;
+  // 'GN7 PE'·'MX5PE'·'US4 EV' 같은 코드명 + 부분변경(PE·FL)/EV 표시는 코드명만 보고 차명으로
+  const code = name.match(/^([A-Z]{1,3}\d{0,2})(PE|FL|EV|N)?$/);
+  const m0 = MODEL_ALIAS[name] || (code && MODEL_ALIAS[code[1]]) || name;
+  const m = code?.[2] === "EV" && EV_BASE.includes(m0) ? `${m0} EV` : m0;
   if (/^(아이오닉|IONIQ)/i.test(m)) return m;
   if (MODEL_SET.has(m.replace(/\s+/g, "").toUpperCase())) return m;
   return null;

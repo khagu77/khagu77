@@ -13,8 +13,11 @@ const days = (n, end = new Date()) => Array.from({ length: n }, (_, i) => dayKey
 // 차종 → 현대차·제네시스 공식 사이트 측면 이미지(작게 줄여 /img/cars에 둠) · 없는 차종(단종 등)은 실루엣
 const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avante", 싼타페: "santafe", 팰리세이드: "palisade", 투싼: "tucson", 코나: "kona", "코나 EV": "kona-ev", 베뉴: "venue", 캐스퍼: "casper", "캐스퍼 EV": "casper-ev", "캐스퍼 일렉트릭": "casper-ev", 스타리아: "staria", "스타리아 EV": "staria-ev", 포터: "porter", "포터 EV": "porter-ev", 카운티: "county", 쏠라티: "solati", 넥쏘: "nexo", 아이오닉5: "ioniq5", 아이오닉6: "ioniq6", 아이오닉9: "ioniq9", "아이오닉5 N": "ioniq5n", "아이오닉6 N": "ioniq6n",
   G70: "g70", G80: "g80", "G80 EV": "g80-ev", G90: "g90", EQ900: "g90", GV60: "gv60", GV70: "gv70", "GV70 EV": "gv70-ev", GV80: "gv80", GV90: "gv90" };
-// 신차 순서(최근 출시·풀체인지·부분변경이 앞) — 같은 수일 때 신차를 먼저 보여 줌 · 새 차가 나오면 맨 앞에 추가
-const NEW_CARS = ["GV90", "투싼", "스타리아 EV", "넥쏘", "아이오닉6 N", "아이오닉6", "GV60", "아이오닉9", "팰리세이드", "캐스퍼 일렉트릭", "캐스퍼 EV", "아이오닉5", "GV70", "GV70 EV", "G70", "G80", "G80 EV", "싼타페", "GV80", "쏘나타", "코나 EV", "코나", "아이오닉5 N", "그랜저", "아반떼", "포터 EV", "스타리아", "G90", "캐스퍼", "베뉴", "포터", "카운티", "쏠라티"];
+// 신차 순서(최근 출시·풀체인지·부분변경이 앞, 2026-12 기준) — 같은 수일 때 신차를 먼저 보여 줌 · 새 차가 나오면 맨 앞에 추가
+// GV90(JG) → 투싼(NX5, 26.10) → 아반떼(CN8, 26.8) → 그랜저(GN7 PE, 26.5) → 스타리아 EV(US4 EV, 26.4) → 넥쏘(NH2) → 아이오닉6 N(CE N) → 아이오닉6(CE PE) → GV60(JW)
+// → 아이오닉9(ME1) → 팰리세이드(LX3) → 캐스퍼 일렉트릭(AX EV) → 아이오닉5(NE PE) → GV70(JK PE) → G70(IK PE) → G80(RG3 PE) → 싼타페(MX5) → GV80(JX PE)
+// → 쏘나타(DN8 PE) → 코나(SX2 · SX2 EV) → 아이오닉5 N(NE N) → 스타리아(US4) → G90(RS4) → 캐스퍼(AX) · 예정: 싼타페 F/L(MX5 PE) 나오면 앞으로
+const NEW_CARS = ["GV90", "투싼", "아반떼", "그랜저", "스타리아 EV", "넥쏘", "아이오닉6 N", "아이오닉6", "GV60", "아이오닉9", "팰리세이드", "캐스퍼 일렉트릭", "캐스퍼 EV", "아이오닉5", "GV70", "GV70 EV", "G70", "G80", "G80 EV", "싼타페", "GV80", "쏘나타", "코나", "코나 EV", "아이오닉5 N", "스타리아", "G90", "캐스퍼", "포터 EV", "포터", "베뉴", "카운티", "쏠라티"];
 const newRank = (m) => { const i = NEW_CARS.indexOf(String(m)); const j = i >= 0 ? i : NEW_CARS.indexOf(String(m).replace(/\s+/g, "")); return j >= 0 ? j : 999; };
 const byNew = (a, b) => newRank(a) - newRank(b) || String(a).localeCompare(String(b), "ko");
 const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
