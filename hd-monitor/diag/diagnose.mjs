@@ -1,4 +1,4 @@
-// 1회(사용자 승인): 품질·안전 · 품질 증상 그룹에 예외 무시어 — 중고차 구매 뒤 고장·결함 글은 무사고·성능점검 제외어가 있어도 살림 — 다시 분류 없음
+// 1회(사용자 승인): 품질·안전 · 품질 증상 그룹에 예외 무시어(2) — 중고차 구매 뒤 고장·결함 글은 무사고·성능점검 제외어가 있어도 살림 — 다시 분류 없음
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { getSettings } = await import("./src/db.js");
