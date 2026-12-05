@@ -195,18 +195,24 @@ export async function autoAnalyze(created, settings, secrets, log) {
 // 하루 Gemini 몫 중 새 글용(reserve)은 남겨 두고 나머지로 조금씩
 export async function aiBackfill(settings, secrets) {
   if (!secrets.geminiKey || settings.ai?.backfill === false) return null;
+  // 오늘 무료 몫을 다 썼거나 쉬는 중이면 글을 읽지도 않음 (Firestore 읽기 아끼기)
+  const st = await getState("ai");
+  const maxDay = Math.max(1, Number(settings.ai?.geminiDailyMax) || 18);
+  const reserve = Number(settings.ai?.geminiReserve ?? 2);
+  if (st.geminiBlockedUntil > Date.now() || (st.day === ptDay() && (st.used || 0) + reserve >= maxDay)) return { paused: true };
   const since = new Date(Date.now() - 31 * 86400e3);
-  const chans = chansOf(settings);
-  const qs = await db.collection("posts").where("sentimentBy", "==", "rule").where("isIssue", "==", true).where("collectedAt", ">=", since)
-    .orderBy("collectedAt", "desc").limit(200).select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage", "collectedAt").get();
-  const posts = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => chans.has(p.channel) && !p.manualGarbage);
+  const chans = [...chansOf(settings)];
+  if (!chans.length) return null;
+  // 고른 채널만 DB 에서 바로 걸러 읽음 (블로그처럼 뺀 채널 글이 자리를 차지하지 않게) · 요청 1번 몫(100건)만
+  const qs = await db.collection("posts").where("sentimentBy", "==", "rule").where("isIssue", "==", true).where("channel", "in", chans).where("collectedAt", ">=", since)
+    .orderBy("collectedAt", "desc").limit(100).select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage", "collectedAt").get();
+  const posts = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.manualGarbage);
   if (!posts.length) return { left: 0 };
   // 요청 1번에 100건 → 80건 안 되게 모였으면 3시간 넘게 안 보냈을 때만 (하루 20회 무료 몫 아끼기)
-  const st = await getState("ai");
   if (posts.length < 80 && Date.now() - (st.lastAt || 0) < 3 * 3600e3) return { wait: posts.length };
   const log = [];
   let res;
-  try { res = await analyzePosts(posts, settings, secrets, log, { geminiOnly: true, reserve: Number(settings.ai?.geminiReserve ?? 2) }); }
+  try { res = await analyzePosts(posts, settings, secrets, log, { geminiOnly: true, reserve }); }
   catch (e) { return { err: String(e.message).slice(0, 120), paused: !!e.paused }; }
   const { applySentiment } = await import("./sentimentApply.js");
   const n = await applySentiment(res, new Map(posts.map((p) => [p.id, p])));
