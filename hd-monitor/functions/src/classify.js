@@ -244,7 +244,7 @@ function evOf(p, m) {
   const k = m.toLowerCase();
   return new RegExp(`${k}(2)?(ev|일렉트릭|electric|전기차|전동화|electrified)`).test(t) ? `${m} EV` : m;
 }
-const asModel = (w) => {
+export const asModel = (w) => {
   const name = (/^[a-z0-9 -]+$/i.test(w) ? w.toUpperCase() : w).replace(/[.~*/[\]]/g, " ").replace(/\s+/g, "");
   // 'GN7 PE'·'MX5PE'·'US4 EV' 같은 코드명 + 부분변경(PE·FL)/EV 표시는 코드명만 보고 차명으로
   const code = name.match(/^([A-Z]{1,3}\d{0,2})(PE|FL|EV|N)?$/);
