@@ -679,6 +679,6 @@ test("화재 원인 요약: 타이어 발화 · 배터리", () => {
 });
 
 test("차종 이름이 없으면 연식+차 종류로", () => {
-  assert.equal(infoLines({ title: "주차장서 2022년식 전기차에 불이 붙었습니다", kwGroups: ["accident"] }, 2)[0], "[ 🚘 : 22년식 전기차 ]");
-  assert.equal(infoLines({ title: "주차된 차량에서 불", kwGroups: ["accident"] }, 2)[0], "[ 🚘 : 미상 ]");
+  assert.equal(infoLines({ title: "주차장서 2022년식 전기차에 불이 붙었습니다", kwGroups: ["accident"] }, 2)[0], "[ 🛞 : 22년식 전기차 ]");
+  assert.equal(infoLines({ title: "주차된 차량에서 불", kwGroups: ["accident"] }, 2)[0], "[ 🛞 : 미상 ]");
 });
