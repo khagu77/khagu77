@@ -154,7 +154,8 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
         responseSchema: { type: "OBJECT", properties: { model: { type: "STRING" }, match: { type: "ARRAY", items: { type: "STRING" } }, mismatch: { type: "ARRAY", items: { type: "STRING" } }, body: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["model", "match", "mismatch", "conf"] } } }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { if (r.status === 429) st.blockedUntil = Date.now() + 30 * 60e3; throw new Error(`사진 대조 ${r.status}`); }
+    // 대조 모델이 알림 확인 모델과 같을 때만 한도 막힘을 기록 (다른 모델 한도 때문에 사고 알림 확인까지 멈추지 않게)
+    if (!r.ok) { if (r.status === 429 && model === (ai.alertModel || "gemini-flash-lite-latest")) st.blockedUntil = Date.now() + 30 * 60e3; throw new Error(`사진 대조 ${r.status}`); }
     const x = JSON.parse(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}");
     await setState("ai_alert", st);
     const v = { model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.match) ? x.match : [], text };
