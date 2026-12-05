@@ -127,7 +127,7 @@ const VERIFY_PROMPT = (cands, text) => `당신은 자동차 외관 감별 전문
 기사 사진 속 사고 차량을 기준 사진과 하나하나 대조하세요: 전체 실루엣(루프 라인·C필러·뒷유리 각도·차체 길이와 높이), 헤드램프·주간등·테일램프 그래픽, 그릴, 캐릭터 라인, 휠 스포크 모양, 충전구 위치.
 - 후보 중 하나와 결정적 특징이 2가지 이상 일치하고 어긋나는 특징이 없을 때만 model에 그 이름. 기준 사진은 최신 세대라 구세대는 차종 도감 특징으로 판단해도 됩니다.
 - 하나라도 분명히 어긋나면(예: 실루엣이 다름, 램프 모양이 다름) 그 후보는 아닙니다. 어느 후보도 아니거나 사진이 흐리고 타서 판단이 안 되면 model은 "".
-- match: 실제로 일치한 특징, mismatch: 어긋난 특징, body: 기사 사진 차체 형태(세단/SUV/해치백/MPV/트럭/버스/불명), conf: 0~1.
+- match: model로 고른 차종과 실제로 일치한 특징, mismatch: model로 고른 차종과 어긋나는 특징만 (다른 후보가 아닌 이유는 쓰지 마세요 · model이 ""면 []), body: 기사 사진 차체 형태(세단/SUV/해치백/MPV/트럭/버스/불명), conf: 0~1.
 [차종 도감]
 ${bookText()}`;
 // img: 기사 사진(inline_data) · cands: 후보 차종 · 반환: 차종 이름 또는 null
@@ -147,7 +147,8 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   }
   st.used = (st.used || 0) + 1;
   try {
-    const model = ai.photoModel || ai.alertModel || "gemini-flash-lite-latest";
+    // 가벼운 모델(lite)은 틀린 차종도 확신하는 일이 있어, 사진 대조는 기본 gemini-flash (따로 바꿀 수 있음)
+    const model = ai.photoModel || "gemini-flash-latest";
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(75000),
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json",
