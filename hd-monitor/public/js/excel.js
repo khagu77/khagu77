@@ -249,17 +249,23 @@ export async function exportCafes(list) {
   });
   rows.forEach((c, i) => {
     const url = c.id ? `https://cafe.naver.com/${c.id}` : "";
-    const r = ws.addRow([i + 1, cafeKind(c.name), c.name || "", url, c.joined ? "가입됨" : "", ""]);
+    // No 는 수식 (행을 넣고 빼도 번호가 저절로 맞음)
+    const rn = i + 4;
+    const r = ws.addRow([{ formula: `IF($C${rn}="","",ROW()-3)`, result: i + 1 }, cafeKind(c.name), c.name || "", url, c.joined ? "가입됨" : "", ""]);
     r.height = 18;
-    const fill = i % 2 ? { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE4D6" } } : null;
     r.eachCell({ includeEmpty: true }, (cell, ci) => {
       cell.font = { name: F, size: 10, bold: ci === 3 };
       cell.alignment = { vertical: "middle", horizontal: ci <= 2 ? "center" : "left", indent: ci > 2 ? 1 : 0 };
       cell.border = border;
-      if (fill) cell.fill = fill;
     });
     if (url) { const lc = r.getCell(4); lc.value = { text: url, hyperlink: url }; lc.font = { name: F, size: 10, color: { argb: "FF1F5FBF" }, underline: true }; }
   });
+  // 징검다리 줄 색 · 테두리는 조건부 서식 (행을 넣거나 지워도 저절로 다시 칠함 · 내용 있는 행만)
+  const ref = `A4:F${rows.length + 500}`;
+  ws.addConditionalFormatting({ ref, rules: [
+    { type: "expression", priority: 1, formulae: ["AND(COUNTA($B4:$F4)>0,MOD(ROW(),2)=1)"], style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: "FFFCE4D6" } }, border } },
+    { type: "expression", priority: 2, formulae: ["COUNTA($B4:$F4)>0"], style: { border } },
+  ] });
   ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 6 } };
   const buf = await wb.xlsx.writeBuffer();
   const ymd = `${String(k.getUTCFullYear()).slice(2)}${p2(k.getUTCMonth() + 1)}${p2(k.getUTCDate())}`;
