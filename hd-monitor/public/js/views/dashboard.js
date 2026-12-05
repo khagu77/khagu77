@@ -21,6 +21,15 @@ const NEW_CARS = ["GV90", "투싼", "아반떼", "그랜저", "스타리아 EV",
 const newRank = (m) => { const i = NEW_CARS.indexOf(String(m)); const j = i >= 0 ? i : NEW_CARS.indexOf(String(m).replace(/\s+/g, "")); return j >= 0 ? j : 999; };
 const byNew = (a, b) => newRank(a) - newRank(b) || String(a).localeCompare(String(b), "ko");
 // 카드 제목 옆 설명: ' · '로 나뉜 덩어리는 중간에서 끊기지 않게 (길면 덩어리 단위로 2줄)
+// 지역 분포 · 차종·관심 동호회 카드 제목 옆 '?' — 두 카드 합계가 다를 수 있는 이유 (마우스를 올리거나 눌러서 봄)
+const CNT_Q = `<span class="qtip" tabindex="0" role="button" aria-label="두 카드 숫자가 다른 이유">?<span class="qtip-body" hidden>
+  <b>두 카드의 합계는 다를 수 있어요</b>
+  <span class="qt-d">둘 다 <em>관심 동호회 이슈 글</em>을 세지만, 세는 조건이 달라요.</span>
+  <table><thead><tr><th>글 종류</th><th>📍 지역 분포</th><th>🧭 차종·동호회</th></tr></thead><tbody>
+  <tr><td>지역 O · 차종 O</td><td class="y">✅</td><td class="y">✅</td></tr>
+  <tr><td>지역 O · 차종 X</td><td class="y">✅ <small>차종 미상</small></td><td class="n">❌</td></tr>
+  <tr><td>지역 X · 차종 O</td><td class="n">❌</td><td class="y">✅</td></tr></tbody></table>
+  <span class="qt-d">지역은 크롬 수집 도우미가 작성자 닉네임을 읽어야 알 수 있어서, 닉네임을 아직 못 읽었거나 닉네임에 지역이 없는 글은 지도에서 빠져요.</span></span></span>`;
 const subH = (t) => String(t).split(" · ").map((x) => `<span class="nw">${esc(x)}</span>`).join(" · ");
 const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
 const CAR_SVG = `<svg viewBox="0 0 64 24" aria-hidden="true"><path d="M4 17.5c0-2.6 1.4-4 4-4.6l8.2-1.8 7.6-5.1c1.4-.9 3-1.4 4.7-1.4h10.3c2 0 3.9.8 5.3 2.2l4.6 4.5 7.1 1.3c2.4.5 4.2 2.5 4.2 5v1.6c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z" fill="currentColor" opacity=".55"/><circle cx="16" cy="19" r="4.2" fill="currentColor"/><circle cx="48" cy="19" r="4.2" fill="currentColor"/></svg>`;
@@ -84,8 +93,8 @@ export async function render(root, store) {
       <div class="card span-4" style="--i:9"><h3>▶️ 관심 유튜브 TOP <span class="sub fav-sub"></span></h3><div class="rank" id="favYt"></div></div>
       <div class="r3-row">
       <div class="card r3-safe" style="--i:10"><h3>🚨 차량 안전 이슈 추이 <span class="sub" id="safeSub"></span></h3><div class="safe-grid" id="safe"></div></div>
-      <div class="card r3-region" style="--i:10"><h3>📍 관심 동호회 이슈 글 지역 분포 <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
-      <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 관심 동호회 이슈 <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
+      <div class="card r3-region" style="--i:10"><h3>📍 관심 동호회 이슈 글 지역 분포${CNT_Q} <span class="sub" id="regionSub"></span></h3><div class="region-wrap" id="region"></div></div>
+      <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 관심 동호회 이슈${CNT_Q} <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
       </div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
     </div>`;
@@ -270,7 +279,7 @@ export async function render(root, store) {
     const cnt = Object.fromEntries(SIDO_ORDER.map((k) => [k, days.reduce((a, d) => a + (data.by[d]?.regionFav?.[k] || 0), 0)]));
     const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...Object.values(cnt));
-    $q("#regionSub").innerHTML = subH(`${PL()} · 닉네임으로 추정 · ${fmtNum(tot)}건`);
+    $q("#regionSub").innerHTML = `<span class="cnt-basis cb-r">📍 지역 확인된 글 ${fmtNum(tot)}건</span> ${subH(`${PL()} · 닉네임으로 추정`)}`;
     const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
     const href = (k) => `#/posts/cafe_fav?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
     const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
@@ -355,7 +364,7 @@ export async function render(root, store) {
     const topCar = (c) => Object.entries(cafeCell[c] || {}).sort((x, y) => y[1] - x[1] || byNew(x[0], y[0]))[0]?.[0] || "";
     const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1] || newRank(topCar(a[0])) - newRank(topCar(b[0])) || cafeTitle(a[0]).localeCompare(cafeTitle(b[0]), "ko"));
     const cTot = cs.reduce((a, [, n]) => a + n, 0);
-    $q("#mxSub").innerHTML = subH(`${PL()} · 차종 확인된 관심 동호회 이슈 글 ${fmtNum(cTot)}건`);
+    $q("#mxSub").innerHTML = `<span class="cnt-basis cb-m">🚗 차종 확인된 글 ${fmtNum(cTot)}건</span> ${subH(PL())}`;
     if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 관심 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
     const cHref = (c) => (String(c).startsWith("이름:") ? `#/posts/all?ch=cafe&src=${encodeURIComponent(String(c).slice(3))}` : `#/posts/all?ch=cafe&club=${encodeURIComponent(c)}`) + `&issue=1&sort=collectedAt&period=${pq}`;
@@ -685,6 +694,26 @@ export async function render(root, store) {
     if (ev.type === "status") drawStatus();
     if (ev.type === "theme") { root.classList.add("calm"); draw(); }
   };
+  // '?' 안내 레이어: 카드(배경 흐림 효과) 안에서는 잘리므로 화면 맨 위(body)에 하나 띄워 내용을 옮겨 보여 줌 · 오른쪽·아래 끝을 넘지 않게
+  const qPop = document.body.appendChild(Object.assign(document.createElement("div"), { className: "qtip-pop" }));
+  qPop.setAttribute("role", "tooltip");
+  let qOn = null;
+  const showQ = (e) => {
+    const q = e.target.closest?.(".qtip"); if (!q || q === qOn) return;
+    qOn = q; qPop.innerHTML = q.querySelector(".qtip-body").innerHTML;
+    const r = q.getBoundingClientRect(), w = Math.min(400, innerWidth - 24);
+    qPop.style.width = `${w}px`; qPop.classList.add("on");
+    const h = qPop.offsetHeight;
+    qPop.style.left = `${Math.max(12, Math.min(r.left - 12, innerWidth - w - 12))}px`;
+    qPop.style.top = `${r.bottom + 8 + h > innerHeight - 8 && r.top - 8 - h > 8 ? r.top - 8 - h : r.bottom + 8}px`;
+  };
+  const hideQ = (e) => { if (!qOn || (e?.relatedTarget && qOn.contains(e.relatedTarget))) return; qOn = null; qPop.classList.remove("on"); };
+  root.addEventListener("mouseover", showQ);
+  root.addEventListener("focusin", showQ);
+  root.addEventListener("mouseout", (e) => { if (e.target.closest?.(".qtip") && document.activeElement !== qOn) hideQ(e); });
+  root.addEventListener("focusout", (e) => { if (e.target.closest?.(".qtip")) hideQ(e); });
+  const blurQ = () => { if (qOn) { qOn.blur(); hideQ(); } }; // 스크롤하면 레이어 닫음
+  addEventListener("scroll", blurQ, { passive: true });
   store.listeners.add(onEv);
   let rt;
   const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { root.classList.add("calm"); draw(); }, 200); };
@@ -748,5 +777,5 @@ export async function render(root, store) {
     topSig = sig; topItems = items;
     drawTop("views", first); drawTop("comments", first);
   });
-  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); clearInterval(tick); clearInterval(clock); unTop?.(); } };
+  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); removeEventListener("scroll", blurQ); qPop.remove(); clearInterval(tick); clearInterval(clock); unTop?.(); } };
 }
