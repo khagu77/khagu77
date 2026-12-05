@@ -202,6 +202,8 @@ export async function render(root, store) {
     return { reg, mod, cell, UNK, ms, rs, colOf, col, unk, tot: Object.values(reg).reduce((a, b) => a + b, 0) };
   }
   // 지역 순위 줄: 메달 · 지역 · 차종별 색 막대 · 건수 + 아래 차종 3개(+N)
+  // 동호회 순위 막대 칸의 글자 부분 폭(차 그림 + 차종명 + 수) — 모든 기기에서 같은 눈금으로 꼬리 길이를 계산하려고 어림
+  const segW = (name, v, car) => Math.round((car ? 66 : 8) + [...String(name)].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 11.5 : 7.2), 0) + 3 + String(v).length * 7.2 + 10);
   function mxRegRows(P, rows, href, cell = P.cell, flow = false, label = (r) => r, seg = false) {
     const { UNK, colOf, col } = P;
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
@@ -214,7 +216,7 @@ export async function render(root, store) {
         const more = parts.length > 3, oth = (more ? parts.slice(3).reduce((a, [, v]) => a + v, 0) : 0) + rest;
         return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(label(r))} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(label(r))}</b><em>${fmtNum(n)}</em>
-            <span class="rsegs">${parts.slice(0, 3).map(([m, v]) => `<span class="rseg" style="--c:${col(m)}">${mxCar(m, " sm")}<span class="sn">${esc(mxShort(m))}<u>${v}</u></span><i class="tl" style="--t:${(v / rMax) * 100}"></i></span>`).join("")}${oth ? `<span class="rseg unk"><span class="sn">${more ? "그 밖" : "차종 미상"}<u>${oth}</u></span><i class="tl" style="--t:${(oth / rMax) * 100}"></i></span>` : ""}</span>${more ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(label(r))} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
+            <span class="rsegs">${parts.slice(0, 3).map(([m, v]) => `<span class="rseg" style="--c:${col(m)};--lw:${segW(mxShort(m), v, true)}px;--t:${(v / rMax) * 100}">${mxCar(m, " sm")}<span class="sn">${esc(mxShort(m))}<u>${v}</u></span></span>`).join("")}${oth ? `<span class="rseg unk" style="--lw:${segW(more ? "그 밖" : "차종 미상", oth, false)}px;--t:${(oth / rMax) * 100}"><span class="sn">${more ? "그 밖" : "차종 미상"}<u>${oth}</u></span></span>` : ""}</span>${more ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(label(r))} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
       }
       return `<a class="mxr" href="${href(r)}" style="--d:${i * 60}ms" title="${esc(label(r))} 이슈 글 ${n}건 — 눌러서 게시물 보기">
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(label(r))}</b>

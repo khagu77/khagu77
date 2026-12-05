@@ -1749,3 +1749,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 차종 TOP 5 · 동호회 순위 줄 간격 조금 넓게 */
 .mx-models, .r3-mx .mx-models { gap: 11px; }
 .mx-cafes .mxr { padding-top: 5px; padding-bottom: 5px; }
+/* 꼬리 길이를 컨테이너 단위(cqw) 대신 % 로 — 일부 폰 브라우저에서 cqw를 몰라 막대가 다 짧게 나오던 문제 */
+.mx-cafes .mxr .rsegs { container-type: normal; }
+.mx-cafes .mxr .rseg { flex: 0 1 calc(var(--lw) + var(--t) * .6%); min-width: var(--lw); }
