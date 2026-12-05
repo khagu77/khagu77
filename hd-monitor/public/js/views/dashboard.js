@@ -507,6 +507,9 @@ export async function render(root, store) {
     const cardOrder = kpis.map((_, i) => i).sort(() => Math.random() - 0.5);
     const cardDelay = new Map(cardOrder.map((ci, n) => [ci, n * 230 + Math.random() * 120]));
     kpis.forEach((k, i) => {
+      // 자릿수가 많아지면(십만·백만 단위) 자간을 좁혀 카드 안에 여유 있게
+      const kv = kEl.querySelector(`[data-k="${i}"]`)?.closest(".k-val");
+      if (kv) { const d = String(Math.round(Math.abs(Number(k.v) || 0))).length; kv.classList.toggle("k-d6", d === 6); kv.classList.toggle("k-d7", d >= 7); }
       dropDigits(kEl.querySelector(`[data-k="${i}"]`), k.v, cardDelay.get(i));
       // 옆 숫자(부정 % · 숏츠 제외): 큰 숫자가 떨어진 뒤 톡 튀어나오며 숫자가 올라감 (값이 바뀔 때마다)
       const sf = kEl.querySelector(`[data-s="${i}"]`);

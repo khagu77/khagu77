@@ -1813,3 +1813,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .safe-col i::before, .medal-sh, .b-kakao, .spike-card .sp-ico, .seg button[data-v="y11"]:not(.on), .wk-in i, .wk-in span, .ig-open b, .sh-wrap .sh-r svg, .sh-wrap .sh-l svg, .brand-mark::after, .empty .big { animation-iteration-count: 3; }
   .bg-fx *, .bg-fx { animation: none !important; }
 }
+/* 지표 큰 숫자: 십만 단위부터 자간 좁게 · 백만 단위는 조금 더 */
+.kpi .k-val.k-d6 > span[data-k] { letter-spacing: -.065em; }
+.kpi .k-val.k-d7 > span[data-k] { letter-spacing: -.085em; font-size: .92em; }
+.kpi .k-val.k-d6 > span[data-k] *, .kpi .k-val.k-d7 > span[data-k] * { letter-spacing: inherit; }
