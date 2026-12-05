@@ -1,4 +1,4 @@
-// 점검: 사진 차종 2단계 대조(공식 기준 사진·휠) 시험 — 최근 72시간 카톡 나간 사고 글 (발송·글 수정 없음 · 알림 AI 횟수만 몇 회 씀)
+// 점검: 사진 차종 2단계 대조(공식 기준 사진·휠) 시험(2) — 최근 72시간 카톡 나간 사고 글 (발송·글 수정 없음 · 알림 AI 횟수만 몇 회 씀)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, getSettings, getSecrets } = await import("./src/db.js");

@@ -66,7 +66,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(40000),
+      signal: AbortSignal.timeout(75000),
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
         generationConfig: {
@@ -148,7 +148,7 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   try {
     const model = ai.alertModel || "gemini-flash-lite-latest";
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(40000),
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(75000),
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json",
         responseSchema: { type: "OBJECT", properties: { model: { type: "STRING" }, match: { type: "ARRAY", items: { type: "STRING" } }, mismatch: { type: "ARRAY", items: { type: "STRING" } }, body: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["model", "match", "mismatch", "conf"] } } }),
     });
