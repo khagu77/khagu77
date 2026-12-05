@@ -125,7 +125,7 @@ const VERIFY_PROMPT = (cands, text) => `당신은 자동차 외관 감별 전문
 후보: ${cands.join(", ")}
 
 기사 사진 속 사고 차량을 기준 사진과 하나하나 대조하세요: 전체 실루엣(루프 라인·C필러·뒷유리 각도·차체 길이와 높이), 헤드램프·주간등·테일램프 그래픽, 그릴, 캐릭터 라인, 휠 스포크 모양, 충전구 위치.
-- 후보 중 하나와 결정적 특징이 2가지 이상 일치하고 어긋나는 특징이 없을 때만 model에 그 이름. 기준 사진은 최신 세대라 구세대는 차종 도감 특징으로 판단해도 됩니다.
+- 후보 중 하나와 결정적 특징이 2가지 이상 일치하고 어긋나는 특징이 없을 때만 model에 그 이름. 구세대 기준 사진(세대별 실차 사진)과 차종 도감도 함께 보고 판단하세요. 오래된 차일수록 구세대 사진이 더 중요합니다.
 - 하나라도 분명히 어긋나면(예: 실루엣이 다름, 램프 모양이 다름) 그 후보는 아닙니다. 어느 후보도 아니거나 사진이 흐리고 타서 판단이 안 되면 model은 "".
 - match: model로 고른 차종과 실제로 일치한 특징, mismatch: model로 고른 차종과 어긋나는 특징만 (다른 후보가 아닌 이유는 쓰지 마세요 · model이 ""면 []), body: 기사 사진 차체 형태(세단/SUV/해치백/MPV/트럭/버스/불명), conf: 0~1.
 [차종 도감]
@@ -135,7 +135,7 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   const ai = settings.ai || {};
   const imgs = (Array.isArray(img) ? img : [img]).filter(Boolean).slice(0, 3);
   img = imgs[0];
-  cands = (cands || []).filter((c) => refImg(c)).slice(0, 3);
+  cands = (cands || []).filter((c) => refImg(c) || refImg(`${c}-구형`)).slice(0, 3);
   // 시험 중: 설정 ai.photoVerify가 true일 때만 (가벼운 모델이 틀린 차종을 확신하는 경우가 있어 기본은 꺼 둠)
   if (!img || !cands.length || !secrets.geminiKey || ai.photoVerify !== true) return null;
   const st = await getState("ai_alert");
@@ -144,9 +144,11 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   const parts = [{ text: VERIFY_PROMPT(cands, text) }];
   imgs.forEach((x, i) => parts.push({ text: `[기사 사진 ${i + 1}]` }, { inline_data: x }));
   for (const c of cands) {
-    parts.push({ text: `[기준 사진: ${c} 차체]` }, { inline_data: refImg(c) });
+    if (refImg(c)) parts.push({ text: `[기준 사진: ${c} 최신 세대 차체]` }, { inline_data: refImg(c) });
     const w = refImg(`${c}-휠`);
     if (w) parts.push({ text: `[기준 사진: ${c} 휠]` }, { inline_data: w });
+    const o = refImg(`${c}-구형`);
+    if (o) parts.push({ text: `[기준 사진: ${c} 구세대 — 줄마다 왼쪽에 세대 코드·연식]` }, { inline_data: o });
   }
   st.used = (st.used || 0) + 1;
   try {
