@@ -90,7 +90,9 @@ const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire" };
 // 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] · [ 원인 : 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 export function infoLines(p, maxModels = 3) {
   const ms = modelsIn(p, maxModels);
-  const head = `🚘 : ${ms.length ? ms.join(", ") : "미상"}`;
+  // 차종 이름이 없으면 '2022년식 전기차'처럼 연식+차 종류가 나올 때 → '22년식 전기차'
+  const yr = ms.length ? null : crashText(p).match(/(?:20)?(\d{2})\s*년\s*식\s*(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
+  const head = `🚘 : ${ms.length ? ms.join(", ") : yr ? `${yr[1]}년식 ${yr[2].replace(/\s+/g, "")}` : "미상"}`;
   const kind = KIND[issueEmoji(p)];
   if (!kind) return [`[ ${head} ]`];
   const t = crashText(p);

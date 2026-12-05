@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
 import { parseRss } from "../src/collectors/youtube.js";
 import { normalizeItem, pressName } from "../src/collectors/naver.js";
-import { formatAlert, causeTags } from "../src/alerts.js";
+import { formatAlert, causeTags, infoLines } from "../src/alerts.js";
 
 test("키워드 문법: + , OR / * AND / #숫자 무시", () => {
   const r = parseRules("그랜저#10+팰리세이드*끼임, 차량 화재");
@@ -673,4 +673,9 @@ test("화재 원인 요약: 타이어 발화 · 배터리", () => {
   assert.deepEqual(causeTags("트럭 타이어에 불이 난 것으로 파악됐습니다", "fire"), ["타이어 발화 시작"]);
   assert.deepEqual(causeTags("주차된 차량 배터리 열폭주 추정", "fire"), ["배터리 화재"]);
   assert.deepEqual(causeTags("타이어 교체 후 주차장 화재", "fire"), []);
+});
+
+test("차종 이름이 없으면 연식+차 종류로", () => {
+  assert.equal(infoLines({ title: "주차장서 2022년식 전기차에 불이 붙었습니다", kwGroups: ["accident"] }, 2)[0], "[ 🚘 : 22년식 전기차 ]");
+  assert.equal(infoLines({ title: "주차된 차량에서 불", kwGroups: ["accident"] }, 2)[0], "[ 🚘 : 미상 ]");
 });
