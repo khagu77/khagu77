@@ -61,7 +61,7 @@ const SERVICE = j([
   "블루멤버스", "블루맴버스", "멤버십", "멤버쉽", "블루포인트", "포인트", "bluemembers", "blue*point", "현대몰", "현대포인트몰", "멤버스카드", "맴버스카드",
   "네비", "내비", "내비게이션", "네비게이션", "과속카메라", "단속구간", "안내음성", "1577*5159", "블루링크", "ccNC", "플레오스",
   "포켓몬", "피카츄", "피카추", "메타몽", "디스플레이 테마", "마그마*!화산*!용암*!분출*!분화*!화산재*!맨틀*!volcano*!lava*!eruption", "MAGMA*!화산*!용암*!분출*!분화*!화산재*!맨틀*!volcano*!lava*!eruption", "ㅁㄱㅁ",
-  "페달블랙박스", "블박", "패달블박", "중고차", "인증 중고차", "완성차", "개소세", "개별소비세", "탁송", "로드*탁송",
+  "페달블랙박스", "블박", "패달블박", "인증 중고차*불만", "인증중고차*불만", "인증 중고차*문제", "완성차", "개소세", "개별소비세", "탁송", "로드*탁송",
   "노사*합의", "광주형일자리", "수소충전소", "오토웨이타워", "친환경버스", "하이브리드*재계약", "박용진", "임상재*기자", "MBC*임상재", "오토포스트", "르르르",
 ]);
 
@@ -79,7 +79,8 @@ export const DEFAULT_KEYWORD_GROUPS = [
   { id: "accident", name: "일반 차량 사고·화재", role: "issue", collect: true, issue: true, alert: true, requireTarget: false, rules: ACCIDENT },
   { id: "quality", name: "품질·안전", role: "issue", collect: false, issue: true, alert: true, requireTarget: true, rules: QUALITY },
   { id: "lx3", name: "LX3 전동 시트", role: "issue", collect: false, issue: true, alert: true, requireTarget: true, rules: LX3 },
-  { id: "service", name: "서비스·멤버십·정책", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, rules: SERVICE },
+  { id: "service", name: "서비스·멤버십·정책", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, rules: SERVICE,
+    except: "주가 + 주식 + 증시 + 이벤트 + 할인 + 견적 + 매물 + 만원 + 시세 + 경매 + 무사고 + 구매 가능 + 판매 + 매입 + 중고차 수출" },
   { id: "newcar", name: "신차·유출", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, rules: NEWCAR },
   { id: "compare", name: "비교 차종(기아·타사)", role: "other", collect: false, issue: false, alert: false, requireTarget: false, rules: COMPARE },
   { id: "exclude", name: "제외어 (걸리면 저장 안 함)", role: "exclude", collect: false, issue: false, alert: false, requireTarget: false,
