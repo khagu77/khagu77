@@ -1655,6 +1655,11 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .xls-dl:hover { background: linear-gradient(135deg, #21a366, #107c41); border-color: #107c41; box-shadow: 0 6px 18px rgba(16, 124, 65, .4); transform: translateY(-1px); }
 /* 관심 동호회·유튜브 표: 바로가기 · 삭제 */
 .tbl th.fl-act, .tbl td.fl-act { text-align: center; white-space: nowrap; width: 1%; padding-left: 10px; padding-right: 10px; }
-.fl-open, .fl-del { min-width: 64px; justify-content: center; letter-spacing: -.02em; }
+.fl-del { min-width: 64px; justify-content: center; letter-spacing: -.02em; }
+.fl-open { display: inline-flex; align-items: center; gap: 3px; padding: 5px 9px 5px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); color: var(--text-2); text-decoration: none; transition: border-color .2s, background .2s, transform .2s, color .2s; }
+.fl-open .ch-ico { width: 24px !important; height: 24px !important; }
+.fl-open .fl-arr { font-size: 13px; font-weight: 700; line-height: 1; transition: transform .2s; }
+.fl-open:hover { border-color: var(--brand); color: var(--text); transform: translateY(-1px); }
+.fl-open:hover .fl-arr { transform: translate(2px, -2px); }
 .fl-del { color: #ff8a8a; border-color: color-mix(in srgb, #ff6b6b 35%, transparent); }
 .fl-del:hover { background: color-mix(in srgb, #ff6b6b 18%, transparent); border-color: #ff6b6b; color: #fff; }
