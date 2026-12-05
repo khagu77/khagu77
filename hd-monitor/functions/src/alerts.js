@@ -139,7 +139,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
-    content: { title: `${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 200), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
+    content: { title: `${headEm(p)}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 200), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
     item_content: { profile_text: top.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
     buttons: [{ title: "게시물 보기", link: l }],
   };
@@ -153,11 +153,19 @@ export function formatAlert(p) {
   const when = [w ? `[ 날짜 : ${w} ]` : "", ...infoLines(p)].filter(Boolean).map((x) => `\n${x}`).join("");
   const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
-  const em = issueEmoji(p);
-  const raw = `${em ? `${em} ` : ""}${p.title}`;
+  const raw = `${headEm(p)}${p.title}`;
   const title = raw.length > room ? `${raw.slice(0, room - 1)}…` : raw;
   return `${head}\n\n${title}${tail}`.slice(0, 200);
 }
+
+// 사망 사고 (가장 중요) — 제목에 사망·숨짐 등 · '사망자는 없어'처럼 부정은 뺌
+const DEATH = /사망|숨져|숨진|숨졌|숨지|목숨|참변|사상자|희생자|즉사|별세/;
+const NO_DEATH = /(사망자|사상자|인명\s*피해)(는|가)?\s*(없|발생하지\s*않)/;
+export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "");
+// 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
+const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
+// 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
+const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; if (k === "fire" && /전기차|EV|배터리|열\s*폭주|아이오닉|일렉트릭/i.test(`${p.title} ${p.desc || ""}`)) return 1; return { sudden: 2, crash: 3, fire: 4 }[k] ?? (/시동\s*꺼/.test(p.title || "") ? 5 : 6); };
 
 // 제목의 해외 지명 (중국 中 · 일본 日 · 미국 美 · 대만 · 베트남 · 유럽 등 · '인도'는 보도(인도로 돌진)와 헷갈려 '인도 뉴델리'처럼 분명할 때만 · '8日' 같은 날짜는 뺌) — 해외 사고 알림 거르기
 export const FOREIGN = /(?<![0-9])(中|日|美|英|佛|獨)(?=[\s·,…]|國)|중국|일본|미국|대만|홍콩|베트남|태국|필리핀|인도네시아|말레이시아|러시아|우크라이나|영국|프랑스|독일|이탈리아|스페인|튀르키예|터키|브라질|멕시코|캐나다|호주|뉴질랜드|사우디|이스라엘|이집트|남아공|싱가포르|몽골|푸젠|광둥|베이징|상하이|도쿄|오사카|뉴욕|캘리포니아|텍사스|플로리다|런던|베를린|모스크바|외신|글로벌|인도\s?(뉴델리|뭄바이|북부|남부|서부|동부|정부|경찰)/;
@@ -227,6 +235,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     }
   }
   if (!picked.length) return;
+  picked.sort((a, b) => rank(a) - rank(b));
 
   const site = ctx.settings.siteUrl || SITE_URL;
   const users = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();
@@ -241,7 +250,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     const prof = u.data();
     const chs = prof.alertChannels && prof.alertChannels.length ? prof.alertChannels : Object.keys(CHANNELS);
     const mine = picked.filter((p) => chs.includes(p.channel) && (!prof.alertIssueOnly || p.isIssue));
-    if (mine.length) pushBy[u.id] = mine.slice(0, 6).map((p) => { const ch = CHANNELS[p.channel] || { name: p.channel }; const em = issueEmoji(p); return { title: `${em ? `${em} ` : "🔔 "}새 이슈 알림 · ${ch.name}${p.source ? ` · ${String(p.source).slice(0, 20)}` : ""}`, body: String(p.title || "").slice(0, 120), url: goLink(site, p.url, p.id), tag: p.id, icon: "/img/app-kakao-192.png?v=4" }; });
+    if (mine.length) pushBy[u.id] = mine.slice(0, 6).map((p) => { const ch = CHANNELS[p.channel] || { name: p.channel }; const em = headEm(p).trim(); return { title: `${em ? `${em} ` : "🔔 "}새 이슈 알림 · ${ch.name}${p.source ? ` · ${String(p.source).slice(0, 20)}` : ""}`, body: String(p.title || "").slice(0, 120), url: goLink(site, p.url, p.id), tag: p.id, icon: "/img/app-kakao-192.png?v=4" }; });
     if (!prof.kakaoConnected) { notConnected++; continue; }
     if (!mine.length) noChannel++;
     const max = Number(cfg.maxPerRun) || 15;

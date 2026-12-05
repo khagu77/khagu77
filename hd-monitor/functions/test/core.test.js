@@ -697,3 +697,11 @@ test("해외 사고 제목 판별 (인도로 돌진·8日·파리바게뜨는 �
   for (const t of ["中 푸젠성 고속도로 터널서 화물차 화재", "중국 터널서 트럭 화재", "美 텍사스 트럭 화재", "2㎞ 터널서 갇혀…트럭 화재 [글로벌 pick]"]) assert.ok(FOREIGN.test(t), t);
   for (const t of ["인도로 돌진한 승용차", "8日 오후 차량 화재", "파리바게뜨 앞 돌진", "익산 주택가 전기차 화재"]) assert.ok(!FOREIGN.test(t), t);
 });
+
+test("사망 사고는 카톡 제목 앞에 🚨사망", async () => {
+  const { isDeath } = await import("../src/alerts.js");
+  assert.ok(isDeath({ title: "주행 중 시동꺼짐 사고로 1명 숨져", kwGroups: ["quality"] }));
+  assert.ok(isDeath({ title: "전기차 화재로 운전자 사망", kwGroups: ["accident"] }));
+  assert.ok(!isDeath({ title: "차량 화재…사망자는 없어", kwGroups: ["accident"] }));
+  assert.ok(!isDeath({ title: "광명 SUV 돌진…4명 경상", kwGroups: ["acc_crash"] }));
+});
