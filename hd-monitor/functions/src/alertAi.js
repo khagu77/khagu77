@@ -8,15 +8,15 @@ const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 const KIND_KO = { fire: "차량 화재", crash: "돌진·역주행 사고", sudden: "급발진 주장 사고" };
 const LINEUP = "그랜저, 쏘나타, 아반떼, 싼타페, 팰리세이드, 투싼, 코나, 코나 EV, 베뉴, 캐스퍼, 캐스퍼 EV, 스타리아, 스타리아 EV, 스타렉스, 포터, 포터 EV, 마이티, 카운티, 쏠라티, 넥쏘, 아이오닉5, 아이오닉6, 아이오닉9, G70, G80, G90, GV60, GV70, GV80, GV90";
 
-const PROMPT = (items) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 카톡으로 담당자에게 보낼지 판단하세요.
+const PROMPT = (items) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 각 글에 대해 다음 항목을 따로따로 판단하세요.
+주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요.
 
-각 글마다:
-- real: 실제로 자동차(승용차·SUV·트럭·버스·택시 등) 자체에 불이 났거나, 차가 돌진·역주행·충돌 사고를 냈거나, 급발진을 주장하는 사고를 다룬 기사면 true.
-  · 해외에서 난 사고는 현대차·제네시스 차량이라고 분명할 때만 true.
-  · 차 안 물건(부탄가스·라이터·보조배터리)이 터져 차에 불이 난 것도 true.
-  · false: 건물·주택·식당 가스폭발, 산불·폭풍 같은 재해, 차와 무관한 화재, 여러 사건 모음 기사에서 차 사고가 곁가지인 것, 캠페인·교육·보험·통계·제도·주가 기사, 영화·게임·드라마, 지명·이름이 차종과 같을 뿐인 글(예: 미국 '○○ 카운티').
+- vehicle: 제목의 사건이 '자동차(승용차·SUV·트럭·버스·택시 등) 자체에 불이 남', '차가 돌진·역주행·충돌함', '급발진 주장 사고' 중 하나인가. 차 안 물건(부탄가스·라이터·보조배터리)이 터져 차에 불이 난 것도 true.
+  false 예: 건물·주택·식당·공장 가스폭발이나 화재, 산불·폭풍 같은 재해, 버스 운행·민원·정책, 캠페인·교육·보험·통계·주가, 영화·게임, 지명·이름이 차종과 같을 뿐인 글(미국 '○○ 카운티').
+- foreign: 사건이 한국이 아닌 해외(중국·일본·미국 등)에서 났는가.
+- hyundai: 사고 차량이 현대차·제네시스라고 글이나 사진에서 분명히 확인되는가. 차종이 안 나오면 false.
 - reason: 판단 이유 30자 이내 한국어.
-- model: 사고 차량의 차종. 글에 적혀 있거나 [사진 id=…] 사진에서 휠·전조등·후미등·그릴·차체 실루엣으로 알아볼 수 있으면 다음 중 하나로: ${LINEUP}. 현대·제네시스가 아닌 차면 "타사", 모르면 "".
+- model: 사고 차량의 차종. 글에 적혀 있거나 [사진 id=…] 사진에서 휠·전조등·후미등·그릴·차체 실루엣으로 알아볼 수 있으면 다음 중 하나로: ${LINEUP}. 현대·제네시스가 아니면 "타사", 모르면 "".
 - conf: model 확신 정도 0~1 (사진이 흐리거나 다 탔거나, 자료사진·소방차만 보이면 낮게).
 
 글 목록(JSON):
@@ -41,6 +41,7 @@ async function ogImage(url) {
 }
 
 // posts: 사고 알림 후보 · kindOf(p) → fire|crash|sudden · 반환: Map(id → { real, reason, model, conf }) 또는 null(AI 못 씀 → 규칙대로)
+// real(보냄) = 제목 기준 차량 사고 && (국내 || 현대차·제네시스 확인)
 export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   const ai = settings.ai || {};
   if (!posts.length || !secrets.geminiKey || settings.alert?.aiGate === false) return null;
@@ -65,7 +66,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
         contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, real: { type: "BOOLEAN" }, reason: { type: "STRING" }, model: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["id", "real", "reason"] } },
+          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, model: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
         },
       }),
     });
@@ -77,7 +78,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
     }
     const arr = JSON.parse(j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
     const out = new Map();
-    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.real !== false, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, photo: !!imgs[list.findIndex((p) => p.id === x.id)] });
+    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: x.conf })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, photo: !!imgs[list.findIndex((p) => p.id === x.id)] });
     st.lastErr = null;
     await setState("ai_alert", st);
     return out;

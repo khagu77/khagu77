@@ -1,4 +1,4 @@
-// 점검: 사고 알림 AI 확인을 최근 24시간 카톡 나간 사고 글에 시험 (발송·글 수정 없음 · 알림 AI 횟수만 1~2회 씀) · 다시
+// 점검: 사고 알림 AI 확인을 최근 24시간 카톡 나간 사고 글에 시험 (발송·글 수정 없음 · 알림 AI 횟수만 1~2회 씀) · 다시2
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, getSettings, getSecrets } = await import("./src/db.js");
@@ -13,4 +13,4 @@ const log = [];
 const t0 = Date.now();
 const res = await alertCheck(posts, (p) => KIND[issueEmoji(p)] || "crash", settings, secrets, log);
 console.log("걸린 시간(초)", ((Date.now() - t0) / 1000).toFixed(1), "log", log.join(" / "));
-if (res) for (const p of posts) { const r = res.get(p.id); console.log("R", r?.real ? "보냄" : "뺌", "|", String(p.title).slice(0, 40), "|", r?.reason, "| 차종", r?.model, r?.conf, r?.photo ? "사진O" : "사진X", "→", photoModel(r) || "-"); }
+if (res) for (const p of posts) { const r = res.get(p.id); console.log("R", r?.real ? "보냄" : "뺌", "|", String(p.title).slice(0, 40), "|", r?.reason, "| 차량", r?.vehicle, "해외", r?.foreign, "현대", r?.hyundai, "| 차종", r?.model, r?.conf, r?.photo ? "사진O" : "사진X", "→", photoModel(r) || "-"); }
