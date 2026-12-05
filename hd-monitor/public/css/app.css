@@ -1776,3 +1776,12 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .rseg.mx-plus { padding: 0 10px 0 8px; margin: 0; border-radius: 0; line-height: normal; background: none; cursor: pointer; justify-self: auto; font-size: inherit; }
 .mx-cafes .mxr .rseg.mx-plus:hover .sn, .mx-cafes .mxr.pop-on .rseg.mx-plus .sn { color: var(--text); }
 .card > h3 .sub .nw { white-space: nowrap; }
+/* 동호회 순위 '그 밖' 목록: '그 밖' 칸 바로 아래에 붙여 띄움(칸 안에 있어 마우스를 옮겨도 안 사라짐) · 닫힐 때 살짝 늦게 */
+.mx-cafes .mxr .rseg.mx-plus { position: relative; }
+.mx-cafes .mxr .rseg.mx-plus > .mx-pop { top: 100%; right: auto; left: 0; margin-top: 0; z-index: 50; font-size: 11.5px; text-shadow: none; }
+.mx-cafes .mxr .rseg.mx-plus > .mx-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.mx-cafes .mxr .rseg.mx-plus > .mx-pop { transition: opacity .15s .2s, transform .15s .2s; }
+.mx-cafes .mxr .rseg.mx-plus:hover > .mx-pop, .mx-cafes .mxr.pop-on .rseg.mx-plus > .mx-pop { transition-delay: 0s; opacity: 1; transform: none; pointer-events: auto; }
+@media (max-width: 560px) { .mx-cafes .mxr .rseg.mx-plus > .mx-pop { left: auto; right: 0; } }
+.mx-cafes .mxr .rseg.mx-plus > .mx-pop { left: auto; right: 0; }
+.mx-cafes .mxr .rseg.mx-plus > .mx-pop .mx-pop-h { white-space: nowrap; }
