@@ -96,7 +96,7 @@ export function findSpikes(keys, now = Date.now(), cfg = {}) {
 // 카톡 카드: 맨 위 색 띠(이슈 급증 = 빨강 · 수집 상태 = 회색) + 제목 + 설명 + 버튼 (카드가 안 되면 글자 메시지)
 const card = (site, band, title, desc, link, btn) => ({
   object_type: "feed",
-  content: { title: title.slice(0, 120), description: desc.slice(0, 200), image_url: `${site}/img/kakao/${band}.jpg?v=7`, image_width: 800, image_height: 400, link: { web_url: link, mobile_web_url: link } },
+  content: { title: title.slice(0, 120), description: desc.slice(0, 200), image_url: `${site}/img/kakao/${band}.jpg?v=8`, image_width: 800, image_height: 400, link: { web_url: link, mobile_web_url: link } },
   buttons: [{ title: btn, link: { web_url: link, mobile_web_url: link } }],
 });
 async function sendTo(roleFilter, text, link, log, cardObj = null) {
