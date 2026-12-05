@@ -66,7 +66,12 @@ export function causeTags(t, kind) {
     else if (crash) out.push("충돌 후 화재");
     if (/적재함|짐칸|화물칸/.test(t)) out.push("적재함 화재");
     if (/엔진\s*룸|엔진룸|보닛|본넷|엔진\s*(쪽|부분|부위)에서/.test(t)) out.push("엔진룸 화재");
-    if (/배터리|열\s*폭주|전기차\s*화재/.test(t)) out.push("배터리 화재");
+    // 차 안 물건 폭발·발화 (부탄가스 · 라이터 · 보조배터리) — 보조배터리는 차 배터리 화재와 구분
+    if (/부탄\s*가스|휴대용\s*가스|가스\s*(통|캔)/.test(t)) out.push("부탄가스 폭발");
+    if (/라이터/.test(t)) out.push("라이터 폭발");
+    const powerBank = /보조\s*배터리/.test(t);
+    if (powerBank) out.push("보조배터리 발화");
+    if (/(?<!보조\s*)배터리|열\s*폭주|전기차\s*화재/.test(t)) out.push("배터리 화재");
     if (/충전\s*(중|하던|하다)|충전기|충전소/.test(t)) out.push("충전 중 화재");
     if (/브레이크[^.。\n]{0,8}(과열|열)|라이닝|드럼\s*과열/.test(t)) out.push("브레이크 과열");
     // "트럭 타이어에 불이 난 것으로 파악" · "타이어에서 불이 시작" · "타이어 화재"

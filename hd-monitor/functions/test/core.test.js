@@ -673,6 +673,9 @@ test("화재 원인 요약: 타이어 발화 · 배터리", () => {
   assert.deepEqual(causeTags("트럭 타이어에 불이 난 것으로 파악됐습니다", "fire"), ["타이어 발화 시작"]);
   assert.deepEqual(causeTags("주차된 차량 배터리 열폭주 추정", "fire"), ["배터리 화재"]);
   assert.deepEqual(causeTags("타이어 교체 후 주차장 화재", "fire"), []);
+  assert.deepEqual(causeTags("차량 내 부탄가스 폭발로 화재", "fire"), ["부탄가스 폭발"]);
+  assert.deepEqual(causeTags("차 안에 둔 라이터가 폭발해 불", "fire"), ["라이터 폭발"]);
+  assert.deepEqual(causeTags("차량 안 보조배터리에서 불", "fire"), ["보조배터리 발화"]);
 });
 
 test("차종 이름이 없으면 연식+차 종류로", () => {
