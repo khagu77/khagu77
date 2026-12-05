@@ -1796,3 +1796,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .kk-roll { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; animation-name: kkRoll3d; }
 @keyframes kkRoll3d { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 @media (hover: none) { .kk-track { -webkit-mask-image: none; mask-image: none; } }
+/* 폰: 지도 1위 지역 번쩍임은 매 장면 지도 전체를 다시 그려 같은 화면의 흐르는 줄·카톡 띠까지 버벅이게 함 → 3번만 번쩍이고 은은하게 켜진 채로 멈춤 */
+@media (hover: none) {
+  .region-map path.top1-glow { animation-iteration-count: 3; animation-fill-mode: forwards; animation-name: rgGlowEnd; }
+  .region-map path.top1-hi { animation-iteration-count: 3; }
+  @keyframes rgGlowEnd { 50% { opacity: .95; } 100% { opacity: .55; } }
+}
