@@ -208,39 +208,60 @@ const CAFE_KIND = [
 ];
 const cafeKind = (name) => (CAFE_KIND.find(([re]) => re.test(name || "")) || [, "기타"])[1];
 
-export async function exportCafes(list) {
+export function exportCafes(list) {
   const rows = list.filter((c) => c.id || c.name);
+  return exportReportList({
+    title: "관심 동호회 모니터링 채널 리스트", sheet: "관심 동호회", file: "관심_동호회_모니터링_채널_리스트",
+    cols: [{ t: "No", w: 7 }, { t: "구분", w: 13, center: true }, { t: "동호회 및 커뮤니티명", w: 40, bold: true }, { t: "바로가기 링크", w: 46, link: true }, { t: "특이사항 1", w: 40 }, { t: "특이사항 2", w: 40 }],
+    rows: rows.map((c) => [cafeKind(c.name), c.name || "", c.id ? `https://cafe.naver.com/${c.id}` : "", c.joined ? "가입됨" : "", ""]),
+  });
+}
+
+export function exportYoutubeList(list) {
+  const rows = list.filter((c) => c.id || c.name);
+  return exportReportList({
+    title: "관심 유튜브 모니터링 채널 리스트", sheet: "관심 유튜브", file: "관심_유튜브_모니터링_채널_리스트",
+    cols: [{ t: "No", w: 7 }, { t: "채널명", w: 36, bold: true }, { t: "채널 ID", w: 35 }, { t: "바로가기 링크", w: 68, link: true }, { t: "필수 수집", w: 12, center: true }, { t: "특이사항", w: 40 }],
+    rows: rows.map((c) => [c.name || "", c.id || "", c.id ? `https://www.youtube.com/channel/${c.id}` : "", c.must ? "O" : "", ""]),
+  });
+}
+
+// 보고용 목록 양식 — 1행 제목 · 2행 기준 시각 · 3행 남색 머리글 · 징검다리 줄(조건부 서식) · No 는 수식 · 가로 인쇄
+// cols[0] 은 No (자동), rows 는 No 를 뺀 나머지 칸 값
+async function exportReportList({ title, sheet, file, cols, rows }) {
   if (!rows.length) return toast("내려받을 항목이 없습니다", "err");
   const ExcelJS = await loadExcelJs();
   const F = "Hyundai Sans Text KR";
   const NAVY = "FF0B2A5B";
+  const L = String.fromCharCode(64 + cols.length); // 마지막 열 글자
   const thin = { style: "thin", color: { argb: "FF9AA3B2" } };
   const border = { top: thin, left: thin, bottom: thin, right: thin };
   const wb = new ExcelJS.Workbook();
   wb.creator = "온라인 이슈 모니터링";
-  const ws = wb.addWorksheet("관심 동호회", { views: [{ state: "frozen", ySplit: 3, showGridLines: false }] });
-  ws.columns = [7, 13, 40, 46, 40, 40].map((width) => ({ width }));
+  const ws = wb.addWorksheet(sheet, { views: [{ state: "frozen", ySplit: 3, showGridLines: false }] });
+  ws.columns = cols.map((c) => ({ width: c.w }));
   ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "3:3", margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } };
   // 1행 제목
-  ws.mergeCells("A1:F1");
+  ws.mergeCells(`A1:${L}1`);
   const t = ws.getCell("A1");
-  t.value = "관심 동호회 모니터링 채널 리스트";
+  t.value = title;
   t.font = { name: F, size: 18, bold: true, color: { argb: "FF1F3A8A" } };
   t.alignment = { vertical: "middle", horizontal: "center" };
   ws.getRow(1).height = 38;
   // 2행 기준 시각 (한국 시간)
   const k = new Date(Date.now() + 9 * 3600e3);
   const p2 = (v) => String(v).padStart(2, "0");
-  ws.mergeCells("D2:F2");
-  const u = ws.getCell("D2");
   const hh = k.getUTCHours();
+  const from = String.fromCharCode(64 + Math.max(1, cols.length - 2));
+  ws.mergeCells(`${from}2:${L}2`);
+  const u = ws.getCell(`${from}2`);
   u.value = `(기준 : ${k.getUTCFullYear()}.${k.getUTCMonth() + 1}.${k.getUTCDate()}. ${hh < 12 ? "am" : "pm"} ${p2(hh % 12 || 12)}:${p2(k.getUTCMinutes())} · 총 ${rows.length}곳)`;
   u.font = { name: F, size: 10, bold: true, color: { argb: "FF1F2937" } };
   u.alignment = { vertical: "middle", horizontal: "right" };
   ws.getRow(2).height = 20;
   // 3행 머리글
   const head = ws.getRow(3);
-  head.values = ["No", "구분", "동호회 및 커뮤니티명", "바로가기 링크", "특이사항 1", "특이사항 2"];
+  head.values = cols.map((c) => c.t);
   head.height = 26;
   head.eachCell((c) => {
     c.font = { name: F, size: 10, bold: true, color: { argb: "FFFFFFFF" } };
@@ -248,31 +269,30 @@ export async function exportCafes(list) {
     c.alignment = { vertical: "middle", horizontal: "center" };
     c.border = { top: { style: "medium", color: { argb: NAVY } }, bottom: { style: "medium", color: { argb: NAVY } }, left: { style: "thin", color: { argb: "FFFFFFFF" } }, right: { style: "thin", color: { argb: "FFFFFFFF" } } };
   });
-  rows.forEach((c, i) => {
-    const url = c.id ? `https://cafe.naver.com/${c.id}` : "";
-    // No 는 수식 (행을 넣고 빼도 번호가 저절로 맞음)
+  rows.forEach((vals, i) => {
+    // No 는 수식 (행을 넣고 빼도 번호가 저절로 맞음 · 나머지 칸이 모두 비면 빈칸)
     const rn = i + 4;
-    const r = ws.addRow([{ formula: `IF($C${rn}="","",ROW()-3)`, result: i + 1 }, cafeKind(c.name), c.name || "", url, c.joined ? "가입됨" : "", ""]);
+    const r = ws.addRow([{ formula: `IF(COUNTA($B${rn}:$${L}${rn})=0,"",ROW()-3)`, result: i + 1 }, ...vals]);
     r.height = 18;
     r.eachCell({ includeEmpty: true }, (cell, ci) => {
-      cell.font = { name: F, size: 10, bold: ci === 3 };
-      cell.alignment = { vertical: "middle", horizontal: ci <= 2 ? "center" : "left", indent: ci > 2 ? 1 : 0 };
+      const col = cols[ci - 1];
+      const mid = ci === 1 || col.center;
+      cell.font = { name: F, size: 10, bold: !!col.bold };
+      cell.alignment = { vertical: "middle", horizontal: mid ? "center" : "left", indent: mid ? 0 : 1 };
       cell.border = border;
+      if (col.link && cell.value) { const url = String(cell.value); cell.value = { text: url, hyperlink: url }; cell.font = { name: F, size: 10, color: { argb: "FF1F5FBF" }, underline: true }; }
     });
-    if (url) { const lc = r.getCell(4); lc.value = { text: url, hyperlink: url }; lc.font = { name: F, size: 10, color: { argb: "FF1F5FBF" }, underline: true }; }
   });
   // 징검다리 줄 색 · 테두리는 조건부 서식 (행을 넣거나 지워도 저절로 다시 칠함 · 내용 있는 행만)
-  const ref = `A4:F${rows.length + 500}`;
-  ws.addConditionalFormatting({ ref, rules: [
-    { type: "expression", priority: 1, formulae: ["AND(COUNTA($B4:$F4)>0,MOD(ROW(),2)=1)"], style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: "FFFCE4D6" } }, border } },
-    { type: "expression", priority: 2, formulae: ["COUNTA($B4:$F4)>0"], style: { border } },
+  ws.addConditionalFormatting({ ref: `A4:${L}${rows.length + 500}`, rules: [
+    { type: "expression", priority: 1, formulae: [`AND(COUNTA($B4:$${L}4)>0,MOD(ROW(),2)=1)`], style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: "FFFCE4D6" } }, border } },
+    { type: "expression", priority: 2, formulae: [`COUNTA($B4:$${L}4)>0`], style: { border } },
   ] });
-  ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 6 } };
   const buf = await wb.xlsx.writeBuffer();
   const ymd = `${String(k.getUTCFullYear()).slice(2)}${p2(k.getUTCMonth() + 1)}${p2(k.getUTCDate())}`;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  a.download = `${ymd}_관심_동호회_모니터링_채널_리스트_${rows.length}곳.xlsx`;
+  a.download = `${ymd}_${file}_${rows.length}곳.xlsx`;
   document.body.append(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
