@@ -357,7 +357,7 @@ export async function render(root, store, { arg }) {
         <label class="field">(API 키를 넣은 경우) 네이버 API 하루 사용량 (앱 1개당, 최대 25,000)<input class="input" type="number" data-c="naverDailyBudget" value="${c.naverDailyBudget}"></label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-c="youtubeRss" ${c.youtubeRss ? "checked" : ""}><span></span></span>관심 유튜브 새 영상 (RSS · 무료 · 10분마다)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-c="youtubeSearch" ${c.youtubeSearch ? "checked" : ""}><span></span></span>유튜브 전체 검색 (YouTube API)</label>
-        <label class="field">YouTube API 하루 사용 단위 (검색 1회 = 100 · 프로젝트 전체 10,000단위를 기존 유튜브 모니터링 시스템과 나눠 씀 → 기본 3,000)<input class="input" type="number" data-c="youtubeDailyUnits" value="${c.youtubeDailyUnits}"></label>
+        <label class="field">YouTube 검색 하루 몫 (검색 1회 = 100 · 프로젝트 검색 한도가 하루 100번이라 최대 10,000 · 기본 8,000 = 80번)<input class="input" type="number" data-c="youtubeDailyUnits" value="${c.youtubeDailyUnits}"></label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-c="community" ${c.community ? "checked" : ""}><span></span></span>자동차 커뮤니티 게시판</label>
         <label class="field">언론 유사 기사 묶기 기준 (0.8 = 80%)<input class="input" type="number" step="0.05" min="0.5" max="1" data-c="newsDupThreshold" value="${c.newsDupThreshold}"></label>
         <label class="field">🗑 가비지 보관 기간 (이 기간이 지난 가비지 글은 매일 새벽 자동 삭제 · 일별 가비지 건수 통계는 남음)

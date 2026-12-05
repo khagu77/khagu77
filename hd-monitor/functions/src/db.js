@@ -26,6 +26,11 @@ export async function getSettings(fresh = false) {
       d.collect = { ...d.collect, youtubeDailyUnits: 3000, ytUnitsFixed: true };
       await SETTINGS_REF().set({ collect: d.collect }, { merge: true });
     }
+    // 검색은 'Search Queries per day(하루 100번)'로 따로 세고, 다른 유튜브 모니터링 시스템은 검색을 안 씀 → 우리 몫 3,000 → 8,000 (하루 80번 · 1회)
+    if (d.collect?.youtubeDailyUnits === 3000 && !d.collect?.ytUnits8k) {
+      d.collect = { ...d.collect, youtubeDailyUnits: 8000, ytUnits8k: true };
+      await SETTINGS_REF().set({ collect: d.collect }, { merge: true });
+    }
     // 인스타그램 카테고리가 없으면 가비지 앞에 한 번 추가
     if (Array.isArray(d.categories) && !d.igCatAdded && !d.categories.some((c) => (c.channels || []).includes("instagram"))) {
       const gi = d.categories.findIndex((c) => c.id === "garbage");
