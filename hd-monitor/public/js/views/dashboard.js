@@ -193,8 +193,8 @@ export async function render(root, store) {
     const cafeMod = {};
     for (const d of data.inPeriod) for (const mm of Object.values(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) cafeMod[m] = (cafeMod[m] || 0) + n;
     const base = Object.keys(cafeMod).length ? cafeMod : mod;
-    const ms = Object.entries(base).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1]);
-    const rs = Object.entries(reg).sort((a, b) => b[1] - a[1]);
+    const ms = Object.entries(base).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko"));
+    const rs = Object.entries(reg).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko"));
     // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
     const colOf = {}; ms.slice(0, MX_PAL.length).forEach(([m], i) => (colOf[m] = MX_PAL[i]));
     const col = (m) => colOf[m] || "var(--mx-other)"; // 색 순위 밖 차종은 연한 회청색 (차종 미상 줄무늬와 구분)
@@ -209,7 +209,7 @@ export async function render(root, store) {
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     return rows.map(([r, n], i) => {
       // 많은 차종부터 (같으면 색 있는 차종 먼저) — 막대 칸과 아래 차종 목록을 같은 순서·같은 색으로
-      const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || Number(!!colOf[b[0]]) - Number(!!colOf[a[0]]));
+      const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || Number(!!colOf[b[0]]) - Number(!!colOf[a[0]]) || a[0].localeCompare(b[0], "ko"));
       const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
       // 동호회 순위: 차종마다 자기 막대(그 차종 건수만큼 · 차종 색) — 이어 붙인 길이 = 동호회 전체 건수
       if (seg) {
@@ -329,7 +329,7 @@ export async function render(root, store) {
     // 동호회별 · 차종별 이슈 글 수 (차종이 확인된 글만 · 수집일 기준 · 모든 동호회)
     const cafeCell = {};
     for (const d of data.inPeriod) for (const [c, mm] of Object.entries(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) (cafeCell[c] ||= {})[m] = (cafeCell[c][m] || 0) + n;
-    const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
+    const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1] || cafeTitle(a[0]).localeCompare(cafeTitle(b[0]), "ko"));
     const cTot = cs.reduce((a, [, n]) => a + n, 0);
     $q("#mxSub").textContent = `${PL()} · 차종 확인된 동호회 이슈 글 ${fmtNum(cTot)}건`;
     if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
@@ -563,7 +563,7 @@ export async function render(root, store) {
       const ok = s.kwIssue && (k >= KWI_FROM || (s.rebuiltAt?.toMillis ? s.rebuiltAt.toMillis() : +new Date(s.rebuiltAt || 0)) >= KWI_AT);
       add(kwAll, ok ? s.kwIssue : s.kw);
     }
-    const kws = Object.entries(kwAll).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const kws = Object.entries(kwAll).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko")).slice(0, 10);
     const kmax = kws[0]?.[1] || 1;
     $q("#kw").innerHTML = kws.length ? kws.map(([k, v], i) => `<a class="r" href="#/posts/all?kw=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${PQ()}"><span class="n">${i + 1}</span><span class="name">${esc(k)}</span><b>${fmtNum(v)}</b><span class="track"><div style="width:${(v / kmax) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
 
@@ -601,7 +601,7 @@ export async function render(root, store) {
     };
     const catOf = { news: "news", cafe: "cafe", blog: "blog", post: "blog", youtube: "youtube", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram" };
     favN = Math.min(10, Math.max(7, Object.values(A.chIssue).filter((v) => v > 0).length));
-    rank($q("#chs"), Object.entries(A.chIssue).sort((a, b) => b[1] - a[1]), (k) => CH[k]?.name || k, (k) => `#/posts/all?ch=${k}&issue=1&${pq()}`, (k) => chIcon(k, true));
+    rank($q("#chs"), Object.entries(A.chIssue).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko")), (k) => CH[k]?.name || k, (k) => `#/posts/all?ch=${k}&issue=1&${pq()}`, (k) => chIcon(k, true));
     const cafeName = Object.fromEntries((store.settings.favCafes || []).map((c) => [c.id.toLowerCase(), c.name]));
     const ytName = Object.fromEntries((store.settings.favYoutube || []).map((c) => [c.id, c.name]));
     // 관심 동호회·유튜브 TOP: 통계 → (비어 있으면) 게시물에서 직접 센 값 → 마지막으로 본 순위를 유지하다가 바뀌면 갱신
