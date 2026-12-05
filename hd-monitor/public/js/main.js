@@ -109,7 +109,7 @@ async function startShell() {
   await store.be.getCafeBook?.().then(setCafeBook).catch(() => {});
   const app = h(`<div class="app">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-logo-wrap"><img class="brand-logo" src="/img/hyundai-logo-white.png" alt="HYUNDAI"></span><div class="brand-text"><b>온라인 이슈 모니터링</b><span>HYUNDAI · GENESIS</span></div></div>
+      <div class="brand"><span class="brand-logo-wrap"><img class="brand-logo" src="/img/hyundai-logo-white.png" alt="HYUNDAI"></span><div class="brand-text"><b>Intelligence Monitoring</b><span>HYUNDAI · GENESIS</span></div></div>
       <nav class="nav" id="nav"><span class="nav-indicator"></span></nav>
       <a class="side-link" href="https://linesquare--monitor.web.app/" target="_blank" rel="noopener" title="새 창으로 열기"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#fff"/><path d="M11.2 5.6 19 10l-7.8 4.4z" fill="#ff0000"/></svg><span>유튜브 영상 분석 시스템</span><i>↗</i></a>
       <div class="powered">Powered by <b>LINESQUARE</b></div>
@@ -197,18 +197,23 @@ async function startShell() {
   route();
 }
 
-// 'HYUNDAI · GENESIS' 양 끝을 '온라인 이슈 모니터링'의 '온'·'링' 끝선에 맞춤 — PC마다 글꼴 폭이 달라 실제로 재서 자간을 정함
+// 타이틀 'Intelligence Monitoring'과 'HYUNDAI · GENESIS'를 같은 폭(예전 한글 타이틀 폭)에 맞춤 — PC마다 글꼴 폭이 달라 실제로 재서 자간을 정함
+const BRAND_W = 147;
 function fitBrand() {
   const fit = () => {
     const b = document.querySelector(".brand-text b"), s = document.querySelector(".brand-text span");
     if (!b || !s) return;
     const w = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
-    s.style.letterSpacing = "0px"; s.style.marginRight = "0px";
-    const n = [...s.textContent].length;
-    const ls = n > 1 ? (w(b) - w(s)) / (n - 1) : 0;
-    if (!isFinite(ls) || w(b) === 0) return;
     // 마지막 글자 뒤에도 자간이 붙으므로 그만큼 오른쪽을 당겨 끝선을 맞춤
-    s.style.letterSpacing = `${ls.toFixed(2)}px`; s.style.marginRight = `${(-ls).toFixed(2)}px`;
+    const spread = (el) => {
+      el.style.letterSpacing = "0px"; el.style.marginRight = "0px";
+      const n = [...el.textContent].length, w0 = w(el);
+      const ls = n > 1 ? (BRAND_W - w0) / (n - 1) : 0;
+      if (!isFinite(ls) || w0 === 0) return false;
+      el.style.letterSpacing = `${ls.toFixed(2)}px`; el.style.marginRight = `${(-ls).toFixed(2)}px`;
+      return true;
+    };
+    if (!spread(b) || !spread(s)) return;
     // 로고 묶음을 '사이드바 윗끝 ~ 메뉴 글자 윗끝' 정가운데로 (실제 화면에서 재서 위아래로 옮김)
     const side = document.querySelector(".sidebar"), brand = document.querySelector(".brand"), sec = document.querySelector("#nav .nav-sec");
     if (!side || !brand || !sec || !sec.firstChild) return;
