@@ -21,7 +21,17 @@ const ITEM_SCHEMA = {
   additionalProperties: false,
 };
 
+// 503(구글 쪽 모델 과부하)·500 은 잠깐 뒤 다시 시도 (최대 2번, 3초·8초 간격)
 async function gemini(posts, key, model) {
+  for (let i = 0; ; i++) {
+    try { return await geminiOnce(posts, key, model); } catch (e) {
+      if (!e.retry || i >= 2) throw e;
+      await new Promise((ok) => setTimeout(ok, i ? 8000 : 3000));
+    }
+  }
+}
+
+async function geminiOnce(posts, key, model) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -40,6 +50,7 @@ async function gemini(posts, key, model) {
   if (!r.ok) {
     const e = new Error(`Gemini ${r.status}: ${j.error?.message || ""}`.slice(0, 200));
     e.quota = r.status === 429 || /quota|exhausted/i.test(j.error?.message || "");
+    e.retry = r.status === 503 || r.status === 500;
     throw e;
   }
   const text = j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "[]";
