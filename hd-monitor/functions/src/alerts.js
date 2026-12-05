@@ -195,7 +195,10 @@ export async function sendAlerts(created, ctx, secrets, log) {
     // 제목이 달라도 같은 종류·같은 사고(장소·상황 단어가 겹침)면 이번 묶음에서 한 건만
     const kind = KIND[issueEmoji(p)];
     if (kind && picked.some((q) => KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)))) continue;
-    recent.push({ t: p.title, at: now, id: p.id });
+    // 최근(24시간)에 이미 보낸 같은 사고면 다시 안 보냄 — 단 이번 기사에서 처음 '사망'이 확인되면 한 번 더
+    const dead = kind ? isDeath(p) : false;
+    if (kind && recent.some((x) => x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead))) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); continue; }
+    recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     picked.push(p);
   }
   // 같은 사고 기사들의 단서(급발진 주장 · 원인 요약)를 모음: 이번에 들어온 글 + 최근 24시간 동안 본 사고 기사
@@ -216,6 +219,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
       p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])];
       if (x.cl) p._claim = true;
       if (x.m && !p._crashModel) p._crashModel = x.m;
+      if (x.pm && !p._crashPhoto) p._crashPhoto = x.pm;
       if (x.d) p._death = true;
       if (x.u && x.u !== p.url) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
     }
@@ -236,12 +240,16 @@ export async function sendAlerts(created, ctx, secrets, log) {
     if (res) {
       const drop = [];
       let checks = 0;
+      const learned = [];
       for (const p of acc) {
         const r = res.get(p.id);
         if (!r) continue;
         if (!r.real) { drop.push({ p, r }); continue; }
         // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
-        if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || checks >= 3) continue;
+        if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel) continue;
+        // 같은 사고를 앞서 사진으로 확인한 차종이 있으면 그대로
+        if (p._crashPhoto) { p._photoModel = p._crashPhoto; continue; }
+        if (checks >= 3) continue;
         // 이 기사 사진 + 같은 사고 다른 기사 사진(최대 2장)을 공식 기준 사진과 대조 — 영상 기사처럼 대표 사진에 차가 안 보일 때 보완
         const rel = (await Promise.all((p._relUrls || []).slice(-2).map((u) => ogImage(u)))).filter(Boolean);
         const imgs = [r.img, ...rel].filter(Boolean);
@@ -250,8 +258,10 @@ export async function sendAlerts(created, ctx, secrets, log) {
         const text = `${p.title || ""} ${p.desc || ""}`;
         const cands = r.cands?.length ? r.cands : await photoCands(imgs, text, ctx.settings, secrets, log);
         const v = cands?.length ? await photoVerify(imgs, cands, text, ctx.settings, secrets, log) : null;
-        if (v?.model) p._photoModel = v.model;
+        if (v?.model) { p._photoModel = v.model; learned.push({ w: [...crashWords(p.title)].slice(0, 12), k: KIND[issueEmoji(p)], pm: v.model, at: Date.now() }); }
       }
+      // 사진으로 찾은 차종은 같은 사고의 다음 기사에도 쓰게 기억
+      if (learned.length) { const s2 = await getState("alert_recent"); await setState("alert_recent", { ...s2, crashes: [...(s2.crashes || []), ...learned].slice(-300) }); }
       if (drop.length) {
         for (const { p } of drop) picked.splice(picked.indexOf(p), 1);
         const b = db.batch();

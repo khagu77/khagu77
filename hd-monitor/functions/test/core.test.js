@@ -723,3 +723,9 @@ test("isDeath: 같은 사고 다른 기사에서 사망 이어받기", async () 
   const base = isDeath(p);
   assert.equal(isDeath({ ...p, _death: true }), base || isDeath({ ...p, title: "캠핑장서 SUV에 치여 1명 사망" }));
 });
+
+test("같은 사고 판정: 묶음 기사 제목도 같은 사고로", async () => {
+  const { _crashTest } = await import("../src/alerts.js");
+  assert.equal(_crashTest("[오늘(5일)의 사건·사고] 거제 캠핑장 차량 돌진 어린이 사망.. 부산 아파트 화재", "거제 캠핑장서 SUV가 어린이 3명 치어"), true);
+  assert.equal(_crashTest("익산 주택가 전기차 화재", "광명 식당 SUV 돌진"), false);
+});
