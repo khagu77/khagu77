@@ -327,9 +327,9 @@ export async function render(root, store) {
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
     const cHref = (c) => (String(c).startsWith("이름:") ? `#/posts/all?ch=cafe&src=${encodeURIComponent(String(c).slice(3))}` : `#/posts/all?ch=cafe&club=${encodeURIComponent(c)}`) + `&issue=1&sort=collectedAt&period=${pq}`;
     const html = `
-      <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종 · 동호회 이슈 글</small></div>
+      <div class="mx-sec"><div class="mx-h"><span class="mx-ic">🚗</span>차종별 수량 TOP 5 <small>${ms.length}종 · 동호회 이슈 글</small></div>
         <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${mxCar(m)}<b title="${esc(m)}">${esc(mxShort(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
-      <div class="mx-sec"><div class="mx-h">☕ 동호회 별 이슈 게시글 순위 TOP 5 <small>차종 확인된 글 · 많은 차종부터</small></div>
+      <div class="mx-sec"><div class="mx-h"><span class="mx-ic">☕</span>동호회 별 이슈 게시글 순위 TOP 5 <small>차종 확인된 글 · 많은 차종부터</small></div>
         <div class="mx-regs mx-cafes">${cs.length ? mxRegRows(P, cs.slice(0, 5), cHref, cafeCell, false, cafeTitle) : `<div class="hint">차종이 확인된 동호회 이슈 글 집계를 모으는 중입니다</div>`}</div>
         ${cs.length > 5 ? `<div class="hint mx-more">그 밖에 ${cs.slice(5, 12).map(([c, n]) => `${esc(cafeTitle(c))} ${fmtNum(n)}`).join(" · ")}${cs.length > 12 ? ` 외 ${cs.length - 12}곳` : ""}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
