@@ -95,7 +95,7 @@ export function infoLines(p, maxModels = 3) {
   // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
   const tags = [...new Set([...causeTags(t, kind), ...(p._tags || [])])].slice(0, 2);
   // [ 🚘 : 차종 ] · [ ⚠️ : 원인 ] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
-  if (kind === "fire") return [`[ ${head} ]`, ...(tags.length ? [`[ ⚠️ : ${tags.join(" · ")} ]`] : [])];
+  if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`];
   const claim = /급발진/.test(t) || !!p._claim;
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상 🤔"]), ...tags];
   return [`[ ${head} ]`, `[ ⚠️ : ${parts.join(" · ")} ]`];
