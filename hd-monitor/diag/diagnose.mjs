@@ -1,4 +1,4 @@
-// 점검: 사고 알림 AI 확인을 최근 24시간 카톡 나간 사고 글에 시험 (발송·글 수정 없음 · 알림 AI 횟수만 1~2회 씀)
+// 점검: 사고 알림 AI 확인을 최근 24시간 카톡 나간 사고 글에 시험 (발송·글 수정 없음 · 알림 AI 횟수만 1~2회 씀) · 다시
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, getSettings, getSecrets } = await import("./src/db.js");
