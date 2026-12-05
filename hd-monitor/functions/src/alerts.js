@@ -99,6 +99,7 @@ export function infoLines(p, maxModels = 3) {
   // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
   if (!ms.length && p.channel === "cafe") { const m = sourceModel(p, true); if (m) ms = [m]; }
   // 글·동호회 이름으로 못 찾으면 알림 AI가 기사 사진(휠·전조등·후미등·실루엣)으로 본 차종
+  if (!ms.length && p._crashModel) ms = [p._crashModel];
   if (!ms.length && p._photoModel) ms = [`${p._photoModel}(사진 추정)`];
   // 차종 이름이 없으면 '2022년식 전기차'처럼 연식+차 종류가 나올 때 → '22년식 전기차'
   const yr = ms.length ? null : crashText(p).match(/(?:20)?(\d{2})\s*년\s*식\s*(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
@@ -197,13 +198,20 @@ export async function sendAlerts(created, ctx, secrets, log) {
     const kind = KIND[issueEmoji(p)];
     if (!kind) continue;
     const t = crashText(p);
-    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), k: kind, tg: causeTags(t, kind), cl: /급발진/.test(t), at: now });
+    // u: 기사 주소(사진 대조용) · m: 글에 적힌 차종 — 같은 사고의 다른 기사에서 차종을 빌려 씀
+    const m = modelsIn(p, 1)[0] || (p.channel === "cafe" && sourceModel(p, true)) || null;
+    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), k: kind, tg: causeTags(t, kind), cl: /급발진/.test(t), at: now, ...(p.channel === "news" && /^https?:/.test(p.url || "") ? { u: p.url } : {}), ...(m ? { m } : {}) });
   }
   for (const p of picked) {
     const kind = KIND[issueEmoji(p)];
     if (!kind) continue;
     const mine = crashWords(p.title);
-    for (const x of crashes) if ((x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire")) if (sameCrash(mine, new Set(x.w))) { p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])]; if (x.cl) p._claim = true; }
+    for (const x of crashes) if ((x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire")) if (sameCrash(mine, new Set(x.w))) {
+      p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])];
+      if (x.cl) p._claim = true;
+      if (x.m && !p._crashModel) p._crashModel = x.m;
+      if (x.u && x.u !== p.url) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
+    }
   }
   await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300) });
   // 해외 사고(제목에 해외 지명)는 현대차·제네시스가 분명할 때만 — AI가 안 될 때도 이 규칙은 지킴
@@ -216,7 +224,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
   // 사고 알림은 보내기 전에 AI로 한 번 더: 진짜 차량 사고가 아니면 빼고 · 사진으로 차종 추정 (AI가 안 되면 규칙대로 다 보냄)
   const acc = picked.filter((p) => KIND[issueEmoji(p)]);
   if (acc.length) {
-    const { alertCheck, photoVerify } = await import("./alertAi.js");
+    const { alertCheck, photoVerify, photoCands, ogImage } = await import("./alertAi.js");
     const res = await alertCheck(acc, (p) => KIND[issueEmoji(p)], ctx.settings, secrets, log);
     if (res) {
       const drop = [];
@@ -226,9 +234,15 @@ export async function sendAlerts(created, ctx, secrets, log) {
         if (!r) continue;
         if (!r.real) { drop.push({ p, r }); continue; }
         // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
-        if (!r.img || !r.cands?.length || modelsIn(p, 1).length || sourceModel(p, true) || checks >= 3) continue;
+        if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || checks >= 3) continue;
+        // 이 기사 사진 + 같은 사고 다른 기사 사진(최대 2장)을 공식 기준 사진과 대조 — 영상 기사처럼 대표 사진에 차가 안 보일 때 보완
+        const rel = (await Promise.all((p._relUrls || []).slice(-2).map((u) => ogImage(u)))).filter(Boolean);
+        const imgs = [r.img, ...rel].filter(Boolean);
+        if (!imgs.length) continue;
         checks++;
-        const v = await photoVerify(r.img, r.cands, `${p.title || ""} ${p.desc || ""}`, ctx.settings, secrets, log);
+        const text = `${p.title || ""} ${p.desc || ""}`;
+        const cands = r.cands?.length ? r.cands : await photoCands(imgs, text, ctx.settings, secrets, log);
+        const v = cands?.length ? await photoVerify(imgs, cands, text, ctx.settings, secrets, log) : null;
         if (v?.model) p._photoModel = v.model;
       }
       if (drop.length) {

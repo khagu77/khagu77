@@ -120,7 +120,7 @@ function refImg(name) {
   refCache.set(name, v);
   return v;
 }
-const VERIFY_PROMPT = (cands, text) => `당신은 자동차 외관 감별 전문가입니다. 첫 사진은 사고 기사 사진이고, 그 뒤는 현대·제네시스 후보 차종의 공식 기준 사진(차체 여러 각도, 트림별 휠)입니다.
+const VERIFY_PROMPT = (cands, text) => `당신은 자동차 외관 감별 전문가입니다. [기사 사진]은 같은 사고를 다룬 기사들의 사진이고(여러 장일 수 있음 · 사고 차량이 아닌 차·사람·현장만 찍힌 사진은 무시), 그 뒤는 현대·제네시스 후보 차종의 공식 기준 사진(차체 여러 각도, 트림별 휠)입니다.
 기사 제목·요약: ${text.slice(0, 300)}
 후보: ${cands.join(", ")}
 
@@ -133,13 +133,16 @@ ${bookText()}`;
 // img: 기사 사진(inline_data) · cands: 후보 차종 · 반환: 차종 이름 또는 null
 export async function photoVerify(img, cands, text, settings, secrets, log = []) {
   const ai = settings.ai || {};
+  const imgs = (Array.isArray(img) ? img : [img]).filter(Boolean).slice(0, 3);
+  img = imgs[0];
   cands = (cands || []).filter((c) => refImg(c)).slice(0, 3);
   // 시험 중: 설정 ai.photoVerify가 true일 때만 (가벼운 모델이 틀린 차종을 확신하는 경우가 있어 기본은 꺼 둠)
   if (!img || !cands.length || !secrets.geminiKey || ai.photoVerify !== true) return null;
   const st = await getState("ai_alert");
   if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
   if (st.blockedUntil > Date.now() || (st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return null;
-  const parts = [{ text: VERIFY_PROMPT(cands, text) }, { text: "[기사 사진]" }, { inline_data: img }];
+  const parts = [{ text: VERIFY_PROMPT(cands, text) }];
+  imgs.forEach((x, i) => parts.push({ text: `[기사 사진 ${i + 1}]` }, { inline_data: x }));
   for (const c of cands) {
     parts.push({ text: `[기준 사진: ${c} 차체]` }, { inline_data: refImg(c) });
     const w = refImg(`${c}-휠`);
@@ -167,5 +170,36 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
     await setState("ai_alert", st);
     log.push(`사진 대조 건너뜀: ${String(e.message).slice(0, 80)}`);
     return null;
+  }
+}
+
+// 기사 사진만 보고 후보 차종 고르기 (1단계에서 후보가 없을 때 · 다른 기사 사진까지 볼 때)
+export async function photoCands(imgs, text, settings, secrets, log = []) {
+  const ai = settings.ai || {};
+  if (!imgs?.length || !secrets.geminiKey || ai.photoVerify !== true) return [];
+  const st = await getState("ai_alert");
+  if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
+  if ((st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return [];
+  st.used = (st.used || 0) + 1;
+  const parts = [{ text: `아래 사진들은 같은 사고를 다룬 기사 사진입니다. 기사: ${text.slice(0, 200)}
+사고 차량(사람·현장·다른 차 말고)이 보이면, 그 차가 될 수 있는 현대·제네시스 차종 후보를 최대 3개 (비슷해 보이는 순, 확신 없어도 됨). 목록: ${LINEUP}
+차가 안 보이거나 분명히 타사면 [].
+[차종 도감]
+${bookText()}` }];
+  imgs.slice(0, 3).forEach((x, i) => parts.push({ text: `[기사 사진 ${i + 1}]` }, { inline_data: x }));
+  try {
+    const model = ai.photoModel || "gemini-flash-latest";
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { cands: { type: "ARRAY", items: { type: "STRING" } } }, required: ["cands"] } } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    await setState("ai_alert", st);
+    if (!r.ok) throw new Error(`후보 고르기 ${r.status}`);
+    const x = JSON.parse(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}");
+    return (x.cands || []).map((c) => asModel(String(c))).filter(Boolean).map((c) => c.replace(/\s*EV$/, " EV")).slice(0, 3);
+  } catch (e) {
+    log.push(`사진 후보 건너뜀: ${String(e.message).slice(0, 80)}`);
+    return [];
   }
 }
