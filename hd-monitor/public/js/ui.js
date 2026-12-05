@@ -63,12 +63,16 @@ export const setCafeNames = (list, yt) => {
   if (yt) ytNames = new Map(yt.filter((c) => c.id && c.name).map((c) => [c.id, c.name]));
 };
 export const setCafeBook = (obj) => { bookNames = new Map(Object.entries(obj || {}).map(([k, v]) => [k.toLowerCase(), v])); };
-const cafeNameOf = (club) => cafeNames.get(club.toLowerCase()) || bookNames.get(club.toLowerCase()) || "";
+// 이름이 주소 ID와 같으면(이름 없이 저장된 관심 동호회) 건너뛰고 장부 이름 사용
+const realName = (v, k) => (v && String(v).trim().toLowerCase() !== k ? String(v).trim() : "");
+const cafeNameOf = (club) => { const k = club.toLowerCase(); return realName(cafeNames.get(k), k) || realName(bookNames.get(k), k) || ""; };
+// 긴 카페 이름 '★투싼 풀체인지 공식 동호회[투싼 NX5클럽]하이브리드' → 대괄호 안 '투싼 NX5클럽'
+const shortCafe = (n) => { const m = String(n).match(/\[\s*([^\]]{2,30}?)\s*\]/); return m ? m[1] : String(n).replace(/^★\s*/, ""); };
 const clubFromUrl = (u) => (String(u || "").match(/cafe\.naver\.com\/(?!f-e\/|ca-fe\/)([\w-]+)\/\d+/) || [])[1] || "";
 // 동호회 글의 카페 주소 ID (대시보드 '동호회 이슈 순위'와 목록 조건이 같은 값)
 export const clubOf = (p) => String((p.sourceId && !String(p.sourceId).startsWith("#") ? p.sourceId : "") || clubFromUrl(p.url)).toLowerCase();
 // 카페 주소 ID → 이름 (관심 동호회 이름 → 이름 장부 → 주소 ID)
-export const cafeTitle = (club) => (String(club).startsWith("이름:") ? String(club).slice(3) : cafeNameOf(String(club)) || String(club));
+export const cafeTitle = (club) => (String(club).startsWith("이름:") ? shortCafe(String(club).slice(3)) : shortCafe(cafeNameOf(String(club)) || String(club)));
 // 매체명: 저장된 이름 → 관심 동호회 이름(카페 주소 ID) → 카페 주소 ID
 export const sourceName = (p) => {
   if (p.channel === "youtube") return ytNames.get(p.sourceId) || p.source || "";
