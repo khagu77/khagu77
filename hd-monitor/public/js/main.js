@@ -504,7 +504,7 @@ function avatarChar(name) {
 // 마우스를 올리고 있는 동안 전광판처럼 끊김 없이 계속 흐름 (마우스를 떼면 원래대로)
 (() => {
   const touch = matchMedia("(hover: none)").matches;
-  const AUTO = ".rm-list.rm-auto"; // 지역별 차종 칸: 컴퓨터에서도 저절로 흐름
+  const AUTO = ".rm-list.rm-auto, .rms-flow"; // 지역별 차종 칸: 컴퓨터에서도 저절로 흐름
   const clipped = (el) => {
     if (!(el instanceof HTMLElement) || el.closest("input, textarea, select") || el.classList.contains("mq")) return false;
     const cs = getComputedStyle(el);

@@ -174,7 +174,7 @@ export async function render(root, store) {
   // 지도 보이는 폭: 울릉도·독도(동쪽 끝)는 빼고 본토·제주까지만 (자리만 차지해서)
   const MAP_W = 392;
   // 지역 × 차종 집계 (지도 옆 순위와 차종 TOP 이 같은 숫자·같은 색을 쓰도록 한곳에서)
-  const MX_PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff"];
+  const MX_PAL = ["#4d8dff", "#8a6bff", "#20c4a4", "#ffad1f", "#ff6b8f", "#38c6ff", "#a3d94a", "#ff8a4c", "#d77bff", "#4fd1c5", "#f2c94c", "#7aa2ff"];
   const mxShort = (m) => m.replace("아이오닉(모델 미상)", "아이오닉(미상)");
   const mxCar = (m, cls = "") => { const f = carImg(m); return f ? `<img class="mx-car${cls}" src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : `<span class="mx-car mx-car-none${cls}">${CAR_SVG}</span>`; };
   function mxPrep() {
@@ -197,7 +197,7 @@ export async function render(root, store) {
     return { reg, mod, cell, UNK, ms, rs, colOf, col, unk, tot: Object.values(reg).reduce((a, b) => a + b, 0) };
   }
   // 지역 순위 줄: 메달 · 지역 · 차종별 색 막대 · 건수 + 아래 차종 3개(+N)
-  function mxRegRows(P, rows, href, cell = P.cell) {
+  function mxRegRows(P, rows, href, cell = P.cell, flow = false) {
     const { UNK, colOf, col } = P;
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     return rows.map(([r, n], i) => {
@@ -208,7 +208,7 @@ export async function render(root, store) {
             <span class="rk${i < 3 ? ` t r${i + 1} md` : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b class="rn">${esc(r)}</b>
             <span class="rbar" style="width:${(n / rMax) * 100}%">${parts.map(([m, v]) => `<i style="flex:${v};--c:${col(m)}"></i>`).join("")}${rest ? `<i class="etc" style="flex:${rest}" title="차종 미상 ${rest}"></i>` : ""}</span>
             <em>${fmtNum(n)}</em>
-            <span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest && parts.length <= 3 ? `<span class="mxc unk" title="글에서 차종을 알 수 없음">차종 미상<u>${rest}</u></span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}</a>`;
+            ${flow ? `<span class="rms rms-flow">${parts.map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc unk" title="글에서 차종을 알 수 없음">차종 미상<u>${rest}</u></span>` : ""}</span>` : `<span class="rms">${parts.slice(0, 3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest && parts.length <= 3 ? `<span class="mxc unk" title="글에서 차종을 알 수 없음">차종 미상<u>${rest}</u></span>` : ""}</span>${parts.length > 3 ? `<span class="mx-plus" role="button" tabindex="0" aria-label="나머지 차종 ${parts.length - 3}개 보기">+${parts.length - 3}</span><span class="mx-pop" role="tooltip"><span class="mx-pop-h">${esc(r)} · 그 밖의 차종</span>${parts.slice(3).map(([m, v]) => `<span class="mxc" style="--c:${col(m)}">${mxCar(m, " sm")}${esc(mxShort(m))}<u>${v}</u></span>`).join("")}${rest ? `<span class="mxc more">차종 미상 ${rest}</span>` : ""}</span>` : ""}`}</a>`;
     }).join("");
   }
   // '+N' — 마우스를 올리면 나머지 차종(CSS) · 휴대폰은 눌러서 열고 닫음(줄의 게시물 링크로 넘어가지 않게)
@@ -261,7 +261,7 @@ export async function render(root, store) {
     el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}${rows[0] === k ? " top1" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
-      <div class="region-list mx-regs">${rows.length ? mxRegRows(mxP, rows.slice(0, RN).map((k) => [k, cnt[k]]), href) + (rows.length > RN ? `<div class="hint region-more">그 밖에 ${rows.slice(RN).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
+      <div class="region-list mx-regs">${rows.length ? mxRegRows(mxP, rows.slice(0, RN).map((k) => [k, cnt[k]]), href, mxP.cell, true) + (rows.length > RN ? `<div class="hint region-more">그 밖에 ${rows.slice(RN).map((k) => `${k} ${fmtNum(cnt[k])}`).join(" · ")}</div>` : "")
         : `<div class="hint">아직 지역을 알 수 있는 글이 없습니다.<br><small>크롬 수집 도우미(1.6.0 이상)가 동호회 이슈 글의 작성자 닉네임을 읽으면 채워집니다.</small></div>`}</div>`;
     bindMxPlus(el);
     // 지역 이름·건수 표시 (글이 있는 곳만 · 도형 가운데)

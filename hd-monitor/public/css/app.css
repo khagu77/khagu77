@@ -1519,7 +1519,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .r3-mx .mx-regs { flex: 1; justify-content: space-between; }
 }
 /* ── 지역 × 차종: 차량 이미지 + 차종별 색 막대 ── */
-.r3-mx { --mx-etc: rgba(127, 150, 220, .28); }
+.r3-mx, .r3-region { --mx-etc: rgba(127, 150, 220, .28); }
 .mx-car { flex: none; width: 46px; height: 22px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
 .mx-car.sm { width: 30px; height: 14px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
 .mx-car-none { display: inline-grid; place-items: center; color: var(--text-3); opacity: .7; }
@@ -1541,7 +1541,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mxr .mxc { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .mxr .mxc u { text-decoration: none; font-weight: 800; color: var(--c); margin-left: 1px; }
 .mxr .mxc.more { color: var(--text-3); }
-:root[data-theme="light"] .r3-mx { --mx-etc: rgba(30, 60, 140, .18); }
+:root[data-theme="light"] .r3-mx, :root[data-theme="light"] .r3-region { --mx-etc: rgba(30, 60, 140, .18); }
 :root[data-theme="light"] .mx-car, :root[data-theme="light"] .mx-car.sm { filter: drop-shadow(0 1px 2px rgba(20, 40, 90, .18)); }
 @media (prefers-reduced-motion: reduce) { .mxr, .mxr .rbar { animation: none; } }
 .mxr .mxc + .mxc { padding-left: 10px; border-left: 1px solid var(--line); }
@@ -1644,8 +1644,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .tp-t small .tp-sh { display: inline-flex; align-items: center; margin-left: 6px; padding: 0 5px; height: 15px; font-size: 9.5px; line-height: 1; border-radius: 4px; vertical-align: 1px; }
 
 /* 지역별 순위: 색 순위 밖 차종 = 회청색 · 차종 미상 = 줄무늬 (막대와 아래 목록 같은 표시) */
-.r3-mx { --mx-other: #8e9bbd; }
-:root[data-theme="light"] .r3-mx { --mx-other: #7b88a8; }
+.r3-mx, .r3-region { --mx-other: #8e9bbd; }
+:root[data-theme="light"] .r3-mx, :root[data-theme="light"] .r3-region { --mx-other: #7b88a8; }
 .mxr .rbar i.etc { background: repeating-linear-gradient(135deg, var(--mx-etc) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1px var(--mx-etc); }
 .mxr .mxc.unk { color: var(--text-3); }
 .mxr .mxc.unk u { color: var(--text-3); }
@@ -1697,3 +1697,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .mx-plus { grid-row: 3; grid-column: 3; }
 /* 지도 옆 지역 순위: 차종 카드와 같은 줄 모양 */
 .region-list.mx-regs { gap: 9px; min-width: 0; }
+/* 지도 옆 지역 순위: 차종 줄은 전광판처럼 흐름 (넘칠 때만 · main.js 의 흐르는 칸) */
+.mxr .rms.rms-flow { display: block; white-space: nowrap; overflow: hidden; min-width: 0; }
+.mxr .rms.rms-flow .mxc { display: inline-flex; vertical-align: middle; margin-right: 10px; }
+.mxr .rms.rms-flow .mq-in { display: inline-block; }
