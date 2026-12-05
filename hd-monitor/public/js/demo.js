@@ -86,7 +86,7 @@ function stats() {
     for (const w of p.kw) inc(s.kw, w);
     for (const g of p.kwGroups) inc(s.grp, g);
     if (p.fav && p.channel === "cafe") inc(s.favCafe, p.sourceId);
-    if ((p.isIssue || p.must) && p.channel === "cafe") inc((s.cafeIss ||= {}), p.source || "기타");
+    if ((p.isIssue || p.must) && p.channel === "cafe") { const m = modelOf(p); if (m && m !== "차종 미상") inc(((s.cafeModel ||= {})[p.source || "기타"] ||= {}), m); }
     if (p.fav && p.channel === "youtube") inc(s.favYt, p.sourceId);
   }
   return by;

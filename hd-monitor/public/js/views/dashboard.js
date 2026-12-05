@@ -197,8 +197,8 @@ export async function render(root, store) {
     return { reg, mod, cell, UNK, ms, rs, colOf, col, unk, tot: Object.values(reg).reduce((a, b) => a + b, 0) };
   }
   // 지역 순위 줄: 메달 · 지역 · 차종별 색 막대 · 건수 + 아래 차종 3개(+N)
-  function mxRegRows(P, rows, href) {
-    const { cell, UNK, colOf, col } = P;
+  function mxRegRows(P, rows, href, cell = P.cell) {
+    const { UNK, colOf, col } = P;
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     return rows.map(([r, n], i) => {
       // 많은 차종부터 (같으면 색 있는 차종 먼저) — 막대 칸과 아래 차종 목록을 같은 순서·같은 색으로
@@ -312,23 +312,23 @@ export async function render(root, store) {
     const pq = PQ();
     const P = mxPrep();
     const { ms, unk, col } = P;
-    // 동호회별 이슈 글 수 (수집일 기준 · 모든 동호회)
-    const cafe = {};
-    for (const d of data.inPeriod) for (const [c, n] of Object.entries(data.by[d]?.cafeIss || {})) cafe[c] = (cafe[c] || 0) + n;
-    const cs = Object.entries(cafe).sort((a, b) => b[1] - a[1]);
+    // 동호회별 · 차종별 이슈 글 수 (차종이 확인된 글만 · 수집일 기준 · 모든 동호회)
+    const cafeCell = {};
+    for (const d of data.inPeriod) for (const [c, mm] of Object.entries(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) (cafeCell[c] ||= {})[m] = (cafeCell[c][m] || 0) + n;
+    const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
     const cTot = cs.reduce((a, [, n]) => a + n, 0);
-    $q("#mxSub").textContent = `${PL()} · 동호회 이슈 글 ${fmtNum(cTot)}건`;
-    if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
+    $q("#mxSub").textContent = `${PL()} · 차종 확인된 동호회 이슈 글 ${fmtNum(cTot)}건`;
+    if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
     const mMax = Math.max(1, ...ms.map(([, n]) => n));
-    const cMax = Math.max(1, ...cs.map(([, n]) => n));
     const cHref = (c) => `#/posts/all?ch=cafe&src=${encodeURIComponent(c)}&issue=1&sort=collectedAt&period=${pq}`;
     const html = `
       <div class="mx-sec"><div class="mx-h">🚗 차종별 수량 TOP 5 <small>${ms.length}종${unk ? ` · 차종 미상 ${fmtNum(unk)}` : ""}</small></div>
         <div class="mx-models">${ms.slice(0, 5).map(([m, n], i) => `<div class="mxm${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" style="--d:${i * 70}ms;--c:${col(m)}"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span>${mxCar(m)}<b title="${esc(m)}">${esc(mxShort(m))}</b><span class="mb"><i style="width:${(n / mMax) * 100}%"></i></span><em>${fmtNum(n)}</em></div>`).join("") || `<div class="hint">차종이 확인된 글이 없습니다</div>`}</div></div>
-      <div class="mx-sec"><div class="mx-h">☕ 동호회 이슈 순위 TOP 5 <small>이슈 글 수 · 많은 순</small></div>
-        <div class="mx-cafes">${cs.slice(0, 5).map(([c, n], i) => `<a class="mxk${i === 0 ? " top" : ""}${i < 3 ? ` r${i + 1}` : ""}" href="${cHref(c)}" style="--d:${i * 60}ms" title="${esc(c)} 이슈 글 ${fmtNum(n)}건 — 눌러서 게시물 보기"><span class="mn${i < 3 ? " md" : ""}">${i < 3 ? medal(i + 1) : i + 1}</span><b>${esc(c)}</b><em>${fmtNum(n)}</em><span class="mb"><i style="width:${(n / cMax) * 100}%"></i></span></a>`).join("") || `<div class="hint">동호회 이슈 글 집계를 모으는 중입니다</div>`}</div>
+      <div class="mx-sec"><div class="mx-h">☕ 동호회 이슈 순위 TOP 5 <small>차종 확인된 글 · 많은 차종부터</small></div>
+        <div class="mx-regs mx-cafes">${cs.length ? mxRegRows(P, cs.slice(0, 5), cHref, cafeCell) : `<div class="hint">차종이 확인된 동호회 이슈 글 집계를 모으는 중입니다</div>`}</div>
         ${cs.length > 5 ? `<div class="hint mx-more">그 밖에 ${cs.slice(5, 12).map(([c, n]) => `${esc(c)} ${fmtNum(n)}`).join(" · ")}${cs.length > 12 ? ` 외 ${cs.length - 12}곳` : ""}</div>` : ""}</div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
+    bindMxPlus(el);
   }
   function drawSafe() {
     const el = $q("#safe");
