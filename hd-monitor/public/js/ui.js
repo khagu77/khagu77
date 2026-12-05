@@ -65,6 +65,10 @@ export const setCafeNames = (list, yt) => {
 export const setCafeBook = (obj) => { bookNames = new Map(Object.entries(obj || {}).map(([k, v]) => [k.toLowerCase(), v])); };
 const cafeNameOf = (club) => cafeNames.get(club.toLowerCase()) || bookNames.get(club.toLowerCase()) || "";
 const clubFromUrl = (u) => (String(u || "").match(/cafe\.naver\.com\/(?!f-e\/|ca-fe\/)([\w-]+)\/\d+/) || [])[1] || "";
+// 동호회 글의 카페 주소 ID (대시보드 '동호회 이슈 순위'와 목록 조건이 같은 값)
+export const clubOf = (p) => String((p.sourceId && !String(p.sourceId).startsWith("#") ? p.sourceId : "") || clubFromUrl(p.url)).toLowerCase();
+// 카페 주소 ID → 이름 (관심 동호회 이름 → 이름 장부 → 주소 ID)
+export const cafeTitle = (club) => (String(club).startsWith("이름:") ? String(club).slice(3) : cafeNameOf(String(club)) || String(club));
 // 매체명: 저장된 이름 → 관심 동호회 이름(카페 주소 ID) → 카페 주소 ID
 export const sourceName = (p) => {
   if (p.channel === "youtube") return ytNames.get(p.sourceId) || p.source || "";

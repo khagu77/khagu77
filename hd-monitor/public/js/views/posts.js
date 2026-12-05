@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
+import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
 import { safeKinds } from "../shared/classify.js";
 
@@ -182,6 +182,7 @@ export async function render(root, store, { arg, qs }) {
     issueOnly: qs.get("issue") === "1",
     commented: qs.get("commented") === "1",
     src: qs.get("src") || "",
+    club: (qs.get("club") || "").toLowerCase(), // 대시보드 '동호회 이슈 순위'에서 누름: 카페 주소 ID
     // 대시보드 '많이 걸린 키워드'에서 누른 키워드: 그 키워드로 '걸린' 글만 (제목·카페 이름 글자 검색이 아님)
     kw: qs.get("kw") || "",
     // 대시보드 '차량 안전 이슈 추이'에서 누른 종류 (fire 화재 · sudden 급발진·돌진 · stall 시동꺼짐)
@@ -204,7 +205,7 @@ export async function render(root, store, { arg, qs }) {
 
   root.innerHTML = `
     <div class="page-head">
-      <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
+      <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.club ? ` <span class="grad">· ${esc(cafeTitle(st.club))}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
       <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll">${XLS_ICON} 보이는 목록 엑셀</button></div>
     </div>
     <div class="card filters">
@@ -225,6 +226,7 @@ export async function render(root, store, { arg, qs }) {
           <span><kbd>＋</kbd> 결과 내 검색 = 2차·3차로 좁히기</span></div>
         ${(cat.channels || []).some((c) => c === "news" || c === "*") ? `<label class="toggle-row" title="네이버 뉴스(n.news.naver.com)에 올라온 기사만"><span class="switch"><input type="checkbox" id="naverOnly" ${st.naverOnly ? "checked" : ""}><span></span></span><span class="nv-n">N</span>네이버 기사만</label>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="dedupe" ${st.dedupe ? "checked" : ""}><span></span></span>유사 기사 묶기</label>
+        ${st.club ? `<button class="chip on" id="clubChip" title="눌러서 동호회 조건 지우기">${esc(cafeTitle(st.club))} ✕</button>` : ""}
         ${st.src ? `<button class="chip on" id="srcChip" title="눌러서 매체 조건 지우기">${esc(st.src)} ✕</button>` : ""}
         ${st.region ? `<button class="chip on" id="regionChip" title="눌러서 조건 지우기">📍 ${esc(st.region)} (닉네임 추정) ✕</button>` : ""}
         ${st.safe ? `<button class="chip on" id="safeChip" title="눌러서 조건 지우기">${SAFE_NAME[st.safe]} ✕</button>` : ""}
@@ -312,6 +314,7 @@ export async function render(root, store, { arg, qs }) {
   if ($q("#noFavYt")) $q("#noFavYt").onchange = (e) => { st.noFavYt = e.target.checked; try { localStorage.setItem("hdmon-nofavyt", st.noFavYt ? "1" : "0"); } catch {} apply(); };
   if ($q("#shortsSeg")) segmented($q("#shortsSeg"), (v) => { st.shorts = v; try { localStorage.setItem("hdmon-shorts", v); } catch {} apply(); });
   $q("#srcChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
+  $q("#clubChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#regionChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#safeChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
   $q("#kwChip")?.addEventListener("click", () => { location.hash = `#/posts/${cat.id}`; });
@@ -370,7 +373,7 @@ export async function render(root, store, { arg, qs }) {
       // 검색 중이면 결과가 60건을 넘어도 기간 끝까지(최대 15,000건) 다 훑어서 한 번에 보여 줌 — '더 보기'를 계속 누를 필요 없게
       const q = st.qs.some((x) => x.trim());
       // 대시보드에서 눌러 온 조건(안전 이슈 종류·키워드·채널명)도 검색처럼 기간 끝까지 훑음 — 대시보드 숫자와 목록 건수가 맞게
-      const deep = q || !!(st.safe || st.kw || st.src || st.region || st.ch.size);
+      const deep = q || !!(st.safe || st.kw || st.src || st.club || st.region || st.ch.size);
       const cap = deep ? 15000 : 3000;
       while (g === gen && !done && (deep || view.length < 60) && all.length < cap) {
         const before = all.length;
@@ -414,6 +417,7 @@ export async function render(root, store, { arg, qs }) {
       if (st.shorts === "only" && !isShorts(p)) return false;
       if (hasYt && st.noFavYt && p.channel === "youtube" && p.fav) return false;
       if (st.src && (sourceName(p) || p.source) !== st.src && p.source !== st.src) return false;
+      if (st.club && clubOf(p) !== st.club) return false;
       if (st.alertedOnly && !p.alerted) return false;
       if (st.dedupe && p.dupOf) return false;
       if (st.naverOnly && !isNaverNews(p)) return false;

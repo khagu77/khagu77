@@ -171,6 +171,14 @@ export async function ingest(items, ctx, log) {
 }
 
 
+// 동호회 글의 카페 주소 ID (모르면 이름 앞에 '이름:'을 붙여 구분)
+export const cafeClub = (p) => {
+  const id = String(p.sourceId || "");
+  if (id && !id.startsWith("#")) return id.toLowerCase();
+  const m = String(p.url || "").match(/cafe\.naver\.com\/(?!f-e\/|ca-fe\/)([\w-]+)\/\d+/);
+  return m ? m[1].toLowerCase() : `이름:${String(p.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 80)}`;
+};
+
 export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
   const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, region: {}, regionModel: {}, cafeModel: {} };
@@ -197,8 +205,9 @@ export function statsDelta(posts) {
     // 카페 주소 ID·채널 ID 를 모르면 이름으로 (빈 이름표는 통계에서 빠지던 문제)
     const favKey = (x) => String(x.sourceId || x.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 100) || "기타";
     if (p.fav && p.channel === "cafe") inc(d.favCafe, favKey(p));
-    // 대시보드 '동호회 이슈 순위': 차종이 확인된 동호회 이슈 글을 동호회(이름)별 · 차종별로 (게시물 목록의 매체 조건과 같은 값)
-    if ((p.isIssue || p.must) && p.channel === "cafe") { const m = modelOf(p); if (m && m !== "차종 미상") inc((d.cafeModel[String(p.source || p.sourceId || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 80) || "기타"] ||= {}), m); }
+    // 대시보드 '동호회 이슈 순위': 차종이 확인된 동호회 이슈 글을 동호회(카페 주소 ID)별 · 차종별로
+    //  (이름은 동호회가 바꾸거나 글마다 달라 같은 동호회가 나뉘므로 주소 ID 로 셈 · 화면에서 이름으로 바꿔 보여 줌)
+    if ((p.isIssue || p.must) && p.channel === "cafe") { const m = modelOf(p); if (m && m !== "차종 미상") inc((d.cafeModel[cafeClub(p)] ||= {}), m); }
     if (p.fav && p.channel === "youtube") inc(d.favYt, favKey(p));
     if (p.fav && p.channel === "youtube" && p.short) inc(d.favYtShort, favKey(p)); // 관심 유튜브 TOP 의 채널별 숏츠 수
   }
