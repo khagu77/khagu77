@@ -1,5 +1,6 @@
 // 설정 (관리자): 키워드 그룹 · 카테고리 · 관심 동호회/유튜브 · 커뮤니티 게시판 · 성향 사전 · 수집/알림 · API 키 · 수집 현황
-import { isBadLog, badLogCount, ackStatus, statusState, h, esc, toast, busy, tabsIndicator, confirmBox, CH, CH_ORDER, SENT, sentBadge, fmtTime, fmtNum } from "../ui.js";
+import { isBadLog, badLogCount, ackStatus, statusState, h, esc, toast, busy, tabsIndicator, confirmBox, CH, CH_ORDER, SENT, sentBadge, fmtTime, fmtNum, XLS_ICON } from "../ui.js";
+import { exportTable } from "../excel.js";
 import { parseRules, compileGroups, collectQueries } from "../shared/keywords.js";
 import { guideHtml, bindGuide } from "../install.js";
 import { buildContext, classify } from "../shared/classify.js";
@@ -281,7 +282,7 @@ export async function render(root, store, { arg }) {
   function listEditor(v, key, { title, idLabel, flag, flagLabel, flagHint, flag2, flag2Label, flag2Hint, link }) {
     const drawL = () => {
       const list = draft[key];
-      v.innerHTML = `<div class="dash-grid"><div class="card span-8"><h3>${title} <span class="sub">${list.length}곳</span></h3>
+      v.innerHTML = `<div class="dash-grid"><div class="card span-8"><h3>${title} <span class="sub">${list.length}곳</span><button class="xls-dl" id="xlsL" title="목록 엑셀로 내려받기 (저장 안 한 변경 포함)">${XLS_ICON}</button></h3>
         <div style="overflow-x:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>이름</th><th>${idLabel}</th><th title="${esc(flagHint)}">${flagLabel}</th>${flag2 ? `<th title="${esc(flag2Hint)}">${flag2Label}</th>` : ""}<th></th></tr></thead><tbody>
         ${list.map((c, i) => `<tr data-i="${i}"><td class="hint">${i + 1}</td><td><input class="input" data-f="name" value="${esc(c.name)}"></td><td><input class="input" data-f="id" value="${esc(c.id)}"></td>
           <td><label class="switch"><input type="checkbox" data-f="${flag}" ${c[flag] ? "checked" : ""}><span></span></label></td>
@@ -291,6 +292,10 @@ export async function render(root, store, { arg }) {
         <div class="card span-4"><h3>📋 한꺼번에 넣기</h3><p class="hint">한 줄에 <b>이름:${idLabel}</b> 형식으로 붙여 넣으세요. 같은 ${idLabel}는 이름만 바뀝니다.</p>
         <textarea class="input" id="bulkTxt" rows="12" placeholder="LX3 클럽:gamewinds"></textarea><div class="frow" style="margin-top:8px"><button class="btn" id="bulkAdd">추가</button><button class="btn ghost" id="bulkReplace">목록 전체 바꾸기</button></div>
         <p class="hint" style="margin-top:12px">${flagHint}</p></div></div>`;
+      v.querySelector("#xlsL").onclick = () => exportTable(title.replace(/^\S+\s/, ""), [
+        { t: "연번", w: 6, center: true }, { t: "이름", w: 30 }, { t: idLabel, w: 28 }, { t: "주소", w: 48, link: true },
+        { t: flagLabel, w: 11, center: true }, ...(flag2 ? [{ t: flag2Label, w: 13, center: true }] : []),
+      ], draft[key].filter((c) => c.id || c.name).map((c, i) => [i + 1, c.name || "", c.id || "", c.id ? link(c.id) : "", c[flag] ? "O" : "", ...(flag2 ? [c[flag2] ? "O" : ""] : [])]));
       v.querySelector("#addL").onclick = () => { draft[key].push({ name: "", id: "", [flag]: false }); mark(key); drawL(); };
       const parse = () => v.querySelector("#bulkTxt").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.lastIndexOf(":"); return i > 0 ? { name: l.slice(0, i).trim(), id: l.slice(i + 1).trim(), [flag]: false } : null; }).filter((x) => x && x.id);
       v.querySelector("#bulkAdd").onclick = () => {

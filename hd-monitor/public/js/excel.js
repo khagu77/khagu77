@@ -149,3 +149,48 @@ export async function exportExcel(posts, catName, store) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   toast(`엑셀 ${posts.length}건을 내려받았습니다`);
 }
+
+// 간단한 표 내려받기 (관심 동호회·관심 유튜브 목록 등) — cols: [{ t: 머리글, w: 너비, link? }], rows: 값 배열들
+export async function exportTable(name, cols, rows) {
+  if (!rows.length) return toast("내려받을 항목이 없습니다", "err");
+  const ExcelJS = await loadExcelJs();
+  const font = { name: "Hyundai Sans Text KR", size: 10 };
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "온라인 이슈 모니터링";
+  const ws = wb.addWorksheet(name.slice(0, 31), { views: [{ state: "frozen", ySplit: 2 }] });
+  ws.columns = cols.map((c) => ({ width: c.w }));
+  // 1행: 기준 시각 (한국 시간) · 2행: 머리글
+  const k = new Date(Date.now() + 9 * 3600e3);
+  const at = `${k.getUTCFullYear()}년 ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${k.getUTCHours()}시 ${String(k.getUTCMinutes()).padStart(2, "0")}분`;
+  const top = ws.addRow([`기준 : ${at}`]);
+  top.height = 20;
+  top.getCell(1).font = { ...font, bold: true, color: { argb: "FF5F6368" } };
+  ws.addRow(cols.map((c) => c.t));
+  for (const row of rows) {
+    const r = ws.addRow(row);
+    cols.forEach((col, ci) => {
+      const c = r.getCell(ci + 1);
+      c.font = font;
+      c.alignment = { vertical: "middle", horizontal: col.center ? "center" : undefined };
+      if (col.link && c.value) { c.value = { text: String(c.value), hyperlink: String(c.value) }; c.font = { ...font, color: { argb: "FF1F5FBF" }, underline: true }; }
+    });
+  }
+  const head = ws.getRow(2);
+  head.height = 22;
+  head.eachCell((c) => {
+    c.font = { ...font, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF002C5F" } };
+    c.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: cols.length } };
+  const buf = await wb.xlsx.writeBuffer();
+  const d = new Date();
+  const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = `${ymd}_${name.replace(/[\\/:*?"<>|()\s]+/g, "_")}_${rows.length}곳.xlsx`;
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast(`엑셀 ${rows.length}곳을 내려받았습니다`);
+}

@@ -1647,3 +1647,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mxr .rbar i.etc { background: repeating-linear-gradient(135deg, var(--mx-etc) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1px var(--mx-etc); }
 .mxr .mxc.unk { color: var(--text-3); }
 .mxr .mxc.unk u { color: var(--text-3); }
+/* 관심 동호회·유튜브 목록 엑셀 내려받기 아이콘 */
+.xls-dl { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -4px -6px 0; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-2); cursor: pointer; transition: background .2s, border-color .2s, box-shadow .2s, transform .2s; }
+.xls-dl .xls-ico { width: 20px; height: 20px; margin: 0; vertical-align: 0; }
+.xls-dl:hover { background: linear-gradient(135deg, #21a366, #107c41); border-color: #107c41; box-shadow: 0 6px 18px rgba(16, 124, 65, .4); transform: translateY(-1px); }
