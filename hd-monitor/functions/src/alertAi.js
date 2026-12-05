@@ -16,8 +16,11 @@ const PROMPT = (items) => `당신은 현대자동차 온라인 이슈 모니터�
 - foreign: 사건이 한국이 아닌 해외(중국·일본·미국 등)에서 났는가.
 - hyundai: 사고 차량이 현대차·제네시스라고 글이나 사진에서 분명히 확인되는가. 차종이 안 나오면 false.
 - reason: 판단 이유 30자 이내 한국어.
-- model: 사고 차량의 차종. 글에 적혀 있거나 [사진 id=…] 사진에서 휠·전조등·후미등·그릴·차체 실루엣으로 알아볼 수 있으면 다음 중 하나로: ${LINEUP}. 현대·제네시스가 아니면 "타사", 모르면 "".
-- conf: model 확신 정도 0~1 (사진이 흐리거나 다 탔거나, 자료사진·소방차만 보이면 낮게).
+- body: 사진(없으면 글)에서 본 사고 차량 차체 형태: "세단", "SUV", "해치백", "MPV", "트럭", "버스", "불명" 중 하나.
+- evidence: model을 그렇게 본 근거로, 사진에서 실제로 눈에 보이는 특징만 나열 (예: "파라메트릭 픽셀 후미등", "해치백 C필러", "충전구 위치", "휠 디자인", "그릴 모양"). 안 보이면 [].
+- model: 사고 차량의 차종. 글에 차종이 적혀 있거나, [사진 id=…] 사진에서 그 차종만의 결정적 특징이 2가지 이상 분명히 보일 때만 다음 중 하나로: ${LINEUP}. 차체 형태·크기·색만 비슷한 정도면 "". 현대·제네시스가 아니면 "타사".
+  · 추측하지 마세요. 틀린 차종을 말하는 것보다 ""가 훨씬 낫습니다. 특히 아이오닉5는 해치백 형태 C필러·픽셀 램프·충전구 위치가 실제로 보여야 합니다.
+- conf: model 확신 정도 0~1 (사진이 흐리거나 다 탔거나 가려졌거나, 자료사진·소방차만 보이면 0.5 이하).
 
 글 목록(JSON):
 ${JSON.stringify(items)}`;
@@ -30,7 +33,7 @@ async function ogImage(url) {
     const html = (await r.text()).slice(0, 400000);
     const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
     if (!m) return null;
-    const src = new URL(m[1].replace(/&amp;/g, "&"), r.url).href;
+    const src = new URL(m[1].replace(/&#x3[dD];|&#61;/g, "=").replace(/&amp;|&#x26;|&#38;/g, "&"), r.url).href;
     const im = await fetch(src, { redirect: "follow", signal: AbortSignal.timeout(6000) });
     const type = (im.headers.get("content-type") || "").split(";")[0].trim();
     if (!im.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null;
@@ -66,7 +69,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
         contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, model: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
+          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
         },
       }),
     });
@@ -78,7 +81,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
     }
     const arr = JSON.parse(j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
     const out = new Map();
-    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: x.conf })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, photo: !!imgs[list.findIndex((p) => p.id === x.id)] });
+    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)] });
     st.lastErr = null;
     await setState("ai_alert", st);
     return out;
@@ -90,9 +93,21 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   }
 }
 
-// AI가 고른 차종 → 표시용 차종 (사진·글 추정 · 확신 0.7 이상 · 라인업에 있는 이름만)
+// 차종별 차체 형태 (기사에 'SUV'라고 했는데 세단으로 본 경우처럼 안 맞으면 버림)
+const BODY = { 그랜저: "세단", 쏘나타: "세단", 아반떼: "세단", G70: "세단", G80: "세단", G90: "세단", 아이오닉6: "세단",
+  싼타페: "SUV", 팰리세이드: "SUV", 투싼: "SUV", 코나: "SUV", "코나 EV": "SUV", 베뉴: "SUV", 캐스퍼: "SUV", "캐스퍼 EV": "SUV", 넥쏘: "SUV", GV60: "SUV", GV70: "SUV", GV80: "SUV", GV90: "SUV", 아이오닉9: "SUV",
+  아이오닉5: "해치백", 스타리아: "MPV", "스타리아 EV": "MPV", 스타렉스: "MPV", 포터: "트럭", "포터 EV": "트럭", 마이티: "트럭", 카운티: "버스", 쏠라티: "버스" };
+const TEXT_BODY = [["세단", /세단|승용차(?!.*SUV)/], ["SUV", /SUV|스포츠유틸리티/i], ["트럭", /트럭|화물차/], ["버스", /버스/]];
+// AI가 고른 차종 → 표시용 차종 (사진 근거 2가지 이상 · 확신 0.9 이상 · 라인업에 있는 이름 · 기사·사진의 차체 형태와 맞을 때만)
 export function photoModel(r) {
-  if (!r || !r.model || r.model === "타사" || r.conf < 0.7) return null;
-  const m = asModel(r.model);
-  return m ? m.replace(/\s*EV$/, " EV") : null;
+  if (!r || !r.model || r.model === "타사" || r.conf < 0.9 || (r.evidence && r.evidence.length < 2)) return null;
+  const m0 = asModel(r.model);
+  if (!m0) return null;
+  const m = m0.replace(/\s*EV$/, " EV");
+  const want = BODY[m];
+  if (want && r.body && !/불명/.test(r.body) && r.body !== want && !(want === "해치백" && r.body === "SUV")) return null;
+  // 기사 글이 다른 차체(예: 'SUV')라고 하면 버림 · 아이오닉5는 기사에서 SUV로도 불러 SUV 표기는 허용
+  const said = TEXT_BODY.find(([, re]) => re.test(r.text || ""))?.[0];
+  if (want && said && said !== want && !(want === "해치백" && said === "SUV") && !(said === "세단" && want !== "세단" && /승용차/.test(r.text || ""))) return null;
+  return m;
 }
