@@ -1817,3 +1817,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .kpi .k-val.k-d6 > span[data-k] { letter-spacing: -.065em; }
 .kpi .k-val.k-d7 > span[data-k] { letter-spacing: -.085em; font-size: .92em; }
 .kpi .k-val.k-d6 > span[data-k] *, .kpi .k-val.k-d7 > span[data-k] * { letter-spacing: inherit; }
+/* 둘째 차종(작은 차 그림): 차까지 라운딩 상자 안에 넣음 */
+.mx-cafes .mxr .rseg.sub::before { left: 0; height: 21px; border-radius: 99px; }
+.mx-cafes .mxr .rseg.sub { padding-left: 6px; padding-right: 9px; }
+.mx-cafes .mxr .rseg.sub .mx-car.sm { width: 30px; height: 15px; margin: 0 4px 0 0; }
+@media (max-width: 560px) { .mx-cafes .mxr.few .rseg.sub .mx-car.sm { width: 28px; height: 14px; margin: 0 3px 0 0; } }
