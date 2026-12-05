@@ -1729,3 +1729,4 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-h .mx-ic { margin-right: 6px; font-style: normal; }
 .mx-cafes .mxr .rbar { margin-left: 42px; width: max(10px, calc((100% - 42px) * var(--w) / 100)) !important; } /* 뒷바퀴 위쪽부터 자연스럽게 */
 .mx-cafes .mxr .rbar { margin-left: 46px; width: max(10px, calc((100% - 46px) * var(--w) / 100)) !important; }
+.mx-cafes .mxr .rms .mx-car.sm { margin-right: 6px; } /* 차 그림과 차종명 사이 (숫자 간격은 그대로) */
