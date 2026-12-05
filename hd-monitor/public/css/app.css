@@ -1835,3 +1835,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .mx-cafes .mxr.few .rseg.sub::before { left: 0; border-radius: 99px; }
   .mx-cafes .mxr.few .rseg.sub { padding-left: 8px; min-width: max-content; }
 }
+/* 첫째·둘째·그 밖 막대 두께 통일: 얇은 쪽(15px) 기준 · 둘째 차는 그 안에 들어가게 작게 */
+.mx-cafes .mxr .rseg::before, .mx-cafes .mxr .rseg.sub::before { height: 15px; }
+.mx-cafes .mxr .rseg.sub .mx-car.sm { width: 26px; height: 13px; }
+@media (max-width: 560px) { .mx-cafes .mxr.few .rseg.sub .mx-car.sm { width: 24px; height: 12px; } }
