@@ -152,7 +152,7 @@ export const adminDeleteUser = onCall(wrap(async (req) => {
 }));
 
 // ── API 키 (서버 전용 저장소) ─────────────────────────────────
-const SECRET_KEYS = ["naverKeys", "youtubeKeys", "geminiKey", "claudeKey", "kakaoRestKey", "kakaoSecret", "metaAppId", "metaAppSecret"];
+const SECRET_KEYS = ["naverKeys", "youtubeKeys", "geminiKey", "geminiPaidKey", "claudeKey", "kakaoRestKey", "kakaoSecret", "metaAppId", "metaAppSecret"];
 export const saveSecrets = onCall(wrap(async (req) => {
   await requireUser(req, "admin");
   const patch = {};
@@ -175,7 +175,7 @@ function secretsInfo(s) {
   const lines = (t) => String(t || "").split(/\n/).map((x) => x.trim()).filter(Boolean).length;
   const words = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
   return {
-    naverKeys: lines(s.naverKeys), youtubeKeys: words(s.youtubeKeys), geminiKey: !!s.geminiKey, claudeKey: !!s.claudeKey,
+    naverKeys: lines(s.naverKeys), youtubeKeys: words(s.youtubeKeys), geminiKey: !!s.geminiKey, geminiPaidKey: !!s.geminiPaidKey, claudeKey: !!s.claudeKey,
     kakaoRestKey: !!s.kakaoRestKey, kakaoSecret: !!s.kakaoSecret, ingestToken: !!s.ingestToken,
     metaAppId: !!s.metaAppId, metaAppSecret: !!s.metaAppSecret,
     instagram: s.igToken ? { username: s.igUsername || "", page: s.igPage || "", expiresAt: s.igTokenExp || null } : null,

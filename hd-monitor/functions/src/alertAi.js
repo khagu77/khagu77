@@ -45,15 +45,39 @@ export async function ogImage(url) {
   } catch { return null; }
 }
 
+
+// Gemini 호출: 무료 키 먼저 → 무료 한도 초과(429)면 결제 연결된 유료 키로 한 번 더 (하루 상한 · 상태 ai_paid)
+// skipFree: 무료 한도가 막힌 걸 이미 알 때 바로 유료로
+const kstDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+const isQuota = (r, j) => r.status === 429 || /quota|exhausted/i.test(j?.error?.message || "");
+async function gfetch(model, body, secrets, settings, timeout = 75000, skipFree = false) {
+  const call = async (key) => {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(timeout), body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, j };
+  };
+  let res = null;
+  if (!skipFree && secrets.geminiKey) { res = await call(secrets.geminiKey); if (res.ok || !isQuota(res, res.j)) return { ...res, paid: false }; }
+  if (!secrets.geminiPaidKey) return res ? { ...res, paid: false, freeQuota: true } : { ok: false, status: 429, j: { error: { message: "무료 한도 막힘" } }, paid: false, freeQuota: true };
+  const ps = await getState("ai_paid");
+  if (ps.day !== kstDay()) { ps.day = kstDay(); ps.used = 0; }
+  if ((ps.used || 0) >= (Number(settings.ai?.paidDailyMax) || 30)) return { ok: false, status: 429, j: { error: { message: "유료 하루 상한" } }, paid: false, freeQuota: true };
+  ps.used = (ps.used || 0) + 1; ps.lastAt = Date.now();
+  await setState("ai_paid", ps);
+  return { ...(await call(secrets.geminiPaidKey)), paid: true, freeQuota: true };
+}
+
 // posts: 사고 알림 후보 · kindOf(p) → fire|crash|sudden · 반환: Map(id → { real, reason, model, conf }) 또는 null(AI 못 씀 → 규칙대로)
 // real(보냄) = 제목 기준 차량 사고 && (국내 || 현대차·제네시스 확인)
 export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   const ai = settings.ai || {};
-  if (!posts.length || !secrets.geminiKey || settings.alert?.aiGate === false) return null;
+  if (!posts.length || !(secrets.geminiKey || secrets.geminiPaidKey) || settings.alert?.aiGate === false) return null;
   const st = await getState("ai_alert");
   if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
   const maxDay = Number(ai.alertDailyMax) || 200;
-  if (st.blockedUntil > Date.now() || (st.used || 0) >= maxDay) return null;
+  const freeBlocked = st.blockedUntil > Date.now();
+  if ((freeBlocked && !secrets.geminiPaidKey) || (st.used || 0) >= maxDay) return null;
   const list = posts.slice(0, 10);
   const imgs = await Promise.all(list.map((p) => (p.url && /^https?:/.test(p.url) ? ogImage(p.url) : null)));
   const items = list.map((p) => ({ id: p.id, kind: KIND_KO[kindOf(p)] || "사고", channel: p.channel, source: String(p.source || "").slice(0, 30), title: String(p.title || "").slice(0, 160), desc: String(p.desc || "").slice(0, 400), photo: !!imgs[list.indexOf(p)] }));
@@ -63,22 +87,18 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   st.used = (st.used || 0) + 1;
   st.lastAt = Date.now();
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(75000),
-      body: JSON.stringify({
+    const r = await gfetch(model, {
         contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
           responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, cands: { type: "ARRAY", items: { type: "STRING" } }, conf: { type: "NUMBER" } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
         },
-      }),
-    });
-    const j = await r.json().catch(() => ({}));
+      }, secrets, settings, 75000, freeBlocked);
+    const j = r.j;
+    if (r.freeQuota && !freeBlocked) st.blockedUntil = Date.now() + 30 * 60e3;
+    if (r.paid) log.push("알림 AI: 무료 한도 초과 → 유료 키로 확인");
     if (!r.ok) {
       const e = new Error(`알림 AI ${r.status}: ${j.error?.message || ""}`.slice(0, 160));
-      if (r.status === 429 || /quota|exhausted/i.test(j.error?.message || "")) st.blockedUntil = Date.now() + 30 * 60e3;
       throw e;
     }
     const arr = JSON.parse(j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
@@ -137,10 +157,11 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   img = imgs[0];
   cands = (cands || []).filter((c) => refImg(c) || refImg(`${c}-구형`)).slice(0, 3);
   // 시험 중: 설정 ai.photoVerify가 true일 때만 (가벼운 모델이 틀린 차종을 확신하는 경우가 있어 기본은 꺼 둠)
-  if (!img || !cands.length || !secrets.geminiKey || ai.photoVerify !== true) return null;
+  if (!img || !cands.length || !(secrets.geminiKey || secrets.geminiPaidKey) || ai.photoVerify !== true) return null;
   const st = await getState("ai_alert");
   if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
-  if (st.blockedUntil > Date.now() || (st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return null;
+  const photoBlocked = st.photoBlockedUntil > Date.now();
+  if ((photoBlocked && !secrets.geminiPaidKey) || (st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return null;
   const parts = [{ text: VERIFY_PROMPT(cands, text) }];
   imgs.forEach((x, i) => parts.push({ text: `[기사 사진 ${i + 1}]` }, { inline_data: x }));
   for (const c of cands) {
@@ -154,14 +175,13 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   try {
     // 가벼운 모델(lite)은 틀린 차종도 확신하는 일이 있어, 사진 대조는 기본 gemini-flash (따로 바꿀 수 있음)
     const model = ai.photoModel || "gemini-flash-latest";
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(75000),
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json",
-        responseSchema: { type: "OBJECT", properties: { model: { type: "STRING" }, match: { type: "ARRAY", items: { type: "STRING" } }, mismatch: { type: "ARRAY", items: { type: "STRING" } }, body: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["model", "match", "mismatch", "conf"] } } }),
-    });
-    const j = await r.json().catch(() => ({}));
-    // 대조 모델이 알림 확인 모델과 같을 때만 한도 막힘을 기록 (다른 모델 한도 때문에 사고 알림 확인까지 멈추지 않게)
-    if (!r.ok) { if (r.status === 429 && model === (ai.alertModel || "gemini-flash-lite-latest")) st.blockedUntil = Date.now() + 30 * 60e3; throw new Error(`사진 대조 ${r.status}`); }
+    const r = await gfetch(model, { contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json",
+        responseSchema: { type: "OBJECT", properties: { model: { type: "STRING" }, match: { type: "ARRAY", items: { type: "STRING" } }, mismatch: { type: "ARRAY", items: { type: "STRING" } }, body: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["model", "match", "mismatch", "conf"] } } }, secrets, settings, 75000, photoBlocked);
+    const j = r.j;
+    // 사진 모델 무료 한도 막힘은 따로 기록 (사고 알림 확인 모델과 섞지 않음) · 30분 동안은 바로 유료 키로
+    if (r.freeQuota && !photoBlocked) st.photoBlockedUntil = Date.now() + 30 * 60e3;
+    if (r.paid) log.push("사진 대조: 무료 한도 초과 → 유료 키");
+    if (!r.ok) throw new Error(`사진 대조 ${r.status}`);
     const x = JSON.parse(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}");
     await setState("ai_alert", st);
     const v = { model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.match) ? x.match : [], text };
@@ -178,10 +198,11 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
 // 기사 사진만 보고 후보 차종 고르기 (1단계에서 후보가 없을 때 · 다른 기사 사진까지 볼 때)
 export async function photoCands(imgs, text, settings, secrets, log = []) {
   const ai = settings.ai || {};
-  if (!imgs?.length || !secrets.geminiKey || ai.photoVerify !== true) return [];
+  if (!imgs?.length || !(secrets.geminiKey || secrets.geminiPaidKey) || ai.photoVerify !== true) return [];
   const st = await getState("ai_alert");
   if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
-  if ((st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return [];
+  const photoBlocked = st.photoBlockedUntil > Date.now();
+  if ((photoBlocked && !secrets.geminiPaidKey) || (st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return [];
   st.used = (st.used || 0) + 1;
   const parts = [{ text: `아래 사진들은 같은 사고를 다룬 기사 사진입니다. 기사: ${text.slice(0, 200)}
 사고 차량(사람·현장·다른 차 말고)이 보이면, 그 차가 될 수 있는 현대·제네시스 차종 후보를 최대 3개 (비슷해 보이는 순, 확신 없어도 됨). 목록: ${LINEUP}
@@ -191,11 +212,9 @@ ${bookText()}` }];
   imgs.slice(0, 3).forEach((x, i) => parts.push({ text: `[기사 사진 ${i + 1}]` }, { inline_data: x }));
   try {
     const model = ai.photoModel || "gemini-flash-latest";
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { cands: { type: "ARRAY", items: { type: "STRING" } } }, required: ["cands"] } } }),
-    });
-    const j = await r.json().catch(() => ({}));
+    const r = await gfetch(model, { contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { cands: { type: "ARRAY", items: { type: "STRING" } } }, required: ["cands"] } } }, secrets, settings, 60000, photoBlocked);
+    const j = r.j;
+    if (r.freeQuota && !photoBlocked) st.photoBlockedUntil = Date.now() + 30 * 60e3;
     await setState("ai_alert", st);
     if (!r.ok) throw new Error(`후보 고르기 ${r.status}`);
     const x = JSON.parse(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}");

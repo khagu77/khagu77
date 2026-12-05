@@ -435,6 +435,7 @@ export async function render(root, store, { arg }) {
         <div class="card span-6"><h3>YouTube Data API</h3><p class="hint">Google Cloud 콘솔(linesquare--monitor) → API 및 서비스 → 사용자 인증 정보 → API 키 만들기 → API 제한사항 'YouTube Data API v3'. 하루 할당량은 키가 아니라 프로젝트 단위라 기존 유튜브 모니터링 시스템과 나눠 씁니다.</p>
           <textarea class="input" id="youtubeKeys" rows="2" style="width:100%" placeholder="AIza..."></textarea></div>
         <div class="card span-6"><h3>Google Gemini (AI 1순위)</h3><p class="hint">aistudio.google.com → Get API key</p><input class="input" id="geminiKey" style="width:100%" placeholder="AI Studio에서 받은 API 키 붙여넣기"></div>
+        <div class="card span-6"><h3>Google Gemini 유료 키 <span class="badge b-info">선택</span></h3><p class="hint">결제가 연결된 프로젝트(예: HD Exhibition · Tier 1)의 API 키. 사고 알림 AI 확인·사진 차종 대조가 <b>무료 한도를 넘었을 때만</b> 이 키로 다시 불러요 (하루 상한 기본 30회).</p><input class="input" id="geminiPaidKey" style="width:100%" placeholder="결제 연결된 프로젝트의 API 키"></div>
         <div class="card span-6"><h3>Claude API (AI 2순위)</h3><p class="hint">platform.claude.com → API Keys</p><input class="input" id="claudeKey" style="width:100%" placeholder="sk-ant-..."></div>
         <div class="card span-12"><h3>카카오톡 (나에게 보내기 · 무료)</h3>
           <ol class="hint" style="line-height:1.9;margin:0 0 12px;padding-left:18px">
@@ -473,7 +474,7 @@ export async function render(root, store, { arg }) {
       v.querySelector("#extSt").textContent = s.ingestToken ? "토큰 있음" : "토큰 없음";
       fetch("/download/extension-version.json", { cache: "no-store" }).then((r) => r.json()).then((j) => { const e = v.querySelector("#extVer"); if (e && j.version) e.textContent = `(최신 ${j.version} · 크롬 퍼즐 아이콘 → 수집 도우미 창 맨 아래에서 지금 버전 확인)`; }).catch(() => {});
       v.querySelector("#igSt").textContent = s.instagram ? `연결됨 · @${s.instagram.username} (${s.instagram.page})${s.instagram.expiresAt ? ` · 로그인 유효 ${new Date(s.instagram.expiresAt).toLocaleDateString("ko-KR")}까지(자동 연장)` : ""}` : s.metaAppId ? "앱 키 있음 · 연결 전" : "연결 전";
-      v.querySelector("#ks").innerHTML = [item(s.naverKeys, `네이버 ${s.naverKeys}개`), item(s.youtubeKeys, `유튜브 ${s.youtubeKeys}개`), item(s.geminiKey, "Gemini"), item(s.claudeKey, "Claude"), item(s.kakaoRestKey, "카카오 REST"), item(s.kakaoSecret, "카카오 시크릿")].join("");
+      v.querySelector("#ks").innerHTML = [item(s.naverKeys, `네이버 ${s.naverKeys}개`), item(s.youtubeKeys, `유튜브 ${s.youtubeKeys}개`), item(s.geminiKey, "Gemini"), item(s.geminiPaidKey, "Gemini 유료"), item(s.claudeKey, "Claude"), item(s.kakaoRestKey, "카카오 REST"), item(s.kakaoSecret, "카카오 시크릿")].join("");
     };
     v.querySelector("#igConnect").onclick = () => {
       const appId = store.settings.metaAppId;
@@ -495,7 +496,7 @@ export async function render(root, store, { arg }) {
     v.querySelector("#copyR").onclick = () => navigator.clipboard.writeText(`${origin}/kakao.html`).then(() => toast("복사했습니다"));
     v.querySelector("#saveKeys").onclick = (e) => busy(e.currentTarget, async () => {
       const patch = {};
-      for (const k of ["naverKeys", "youtubeKeys", "geminiKey", "claudeKey", "kakaoRestKey", "kakaoSecret", "metaAppId", "metaAppSecret"]) { const val = v.querySelector(`#${k}`).value.trim(); if (val) patch[k] = val; }
+      for (const k of ["naverKeys", "youtubeKeys", "geminiKey", "geminiPaidKey", "claudeKey", "kakaoRestKey", "kakaoSecret", "metaAppId", "metaAppSecret"]) { const val = v.querySelector(`#${k}`).value.trim(); if (val) patch[k] = val; }
       if (!Object.keys(patch).length) return toast("넣은 키가 없습니다", "err");
       try { showStatus(await store.be.saveSecrets(patch)); v.querySelectorAll("textarea, input").forEach((x) => (x.value = "")); toast("키를 저장했습니다"); } catch (err) { toast(err.message, "err", 6000); }
     });
