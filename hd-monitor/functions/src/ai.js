@@ -129,10 +129,12 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
     if (geminiOk) {
       try {
         st.used = (st.used || 0) + 1;
+        st.lastAt = Date.now();
         res = await gemini(chunk, secrets.geminiKey, (!ai.geminiModel || /^gemini-(1\.|2\.0|2\.5)/.test(ai.geminiModel) ? "gemini-flash-latest" : ai.geminiModel), ex);
         by = "gemini";
       } catch (e) {
         log.push(e.message);
+        st.lastErr = { at: Date.now(), msg: String(e.message).slice(0, 300) };
         // 한도 초과면 30분 동안 Gemini 를 건너뛰고 Claude 로
         if (e.quota) st.geminiBlockedUntil = Date.now() + 30 * 60e3;
       }
