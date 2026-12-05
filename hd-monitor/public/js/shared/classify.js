@@ -159,6 +159,8 @@ export function classify(item, ctx) {
   // 유튜브 검색으로 들어온 해외 영상 (제목·설명에 한글이 전혀 없음 · 예: NFL 선수 'Porter'): 저장 안 함 (관심 채널 영상은 그대로)
   if (item.channel === "youtube" && !must && !fav && !favMentions.length && !/[가-힣]/.test(`${item.title} ${item.desc || ""}`)) return null;
 
+  // 블로그 증시·주식 글 (주가·관련주·특징주·시황 …)은 이슈로 보지 않음 — 제목에 리콜·화재·결함 같은 품질 이슈어가 있으면 예외
+  if (item.channel === "blog" && isIssue && !must && STOCK_RE.test(item.title || "") && !REAL_ISSUE_RE.test(item.title || "")) isIssue = false;
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
   const noAlert = matchRules(text, compiled.noalert || [], tk);
   const out = {
@@ -223,6 +225,9 @@ function ioniqOf(p, m) {
   if (/(아이오닉|ioniq)(일렉트릭|일릭트릭|일렉|하이브리드|hev|phev|플러그인|electric|hybrid|plug)|(일렉트릭|일릭트릭|하이브리드)아이오닉|더뉴(아이오닉|일렉트릭|일릭트릭)|(?<![a-z0-9])ae(?![a-z0-9])/.test(z) || /(?<![a-z0-9])ae(?![a-z0-9])/.test(t)) return "아이오닉(AE)";
   return "아이오닉(모델 미상)";
 }
+// 블로그 증시 글 판별 (제목)
+const STOCK_RE = /주가|증시|코스피|코스닥|나스닥|관련주|수혜주|테마주|특징주|대장주|시황|목표가|종목|상한가|하한가|급등주|주식|증권|매수|매도|순매수|순매도|시가총액|투자의견|장마감|개장|모닝브리핑|경제\s*뉴스|주요\s*뉴스|뉴스\s*브리핑|적립식/;
+const REAL_ISSUE_RE = /리콜|무상수리|결함|화재|불나|불이|급발진|돌진|누유|누수|고장|시동꺼짐|사망|부상|사고/;
 // 실제 차종 이름 (차종 칸에는 이것만 · 하이테크센터·블루핸즈 같은 정비소·브랜드 이름은 건너뜀)
 const MODEL_NAMES = ["그랜저", "쏘나타", "아반떼", "싼타페", "팰리세이드", "투싼", "코나", "베뉴", "캐스퍼", "캐스퍼 일렉트릭", "스타리아", "스타렉스", "포터", "마이티", "카운티", "쏠라티", "넥쏘", "엑센트", "벨로스터", "i30", "아이오닉",
   "G70", "G80", "G90", "GV60", "GV70", "GV80", "GV90", "EQ900"];

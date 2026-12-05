@@ -333,6 +333,8 @@ export async function tallyManual(posts, dir) {
   await setState("autotune_manual", { ...st, up, down });
 }
 
+// 학습 이슈어로 넣지 않는 흔한 말 (예: '주행'은 '자율주행 관련주' 같은 증시 글까지 이슈로 잡음)
+const LEARN_STOP = new Set(["주행", "자율주행", "운전", "운행", "차량", "자동차", "도로", "출시", "가격", "모델", "시장", "판매", "주가", "주식", "투자", "기술", "로봇", "공장", "전기차", "하이브리드", "신차", "중고차", "구매", "계약", "옵션", "디자인", "실내", "외관"]);
 export async function runManualTune(settings, cfg, log) {
   const st = await getState("autotune_manual");
   const up = st.up || {}, down = st.down || {};
@@ -347,7 +349,7 @@ export async function runManualTune(settings, cfg, log) {
   if (!lg) { lg = { id: "learned", name: "학습된 이슈어 (담당자가 '가비지에서 제외'한 글에서 배움)", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, nearTarget: 40, rules: "" }; groups.push(lg); }
   const lrules = ruleList(lg.rules);
   for (const [t, c] of Object.entries(up).sort((a, b) => b[1].n - a[1].n)) {
-    if (c.n < minN || blocked.has(`up:${t}`) || allIssueWords.has(t)) continue;
+    if (c.n < minN || blocked.has(`up:${t}`) || allIssueWords.has(t) || LEARN_STOP.has(t)) continue;
     const dn = Object.values(down).reduce((a, m) => a + (m[t]?.n || 0), 0);
     if (dn > c.n * 0.25) continue; // 내린 글에도 자주 나오면 판단 보류
     lrules.push(t); allIssueWords.add(t);

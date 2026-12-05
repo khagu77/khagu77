@@ -82,9 +82,11 @@ export const srcPill = (p) => {
 };
 // 숏츠: 저장할 때 표시했거나 주소에 /shorts/ 가 있으면
 export const isShorts = (p) => p.channel === "youtube" && (p.short === true || /\/shorts\//.test(String(p.url || "")));
-export const sentBadge = (s, by) => {
+// 성향 뱃지 + AI 가 판정한 성향이면 'AI 분석' 뱃지 (마우스를 올리면 판단 근거)
+export const sentBadge = (s, by, reason = "") => {
   const m = SENT[s] || SENT.neu;
-  return `<span class="badge ${m.cls}">${m.name}${by && by !== "rule" && by !== "manual" ? " · AI" : ""}</span>`;
+  const ai = by && by !== "rule" && by !== "manual";
+  return `<span class="badge ${m.cls}">${m.name}</span>${ai ? `<span class="badge b-ai" title="${esc(`AI 성향 분석 (${by === "claude" ? "Claude" : "Gemini"})${reason ? ` · ${reason}` : ""}`)}">✦ AI 분석</span>` : ""}`;
 };
 
 export const toDate = (t) => (t ? (t.toDate ? t.toDate() : t instanceof Date ? t : new Date(t.seconds ? t.seconds * 1000 : t)) : null);

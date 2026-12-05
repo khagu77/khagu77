@@ -1669,3 +1669,5 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 왼쪽 메뉴: 관심 동호회·관심 유튜브는 이름~작성 수까지 아주 흐린 라운드 박스로 묶음 */
 .nav a.child.fav-nav::after { content: ""; position: absolute; z-index: -1; inset: 2px 0 2px 28px; border-radius: 9px; background: rgba(127, 150, 220, .07); pointer-events: none; }
 .nav a.child.fav-nav { padding-right: 8px; }
+/* AI 가 판정한 성향 표시 */
+.badge.b-ai { color: #c4b5fd; background: linear-gradient(135deg, rgba(139, 92, 246, .2), rgba(59, 130, 246, .16)); border-color: rgba(167, 139, 250, .35); letter-spacing: -.01em; cursor: help; }
