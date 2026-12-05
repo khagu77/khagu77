@@ -233,7 +233,8 @@ export async function exportCafes(list) {
   const p2 = (v) => String(v).padStart(2, "0");
   ws.mergeCells("D2:F2");
   const u = ws.getCell("D2");
-  u.value = `(기준 : ${k.getUTCFullYear()}년 ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${k.getUTCHours()}시 ${p2(k.getUTCMinutes())}분 · 총 ${rows.length}곳)`;
+  const hh = k.getUTCHours();
+  u.value = `(기준 : ${k.getUTCFullYear()}.${k.getUTCMonth() + 1}.${k.getUTCDate()}. ${hh < 12 ? "am" : "pm"} ${p2(hh % 12 || 12)}:${p2(k.getUTCMinutes())} · 총 ${rows.length}곳)`;
   u.font = { name: F, size: 10, bold: true, color: { argb: "FF1F2937" } };
   u.alignment = { vertical: "middle", horizontal: "right" };
   ws.getRow(2).height = 20;
