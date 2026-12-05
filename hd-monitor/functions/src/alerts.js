@@ -164,7 +164,7 @@ export function formatAlert(p) {
 // 사망 사고 (가장 중요) — 제목에 사망·숨짐 등 · '사망자는 없어'처럼 부정은 뺌
 const DEATH = /사망|숨져|숨진|숨졌|숨지|목숨|참변|사상자|희생자|즉사|별세/;
 const NO_DEATH = /(사망자|사상자|인명\s*피해)(는|가)?\s*(없|발생하지\s*않)/;
-export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "");
+export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && (p._death || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
 const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
 // 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 주행 중 시동꺼짐 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
@@ -200,7 +200,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     const t = crashText(p);
     // u: 기사 주소(사진 대조용) · m: 글에 적힌 차종 — 같은 사고의 다른 기사에서 차종을 빌려 씀
     const m = modelsIn(p, 1)[0] || (p.channel === "cafe" && sourceModel(p, true)) || null;
-    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), k: kind, tg: causeTags(t, kind), cl: /급발진/.test(t), at: now, ...(p.channel === "news" && /^https?:/.test(p.url || "") ? { u: p.url } : {}), ...(m ? { m } : {}) });
+    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), k: kind, tg: causeTags(t, kind), cl: /급발진/.test(t), at: now, ...(p.channel === "news" && /^https?:/.test(p.url || "") ? { u: p.url } : {}), ...(m ? { m } : {}), ...(isDeath(p) ? { d: 1 } : {}) });
   }
   for (const p of picked) {
     const kind = KIND[issueEmoji(p)];
@@ -210,6 +210,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
       p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])];
       if (x.cl) p._claim = true;
       if (x.m && !p._crashModel) p._crashModel = x.m;
+      if (x.d) p._death = true;
       if (x.u && x.u !== p.url) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
     }
   }

@@ -716,3 +716,10 @@ test("주행 중 시동꺼짐 사고 알림 (차종미상 포함)", async () => 
   assert.ok(isDeath(p));
   assert.equal(infoLines(p, 2)[1], "[ ⚠️ : 🛑 주행 중 시동꺼짐 ]");
 });
+
+test("isDeath: 같은 사고 다른 기사에서 사망 이어받기", async () => {
+  const { isDeath } = await import("../src/alerts.js");
+  const p = { title: "캠핑장서 SUV에 치여 어린이 3명 사상", groups: [], issues: ["acc_crash"] };
+  const base = isDeath(p);
+  assert.equal(isDeath({ ...p, _death: true }), base || isDeath({ ...p, title: "캠핑장서 SUV에 치여 1명 사망" }));
+});
