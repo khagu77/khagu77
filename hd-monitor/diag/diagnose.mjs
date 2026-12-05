@@ -1,17 +1,20 @@
-// 점검(읽기 전용): Gemini 유료 키 저장 여부 · 아주 짧은 호출 1번으로 작동 확인 (키 값은 출력하지 않음)
+// 점검(읽기 전용·유료 키 사용 가능): 사진 차종 정답 시험 — 익산(아이오닉5) · SBS(YF 쏘나타) · 광명(아이오닉5 아님) · 거제(싼타페 DM)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
-const { getSecrets, getState } = await import("./src/db.js");
-const s = await getSecrets();
-console.log(" R 무료키", !!s.geminiKey, "유료키", !!s.geminiPaidKey, "같은키", !!s.geminiPaidKey && s.geminiPaidKey === s.geminiKey);
-for (const [n, k] of [["무료", s.geminiKey], ["유료", s.geminiPaidKey]]) {
-  if (!k) continue;
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${encodeURIComponent(k)}`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "OK라고만 답해" }] }], generationConfig: { maxOutputTokens: 5 } }) });
-  const j = await r.json().catch(() => ({}));
-  console.log(" R", n, r.status, (j.candidates?.[0]?.content?.parts?.[0]?.text || j.error?.message || "").slice(0, 120));
+const { getSettings, getSecrets } = await import("./src/db.js");
+const { photoVerify, photoCands, ogImage } = await import("./src/alertAi.js");
+const T = [
+  ["익산(아이오닉5)", ["https://n.news.naver.com/article/421/0009328511?sid=102"], "익산 주택가 주차 전기차 화재"],
+  ["SBS(YF 쏘나타)", ["https://mnews.sbs.co.kr/news/endPage.do?newsId=N1008879070&plink=ORI&cooper=RSS"], "차량 화재"],
+  ["광명(아이오닉5 아님)", ["https://n.news.naver.com/mnews/article/448/0000655507"], "식당 외부 대기실로 SUV 돌진"],
+  ["거제(싼타페 DM)", ["https://n.news.naver.com/mnews/article/215/0001275107", "https://n.news.naver.com/mnews/article/003/0014365234", "https://n.news.naver.com/mnews/article/422/0000933338"], "거제 캠핑장서 SUV가 어린이 3명 치어"],
+];
+const settings = await getSettings(true), secrets = await getSecrets(), log = [];
+for (const [name, urls, text] of T) {
+  const imgs = (await Promise.all(urls.map(ogImage))).filter(Boolean);
+  const cands = await photoCands(imgs, text, settings, secrets, log);
+  const v = cands.length ? await photoVerify(imgs, cands, text, settings, secrets, log) : null;
+  console.log("R", name, "| 사진", imgs.length, "| 후보", JSON.stringify(cands), "→", v?.model || "-", JSON.stringify(v?.raw?.match || []).slice(0, 250));
 }
-const a = await getState("ai_alert"), p = await getState("ai_paid");
-console.log(" R ai_alert", JSON.stringify({ day: a.day, used: a.used, blockedUntil: a.blockedUntil && new Date(a.blockedUntil).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }), photoBlockedUntil: a.photoBlockedUntil && new Date(a.photoBlockedUntil).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }), lastErr: a.lastErr }));
-console.log(" R ai_paid", JSON.stringify(p));
+console.log("R log", log.join(" / "));
+const p = await (await import("./src/db.js")).getState("ai_paid"); console.log("R ai_paid", JSON.stringify(p));
