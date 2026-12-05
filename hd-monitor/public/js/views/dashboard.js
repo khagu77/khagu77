@@ -13,6 +13,10 @@ const days = (n, end = new Date()) => Array.from({ length: n }, (_, i) => dayKey
 // 차종 → 현대차·제네시스 공식 사이트 측면 이미지(작게 줄여 /img/cars에 둠) · 없는 차종(단종 등)은 실루엣
 const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avante", 싼타페: "santafe", 팰리세이드: "palisade", 투싼: "tucson", 코나: "kona", "코나 EV": "kona-ev", 베뉴: "venue", 캐스퍼: "casper", "캐스퍼 EV": "casper-ev", "캐스퍼 일렉트릭": "casper-ev", 스타리아: "staria", "스타리아 EV": "staria-ev", 포터: "porter", "포터 EV": "porter-ev", 카운티: "county", 쏠라티: "solati", 넥쏘: "nexo", 아이오닉5: "ioniq5", 아이오닉6: "ioniq6", 아이오닉9: "ioniq9", "아이오닉5 N": "ioniq5n", "아이오닉6 N": "ioniq6n",
   G70: "g70", G80: "g80", "G80 EV": "g80-ev", G90: "g90", EQ900: "g90", GV60: "gv60", GV70: "gv70", "GV70 EV": "gv70-ev", GV80: "gv80", GV90: "gv90" };
+// 신차 순서(최근 출시·풀체인지·부분변경이 앞) — 같은 수일 때 신차를 먼저 보여 줌 · 새 차가 나오면 맨 앞에 추가
+const NEW_CARS = ["GV90", "투싼", "스타리아 EV", "넥쏘", "아이오닉6 N", "아이오닉6", "GV60", "아이오닉9", "팰리세이드", "캐스퍼 일렉트릭", "캐스퍼 EV", "아이오닉5", "GV70", "GV70 EV", "G70", "G80", "G80 EV", "싼타페", "GV80", "쏘나타", "코나 EV", "코나", "아이오닉5 N", "그랜저", "아반떼", "포터 EV", "스타리아", "G90", "캐스퍼", "베뉴", "포터", "카운티", "쏠라티"];
+const newRank = (m) => { const i = NEW_CARS.indexOf(String(m)); const j = i >= 0 ? i : NEW_CARS.indexOf(String(m).replace(/\s+/g, "")); return j >= 0 ? j : 999; };
+const byNew = (a, b) => newRank(a) - newRank(b) || String(a).localeCompare(String(b), "ko");
 const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
 const CAR_SVG = `<svg viewBox="0 0 64 24" aria-hidden="true"><path d="M4 17.5c0-2.6 1.4-4 4-4.6l8.2-1.8 7.6-5.1c1.4-.9 3-1.4 4.7-1.4h10.3c2 0 3.9.8 5.3 2.2l4.6 4.5 7.1 1.3c2.4.5 4.2 2.5 4.2 5v1.6c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z" fill="currentColor" opacity=".55"/><circle cx="16" cy="19" r="4.2" fill="currentColor"/><circle cx="48" cy="19" r="4.2" fill="currentColor"/></svg>`;
 
@@ -193,7 +197,7 @@ export async function render(root, store) {
     const cafeMod = {};
     for (const d of data.inPeriod) for (const mm of Object.values(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) cafeMod[m] = (cafeMod[m] || 0) + n;
     const base = Object.keys(cafeMod).length ? cafeMod : mod;
-    const ms = Object.entries(base).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko"));
+    const ms = Object.entries(base).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || byNew(a[0], b[0]));
     const rs = Object.entries(reg).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko"));
     // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
     const colOf = {}; ms.slice(0, MX_PAL.length).forEach(([m], i) => (colOf[m] = MX_PAL[i]));
@@ -209,7 +213,7 @@ export async function render(root, store) {
     const rMax = Math.max(1, ...rows.map(([, n]) => n));
     return rows.map(([r, n], i) => {
       // 많은 차종부터 (같으면 색 있는 차종 먼저) — 막대 칸과 아래 차종 목록을 같은 순서·같은 색으로
-      const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || Number(!!colOf[b[0]]) - Number(!!colOf[a[0]]) || a[0].localeCompare(b[0], "ko"));
+      const parts = Object.entries(cell[r] || {}).filter(([m]) => !UNK(m)).sort((a, b) => b[1] - a[1] || byNew(a[0], b[0]));
       const known = parts.reduce((a, [, v]) => a + v, 0), rest = Math.max(0, n - known);
       // 동호회 순위: 차종마다 자기 막대(그 차종 건수만큼 · 차종 색) — 이어 붙인 길이 = 동호회 전체 건수
       if (seg) {
@@ -329,7 +333,8 @@ export async function render(root, store) {
     // 동호회별 · 차종별 이슈 글 수 (차종이 확인된 글만 · 수집일 기준 · 모든 동호회)
     const cafeCell = {};
     for (const d of data.inPeriod) for (const [c, mm] of Object.entries(data.by[d]?.cafeModel || {})) for (const [m, n] of Object.entries(mm)) (cafeCell[c] ||= {})[m] = (cafeCell[c][m] || 0) + n;
-    const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1] || cafeTitle(a[0]).localeCompare(cafeTitle(b[0]), "ko"));
+    const topCar = (c) => Object.entries(cafeCell[c] || {}).sort((x, y) => y[1] - x[1] || byNew(x[0], y[0]))[0]?.[0] || "";
+    const cs = Object.entries(cafeCell).map(([c, mm]) => [c, Object.values(mm).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1] || newRank(topCar(a[0])) - newRank(topCar(b[0])) || cafeTitle(a[0]).localeCompare(cafeTitle(b[0]), "ko"));
     const cTot = cs.reduce((a, [, n]) => a + n, 0);
     $q("#mxSub").textContent = `${PL()} · 차종 확인된 동호회 이슈 글 ${fmtNum(cTot)}건`;
     if (!P.tot && !cTot) { el.innerHTML = `<div class="hint" style="padding:24px 0">이 기간에는 차종이 확인된 동호회 이슈 글이 없습니다.</div>`; el._h = ""; return; }
