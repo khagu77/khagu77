@@ -1,24 +1,21 @@
-// 점검: 사진 차종 2단계 대조(공식 기준 사진·휠) 시험(4: 상위 모델·후보 고정) — 최근 72시간 카톡 나간 사고 글 (발송·글 수정 없음 · 알림 AI 횟수만 몇 회 씀)
+// 점검: 상위 모델로 사진 차종 대조만 시험(5) — 광명 돌진 기사 + 익산 전기차 화재 (발송·글 수정 없음)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, getSettings, getSecrets } = await import("./src/db.js");
-const { alertCheck, photoVerify } = await import("./src/alertAi.js");
-const { issueEmoji } = await import("./src/alerts.js");
-const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire", "🛑🚗": "stall" };
+const { photoVerify, ogImage } = await import("./src/alertAi.js");
 const snap = await db.collection("posts").where("alertedAt", ">=", new Date(Date.now() - 72 * 3600e3)).get();
-const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => KIND[issueEmoji(p)] && !/중국|中|터널|카운티|산타버스/.test(p.title));
-const gm = all.filter((p) => /0000655507/.test(p.url || ""));
-const posts = [...gm, ...all.filter((p) => !gm.includes(p)).slice(-7)];
-console.log("대상", posts.length);
+const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+const pick = [...all.filter((p) => /0000655507/.test(p.url || "")), ...all.filter((p) => /SUV.*(돌진|대기실)/.test(p.title || "")).slice(0, 2), ...all.filter((p) => /익산.*전기차/.test(p.title || "")).slice(0, 2)];
 const settings = await getSettings(true), secrets = await getSecrets();
 const log = [];
-const res = await alertCheck(posts, (p) => KIND[issueEmoji(p)] || "crash", settings, secrets, log);
-console.log("log", log.join(" / "));
-const done = new Set();
-for (const p of posts) {
-  const r = res?.get(p.id);
-  console.log("R1", r?.real ? "보냄" : "뺌", "|", String(p.title).slice(0, 40), "| 후보", JSON.stringify(r?.cands), r?.img ? "사진O" : "사진X");
-  if (r?.img && /SUV/.test(p.title) && !done.has(p.title.slice(0, 6))) { done.add(p.title.slice(0, 6));
-    for (const pm of ["gemini-flash-latest", "gemini-pro-latest"]) { const v = await photoVerify(r.img, ["아이오닉5", "투싼", "코나"], `${p.title} ${p.desc || ""}`, { ...settings, ai: { ...settings.ai, photoVerify: true, photoModel: pm } }, secrets, log); console.log("R2", pm, "→", v?.model || "-", JSON.stringify(v?.raw || {}).slice(0, 400)); } }
+for (const p of pick) {
+  const img = await ogImage(p.url);
+  console.log("R1", String(p.title).slice(0, 40), img ? `사진 ${Math.round(img.data.length * 0.75 / 1024)}KB` : "사진X", p.url);
+  if (!img) continue;
+  const cands = /전기차/.test(p.title) ? ["아이오닉5", "코나 EV", "쏘나타"] : ["아이오닉5", "투싼", "코나"];
+  for (const pm of ["gemini-flash-latest", "gemini-pro-latest", "gemini-flash-lite-latest"]) {
+    const v = await photoVerify(img, cands, `${p.title} ${p.desc || ""}`, { ...settings, ai: { ...settings.ai, photoVerify: true, photoModel: pm } }, secrets, log);
+    console.log("R2", pm, "→", v?.model || "-", JSON.stringify(v?.raw || {}).slice(0, 500));
+  }
 }
 console.log("log2", log.join(" / "));

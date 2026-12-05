@@ -28,7 +28,7 @@ ${photo ? `[차종 도감] 사진으로 차종을 볼 때 아래 특징과 실�
 ${JSON.stringify(items)}`;
 
 // 기사 원문의 대표 사진(og:image) — 평범한 요청만 (브라우저 흉내 없음) · 실패하면 사진 없이
-async function ogImage(url) {
+export async function ogImage(url) {
   try {
     const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(6000) });
     if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return null;
