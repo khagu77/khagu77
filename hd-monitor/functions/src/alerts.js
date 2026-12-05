@@ -39,6 +39,15 @@ export function channelIcon(ch, site = SITE_URL) {
   return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
 }
 
+// 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] / [ 차종 : 미상 ] · 돌진·급발진 글은 [ 급발진 주장 ] / [ 급발진 주장 여부 미상 ]
+export function infoLines(p) {
+  const ms = modelsIn(p);
+  const out = [`[ 차종 : ${ms.length ? ms.join(", ") : "미상"} ]`];
+  const em = issueEmoji(p);
+  if (em === "🚙💨💨" || em === "💥🚘") out.push(/급발진/.test(`${p.title || ""} ${p.desc || ""} ${(p.kw || []).join(" ")}`) ? "[ 급발진 주장 ]" : "[ 급발진 주장 여부 미상 ]");
+  return out;
+}
+
 // 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [ 날짜 : … ] / 게시물 보기
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
@@ -51,17 +60,14 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 공유 표시는 첫 줄, 날짜·차종미상은 둘째 줄 (날짜가 중간에서 잘리지 않게)
-  const line2 = [when ? `[ 날짜 : ${when} ]` : "", p.unknownModel ? "차종미상" : ""].filter(Boolean).join(" · ");
+  const line2 = when ? `[ 날짜 : ${when} ]` : "";
   // 카톡 카드 맨 위 이름 칸은 16자까지만 보임
   const src = String(p.source || "").trim();
   const full = `${ch.name}${src ? ` · ${src}` : ""}`;
   // 채널은 카드 그림(색 띠·아이콘)으로 구분되므로: '채널 · 이름'이 길면 이름만, 이름만으로도 길면 위엔 채널 · 날짜 위 줄에 [ 이름 ]
   const top = full.length <= 16 ? full : src && src.length <= 16 ? src : ch.name;
   const srcLine = src && !top.includes(src) ? `[ ${src} ]` : "";
-  // 글에 차종 이름이 직접 나오면 따로 한 줄 (예: [ 차종 : 쏘나타 ])
-  const models = modelsIn(p);
-  const modelLine = models.length ? `[ 차종 : ${models.join(", ")} ]` : "";
-  const desc = [note, srcLine, line2, modelLine].filter(Boolean).join("\n");
+  const desc = [note, srcLine, line2, ...infoLines(p)].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
@@ -76,8 +82,7 @@ export function formatAlert(p) {
   const ch = CHANNELS[p.channel] || { name: p.channel, icon: "🔔" };
   const head = `${ch.icon} [${ch.name}]${p.source ? ` ${p.source}` : ""}`.slice(0, 50);
   const w = alertWhen(p);
-  const ms = modelsIn(p);
-  const when = `${w ? `\n[ 날짜 : ${w} ]` : ""}${ms.length ? `\n[ 차종 : ${ms.join(", ")} ]` : ""}`;
+  const when = [w ? `[ 날짜 : ${w} ]` : "", ...infoLines(p)].filter(Boolean).map((x) => `\n${x}`).join("");
   const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
   const em = issueEmoji(p);
