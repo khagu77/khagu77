@@ -31,6 +31,12 @@ export async function getSettings(fresh = false) {
       d.collect = { ...d.collect, youtubeDailyUnits: 8000, ytUnits8k: true };
       await SETTINGS_REF().set({ collect: d.collect }, { merge: true });
     }
+    // AI 성향 자동 분석: 예전 기본값(뽐뿌만)이면 모든 채널로 (이슈 글 전부 AI 판정 · 1회)
+    if (!d.aiAllCh && JSON.stringify(d.ai?.autoChannels || ["ppomppu"]) === JSON.stringify(["ppomppu"])) {
+      d.ai = { ...(d.ai || {}), autoChannels: ["news", "cafe", "blog", "youtube", "instagram", "bobae", "clien", "ppomppu"] };
+      d.aiAllCh = true;
+      await SETTINGS_REF().set({ ai: d.ai, aiAllCh: true }, { merge: true });
+    }
     // 인스타그램 카테고리가 없으면 가비지 앞에 한 번 추가
     if (Array.isArray(d.categories) && !d.igCatAdded && !d.categories.some((c) => (c.channels || []).includes("instagram"))) {
       const gi = d.categories.findIndex((c) => c.id === "garbage");

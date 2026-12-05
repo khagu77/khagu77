@@ -14,7 +14,7 @@ export async function applySentiment(updates, known = new Map(), extra = {}) {
   for (const u of updates) {
     const p = known.get(u.id);
     if (!p) continue;
-    batch.update(db.doc(`posts/${u.id}`), { sentiment: u.sentiment, sentimentBy: u.by, sentimentReason: u.reason || "", ...extra, ...(u.by === "manual" ? {} : { analyzedAt: FieldValue.serverTimestamp() }) });
+    batch.update(db.doc(`posts/${u.id}`), { sentiment: u.sentiment, sentimentBy: u.by, sentimentReason: u.reason || "", ...extra, ...(u.by === "manual" ? { sentimentAt: FieldValue.serverTimestamp() } : { analyzedAt: FieldValue.serverTimestamp() }) });
     if (u.sentiment !== p.sentiment && p.collectedAt) {
       const day = kstParts(p.collectedAt.toDate()).day;
       bump(day, "sent", p.sentiment, -1); bump(day, "sent", u.sentiment, 1);

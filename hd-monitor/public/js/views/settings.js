@@ -388,9 +388,10 @@ export async function render(root, store, { arg }) {
         <label class="field">Gemini 모델 (먼저 사용 · 무료 한도)<input class="input" data-ai="geminiModel" value="${esc(draft.ai.geminiModel)}"></label>
         <label class="field">Claude 모델 (Gemini 한도 초과·오류 시)<input class="input" data-ai="claudeModel" value="${esc(draft.ai.claudeModel)}"></label>
         <label class="field">Claude 생각 깊이 (low 가 가장 빠르고 저렴)<select class="input" data-ai="claudeEffort">${["low", "medium", "high"].map((x) => `<option ${draft.ai.claudeEffort === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-        <div class="field">새 글 자동 AI 성향 분석 (Gemini 무료 한도로만 · 한도가 차면 건너뛰고 규칙 성향 유지)</div>
-        <div class="chips" id="autoCh">${CH_ORDER.map((ch) => `<button class="chip ${(draft.ai.autoChannels || ["ppomppu"]).includes(ch) ? "on" : ""}" data-ch="${ch}">${CH[ch].name}</button>`).join("")}</div>
-        <p class="hint">Claude 비용을 더 줄이려면 모델을 <code>claude-haiku-5-5</code> 로 바꿀 수 있어요.</p>
+        <div class="field">이슈 글 자동 AI 성향 분석 채널 (가비지 제외 · Gemini 무료 한도로만 · 한도가 차면 규칙 성향으로 두었다가 나중에 다시 판정 · 지난 31일 글도 20분마다 조금씩)</div>
+        <div class="chips" id="autoCh">${CH_ORDER.map((ch) => `<button class="chip ${(draft.ai.autoChannels?.length ? draft.ai.autoChannels : CH_ORDER).includes(ch) ? "on" : ""}" data-ch="${ch}">${CH[ch].name}</button>`).join("")}</div>
+        <label class="field">Gemini 하루 최대 요청 수 (무료 한도 안 · 요청 1번에 글 40건)<input class="input" type="number" data-ai="geminiDailyMax" value="${esc(draft.ai.geminiDailyMax ?? 200)}"></label>
+        <p class="hint">자동 판정은 Gemini 무료 한도로만 해요 (Claude 는 '선택한 글 AI 분석' 버튼에만). 담당자가 성향을 직접 고치면 그 사례가 AI 판정 기준 예시로 들어가요.</p>
       </div></div></div>`;
     const est = () => {
       const calls = qn * Object.values(c.naver).filter(Boolean).length;
@@ -403,7 +404,7 @@ export async function render(root, store, { arg }) {
     v.querySelector("#autoCh").addEventListener("click", (e) => {
       const b = e.target.closest(".chip");
       if (!b) return;
-      const s = new Set(draft.ai.autoChannels || ["ppomppu"]);
+      const s = new Set(draft.ai.autoChannels?.length ? draft.ai.autoChannels : CH_ORDER);
       s.has(b.dataset.ch) ? s.delete(b.dataset.ch) : s.add(b.dataset.ch);
       draft.ai.autoChannels = [...s];
       b.classList.toggle("on");

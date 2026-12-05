@@ -1,19 +1,17 @@
-// 점검(읽기 전용): 성향 분석 현황 — 최근 3일 이슈 글의 판정 주체·분포 · 담당자가 고친 사례
+// 점검: 새 AI 성향 기준으로 최근 이슈 글 40건을 판정해 보기 (게시물은 바꾸지 않음 · 결과만 출력)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
-const { db, getSettings } = await import("./src/db.js");
-const since = new Date(Date.now() - 3 * 86400e3);
-const qs = await db.collection("posts").where("collectedAt", ">=", since).select("isIssue", "must", "sentiment", "sentimentBy", "sentimentReason", "channel", "title", "manualGarbage").get();
-const by = {}, dist = {}, ch = {};
-const man = [];
-for (const d of qs.docs) { const p = d.data(); if (!(p.isIssue || p.must) || p.manualGarbage) continue;
-  const k = p.sentimentBy || "-"; by[k] = (by[k] || 0) + 1; const s = `${k}:${p.sentiment}`; dist[s] = (dist[s] || 0) + 1; ch[p.channel] = (ch[p.channel] || 0) + 1;
-  if (k === "manual" && man.length < 25) man.push(`${p.sentiment} | ${String(p.title).slice(0, 60)}`); }
-console.log("이슈 글", Object.values(by).reduce((a, b) => a + b, 0), "판정 주체", JSON.stringify(by));
-console.log("분포", JSON.stringify(dist)); console.log("채널", JSON.stringify(ch));
-console.log("담당자 수정"); man.forEach((x) => console.log("  ", x));
-const rule = qs.docs.map((d) => d.data()).filter((p) => (p.isIssue || p.must) && p.sentimentBy === "rule");
-for (const s of ["pos", "neu", "neg", "abuse"]) console.log(`규칙 ${s} 예시`); 
-for (const s of ["pos", "neu", "neg", "abuse"]) rule.filter((p) => p.sentiment === s).slice(0, 8).forEach((p) => console.log(`  [${s}] ${String(p.title).slice(0, 70)}`));
-const s = await getSettings(true);
-console.log("AI 설정", JSON.stringify(s.ai || {}).slice(0, 300));
+const { db, getSettings, getSecrets } = await import("./src/db.js");
+const { analyzePosts } = await import("./src/ai.js");
+const qs = await db.collection("posts").where("collectedAt", ">=", new Date(Date.now() - 86400e3)).orderBy("collectedAt", "desc").limit(400)
+  .select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage").get();
+const all = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => (p.isIssue || p.must) && !p.manualGarbage && p.sentimentBy === "rule");
+// 채널 고루 섞어 40건
+const by = {}; for (const p of all) (by[p.channel] ||= []).push(p);
+const pick = []; for (let i = 0; pick.length < 40 && i < 40; i++) for (const k of Object.keys(by)) if (by[k][i] && pick.length < 40) pick.push(by[k][i]);
+const log = [];
+const res = await analyzePosts(pick, await getSettings(), await getSecrets(), log, { geminiOnly: true });
+const m = new Map(res.map((r) => [r.id, r]));
+let diff = 0;
+for (const p of pick) { const r = m.get(p.id); if (r && r.sentiment !== p.sentiment) diff++; console.log(`${p.sentiment.padEnd(5)}→${(r?.sentiment || "-").padEnd(5)} [${p.channel}] ${String(p.title).slice(0, 60)} | ${r?.reason || ""}`); }
+console.log("결과", res.length, "/", pick.length, "바뀜", diff, log.join(" / "));

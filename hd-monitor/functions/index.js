@@ -64,6 +64,12 @@ export const reclassTick = onSchedule(
   async () => { const { runReclassQueue } = await import("./src/settingsTrack.js"); const r = await runReclassQueue(); if (r) console.log("다시 분류 줄", JSON.stringify(r)); },
 );
 
+// 지난 이슈 글 AI 성향 다시 판정 (20분마다 · Gemini 무료 하루 몫 안에서 · 새 글용 몫은 남겨 둠)
+export const aiBackfillTick = onSchedule(
+  { schedule: "every 20 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 300, memory: "512MiB", maxInstances: 1, retryCount: 0 },
+  async () => { const { aiBackfill } = await import("./src/ai.js"); const r = await aiBackfill(await getSettings(), await getSecrets()); if (r) console.log("AI 성향 다시 판정", JSON.stringify(r)); },
+);
+
 // 키워드 자동 고도화 (매일 아침 6시 40분): 신차명·코드명 자동 추가 · 안 쓰는 자동 단어 정리 · 삭제 추천
 export const autoTuneDaily = onSchedule(
   { schedule: "40 6 * * *", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retryCount: 0 },

@@ -1,18 +1,49 @@
 // AI 성향 재분석: Google Gemini(무료 한도) 먼저 → 한도 초과·오류면 Claude API 로 이어서
 import Anthropic from "@anthropic-ai/sdk";
-import { getState, setState } from "./db.js";
+import { db, getState, setState } from "./db.js";
+import { kstParts } from "./util.js";
 
 const LABELS = ["pos", "neu", "neg", "abuse"];
 
-const SYSTEM = `당신은 현대자동차 온라인 여론 모니터링 담당자입니다. 각 게시물이 현대자동차·제네시스(브랜드, 차량, 서비스, 회사)에 대해 어떤 성향인지 판정하세요.
-- pos(긍정): 칭찬, 만족, 추천, 호평, 좋은 소식
-- neu(중립): 단순 정보·질문·뉴스 전달, 판단 없음, 현대차와 무관
-- neg(부정): 결함·고장·사고·화재·리콜·서비스 불만 등 구체적인 문제 제기나 비판
-- abuse(단순비난): 구체적 근거 없이 욕설·조롱·비아냥만 있는 글 (예: 흉기차, 현기차 등)
+// 판정 기준 — 현대자동차 온라인 여론 모니터링 관점 (글이 '현대차·제네시스'에 대해 어떤 인상을 주는지)
+const SYSTEM = `당신은 현대자동차 온라인 여론 모니터링 담당자입니다. 각 게시물이 현대자동차·제네시스(브랜드·차량·서비스·회사·임직원·판매망)에 대해 어떤 인상을 주는 글인지 판정하세요.
+
+[라벨]
+- pos(긍정): 현대차·제네시스에 대한 칭찬·만족·추천·호평, 판매 호조·수상·좋은 평가 같은 긍정적 소식, 결함을 빠르게 해결해 줬다는 경험담
+- neu(중립): 평가 없이 사실만 전하는 정보·뉴스(신차 출시·가격·제원·예상도·출시일·스파이샷·비교 정리), 단순 질문·정비 방법·구매 상담·판매 광고, 현대차와 관계없는 글(타사 차·일반 교통·생활 글), 판단하기 애매한 글
+- neg(부정): 현대차·제네시스 차량의 결함·고장·누유·소음·화재·사고(현대차 차량이 관련된 것)·리콜·무상수리, 품질·서비스·가격·AS 불만, 불공정·차별 논란, 판매 부진·악재 같은 구체적인 문제 제기나 비판
+- abuse(단순비난): 구체적인 근거 없이 현대차·제네시스를 향한 욕설·조롱·비아냥만 있는 글 (예: 흉기차·현기차·"역시 현대" 비꼼)
+
+[판정 요령]
+- 제목을 가장 중요하게 보고, 본문 앞부분으로 보충하세요.
+- 기준은 '현대차·제네시스에 대한' 인상입니다. 타사(기아·테슬라·BMW 등)를 칭찬하거나 비판하는 글은 현대차와 직접 비교해 깎아내리지 않는 한 neu.
+- 리콜·무상수리 안내는 정보성이라도 결함이 있다는 뜻이므로 neg.
+- '화재' '사고' 같은 단어만 보고 neg 로 하지 마세요. 화재 진압 로봇 개발·소방 훈련·교통 캠페인처럼 현대차 차량 문제와 무관하면 neu.
+- 차량 사고·화재 기사에서 현대차 차종이 나오면 neg, 차종이 없거나 타사 차면 neu.
+- 신차 소식은 "가격 인상 논란" "디자인 혹평" 처럼 비판이 실리면 neg, "역대급" "호평" 처럼 칭찬이 실리면 pos, 단순 소개면 neu.
+- 욕·조롱이 있어도 결함·불만 같은 구체적인 문제를 함께 말하면 abuse 가 아니라 neg.
+- 판매 광고·정비소 홍보·중고차 매물은 neu.
+- 애매하면 neu.
+
 reason 에는 판단 근거를 한국어 30자 이내로 쓰세요.`;
 
-const promptFor = (posts) =>
-  `${SYSTEM}\n\n게시물 목록(JSON):\n${JSON.stringify(posts.map((p) => ({ id: p.id, channel: p.channel, title: p.title, text: (p.desc || "").slice(0, 300) })))}`;
+// 담당자가 직접 고친 성향 (최근 것 · 1시간마다 새로 읽음) → 판정 예시로 넣어 우리 기준을 따라가게
+async function manualExamples() {
+  const st = await getState("ai_examples");
+  if (st.at && Date.now() - st.at < 3600e3) return st.list || [];
+  let list = [];
+  try {
+    const qs = await db.collection("posts").where("sentimentBy", "==", "manual").limit(200).select("title", "sentiment", "sentimentAt", "collectedAt").get();
+    list = qs.docs.map((d) => d.data()).filter((p) => p.title)
+      .sort((a, b) => (b.sentimentAt?.toMillis?.() || b.collectedAt?.toMillis?.() || 0) - (a.sentimentAt?.toMillis?.() || a.collectedAt?.toMillis?.() || 0))
+      .slice(0, 30).map((p) => ({ t: String(p.title).slice(0, 90), s: p.sentiment }));
+  } catch {}
+  await setState("ai_examples", { at: Date.now(), list });
+  return list;
+}
+
+const promptFor = (posts, ex = []) =>
+  `${SYSTEM}${ex.length ? `\n\n[담당자가 직접 정한 판정 예시 — 이 기준을 우선 따르세요]\n${ex.map((e) => `- ${e.s}: ${e.t}`).join("\n")}` : ""}\n\n게시물 목록(JSON · targets = 글에서 찾은 현대차 관련어, kw = 걸린 이슈 키워드):\n${JSON.stringify(posts.map((p) => ({ id: p.id, channel: p.channel, source: String(p.source || "").slice(0, 30), title: p.title, text: String(p.desc || "").slice(0, 500), targets: (p.targets || []).slice(0, 6), kw: (p.kw || []).slice(0, 6) })))}`;
 
 const ITEM_SCHEMA = {
   type: "object",
@@ -22,21 +53,21 @@ const ITEM_SCHEMA = {
 };
 
 // 503(구글 쪽 모델 과부하)·500 은 잠깐 뒤 다시 시도 (최대 2번, 3초·8초 간격)
-async function gemini(posts, key, model) {
+async function gemini(posts, key, model, ex) {
   for (let i = 0; ; i++) {
-    try { return await geminiOnce(posts, key, model); } catch (e) {
+    try { return await geminiOnce(posts, key, model, ex); } catch (e) {
       if (!e.retry || i >= 2) throw e;
       await new Promise((ok) => setTimeout(ok, i ? 8000 : 3000));
     }
   }
 }
 
-async function geminiOnce(posts, key, model) {
+async function geminiOnce(posts, key, model, ex) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: promptFor(posts) }] }],
+      contents: [{ role: "user", parts: [{ text: promptFor(posts, ex) }] }],
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -60,7 +91,7 @@ async function geminiOnce(posts, key, model) {
 // 서버 측 거절 대비 자동 대체 모델(fallbacks)을 지원하는 모델
 const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-fable-5-2"]);
 
-async function claude(posts, key, model, effort) {
+async function claude(posts, key, model, effort, ex) {
   const client = new Anthropic({ apiKey: key });
   const params = {
     model,
@@ -69,7 +100,7 @@ async function claude(posts, key, model, effort) {
       effort,
       format: { type: "json_schema", schema: { type: "object", properties: { results: { type: "array", items: ITEM_SCHEMA } }, required: ["results"], additionalProperties: false } },
     },
-    messages: [{ role: "user", content: promptFor(posts) }],
+    messages: [{ role: "user", content: promptFor(posts, ex) }],
   };
   const res = FALLBACK_MODELS.has(model)
     ? await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
@@ -80,38 +111,49 @@ async function claude(posts, key, model, effort) {
 }
 
 // posts: [{id, channel, title, desc}] → [{id, sentiment, reason, by}]
-export async function analyzePosts(posts, settings, secrets, log = [], { geminiOnly = false } = {}) {
+export async function analyzePosts(posts, settings, secrets, log = [], { geminiOnly = false, reserve = 0 } = {}) {
   const ai = settings.ai || {};
   const st = await getState("ai");
+  const ex = await manualExamples();
   const out = [];
-  for (let i = 0; i < posts.length; i += 25) {
-    const chunk = posts.slice(i, i + 25);
+  // Gemini 무료 한도: 하루 요청 수를 직접 세서 넘지 않게 (한국 날짜 기준 · reserve = 새 글용으로 남겨 둘 요청 수)
+  const today = kstParts().day;
+  if (st.day !== today) { st.day = today; st.used = 0; }
+  const maxDay = Math.max(10, Number(ai.geminiDailyMax) || 200);
+  const SIZE = 40;
+  for (let i = 0; i < posts.length; i += SIZE) {
+    const chunk = posts.slice(i, i + SIZE);
     let res = null;
     let by = "";
-    const geminiOk = secrets.geminiKey && !(st.geminiBlockedUntil > Date.now());
+    const geminiOk = secrets.geminiKey && !(st.geminiBlockedUntil > Date.now()) && (st.used || 0) + reserve < maxDay;
     if (geminiOk) {
       try {
-        res = await gemini(chunk, secrets.geminiKey, (!ai.geminiModel || /^gemini-(1\.|2\.0|2\.5)/.test(ai.geminiModel) ? "gemini-flash-latest" : ai.geminiModel));
+        st.used = (st.used || 0) + 1;
+        res = await gemini(chunk, secrets.geminiKey, (!ai.geminiModel || /^gemini-(1\.|2\.0|2\.5)/.test(ai.geminiModel) ? "gemini-flash-latest" : ai.geminiModel), ex);
         by = "gemini";
       } catch (e) {
         log.push(e.message);
         // 한도 초과면 30분 동안 Gemini 를 건너뛰고 Claude 로
-        if (e.quota) { st.geminiBlockedUntil = Date.now() + 30 * 60e3; await setState("ai", st); }
+        if (e.quota) st.geminiBlockedUntil = Date.now() + 30 * 60e3;
       }
+      await setState("ai", st);
     }
     if (!res && secrets.claudeKey && !geminiOnly) {
       try {
-        res = await claude(chunk, secrets.claudeKey, ai.claudeModel || "claude-opus-5-5", ai.claudeEffort || "low");
+        res = await claude(chunk, secrets.claudeKey, ai.claudeModel || "claude-opus-5-5", ai.claudeEffort || "low", ex);
         by = "claude";
       } catch (e) {
         log.push(`Claude: ${e.message}`);
       }
     }
     if (!res) {
+      // 앞 묶음은 분석됐으면 그 결과는 살리고 멈춤 (나머지는 다음에 다시)
+      if (out.length) { log.push(`AI 분석 일부만 (${out.length}건) · 나머지는 다음에`); break; }
       // 키가 없는 것과, 무료 한도를 넘어 잠시 쉬는 중인 것을 구분해서 알림
-      const paused = secrets.geminiKey && st.geminiBlockedUntil > Date.now();
+      const capped = secrets.geminiKey && (st.used || 0) + reserve >= maxDay;
+      const paused = secrets.geminiKey && (st.geminiBlockedUntil > Date.now() || capped);
       const why = log.slice(-2).join(" / ")
-        || (paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : "Gemini·Claude API 키를 설정에서 넣어 주세요");
+        || (capped ? `오늘 Gemini 무료 사용 몫(${maxDay}회)을 다 써서 내일 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : "Gemini·Claude API 키를 설정에서 넣어 주세요");
       const e = new Error(`AI 분석 실패: ${why}`); e.paused = !!paused; throw e;
     }
     const ids = new Set(chunk.map((p) => p.id));
@@ -120,10 +162,12 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
   return out;
 }
 
-// 새 글 자동 AI 성향 분석 (설정의 채널만 · 비용이 들지 않도록 Gemini 무료 한도로만)
+// 새 글 자동 AI 성향 분석 — 이슈 글만 (가비지 제외) · Gemini 무료 한도로만 (한도가 차면 규칙 성향으로 두고 나중에 aiBackfill 이 다시)
+const ALL_CH = ["news", "cafe", "blog", "youtube", "instagram", "bobae", "clien", "ppomppu"];
+const chansOf = (settings) => new Set(settings.ai?.autoChannels?.length ? settings.ai.autoChannels : ALL_CH);
 export async function autoAnalyze(created, settings, secrets, log) {
-  const chans = new Set(settings.ai?.autoChannels || ["ppomppu"]);
-  const targets = created.filter((p) => chans.has(p.channel) && p.sentimentBy === "rule").slice(0, 50);
+  const chans = chansOf(settings);
+  const targets = created.filter((p) => chans.has(p.channel) && p.sentimentBy === "rule" && (p.isIssue || p.must) && !p.manualGarbage).slice(0, 120);
   if (!targets.length || !secrets.geminiKey) return;
   let res;
   try {
@@ -137,4 +181,23 @@ export async function autoAnalyze(created, settings, secrets, log) {
   // 게시물 · 통계 · 실시간 피드를 함께 (created 객체도 함께 바뀌어 알림에 새 성향이 쓰임)
   await applySentiment(res, new Map(targets.map((p) => [p.id, p])));
   log.push(`자동 AI 성향 분석: ${res.length}건`);
+}
+
+// 지난 글 AI 성향 다시 판정 (최근 31일 이슈 글 중 아직 규칙 성향인 것 · 최신 글부터)
+// 하루 Gemini 몫 중 새 글용(reserve)은 남겨 두고 나머지로 조금씩
+export async function aiBackfill(settings, secrets) {
+  if (!secrets.geminiKey || settings.ai?.backfill === false) return null;
+  const since = new Date(Date.now() - 31 * 86400e3);
+  const chans = chansOf(settings);
+  const qs = await db.collection("posts").where("sentimentBy", "==", "rule").where("isIssue", "==", true).where("collectedAt", ">=", since)
+    .orderBy("collectedAt", "desc").limit(80).select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage", "collectedAt").get();
+  const posts = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => chans.has(p.channel) && !p.manualGarbage);
+  if (!posts.length) return { left: 0 };
+  const log = [];
+  let res;
+  try { res = await analyzePosts(posts, settings, secrets, log, { geminiOnly: true, reserve: Number(settings.ai?.geminiReserve) || 60 }); }
+  catch (e) { return { err: String(e.message).slice(0, 120), paused: !!e.paused }; }
+  const { applySentiment } = await import("./sentimentApply.js");
+  const n = await applySentiment(res, new Map(posts.map((p) => [p.id, p])));
+  return { done: res.length, changed: n, log: log.slice(-2) };
 }
