@@ -483,7 +483,7 @@ test("카톡 카드: 유튜브는 썸네일 + 채널 아이콘, 언론은 아이
   assert.equal(y.object_type, "feed");
   assert.ok(y.content.image_url.includes("IoAbvF2Q0rY"));
   assert.ok(y.item_content.profile_image_url.endsWith("/img/ch-youtube.png"));
-  assert.ok(y.content.description.includes("[ 날짜 : 2026/11/29 13:19 ]"));
+  assert.ok(y.content.description.includes("[ 날짜 : 11/29 13:19 ]"));
   const n = alertCard({ channel: "ppomppu", title: "시동꺼짐", url: "https://www.ppomppu.co.kr/a", source: "뽐뿌", unknownModel: true }, "https://x/go");
   assert.ok(n.content.image_url.endsWith("/img/kakao/ppomppu.jpg"));
   const f = alertCard({ channel: "news", title: "승용차 엔진룸 화재", url: "https://a", kwGroups: ["accident"] }, "https://x");

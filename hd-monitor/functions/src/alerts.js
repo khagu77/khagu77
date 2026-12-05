@@ -48,19 +48,56 @@ const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) ||
 // '대기실'과 '외부대기실'처럼 한쪽이 다른 쪽을 품어도 같은 낱말로 셈
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
 export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
-// 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] / [ 차종 : 미상 ] · 돌진·급발진 글은 [ 급발진 주장 ] / [ 급발진 주장 여부 미상 ]
-export function infoLines(p) {
-  const ms = modelsIn(p);
-  const out = [`[ 차종 : ${ms.length ? ms.join(", ") : "미상"} ]`];
-  const em = issueEmoji(p);
-  if (em === "🚙💨💨" || em === "💥🚘") {
-    const t = crashText(p);
-    // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._claim · p._pedal: 알림 보낼 때 채움)
-    const claim = /급발진/.test(t) || !!p._claim;
-    const misop = PEDAL_MISOP.test(t) || !!p._pedal;
-    out.push(misop ? `[ ${claim ? "급발진 주장 · " : ""}페달 오인 조작 ]` : claim ? "[ 급발진 주장 ]" : "[ 급발진 주장 여부 미상 ]");
+// 사고 원인 요약 (카톡 알림 차종 줄 옆) — 글 제목·요약에서 원인이 드러날 때만 · 부정('음주는 아닌', '음주 감지 안 돼')은 뺌
+const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(아니|아닌|않|안\\s*돼|없|무관|음성|감지되지|확인되지|여부)`);
+const DRUNK = /음주|만취|술에\s*취|혈중\s*알코올|면허\s*(취소|정지)\s*수치|숙취\s*운전/;
+const DRUG = /마약|약물|투약|필로폰|대마|졸피뎀|프로포폴|환각/;
+const has = (t, re, neg) => re.test(t) && !NEG(neg).test(t);
+export function causeTags(t, kind) {
+  const out = [];
+  const wrong = /역주행/.test(t);
+  const drunk = has(t, DRUNK, "(음주|만취)"), drug = has(t, DRUG, "(마약|약물)");
+  const fire = kind === "fire";
+  if (fire) {
+    const crash = /(충돌|추돌|들이받|전복|부딪|사고)[^.。\n]{0,20}(화재|불이|불길|불타|불나|전소|폭발)|(화재|불)[^.。\n]{0,6}(충돌|추돌)\s*후/.test(t);
+    if (/(셀프|스스로|자신의|자기|본인)[^.。\n]{0,12}(방화|불\s*(을|질)|불을\s*질)|차에\s*불을\s*지른|(방화|불을\s*지른)[^.。\n]{0,10}(차주|운전자|본인)/.test(t) || (/방화/.test(t) && /차주|자신의|본인/.test(t))) out.push("셀프 방화");
+    else if (/방화|불을\s*지른|불\s*질러/.test(t)) out.push("방화");
+    if (drunk && crash) out.push("음주 사고 후 화재");
+    else if (crash) out.push("충돌 후 화재");
+    if (/적재함|짐칸|화물칸/.test(t)) out.push("적재함 화재");
+    if (/엔진\s*룸|엔진룸|보닛|본넷|엔진\s*(쪽|부분|부위)에서/.test(t)) out.push("엔진룸 화재");
+    if (/배터리|열\s*폭주|전기차\s*화재/.test(t)) out.push("배터리 화재");
+    if (/충전\s*(중|하던|하다)|충전기|충전소/.test(t)) out.push("충전 중 화재");
+    if (/브레이크[^.。\n]{0,8}(과열|열)|라이닝|드럼\s*과열/.test(t)) out.push("브레이크 과열");
+    if (/타이어[^.。\n]{0,8}(과열|마찰|펑크)/.test(t)) out.push("타이어 과열");
+  } else {
+    if (PEDAL_MISOP.test(t)) out.push("페달 오인 조작");
+    if (drunk) out.push(wrong ? "음주 역주행" : "음주 사고");
+    if (drug) out.push(wrong ? "약물 역주행" : "약물 사고");
+    if (/졸음\s*운전|졸다가|깜빡\s*졸/.test(t)) out.push("졸음운전");
+    if (/무면허/.test(t)) out.push("무면허 운전");
+    if (/뺑소니|도주/.test(t)) out.push("뺑소니");
+    if (/보복\s*운전/.test(t)) out.push("보복운전");
+    if (/치매|운전\s*미숙|조작\s*미숙/.test(t)) out.push("운전 미숙");
+    if (/(심정지|의식\s*(을\s*)?잃|지병|발작|쓰러)/.test(t)) out.push("운전자 건강 이상");
+    if (wrong && !drunk && !drug && /고령|치매|70대|80대|90대/.test(t)) out.push("고령 운전자 역주행");
   }
-  return out;
+  return [...new Set(out)];
+}
+const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire" };
+// 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 · 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
+export function infoLines(p, maxModels = 3) {
+  const ms = modelsIn(p, maxModels);
+  const head = `차종 : ${ms.length ? ms.join(", ") : "미상"}`;
+  const kind = KIND[issueEmoji(p)];
+  if (!kind) return [`[ ${head} ]`];
+  const t = crashText(p);
+  // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
+  const tags = [...new Set([...causeTags(t, kind), ...(p._tags || [])])].slice(0, 2);
+  if (kind === "fire") return [tags.length ? `[ ${head} · ${tags.join(" · ")} ]` : `[ ${head} ]`];
+  const claim = /급발진/.test(t) || !!p._claim;
+  const parts = [...(claim ? ["급발진 주장"] : []), ...tags];
+  return [`[ ${head} · ${parts.length ? parts.join(" · ") : "급발진 주장 여부 미상"} ]`];
 }
 
 // 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [ 날짜 : … ] / 게시물 보기
@@ -74,8 +111,8 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
     : kind ? `${site}/img/kakao/${kind}.jpg` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
-  // 공유 표시는 첫 줄, 날짜·차종미상은 둘째 줄 (날짜가 중간에서 잘리지 않게)
-  const line2 = when ? `[ 날짜 : ${when} ]` : "";
+  // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
+  const line2 = when ? `[ 날짜 : ${when.slice(5)} ]` : "";
   // 카톡 카드 맨 위 이름 칸은 16자까지만 보임
   const src = String(p.source || "").trim();
   const full = `${ch.name}${src ? ` · ${src}` : ""}`;
@@ -83,8 +120,8 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const top = full.length <= 16 ? full : src && src.length <= 16 ? src : ch.name;
   const srcLine = src && !top.includes(src) ? `[ ${src} ]` : "";
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보여서, 차종·급발진 주장은 한 줄로 합침 (셋째 줄이 '…'로 잘리던 문제)
-  const info = infoLines(p).map((x) => x.replace(/^\[\s*|\s*\]$/g, "")).join(" · ");
-  const desc = [note, srcLine, line2, info ? `[ ${info} ]` : ""].filter(Boolean).join("\n");
+  const info = infoLines(p, 2).map((x) => x.replace(/^\[\s*|\s*\]$/g, "")).join(" · ");
+  const desc = [note, info ? `[ ${info} ]` : "", line2, srcLine].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
@@ -128,19 +165,19 @@ export async function sendAlerts(created, ctx, secrets, log) {
     recent.push({ t: p.title, at: now, id: p.id });
     picked.push(p);
   }
-  // 같은 사고 기사들의 단서(급발진 주장 · 페달 오인 조작)를 모음: 이번에 들어온 글 + 최근 24시간 동안 본 사고 기사
+  // 같은 사고 기사들의 단서(급발진 주장 · 원인 요약)를 모음: 이번에 들어온 글 + 최근 24시간 동안 본 사고 기사
   const crashes = (st.crashes || []).filter((x) => x.at > now - 24 * 3600e3);
   for (const p of created) {
-    const em = issueEmoji(p);
-    if (em !== "🚙💨💨" && em !== "💥🚘") continue;
-    const t = crashText(p), pd = PEDAL_MISOP.test(t), cl = /급발진/.test(t);
-    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), pd, cl, at: now });
+    const kind = KIND[issueEmoji(p)];
+    if (!kind) continue;
+    const t = crashText(p);
+    crashes.push({ w: [...crashWords(p.title)].slice(0, 12), k: kind, tg: causeTags(t, kind), cl: /급발진/.test(t), at: now });
   }
   for (const p of picked) {
-    const em = issueEmoji(p);
-    if (em !== "🚙💨💨" && em !== "💥🚘") continue;
+    const kind = KIND[issueEmoji(p)];
+    if (!kind) continue;
     const mine = crashWords(p.title);
-    for (const x of crashes) if (sameCrash(mine, new Set(x.w))) { if (x.pd) p._pedal = true; if (x.cl) p._claim = true; }
+    for (const x of crashes) if ((x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire")) if (sameCrash(mine, new Set(x.w))) { p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])]; if (x.cl) p._claim = true; }
   }
   await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300) });
   if (!picked.length) return;
