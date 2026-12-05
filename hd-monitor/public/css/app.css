@@ -1804,7 +1804,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 }
 /* 폰·태블릿: 꾸밈용 반복 효과(번쩍임·빛남·반짝임 등)는 3번만 — 끝없이 다시 그리느라 흐르는 줄·카톡 띠가 버벅이던 문제 · 흐르는 띠와 로딩 표시는 계속 */
 @media (hover: none) {
-  *, *::before, *::after { animation-iteration-count: 3 !important; }
-  .kk-roll, .ticker .track, .btn.loading::after, .boot-load .bl-spin, .radar .sweep, .skeleton::after, .dot::after { animation-iteration-count: infinite !important; }
+  /* 첫 번째 값 = 막대가 자라나는 등장 효과(1번) · 두 번째 값 = 꾸밈 반복(3번) */
+  .safe-col i.pk, .safe-col i.now:not(.pk), .chart.sbars .col.peak, .chart.sbars .col.live, .st-col.today .st-stack { animation-iteration-count: 1, 3; }
+  .safe-col i::before, .medal-sh, .b-kakao, .spike-card .sp-ico, .seg button[data-v="y11"]:not(.on), .wk-in i, .wk-in span, .ig-open b, .sh-wrap .sh-r svg, .sh-wrap .sh-l svg, .chart.sbars .avg line, .dn-ring, .dn-ring2, .brand-mark::after, .empty .big { animation-iteration-count: 3; }
   .bg-fx *, .bg-fx { animation: none !important; }
 }
