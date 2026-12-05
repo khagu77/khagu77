@@ -691,3 +691,9 @@ test("카톡 차종: 글에 없으면 차종이 분명한 동호회 이름으로
   assert.equal(f("전기차 동호회"), "[ 🛞 : 미상 ]");
   assert.equal(infoLines({ channel: "news", source: "그랜저일보", title: "문의" }, 2)[0], "[ 🛞 : 미상 ]");
 });
+
+test("해외 사고 제목 판별 (인도로 돌진·8日·파리바게뜨는 국내)", async () => {
+  const { FOREIGN } = await import("../src/alerts.js");
+  for (const t of ["中 푸젠성 고속도로 터널서 화물차 화재", "중국 터널서 트럭 화재", "美 텍사스 트럭 화재", "2㎞ 터널서 갇혀…트럭 화재 [글로벌 pick]"]) assert.ok(FOREIGN.test(t), t);
+  for (const t of ["인도로 돌진한 승용차", "8日 오후 차량 화재", "파리바게뜨 앞 돌진", "익산 주택가 전기차 화재"]) assert.ok(!FOREIGN.test(t), t);
+});

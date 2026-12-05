@@ -97,6 +97,8 @@ export function infoLines(p, maxModels = 3) {
   let ms = modelsIn(p, maxModels);
   // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
   if (!ms.length && p.channel === "cafe") { const m = sourceModel(p, true); if (m) ms = [m]; }
+  // 글·동호회 이름으로 못 찾으면 알림 AI가 기사 사진(휠·전조등·후미등·실루엣)으로 본 차종
+  if (!ms.length && p._photoModel) ms = [`${p._photoModel}(사진 추정)`];
   // 차종 이름이 없으면 '2022년식 전기차'처럼 연식+차 종류가 나올 때 → '22년식 전기차'
   const yr = ms.length ? null : crashText(p).match(/(?:20)?(\d{2})\s*년\s*식\s*(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
   const head = `🛞 : ${ms.length ? ms.join(", ") : yr ? `${yr[1]}년식 ${yr[2].replace(/\s+/g, "")}` : "미상"}`;
@@ -157,6 +159,8 @@ export function formatAlert(p) {
   return `${head}\n\n${title}${tail}`.slice(0, 200);
 }
 
+// 제목의 해외 지명 (중국 中 · 일본 日 · 미국 美 · 대만 · 베트남 · 유럽 등 · '인도'는 보도(인도로 돌진)와 헷갈려 '인도 뉴델리'처럼 분명할 때만 · '8日' 같은 날짜는 뺌) — 해외 사고 알림 거르기
+export const FOREIGN = /(?<![0-9])(中|日|美|英|佛|獨)(?=[\s·,…]|國)|중국|일본|미국|대만|홍콩|베트남|태국|필리핀|인도네시아|말레이시아|러시아|우크라이나|영국|프랑스|독일|이탈리아|스페인|튀르키예|터키|브라질|멕시코|캐나다|호주|뉴질랜드|사우디|이스라엘|이집트|남아공|싱가포르|몽골|푸젠|광둥|베이징|상하이|도쿄|오사카|뉴욕|캘리포니아|텍사스|플로리다|런던|베를린|모스크바|외신|글로벌|인도\s?(뉴델리|뭄바이|북부|남부|서부|동부|정부|경찰)/;
 export async function sendAlerts(created, ctx, secrets, log) {
   // 동호회·유튜브는 관심 목록(관심 동호회 51곳 · 관심 유튜브)에서 나온 글만 알림 (설정에서 끌 수 있음)
   const favOnly = { cafe: true, youtube: true, ...(ctx.settings.alert?.favOnly || {}) };
@@ -192,6 +196,36 @@ export async function sendAlerts(created, ctx, secrets, log) {
     for (const x of crashes) if ((x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire")) if (sameCrash(mine, new Set(x.w))) { p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])]; if (x.cl) p._claim = true; }
   }
   await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300) });
+  // 해외 사고(제목에 해외 지명)는 현대차·제네시스가 분명할 때만 — AI가 안 될 때도 이 규칙은 지킴
+  for (const p of [...picked]) {
+    if (!KIND[issueEmoji(p)] || !FOREIGN.test(p.title || "")) continue;
+    if (modelsIn(p, 1).length || /현대|제네시스|hyundai|genesis/i.test(`${p.title} ${p.desc || ""}`)) continue;
+    picked.splice(picked.indexOf(p), 1);
+    log.push(`알림: 해외 사고(현대차 아님) 뺌 · ${String(p.title).slice(0, 30)}`);
+  }
+  // 사고 알림은 보내기 전에 AI로 한 번 더: 진짜 차량 사고가 아니면 빼고 · 사진으로 차종 추정 (AI가 안 되면 규칙대로 다 보냄)
+  const acc = picked.filter((p) => KIND[issueEmoji(p)]);
+  if (acc.length) {
+    const { alertCheck, photoModel } = await import("./alertAi.js");
+    const res = await alertCheck(acc, (p) => KIND[issueEmoji(p)], ctx.settings, secrets, log);
+    if (res) {
+      const drop = [];
+      for (const p of acc) {
+        const r = res.get(p.id);
+        if (!r) continue;
+        if (!r.real) { drop.push({ p, r }); continue; }
+        const m = r.photo ? photoModel(r) : null;
+        if (m) p._photoModel = m;
+      }
+      if (drop.length) {
+        for (const { p } of drop) picked.splice(picked.indexOf(p), 1);
+        const b = db.batch();
+        for (const { p, r } of drop) b.update(db.doc(`posts/${p.id}`), { aiAlert: { ok: false, reason: r.reason, at: new Date() } });
+        await b.commit().catch(() => {});
+        log.push(`알림 AI: 사고 아님 ${drop.length}건 뺌 (${drop.map(({ p, r }) => `${String(p.title).slice(0, 20)}: ${r.reason}`).join(" / ")})`.slice(0, 300));
+      }
+    }
+  }
   if (!picked.length) return;
 
   const site = ctx.settings.siteUrl || SITE_URL;
