@@ -1,7 +1,6 @@
 // AI 성향 재분석: Google Gemini(무료 한도) 먼저 → 한도 초과·오류면 Claude API 로 이어서
 import Anthropic from "@anthropic-ai/sdk";
 import { db, getState, setState } from "./db.js";
-import { kstParts } from "./util.js";
 
 const LABELS = ["pos", "neu", "neg", "abuse"];
 
@@ -53,8 +52,9 @@ const ITEM_SCHEMA = {
 };
 
 // 503(구글 쪽 모델 과부하)·500 은 잠깐 뒤 다시 시도 (최대 2번, 3초·8초 간격)
-async function gemini(posts, key, model, ex) {
+async function gemini(posts, key, model, ex, onTry = () => {}) {
   for (let i = 0; ; i++) {
+    onTry(); // Google 은 다시 시도한 요청도 하루 요청 수(RPD)에 셈
     try { return await geminiOnce(posts, key, model, ex); } catch (e) {
       if (!e.retry || i >= 2) throw e;
       await new Promise((ok) => setTimeout(ok, i ? 8000 : 3000));
@@ -111,15 +111,18 @@ async function claude(posts, key, model, effort, ex) {
 }
 
 // posts: [{id, channel, title, desc}] → [{id, sentiment, reason, by}]
+const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
 export async function analyzePosts(posts, settings, secrets, log = [], { geminiOnly = false, reserve = 0 } = {}) {
   const ai = settings.ai || {};
   const st = await getState("ai");
   const ex = await manualExamples();
   const out = [];
-  // Gemini 무료 한도: 하루 요청 수를 직접 세서 넘지 않게 (한국 날짜 기준 · reserve = 새 글용으로 남겨 둘 요청 수)
-  const today = kstParts().day;
+  // Gemini 무료 한도: 하루 요청 수(RPD)를 직접 세서 넘지 않게
+  // Google 은 미국 태평양 시간 자정(한국 오후 5시 · 서머타임엔 4시)에 초기화 → 같은 날짜 기준으로 셈 · reserve = 새 글용으로 남겨 둘 요청 수
+  const today = ptDay();
   if (st.day !== today) { st.day = today; st.used = 0; }
-  const maxDay = Math.max(10, Number(ai.geminiDailyMax) || 200);
+  const maxDay = Math.max(1, Number(ai.geminiDailyMax) || 18);
   const SIZE = 40;
   for (let i = 0; i < posts.length; i += SIZE) {
     const chunk = posts.slice(i, i + SIZE);
@@ -128,9 +131,9 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
     const geminiOk = secrets.geminiKey && !(st.geminiBlockedUntil > Date.now()) && (st.used || 0) + reserve < maxDay;
     if (geminiOk) {
       try {
-        st.used = (st.used || 0) + 1;
         st.lastAt = Date.now();
-        res = await gemini(chunk, secrets.geminiKey, (!ai.geminiModel || /^gemini-(1\.|2\.0|2\.5)/.test(ai.geminiModel) ? "gemini-flash-latest" : ai.geminiModel), ex);
+        // 설정에 적힌 모델을 그대로 씀 (화면과 실제가 같게)
+        res = await gemini(chunk, secrets.geminiKey, ai.geminiModel || "gemini-flash-latest", ex, () => { st.used = (st.used || 0) + 1; });
         by = "gemini";
       } catch (e) {
         log.push(e.message);
@@ -156,7 +159,7 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
       const capped = secrets.geminiKey && (st.used || 0) + reserve >= maxDay;
       const paused = secrets.geminiKey && (st.geminiBlockedUntil > Date.now() || capped);
       const why = log.slice(-2).join(" / ")
-        || (capped ? `오늘 Gemini 무료 사용 몫(${maxDay}회)을 다 써서 내일 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : settings.ai?.claudeFallback === true ? "Gemini·Claude API 키를 설정에서 넣어 주세요" : "Gemini API 키를 설정에서 넣어 주세요 (Claude 이어 쓰기는 꺼져 있음)");
+        || (capped ? `오늘 Gemini 무료 사용 몫(${maxDay}회)을 다 써서 오후 5시(한국) 넘어 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : settings.ai?.claudeFallback === true ? "Gemini·Claude API 키를 설정에서 넣어 주세요" : "Gemini API 키를 설정에서 넣어 주세요 (Claude 이어 쓰기는 꺼져 있음)");
       const e = new Error(`AI 분석 실패: ${why}`); e.paused = !!paused; throw e;
     }
     const ids = new Set(chunk.map((p) => p.id));
@@ -172,7 +175,8 @@ export async function autoAnalyze(created, settings, secrets, log) {
   const chans = chansOf(settings);
   const targets = created.filter((p) => chans.has(p.channel) && p.sentimentBy === "rule" && (p.isIssue || p.must) && !p.manualGarbage).slice(0, 120);
   const useClaude = settings.ai?.claudeFallback === true && !!secrets.claudeKey;
-  if (!targets.length || (!secrets.geminiKey && !useClaude)) return;
+  // 무료 한도가 하루 20회뿐이라 5분마다 몇 건씩 보내면 금방 바닥남 → 30건 넘게 모였을 때만 바로, 나머지는 aiBackfill 이 모아서 40건씩
+  if (targets.length < 30 || (!secrets.geminiKey && !useClaude)) return;
   let res;
   try {
     res = await analyzePosts(targets, settings, secrets, [], { geminiOnly: !useClaude });
@@ -197,9 +201,12 @@ export async function aiBackfill(settings, secrets) {
     .orderBy("collectedAt", "desc").limit(80).select("channel", "source", "title", "desc", "targets", "kw", "sentiment", "sentimentBy", "isIssue", "must", "manualGarbage", "collectedAt").get();
   const posts = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => chans.has(p.channel) && !p.manualGarbage);
   if (!posts.length) return { left: 0 };
+  // 요청 1번에 40건 → 30건 안 되게 모였으면 3시간 넘게 안 보냈을 때만 (하루 20회 무료 몫 아끼기)
+  const st = await getState("ai");
+  if (posts.length < 30 && Date.now() - (st.lastAt || 0) < 3 * 3600e3) return { wait: posts.length };
   const log = [];
   let res;
-  try { res = await analyzePosts(posts, settings, secrets, log, { geminiOnly: true, reserve: Number(settings.ai?.geminiReserve) || 60 }); }
+  try { res = await analyzePosts(posts, settings, secrets, log, { geminiOnly: true, reserve: Number(settings.ai?.geminiReserve ?? 2) }); }
   catch (e) { return { err: String(e.message).slice(0, 120), paused: !!e.paused }; }
   const { applySentiment } = await import("./sentimentApply.js");
   const n = await applySentiment(res, new Map(posts.map((p) => [p.id, p])));

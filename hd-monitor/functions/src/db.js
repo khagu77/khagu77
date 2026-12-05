@@ -37,6 +37,14 @@ export async function getSettings(fresh = false) {
       d.aiAllCh = true;
       await SETTINGS_REF().set({ ai: d.ai, aiAllCh: true }, { merge: true });
     }
+    // Gemini 무료 한도가 하루 20회(최신 Flash) → 하루 최대 요청 200 → 18 · 2.x 모델명은 실제 쓰던 최신 Flash 로 (1회)
+    if (!d.aiFree20) {
+      const a = { ...(d.ai || {}) };
+      if (!a.geminiDailyMax || Number(a.geminiDailyMax) >= 100) a.geminiDailyMax = 18;
+      if (!a.geminiModel || /^gemini-(1\.|2\.0|2\.5)/.test(a.geminiModel)) a.geminiModel = "gemini-flash-latest";
+      d.ai = a; d.aiFree20 = true;
+      await SETTINGS_REF().set({ ai: a, aiFree20: true }, { merge: true });
+    }
     // 인스타그램 카테고리가 없으면 가비지 앞에 한 번 추가
     if (Array.isArray(d.categories) && !d.igCatAdded && !d.categories.some((c) => (c.channels || []).includes("instagram"))) {
       const gi = d.categories.findIndex((c) => c.id === "garbage");
