@@ -134,7 +134,8 @@ ${bookText()}`;
 export async function photoVerify(img, cands, text, settings, secrets, log = []) {
   const ai = settings.ai || {};
   cands = (cands || []).filter((c) => refImg(c)).slice(0, 3);
-  if (!img || !cands.length || !secrets.geminiKey) return null;
+  // 시험 중: 설정 ai.photoVerify가 true일 때만 (가벼운 모델이 틀린 차종을 확신하는 경우가 있어 기본은 꺼 둠)
+  if (!img || !cands.length || !secrets.geminiKey || ai.photoVerify !== true) return null;
   const st = await getState("ai_alert");
   if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
   if (st.blockedUntil > Date.now() || (st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return null;
@@ -146,7 +147,7 @@ export async function photoVerify(img, cands, text, settings, secrets, log = [])
   }
   st.used = (st.used || 0) + 1;
   try {
-    const model = ai.alertModel || "gemini-flash-lite-latest";
+    const model = ai.photoModel || ai.alertModel || "gemini-flash-lite-latest";
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(75000),
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json",
