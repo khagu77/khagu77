@@ -1720,3 +1720,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mx-cafes .mxr .mx-car.sm { width: 50px; height: 24px; margin: -4px 0; }
 .mx-cafes .mxr .rms { min-height: 26px; }
 .mx-cafes .mxr .rbar { margin-left: 20px; max-width: calc(100% - 20px); } /* 막대 시작을 차 그림 뒤로 숨겨 차 왼쪽 밖으로 안 나오게 */
+.mx-cafes .mxr .mx-car.sm { width: 60px; height: 29px; margin: -6px 0; }
+.mx-cafes .mxr .rbar { margin-left: 24px; max-width: calc(100% - 24px); }
+.mx-cafes .mxr .rms { min-height: 30px; }
