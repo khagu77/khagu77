@@ -121,8 +121,8 @@ export async function saveTracked(patch, by) {
   let keys = [];
   try { keys = await recordHistory(before, patch, by); } catch (e) { console.error("settingsHistory", e); }
   await getSettings(true);
-  // 관심 동호회의 '가입됨'·'검색으로 열기'는 목록 뱃지만 바꾸므로 다시 분류하지 않음
-  const plain = (l) => JSON.stringify((l || []).map((c) => ({ ...c, joined: 0, viaSearch: 0 })));
+  // 관심 동호회의 '가입됨'은 목록 뱃지만 바꾸므로 다시 분류하지 않음
+  const plain = (l) => JSON.stringify((l || []).map((c) => ({ ...c, joined: 0 })));
   const reKeys = keys.filter((k) => k !== "favCafes" || plain(before.favCafes) !== plain(patch.favCafes));
   return { ok: true, needRe: reKeys.length > 0, keys };
 }
