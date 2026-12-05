@@ -1,6 +1,7 @@
 // 사고 알림(화재·돌진·급발진) 보내기 전 AI 확인: 진짜 차량 사고 기사인지 · 기사 대표 사진으로 차종 추정
 // - 성향 분석과 하루 무료 몫이 섞이지 않게 별도 모델(기본 flash-lite) · 별도 횟수(state ai_alert)
 // - AI가 안 되면(키 없음·한도·오류·시간 초과) 지금처럼 규칙만으로 보냄 (진짜 사고 알림을 놓치지 않게)
+import { readFileSync, existsSync } from "node:fs";
 import { getState, setState } from "./db.js";
 import { asModel } from "./classify.js";
 import { BODY, LINEUP, bookText } from "./carBook.js";
@@ -20,6 +21,7 @@ const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모
 - evidence: model을 그렇게 본 근거로, 이 사진에서 실제로 눈에 보이는 그 차종만의 구체적 특징만 짧게 나열. 일반적인 말(휠 디자인·그릴 모양·충전구 위치처럼 어느 차에나 있는 것)은 근거가 아닙니다. 안 보이면 [].
 - model: 사고 차량의 차종. 글에 차종이 적혀 있거나, [사진 id=…] 사진에서 그 차종만의 결정적 특징이 2가지 이상 분명히 보일 때만 다음 중 하나로: ${LINEUP}. 차체 형태·크기·색만 비슷한 정도면 "". 현대·제네시스가 아니면 "타사".
   · 추측하지 마세요. 틀린 차종을 말하는 것보다 ""가 훨씬 낫습니다. 전기차 기사라고 해서 특정 전기차로 짐작하지 마세요. 확신이 없으면 model은 "", conf는 0.
+- cands: [사진 id=…] 사진 속 사고 차량이 될 수 있는 현대·제네시스 차종 후보를 위 목록 이름으로 최대 3개 (확신 없어도 됨 · 비슷해 보이는 순). 사진이 없거나 차가 안 보이거나 분명히 타사면 [].
 - conf: model 확신 정도 0~1 (사진이 흐리거나 다 탔거나 가려졌거나, 자료사진·소방차만 보이면 0.5 이하).
 
 ${photo ? `[차종 도감] 사진으로 차종을 볼 때 아래 특징과 실제로 맞춰 보세요. 도감 특징이 사진에서 2가지 이상 확인될 때만 그 차종입니다.\n${bookText()}\n\n` : ""}글 목록(JSON):
@@ -69,7 +71,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
         contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
+          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, cands: { type: "ARRAY", items: { type: "STRING" } }, conf: { type: "NUMBER" } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
         },
       }),
     });
@@ -81,7 +83,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
     }
     const arr = JSON.parse(j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
     const out = new Map();
-    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)] });
+    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)], img: imgs[list.findIndex((p) => p.id === x.id)] || null, cands: Array.isArray(x.cands) ? x.cands.map((c) => asModel(String(c))).filter(Boolean).map((c) => c.replace(/\s*EV$/, " EV")).slice(0, 3) : [] });
     st.lastErr = null;
     await setState("ai_alert", st);
     return out;
@@ -95,8 +97,8 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
 
 const TEXT_BODY = [["세단", /세단|승용차(?!.*SUV)/], ["SUV", /SUV|스포츠유틸리티/i], ["트럭", /트럭|화물차|덤프|트레일러|탱크로리/], ["버스", /버스/]];
 // AI가 고른 차종 → 표시용 차종 (사진 근거 2가지 이상 · 확신 0.9 이상 · 라인업에 있는 이름 · 기사·사진의 차체 형태와 맞을 때만)
-export function photoModel(r) {
-  if (!r || !r.model || r.model === "타사" || r.conf < 0.9 || (r.evidence && r.evidence.length < 2)) return null;
+export function photoModel(r, minConf = 0.9) {
+  if (!r || !r.model || r.model === "타사" || r.conf < minConf || (r.evidence && r.evidence.length < 2)) return null;
   const m0 = asModel(r.model);
   if (!m0) return null;
   const m = m0.replace(/\s*EV$/, " EV");
@@ -106,4 +108,61 @@ export function photoModel(r) {
   const said = TEXT_BODY.find(([, re]) => re.test(r.text || ""))?.[0];
   if (want && said && said !== want && !(want === "해치백" && said === "SUV") && !(said === "세단" && want !== "세단" && /승용차/.test(r.text || ""))) return null;
   return m;
+}
+
+// ── 2단계: 기사 사진을 공식 기준 사진(차체 여러 각도 · 트림별 휠)과 나란히 놓고 대조 ──
+const REF_DIR = new URL("../carref/", import.meta.url);
+const refCache = new Map();
+function refImg(name) {
+  if (refCache.has(name)) return refCache.get(name);
+  const f = new URL(encodeURIComponent(`${name}.jpg`), REF_DIR);
+  const v = existsSync(f) ? { mime_type: "image/jpeg", data: readFileSync(f).toString("base64") } : null;
+  refCache.set(name, v);
+  return v;
+}
+const VERIFY_PROMPT = (cands, text) => `당신은 자동차 외관 감별 전문가입니다. 첫 사진은 사고 기사 사진이고, 그 뒤는 현대·제네시스 후보 차종의 공식 기준 사진(차체 여러 각도, 트림별 휠)입니다.
+기사 제목·요약: ${text.slice(0, 300)}
+후보: ${cands.join(", ")}
+
+기사 사진 속 사고 차량을 기준 사진과 하나하나 대조하세요: 전체 실루엣(루프 라인·C필러·뒷유리 각도·차체 길이와 높이), 헤드램프·주간등·테일램프 그래픽, 그릴, 캐릭터 라인, 휠 스포크 모양, 충전구 위치.
+- 후보 중 하나와 결정적 특징이 2가지 이상 일치하고 어긋나는 특징이 없을 때만 model에 그 이름. 기준 사진은 최신 세대라 구세대는 차종 도감 특징으로 판단해도 됩니다.
+- 하나라도 분명히 어긋나면(예: 실루엣이 다름, 램프 모양이 다름) 그 후보는 아닙니다. 어느 후보도 아니거나 사진이 흐리고 타서 판단이 안 되면 model은 "".
+- match: 실제로 일치한 특징, mismatch: 어긋난 특징, body: 기사 사진 차체 형태(세단/SUV/해치백/MPV/트럭/버스/불명), conf: 0~1.
+[차종 도감]
+${bookText()}`;
+// img: 기사 사진(inline_data) · cands: 후보 차종 · 반환: 차종 이름 또는 null
+export async function photoVerify(img, cands, text, settings, secrets, log = []) {
+  const ai = settings.ai || {};
+  cands = (cands || []).filter((c) => refImg(c)).slice(0, 3);
+  if (!img || !cands.length || !secrets.geminiKey) return null;
+  const st = await getState("ai_alert");
+  if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
+  if (st.blockedUntil > Date.now() || (st.used || 0) >= (Number(ai.alertDailyMax) || 200)) return null;
+  const parts = [{ text: VERIFY_PROMPT(cands, text) }, { text: "[기사 사진]" }, { inline_data: img }];
+  for (const c of cands) {
+    parts.push({ text: `[기준 사진: ${c} 차체]` }, { inline_data: refImg(c) });
+    const w = refImg(`${c}-휠`);
+    if (w) parts.push({ text: `[기준 사진: ${c} 휠]` }, { inline_data: w });
+  }
+  st.used = (st.used || 0) + 1;
+  try {
+    const model = ai.alertModel || "gemini-flash-lite-latest";
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(40000),
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json",
+        responseSchema: { type: "OBJECT", properties: { model: { type: "STRING" }, match: { type: "ARRAY", items: { type: "STRING" } }, mismatch: { type: "ARRAY", items: { type: "STRING" } }, body: { type: "STRING" }, conf: { type: "NUMBER" } }, required: ["model", "match", "mismatch", "conf"] } } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (r.status === 429) st.blockedUntil = Date.now() + 30 * 60e3; throw new Error(`사진 대조 ${r.status}`); }
+    const x = JSON.parse(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "{}");
+    await setState("ai_alert", st);
+    const v = { model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.match) ? x.match : [], text };
+    if (Array.isArray(x.mismatch) && x.mismatch.length) return { model: null, raw: x };
+    const m = cands.includes(asModel(v.model)?.replace(/\s*EV$/, " EV")) ? photoModel(v, 0.8) : null;
+    return { model: m, raw: x };
+  } catch (e) {
+    await setState("ai_alert", st);
+    log.push(`사진 대조 건너뜀: ${String(e.message).slice(0, 80)}`);
+    return null;
+  }
 }

@@ -216,16 +216,20 @@ export async function sendAlerts(created, ctx, secrets, log) {
   // 사고 알림은 보내기 전에 AI로 한 번 더: 진짜 차량 사고가 아니면 빼고 · 사진으로 차종 추정 (AI가 안 되면 규칙대로 다 보냄)
   const acc = picked.filter((p) => KIND[issueEmoji(p)]);
   if (acc.length) {
-    const { alertCheck, photoModel } = await import("./alertAi.js");
+    const { alertCheck, photoVerify } = await import("./alertAi.js");
     const res = await alertCheck(acc, (p) => KIND[issueEmoji(p)], ctx.settings, secrets, log);
     if (res) {
       const drop = [];
+      let checks = 0;
       for (const p of acc) {
         const r = res.get(p.id);
         if (!r) continue;
         if (!r.real) { drop.push({ p, r }); continue; }
-        const m = r.photo ? photoModel(r) : null;
-        if (m) p._photoModel = m;
+        // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
+        if (!r.img || !r.cands?.length || modelsIn(p, 1).length || sourceModel(p, true) || checks >= 3) continue;
+        checks++;
+        const v = await photoVerify(r.img, r.cands, `${p.title || ""} ${p.desc || ""}`, ctx.settings, secrets, log);
+        if (v?.model) p._photoModel = v.model;
       }
       if (drop.length) {
         for (const { p } of drop) picked.splice(picked.indexOf(p), 1);
