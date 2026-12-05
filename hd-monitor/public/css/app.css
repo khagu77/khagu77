@@ -251,11 +251,13 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
 .hint { font-size: 12px; color: var(--text-3); }
 .hint.ok { color: var(--ok); } .hint.err { color: var(--danger); }
 
-.switch { position: relative; width: 42px; height: 24px; flex: none; }
+.switch { position: relative; display: inline-block; vertical-align: middle; width: 42px; height: 24px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; }
-.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--line-2); cursor: pointer; transition: background .3s; }
-.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .35s var(--spring); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
-.switch input:checked + span { background: var(--brand); }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--line-2); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: background .3s, box-shadow .3s; }
+.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #aeb6c8; transition: transform .35s var(--spring), background .3s; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.switch input:checked + span { background: var(--brand); box-shadow: inset 0 0 0 1px var(--brand), 0 0 10px color-mix(in srgb, var(--brand) 45%, transparent); }
+.switch input:checked + span::after { background: #fff; }
+.switch input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
 .switch input:checked + span::after { transform: translateX(18px); }
 .toggle-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); cursor: pointer; }
 
