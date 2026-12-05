@@ -257,7 +257,7 @@ export async function render(root, store) {
       return `<span class="rm-list rm-touch rm-auto">${shown}</span>`;
     };
     const mxP = mxPrep(); // 차종 색을 오른쪽 '차종 TOP'과 맞춤
-    const RN = matchMedia("(min-width: 901px)").matches ? 12 : 8; // 넓은 화면(3칸 줄)에선 카드 높이만큼 더 보여 빈칸 없이
+    const RN = matchMedia("(min-width: 901px)").matches ? 10 : 8; // 넓은 화면(3칸 줄)에선 카드 높이만큼 더 보여 빈칸 없이
     el.innerHTML = `<div class="region-map"><svg viewBox="0 0 ${MAP_W} 631" role="img" aria-label="대한민국 시·도별 동호회 이슈 글 수">
         ${KOREA_MAP.locations.map((l) => { const k = byId[l.id]; return `<a href="${href(k)}" data-k="${k}"><path d="${l.path}" style="fill:${fill(cnt[k])}" class="${cnt[k] ? "has" : ""}${rows[0] === k ? " top1" : ""}"></path></a>`; }).join("")}
         <g class="region-labels"></g></svg><!-- 지도: SVG Maps @svg-maps/south-korea (Victor Cazanave, CC BY 4.0) --></div>
