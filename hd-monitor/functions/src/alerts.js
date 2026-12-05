@@ -26,6 +26,7 @@ export function issueEmoji(p) {
   const t = `${p.title || ""} ${(p.kw || []).join(" ")}`;
   if (g.includes("acc_sudden") || /급발진/.test(t)) return "🚙💨💨";
   if (g.includes("acc_crash") || /돌진|역주행/.test(t)) return "💥🚘";
+  if (g.includes("acc_stall")) return "🛑🚗";
   if (g.includes("accident") || ((g.includes("yt_accident") || g.includes("quality")) && /화재|불이|불길|불타|불났|전소/.test(t))) return "🔥";
   return "";
 }
@@ -91,7 +92,7 @@ export function causeTags(t, kind) {
   }
   return [...new Set(out)];
 }
-const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire" };
+const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire", "🛑🚗": "stall" };
 // 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] · [ 원인 : 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 export function infoLines(p, maxModels = 3) {
   let ms = modelsIn(p, maxModels);
@@ -109,6 +110,7 @@ export function infoLines(p, maxModels = 3) {
   const tags = [...new Set([...causeTags(t, kind), ...(p._tags || [])])].slice(0, 2);
   // [ 🛞 : 차종 ] · [ ⚠️ : 원인 ] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
   if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`];
+  if (kind === "stall") return [`[ ${head} ]`, `[ ⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""} ]`];
   const claim = /급발진/.test(t) || !!p._claim;
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
   return [`[ ${head} ]`, `[ ⚠️ : ${parts.join(" · ")} ]`];
@@ -119,10 +121,10 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
-  const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden" }[issueEmoji(p)];
+  const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden", "🛑🚗": "stall" }[issueEmoji(p)];
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
-    : kind ? `${site}/img/kakao/${kind === "crash" ? "crash2" : kind}.jpg?v=11` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
+    : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=11` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
@@ -164,8 +166,8 @@ const NO_DEATH = /(사망자|사상자|인명\s*피해)(는|가)?\s*(없|발생�
 export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "");
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
 const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
-// 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
-const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; if (k === "fire" && /전기차|EV|배터리|열\s*폭주|아이오닉|일렉트릭/i.test(`${p.title} ${p.desc || ""}`)) return 1; return { sudden: 2, crash: 3, fire: 4 }[k] ?? (/시동\s*꺼/.test(p.title || "") ? 5 : 6); };
+// 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 주행 중 시동꺼짐 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
+const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; if (k === "fire" && /전기차|EV|배터리|열\s*폭주|아이오닉|일렉트릭/i.test(`${p.title} ${p.desc || ""}`)) return 1; return { sudden: 2, stall: 3, crash: 4, fire: 5 }[k] ?? (/시동\s*꺼/.test(p.title || "") ? 3 : 6); };
 
 // 제목의 해외 지명 (중국 中 · 일본 日 · 미국 美 · 대만 · 베트남 · 유럽 등 · '인도'는 보도(인도로 돌진)와 헷갈려 '인도 뉴델리'처럼 분명할 때만 · '8日' 같은 날짜는 뺌) — 해외 사고 알림 거르기
 export const FOREIGN = /(?<![0-9])(中|日|美|英|佛|獨)(?=[\s·,…]|國)|중국|일본|미국|대만|홍콩|베트남|태국|필리핀|인도네시아|말레이시아|러시아|우크라이나|영국|프랑스|독일|이탈리아|스페인|튀르키예|터키|브라질|멕시코|캐나다|호주|뉴질랜드|사우디|이스라엘|이집트|남아공|싱가포르|몽골|푸젠|광둥|베이징|상하이|도쿄|오사카|뉴욕|캘리포니아|텍사스|플로리다|런던|베를린|모스크바|외신|글로벌|인도\s?(뉴델리|뭄바이|북부|남부|서부|동부|정부|경찰)/;

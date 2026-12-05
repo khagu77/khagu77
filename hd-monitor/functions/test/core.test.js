@@ -705,3 +705,14 @@ test("사망 사고는 카톡 제목 앞에 🚨사망", async () => {
   assert.ok(!isDeath({ title: "차량 화재…사망자는 없어", kwGroups: ["accident"] }));
   assert.ok(!isDeath({ title: "광명 SUV 돌진…4명 경상", kwGroups: ["acc_crash"] }));
 });
+
+test("주행 중 시동꺼짐 사고 알림 (차종미상 포함)", async () => {
+  const { applyPrecise } = await import("../src/precise.js");
+  const { issueEmoji, infoLines, isDeath } = await import("../src/alerts.js");
+  const groups = applyPrecise(DEFAULT_SETTINGS.keywordGroups);
+  assert.ok(groups.some((g) => g.id === "acc_stall"));
+  const p = { title: "고속도로 주행 중 시동 꺼져 추돌…운전자 숨져", kwGroups: ["acc_stall"] };
+  assert.equal(issueEmoji(p), "🛑🚗");
+  assert.ok(isDeath(p));
+  assert.equal(infoLines(p, 2)[1], "[ ⚠️ : 🛑 주행 중 시동꺼짐 ]");
+});

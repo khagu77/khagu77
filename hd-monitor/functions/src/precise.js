@@ -56,6 +56,20 @@ export const PRECISE_GROUPS = [
     ]),
   },
   {
+    // 주행 중 시동꺼짐(동력 상실) — 가장 중요한 알림 중 하나 · 차종이 안 나와도 언론은 카톡
+    id: "acc_stall", name: "주행 중 시동꺼짐 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
+    unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "cafe", "instagram"], titleWordCh: ["news"],
+    rules: j([
+      "주행 중~시동~꺼", "주행중~시동~꺼", "달리던~시동~꺼", "운행 중~시동~꺼", "고속도로~시동~꺼", "시동꺼짐~사고", "시동 꺼짐~사고", "시동이 꺼져~사고",
+      "시동꺼짐*주장", "시동 꺼짐*주장", "주행 중~동력~상실", "주행중~동력~상실", "동력 상실~사고", "동력상실~사고", "주행 중~엔진~꺼", "주행중~엔진~꺼",
+    ]),
+    context: CAR_CTX, contextNear: 30,
+    except: j([
+      ACC_EXCEPT_COMMON, "ISG", "오토 스탑", "오토스탑", "스탑앤고", "스톱앤고", "공회전 제한", "시동 꺼짐 기능", "시동꺼짐 기능", "꺼짐 방지", "원격 시동", "원격시동",
+      "방전", "점프", "보조배터리", "겨울철 시동", "시동 거는 법", "시동 안 걸", "시동이 안 걸",
+    ]),
+  },
+  {
     id: "acc_crash", name: "돌진·역주행 (차종미상 포함)", role: "issue", collect: false, issue: true, alert: true, requireTarget: false,
     unknownModel: true, alertNoTarget: ["news"], titleOnlyCh: ["blog", "cafe", "instagram"], titleWordCh: ["news"],
     rules: j([
