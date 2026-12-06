@@ -780,3 +780,11 @@ test("알림: 동호회·커뮤니티는 차종 옆에 성향 (사고 글은 원
   assert.deepEqual(A.infoLines({ title: "역시 흉기차", channel: "clien", sentiment: "abuse", kw: [], kwGroups: [] })[1], "[ 🤬 : 단순비난 ]");
   assert.equal(A.infoLines({ title: "그랜저 신차 소식", channel: "news", sentiment: "neg", kw: [], kwGroups: [] }).length, 1);
 });
+
+test("알림: 동호회·커뮤니티 사고 글은 원인 + 성향 둘 다", async () => {
+  const A = await import("../src/alerts.js");
+  const L = A.infoLines({ title: "아이오닉5 주행 중 화재 났습니다", channel: "cafe", source: "아이오닉 멤버스", sentiment: "neg", targets: ["아이오닉5"], kw: ["화재"], kwGroups: ["accident"] });
+  assert.equal(L.length, 3);
+  assert.equal(L[2], "[ 😠 : 부정 ]");
+  assert.ok(L[1].startsWith("[ ⚠️ : "));
+});

@@ -138,11 +138,13 @@ export function infoLines(p, maxModels = 3) {
   const ai = p._aiCause && !own.some((x) => p._aiCause.includes(x) || x.includes(p._aiCause)) ? [p._aiCause] : [];
   const tags = (ai.length || own.length ? [...ai, ...own] : [...new Set(p._tags || [])]).slice(0, 2);
   // [ 🛞 : 차종 ] · [ ⚠️ : 원인 ] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
-  if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`];
-  if (kind === "stall") return [`[ ${head} ]`, `[ ⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""} ]`];
+  // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [ 🛞 : 차종 ] · [ ⚠️ : 원인 ] · [ 😠 : 부정 ]
+  const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[ ${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]} ]`] : [];
+  if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`, ...sx];
+  if (kind === "stall") return [`[ ${head} ]`, `[ ⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""} ]`, ...sx];
   const claim = /급발진/.test(t) || !!p._claim;
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
-  return [`[ ${head} ]`, `[ ⚠️ : ${parts.join(" · ")} ]`];
+  return [`[ ${head} ]`, `[ ⚠️ : ${parts.join(" · ")} ]`, ...sx];
 }
 
 // 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [ 날짜 : … ] / 게시물 보기
@@ -221,9 +223,11 @@ export async function sendAlerts(created, ctx, secrets, log) {
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }
   // 동호회·자동차 커뮤니티: AI가 글을 읽고 '부정'·'단순비난'으로 본 것만 (화재·급발진·돌진·시동꺼짐 사고와 꼭 받을 글은 그대로)
   const sentOnly = { ...(DEFAULT_SETTINGS.alert.sentOnly || {}), ...(ctx.settings.alert?.sentOnly || {}) };
-  const sentChk = cand.filter((p) => sentOnly[p.channel] && !p.must && !KIND[issueEmoji(p)]);
-  if (sentChk.length) {
-    const need = sentChk.filter((p) => p.sentimentBy !== "manual" && p.sentimentBy !== "gemini" && p.sentimentBy !== "claude");
+  // 사고 글도 카드에 성향을 같이 넣으려고 AI로 읽음 (보낼지 말지는 성향과 관계없이)
+  const sentAll = cand.filter((p) => sentOnly[p.channel]);
+  const sentChk = sentAll.filter((p) => !p.must && !KIND[issueEmoji(p)]);
+  if (sentAll.length) {
+    const need = sentAll.filter((p) => p.sentimentBy !== "manual" && p.sentimentBy !== "gemini" && p.sentimentBy !== "claude");
     if (need.length) {
       const { alertSentiment } = await import("./ai.js");
       const res = await alertSentiment(need, ctx.settings, secrets, log);
