@@ -463,7 +463,7 @@ export async function render(root, store) {
     const changed = [...b].map((c, i) => !prev || c !== a[i]);
     const order = changed.map((c, i) => (c ? i : -1)).filter((i) => i >= 0).sort(() => Math.random() - 0.5);
     let acc = base;
-    const delayOf = new Map(order.map((i) => { const d = acc; acc += 80 + Math.random() * 80; return [i, d]; }));
+    const delayOf = new Map(order.map((i) => { const d = acc; acc += 55 + Math.random() * 55; return [i, d]; }));
     el.classList.add("dd-wrap");
     el.innerHTML = [...b].map((c, i) => {
       if (c === " ") return "";
@@ -478,7 +478,7 @@ export async function render(root, store) {
     // 떨어진 뒤 카드가 살짝 '쿵' 흔들림
     if (!reduce && order.length) {
       const card = el.closest(".kpi");
-      const last = Math.max(...order.map((i) => delayOf.get(i))) + 660;
+      const last = Math.max(...order.map((i) => delayOf.get(i))) + 520;
       setTimeout(() => { card?.classList.remove("thud"); void card?.offsetWidth; card?.classList.add("thud"); }, last);
     }
   }
@@ -522,7 +522,7 @@ export async function render(root, store) {
     }
     // 카드마다 무작위 순서로 차례차례 (동시에 떨어지지 않게)
     const cardOrder = kpis.map((_, i) => i).sort(() => Math.random() - 0.5);
-    const cardDelay = new Map(cardOrder.map((ci, n) => [ci, n * 185 + Math.random() * 95]));
+    const cardDelay = new Map(cardOrder.map((ci, n) => [ci, n * 130 + Math.random() * 70]));
     kpis.forEach((k, i) => {
       // 자릿수가 많아지면(십만·백만 단위) 자간을 좁혀 카드 안에 여유 있게
       const kv = kEl.querySelector(`[data-k="${i}"]`)?.closest(".k-val");
@@ -536,10 +536,10 @@ export async function render(root, store) {
         sf.dataset.n = k.suffix.n;
         sf.className = `k-suf ${k.suffix.cls}`;
         sf.innerHTML = k.suffix.cls.includes("kpi-fit") ? `<span class="pre">${(k.suffix.pre || "").trim()}</span><span><em data-v="${from}">${fmtNum(from)}</em>${k.suffix.post || ""}</span>` : `${k.suffix.pre || ""}<em data-v="${from}">${fmtNum(from)}</em>${k.suffix.post || ""}`; // 가비지 포함 → 숫자 오른쪽에 2줄
-        const wait = cardDelay.get(i) + 530;
+        const wait = cardDelay.get(i) + 420;
         sf.style.setProperty("--sd", `${wait}ms`);
         sf.classList.remove("in"); void sf.offsetWidth; sf.classList.add("in");
-        setTimeout(() => countUp(sf.querySelector("em"), k.suffix.n, { dur: 750 }), wait);
+        setTimeout(() => countUp(sf.querySelector("em"), k.suffix.n, { dur: 650 }), wait);
         if (k.suffix.cls.includes("kpi-fit")) { [0, wait + 950, wait + 2200].forEach((t) => setTimeout(() => fitSuf(sf), t)); document.fonts?.ready.then(() => fitSuf(sf)); } // 큰 숫자 굴림·글꼴 로딩이 끝난 뒤에도 다시 맞춤
       } else if (sf && !k.suffix) { sf.className = "k-suf"; sf.innerHTML = ""; delete sf.dataset.n; }
       const d = kEl.querySelector(`[data-d="${i}"]`);
