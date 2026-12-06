@@ -378,6 +378,7 @@ export async function render(root, store, { arg }) {
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-w="ext" ${draft.watch?.ext !== false ? "checked" : ""}><span></span></span><b>PC 수집 도우미 감시</b> — 1시간 동안 보고가 없으면 관리자에게 카톡 (PC를 끄는 시간이 길면 꺼 두세요)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-a="requireTarget" ${draft.alert.requireTarget !== false ? "checked" : ""}><span></span></span><b>현대차 관련 기본어</b>가 있는 글만 알림 (관심 채널·동호회 이름 포함 · 일반 차량 사고·타사 글은 목록에만 저장)</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-fav="cafe" ${draft.alert.favOnly?.cafe !== false ? "checked" : ""}><span></span></span>동호회는 <b>관심 동호회</b> 글만 알림</label>
+        <label class="toggle-row" title="끄면 정비·품질 불만 같은 동호회 이슈 글도 카톡으로 보냄"><span class="switch"><input type="checkbox" data-acc="cafe" ${draft.alert.accidentOnly?.cafe !== false ? "checked" : ""}><span></span></span>동호회는 <b>사고 이슈</b>(화재·급발진·돌진·시동꺼짐·사망)만 알림</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" data-fav="youtube" ${draft.alert.favOnly?.youtube !== false ? "checked" : ""}><span></span></span>유튜브는 <b>관심 유튜브</b> 영상만 알림</label>
         <label class="field">알림 보내지 않을 제목 단어 (가입인사·등업 신청 등 · 글은 목록에 그대로 저장)<textarea class="input" data-a="excludeTitle" rows="3">${esc(draft.alert.excludeTitle ?? "")}</textarea></label>
         <label class="field">유사 알림을 막는 시간 (시간)<input class="input" type="number" data-a="dupHours" value="${draft.alert.dupHours}"></label>
@@ -418,6 +419,7 @@ export async function render(root, store, { arg }) {
       if (t.dataset.c) { c[t.dataset.c] = val; mark("collect"); }
       if (t.dataset.n) { c.naver[t.dataset.n] = val; mark("collect"); }
       if (t.dataset.a) { draft.alert[t.dataset.a] = val; mark("alert"); }
+      if (t.dataset.acc) { draft.alert.accidentOnly = { cafe: true, ...(draft.alert.accidentOnly || {}), [t.dataset.acc]: t.checked }; mark("alert"); }
       if (t.dataset.fav) { draft.alert.favOnly = { cafe: true, youtube: true, ...(draft.alert.favOnly || {}), [t.dataset.fav]: t.checked }; mark("alert"); }
       if (t.dataset.ai) { draft.ai[t.dataset.ai] = val; mark("ai"); }
       if (t.dataset.w) { draft.watch = { ...(draft.watch || {}), [t.dataset.w]: t.checked }; mark("watch"); }
