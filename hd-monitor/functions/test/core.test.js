@@ -182,7 +182,7 @@ test("알림: 동호회·유튜브는 관심 목록 글만", async () => {
   const { sendAlerts } = await import("../src/alerts.js");
   // 카카오 키가 없으면 후보만 고르고 끝나므로, 후보 필터만 따로 확인
   const ctx2 = { settings: { ...DEFAULT_SETTINGS } };
-  const mk = (channel, fav) => ({ id: channel + fav, channel, fav, alert: true, isIssue: true, dupOf: null, title: `${channel}${fav}`, time: { toMillis: () => Date.now() } });
+  const mk = (channel, fav) => ({ id: channel + fav, channel, fav, alert: true, isIssue: true, dupOf: null, title: `${channel}${fav} 차량 화재`, kwGroups: ["accident"], time: { toMillis: () => Date.now() } });
   const log = [];
   await sendAlerts([mk("cafe", false), mk("youtube", false)], ctx2, {}, log);
   assert.deepEqual(log, []); // 관심 아닌 동호회·유튜브는 후보에서 빠져 아무 것도 안 함
@@ -272,8 +272,27 @@ test("알림: 가입인사·등업 신청 글은 보내지 않음", async () => 
   const log = [];
   await sendAlerts([mk("[가입인사] 팰리세이드 출고했습니다"), mk("등업 신청합니다 LX3 리콜")], ctx2, {}, log);
   assert.deepEqual(log, []); // 후보가 없어 아무 것도 안 함
-  await sendAlerts([mk("팰리세이드 시트 끼임 사고")], ctx2, {}, log);
+  await sendAlerts([mk("팰리세이드 주차장 화재")], ctx2, {}, log);
   assert.deepEqual(log, ["알림: 카카오 키 없음"]);
+});
+
+test("알림: 동호회는 사고 이슈(화재·급발진·돌진·시동꺼짐·사망)만 · 끄면 품질 글도", async () => {
+  const { sendAlerts } = await import("../src/alerts.js");
+  const mk = (title, channel = "cafe") => ({ id: title, channel, fav: true, alert: true, isIssue: true, dupOf: null, title, kwGroups: ["quality"], kw: [], time: { toMillis: () => Date.now() } });
+  const log = [];
+  await sendAlerts([mk("블루핸즈 엔진오일 누유 불친절"), mk("싼타페 미션 덜컹 결함")], { settings: { ...DEFAULT_SETTINGS } }, {}, log);
+  assert.deepEqual(log, []); // 정비·품질 불만은 카톡 안 감
+  for (const t of ["그랜저 급발진 의심", "팰리세이드 주행 중 시동 꺼졌어요", "아이오닉5 지하주차장 화재"]) {
+    const l = [];
+    await sendAlerts([mk(t)], { settings: { ...DEFAULT_SETTINGS } }, {}, l);
+    assert.deepEqual(l, ["알림: 카카오 키 없음"], t);
+  }
+  const l2 = [];
+  await sendAlerts([mk("싼타페 미션 덜컹 결함", "news")], { settings: { ...DEFAULT_SETTINGS } }, {}, l2);
+  assert.deepEqual(l2, ["알림: 카카오 키 없음"]); // 언론은 그대로
+  const l3 = [];
+  await sendAlerts([mk("싼타페 미션 덜컹 결함")], { settings: { ...DEFAULT_SETTINGS, alert: { ...DEFAULT_SETTINGS.alert, accidentOnly: { cafe: false } } } }, {}, l3);
+  assert.deepEqual(l3, ["알림: 카카오 키 없음"]); // 설정에서 끄면 예전처럼
 });
 
 test("알림: 가비지(이슈 아님) 글은 보내지 않음", async () => {
