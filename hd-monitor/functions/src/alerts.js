@@ -146,7 +146,12 @@ export function infoLines(p, maxModels = 3) {
   // 원인: AI가 기사 전문(본문)을 읽고 판정한 원인만 씀 — 단어 몇 글자 거리로 보는 규칙은 AI를 못 썼을 때만 (예비)
   //  규칙 예비: 이 기사(본문 포함)에 원인이 있으면 그것만 · 없을 때만 같은 사고 다른 기사에서 빌려 옴
   let tags;
-  if (p._aiRead) tags = p._aiCause ? [p._aiCause] : [];
+  if (p._aiRead) {
+    tags = p._aiCause ? [p._aiCause] : [];
+    // 화재인데 AI가 불난 원인을 못 짚으면: 글에 '충돌·추돌 뒤 불'처럼 구조가 분명한 원인만 규칙에서 (음주·약물은 AI 판정만)
+    //  AI 원인이 '중앙선 침범'처럼 불난 원인이 아니면 규칙의 화재 원인을 앞에
+    if (kind === "fire" && !/화재|불|발화|열\s*폭주|과열|방화|폭발/.test(p._aiCause || "")) tags = [...causeTags(t, kind).filter((x) => !/음주|약물/.test(x)), ...tags];
+  }
   else { const own = causeTags(t, kind); tags = own.length ? own : [...new Set(p._tags || [])]; }
   tags = tags.slice(0, 2);
   // [🛞 : 차종] · [⚠️ : 원인] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)

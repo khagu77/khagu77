@@ -841,3 +841,11 @@ test("사고 원인 예비 규칙: 같은 문장 50자 안 부정까지 · '다�
   assert.deepEqual(A.causeTags("음주운전 차량이 돌진해 다친 사람은 없었다", "crash"), ["음주 사고"]);
   assert.deepEqual(A.causeTags("음주운전을 하다 사고를 낸 뒤 달아나지 않고 현장에 있었다", "crash"), ["음주 사고"]);
 });
+
+test("화재 원인: 충돌 뒤 불이 났으면 '충돌 후 화재' (AI가 원인을 못 짚거나 충돌 경위만 말해도)", async () => {
+  const A = await import("../src/alerts.js");
+  const p = { title: "청주서 중앙선 침범 승용차 맞은편 차량 '쾅'…2명 부상", desc: "중앙선을 침범한 승용차가 맞은편 차량과 충돌한 뒤 불이 났다.", kw: ["화재"], kwGroups: ["accident"], _aiRead: true };
+  assert.equal(A.infoLines({ ...p, _aiCause: "" })[1], "[⚠️ : 충돌 후 화재]");
+  assert.equal(A.infoLines({ ...p, _aiCause: "중앙선 침범" })[1], "[⚠️ : 충돌 후 화재 · 중앙선 침범]");
+  assert.equal(A.infoLines({ ...p, _aiCause: "충돌 후 화재" })[1], "[⚠️ : 충돌 후 화재]");
+});
