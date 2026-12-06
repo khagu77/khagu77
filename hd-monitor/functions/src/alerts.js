@@ -205,6 +205,8 @@ const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; i
 
 // 제목의 해외 지명 (중국 中 · 일본 日 · 미국 美 · 대만 · 베트남 · 유럽 등 · '인도'는 보도(인도로 돌진)와 헷갈려 '인도 뉴델리'처럼 분명할 때만 · '8日' 같은 날짜는 뺌) — 해외 사고 알림 거르기
 export const FOREIGN = /(?<![0-9])(中|日|美|英|佛|獨)(?=[\s·,…]|國)|중국|일본|미국|대만|홍콩|베트남|태국|필리핀|인도네시아|말레이시아|러시아|우크라이나|영국|프랑스|독일|이탈리아|스페인|튀르키예|터키|브라질|멕시코|캐나다|호주|뉴질랜드|사우디|이스라엘|이집트|남아공|싱가포르|몽골|푸젠|광둥|베이징|상하이|도쿄|오사카|뉴욕|캘리포니아|텍사스|플로리다|런던|베를린|모스크바|외신|글로벌|인도\s?(뉴델리|뭄바이|북부|남부|서부|동부|정부|경찰)/;
+export const WEATHER = /낙뢰|벼락|천둥|번개|폭우|호우|집중\s*호우|강풍|태풍|폭설|한파|폭염|대설|침수|홍수|겨울비|장맛비|장마|물\s*폭탄|산불|지진|정전|기상\s*악화|악천후/;
+const CAR_IN_TITLE = /차량|자동차|승용차|전기차|화물차|트럭|버스|택시|SUV|승합차|차에서|차가|차\s*안|운전|주행|급발진|돌진|현대|제네시스|hyundai|genesis/i;
 export async function sendAlerts(created, ctx, secrets, log) {
   // 동호회·유튜브는 관심 목록(관심 동호회 51곳 · 관심 유튜브)에서 나온 글만 알림 (설정에서 끌 수 있음)
   const favOnly = { cafe: true, youtube: true, ...(ctx.settings.alert?.favOnly || {}) };
@@ -218,7 +220,10 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const INCIDENT = /시동\s*꺼|화재|불났|불이\s*나|불길|전소|급발진|돌진|역주행|끼임|끼었|끼여|끼이|부상|다쳤|다침|다친|골절|화상|감전|응급실|병원\s*(이송|행|갔|실려)|구급차|충돌|추돌|전복|폭발|터졌|연기\s*(가|나|가\s*나|발생|피어)|갇혔|갇힘|브레이크\s*(고장|밀림|안\s*(들|먹|잡))|제동\s*(불량|안\s*됨|안\s*돼|이\s*안)|핸들\s*(잠김|잠겼|먹통)|조향\s*(불능|안\s*됨)|에어백\s*(미전개|안\s*터)|날\s*뻔|죽을\s*뻔/;
   const isAcc = (p) => !!KIND[issueEmoji(p)] || (p.kwGroups || []).includes("lx3") || isDeath(p)
     || INCIDENT.test(`${p.title || ""} ${p.desc || ""}`) || /사고(?!\s*(싶|파|팔|왔|와서|와요|옴|샀))/.test(p.title || "");
-  const cand = created.filter((p) => p.alert && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => a.time.toMillis() - b.time.toMillis());
+  // 날씨·재해 종합 기사 (낙뢰·폭우·강풍 '피해 속출'): 요약에 차 한 대 탔다·차 사고 한 줄이 섞여도 현대차 이슈가 아님
+  //  → 제목에 차량·현대차 말이 없으면 알림 안 함 (제목에 '차량 화재'·'아반떼' 등이 있으면 그대로)
+  const notWeather = (p) => !(WEATHER.test(p.title || "") && !CAR_IN_TITLE.test(p.title || "") && !(p.targets || []).some((t) => String(t).length >= 2 && String(p.title || "").includes(String(t).replace(/^관심:\s*/, ""))));
+  const cand = created.filter((p) => p.alert && (p.must || notWeather(p)) && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => a.time.toMillis() - b.time.toMillis());
   if (!cand.length) return;
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }
   // 동호회·자동차 커뮤니티: AI가 글을 읽고 '부정'·'단순비난'으로 본 것만 (화재·급발진·돌진·시동꺼짐 사고와 꼭 받을 글은 그대로)

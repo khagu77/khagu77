@@ -797,3 +797,11 @@ test("분류: '현기차 진짜 ㅈ된듯' 같은 비하 표현 글도 카톡 �
   assert.ok(c.isIssue);
   assert.ok(c.alert);
 });
+
+test("알림: 날씨·재해 종합 기사는 차량 사고로 안 봄 (제목에 차량 말이 있으면 그대로)", async () => {
+  const A = await import("../src/alerts.js");
+  const t1 = "전남광주, 772차례 낙뢰와 68mm 겨울비에 화재와 침수 피해 속출";
+  assert.ok(A.WEATHER.test(t1));
+  assert.ok(A.WEATHER.test("강풍·폭우로 전국 곳곳 인명피해·시스템 오류 속출"));
+  assert.ok(!/차량|현대/.test(t1));
+});
