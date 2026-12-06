@@ -234,6 +234,27 @@ function fitBrand() {
   addEventListener("resize", () => { clearTimeout(fitBrand.t); fitBrand.t = setTimeout(fit, 200); });
 }
 
+// 사이드바 '설정'에 '삭제 강추' 표시 (누르면 설정 → 키워드 → 자동 고도화 기록으로 내려가 반짝)
+function drawNavHot() {
+  const h = $("#navHot");
+  if (!h) return;
+  const n = store.hotCount || 0;
+  h.hidden = !n;
+  h.textContent = `🔥 강추 ${n}`;
+  h.title = `성향 사전에서 빼는 걸 강력히 추천하는 단어 ${n}건 — 누르면 확인`;
+}
+async function refreshHot() {
+  if (!store.isAdmin?.() || !store.be.listKwLog) return;
+  try { const { isStrongSug } = await import("./ui.js"); store.hotCount = (await store.be.listKwLog()).filter(isStrongSug).length; drawNavHot(); } catch {}
+}
+document.addEventListener("hdmon-hot", (e) => { store.hotCount = e.detail || 0; drawNavHot(); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("#navHot")) return;
+  e.preventDefault(); e.stopPropagation();
+  try { sessionStorage.setItem("hdmon-hot-go", "1"); } catch {}
+  if (location.hash === "#/settings/keywords") dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = "#/settings/keywords";
+}, true);
+
 // 사이드바 '설정'에 수집 문제 표시 (누르면 수집 현황으로)
 function updateNavAlert() {
   const a = $("#navAlert");
@@ -345,9 +366,11 @@ function buildNav() {
     }
   }
   html += `<div class="nav-sec">관리</div>`;
-  if (store.isAdmin()) html += `<a href="#/settings" data-route="settings"><span class="ico">⚙</span>설정<span class="nav-alert ok" id="navAlert" title="최근 수집 상태 (누르면 설정 → 수집 현황)">수집 정상</span></a><a href="#/users" data-route="users"><span class="ico">👥</span>사용자 관리</a>`;
+  if (store.isAdmin()) html += `<a href="#/settings" data-route="settings"><span class="ico">⚙</span>설정<span class="nav-alert ok" id="navAlert" title="최근 수집 상태 (누르면 설정 → 수집 현황)">수집 정상</span><span class="nav-hot" id="navHot" hidden></span></a><a href="#/users" data-route="users"><span class="ico">👥</span>사용자 관리</a>`;
   html += `<a href="#/me" data-route="me"><span class="ico">🔔</span>내 알림 · 정보</a><a href="#" id="logout"><span class="ico">⎋</span>로그아웃</a>`;
   nav.innerHTML = html;
+  drawNavHot();
+  if (!refreshHot.t) { refreshHot(); refreshHot.t = setInterval(refreshHot, 30 * 60e3); } // 매일 아침 6:40 고도화 → 30분마다 확인
   $("#logout").onclick = (e) => { e.preventDefault(); store.be.signOut(); };
   markNav();
   updateNavAlert();

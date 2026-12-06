@@ -1,5 +1,5 @@
 // 설정 (관리자): 키워드 그룹 · 카테고리 · 관심 동호회/유튜브 · 커뮤니티 게시판 · 성향 사전 · 수집/알림 · API 키 · 수집 현황
-import { isBadLog, badLogCount, ackStatus, statusState, h, esc, toast, busy, tabsIndicator, confirmBox, CH, CH_ORDER, SENT, sentBadge, fmtTime, fmtNum, XLS_ICON, chIcon } from "../ui.js";
+import { isStrongSug, isBadLog, badLogCount, ackStatus, statusState, h, esc, toast, busy, tabsIndicator, confirmBox, CH, CH_ORDER, SENT, sentBadge, fmtTime, fmtNum, XLS_ICON, chIcon } from "../ui.js";
 import { exportCafes, exportYoutubeList } from "../excel.js";
 import { parseRules, compileGroups, collectQueries } from "../shared/keywords.js";
 import { guideHtml, bindGuide } from "../install.js";
@@ -25,6 +25,17 @@ export async function render(root, store, { arg }) {
   const $q = (s) => root.querySelector(s);
   const tabs = $q("#tabs");
   requestAnimationFrame(() => tabsIndicator(tabs));
+  // '키워드' 탭에 강추 표시 (자동 고도화 기록에 '삭제 강추'가 있으면 반짝)
+  const setKwTabHot = (n) => {
+    const b = tabs.querySelector('button[data-t="keywords"]');
+    if (!b) return;
+    let t = b.querySelector(".tab-hot");
+    if (!n) { t?.remove(); b.classList.remove("hot"); return; }
+    if (!t) { t = document.createElement("span"); t.className = "tab-hot"; b.append(t); }
+    t.textContent = `🔥${n}`; t.title = `성향 사전 삭제 강추 ${n}건 — 아래 '자동 고도화 기록'에서 확인`;
+    b.classList.add("hot");
+  };
+  if (store.hotCount) setKwTabHot(store.hotCount);
   tabs.onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -113,26 +124,27 @@ export async function render(root, store, { arg }) {
       const lx = g.startsWith("lexicon:") ? LEXC[g.split(":")[1]] : null;
       return lx ? `<span class="badge ${lx[1]}">성향 사전 · ${lx[0]}</span>` : `<span class="badge b-neu">${esc(kwWhere(e))}</span>`;
     };
-    // 강력 추천: 담당자·AI가 정한 성향과 사전이 거의 늘 어긋남 (글 15건 이상 중 맞은 게 10% 이하) — 예전 기록은 설명 숫자로 계산
-    const strongSug = (e) => {
-      if (e.action !== "suggest_remove" || !String(e.group || "").startsWith("lexicon:")) return false;
-      if (typeof e.strong === "boolean") return e.strong;
-      const m = String(e.reason || "").match(/글\s*(\d+)건 중 .*?(\d+)건뿐/);
-      return !!m && +m[1] >= 15 && +m[2] / +m[1] <= 0.1;
-    };
+    // 강력 추천 (적용·되돌림 전): 공용 판단 isStrongSug
+    const strongSug = (e) => isStrongSug(e);
     const SXC = { "단순비난": "abuse", "부정": "neg", "긍정": "pos", "중립": "neu" };
     const tintSent = (t) => String(t).split(/('(?:단순비난|부정|긍정|중립)')/).map((x, i) => (i % 2 ? `<b class="sx sx-${SXC[x.slice(1, -1)]}">${esc(x)}</b>` : esc(x))).join("");
     const drawKw = async () => {
       const el = v.querySelector("#kwlog");
       try {
         const list = await store.be.listKwLog();
-        el.innerHTML = list.length ? list.map((e) => `<div class="kl-row">
+        el.innerHTML = list.length ? list.map((e) => `<div class="kl-row${strongSug(e) ? " kl-strong" : ""}">
           <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b>${whereBadge(e)}<span class="hint">${esc(fmtTime(e.at, true))}</span>
             <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
               : e.action === "suggest_remove" ? `${strongSug(e) ? `<span class="kl-hot" title="담당자·AI가 정한 성향과 이 사전 단어가 거의 늘 어긋납니다 — 빼는 것을 강력히 추천">🔥 강추! 👉🏻</span>` : ""}<button class="btn sm${strongSug(e) ? " primary kl-hot-btn" : ""}" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
           <div class="hint">${tintSent(e.reason || "")}</div>
           ${(e.samples || []).length ? `<div class="kl-sm">${e.samples.map((t) => `<div>· ${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
           : `<div class="hint">아직 자동으로 바꾼 키워드가 없습니다. 새 차명·코드명이 여러 매체에서 반복되면 여기에 기록됩니다.</div>`;
+        // 강추 건수 → 왼쪽 메뉴 '설정' 표시 · 탭 표시 갱신 / 메뉴의 '강추'를 눌러 들어왔으면 그 카드로 내려가 반짝
+        const hot = list.filter(strongSug).length;
+        document.dispatchEvent(new CustomEvent("hdmon-hot", { detail: hot }));
+        setKwTabHot(hot);
+        let go = false; try { go = sessionStorage.getItem("hdmon-hot-go") === "1"; sessionStorage.removeItem("hdmon-hot-go"); } catch {}
+        if (hot && go) { const r = el.querySelector(".kl-strong"); r?.scrollIntoView({ behavior: "smooth", block: "center" }); el.closest(".card")?.classList.add("kl-spot"); setTimeout(() => el.closest(".card")?.classList.remove("kl-spot"), 4200); }
       } catch (err) { el.innerHTML = `<div class="hint err">${esc(err.message)}</div>`; }
     };
     const drawHist = async () => {

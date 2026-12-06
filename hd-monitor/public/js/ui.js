@@ -235,3 +235,11 @@ export const naverN = (p) => (isNaverNews(p) ? `<span class="nv-n" title="네이
 
 // 엑셀 내려받기 아이콘 (흰 종이 · 회색 테두리 · 초록 XLS · 초록 아래 화살표, 배경 투명)
 export const XLS_ICON = `<svg class="xls-ico" viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M12 4h17l9 9v28a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fff" stroke="#5f6368" stroke-width="2.6" stroke-linejoin="round"/><path d="M29 4v7a2 2 0 0 0 2 2h7" fill="#fff" stroke="#5f6368" stroke-width="2.6" stroke-linejoin="round"/><rect x="3" y="15" width="26" height="12" rx="2" fill="#1e9e4a"/><text x="16" y="24.6" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="9.5" fill="#fff">XLS</text><path d="M21 29h6v6h4.5L24 42.5 16.5 35H21z" fill="#1e9e4a"/></svg>`;
+
+// 자동 고도화 '삭제 강추': 성향 사전 단어인데 담당자·AI가 정한 성향과 거의 늘 어긋남 (글 15건 이상 중 맞은 게 10% 이하) · 아직 적용·되돌림 안 한 것
+export function isStrongSug(e) {
+  if (!e || e.action !== "suggest_remove" || e.applied || e.undone || !String(e.group || "").startsWith("lexicon:")) return false;
+  if (typeof e.strong === "boolean") return e.strong;
+  const m = String(e.reason || "").match(/글\s*(\d+)건 중 .*?(\d+)건뿐/);
+  return !!m && +m[1] >= 15 && +m[2] / +m[1] <= 0.1;
+}
