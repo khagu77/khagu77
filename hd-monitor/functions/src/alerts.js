@@ -180,8 +180,11 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const fresh = (p) => !p.time?.toMillis || Date.now() - p.time.toMillis() <= maxAgeMs;
   // 동호회는 사고 이슈(화재·급발진·돌진·역주행·시동꺼짐·사망)만 알림 — 정비·품질 불만 글은 목록·통계에만 (설정에서 끌 수 있음)
   const accOnly = { cafe: true, ...(ctx.settings.alert?.accidentOnly || {}) };
-  // LX3 전동시트 끼임(그룹 'lx3' 또는 제목의 '끼임')도 사고로 봄
-  const isAcc = (p) => !!KIND[issueEmoji(p)] || (p.kwGroups || []).includes("lx3") || /시동\s*꺼|화재|불났|불이\s*나|불길|전소|급발진|돌진|역주행|끼임|끼었|끼여|끼이/.test(p.title || "") || isDeath(p);
+  // 품질 때문에 실제로 사건·사고가 난 글도 사고로 봄 (시트 끼임·부상·충돌·브레이크 고장·연기·폭발 등) — 단순 불만(누유·소음·불친절)은 빠짐
+  //  '사고'는 '차 사고 싶다·사고 왔어요(샀다)'와 헷갈려 제목에서만, 뒤에 싶·팔·왔 등이 붙으면 뺌
+  const INCIDENT = /시동\s*꺼|화재|불났|불이\s*나|불길|전소|급발진|돌진|역주행|끼임|끼었|끼여|끼이|부상|다쳤|다침|다친|골절|화상|감전|응급실|병원\s*(이송|행|갔|실려)|구급차|충돌|추돌|전복|폭발|터졌|연기\s*(가|나|가\s*나|발생|피어)|갇혔|갇힘|브레이크\s*(고장|밀림|안\s*(들|먹|잡))|제동\s*(불량|안\s*됨|안\s*돼|이\s*안)|핸들\s*(잠김|잠겼|먹통)|조향\s*(불능|안\s*됨)|에어백\s*(미전개|안\s*터)|날\s*뻔|죽을\s*뻔/;
+  const isAcc = (p) => !!KIND[issueEmoji(p)] || (p.kwGroups || []).includes("lx3") || isDeath(p)
+    || INCIDENT.test(`${p.title || ""} ${p.desc || ""}`) || /사고(?!\s*(싶|파|팔|왔|와서|와요|옴|샀))/.test(p.title || "");
   const cand = created.filter((p) => p.alert && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => a.time.toMillis() - b.time.toMillis());
   if (!cand.length) return;
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }

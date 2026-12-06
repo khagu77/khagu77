@@ -280,9 +280,9 @@ test("알림: 동호회는 사고 이슈(화재·급발진·돌진·시동꺼짐
   const { sendAlerts } = await import("../src/alerts.js");
   const mk = (title, channel = "cafe") => ({ id: title, channel, fav: true, alert: true, isIssue: true, dupOf: null, title, kwGroups: ["quality"], kw: [], time: { toMillis: () => Date.now() } });
   const log = [];
-  await sendAlerts([mk("블루핸즈 엔진오일 누유 불친절"), mk("싼타페 미션 덜컹 결함")], { settings: { ...DEFAULT_SETTINGS } }, {}, log);
+  await sendAlerts([mk("블루핸즈 엔진오일 누유 불친절"), mk("싼타페 미션 덜컹 결함"), mk("팰리세이드 사고 싶은데 고민"), mk("투싼 사고왔어요 결함 있네요")], { settings: { ...DEFAULT_SETTINGS } }, {}, log);
   assert.deepEqual(log, []); // 정비·품질 불만은 카톡 안 감
-  for (const t of ["그랜저 급발진 의심", "팰리세이드 주행 중 시동 꺼졌어요", "아이오닉5 지하주차장 화재", "팰리세이드 시트 끼임 사고", "2열 전동시트에 아이 손 끼었어요"]) {
+  for (const t of ["그랜저 급발진 의심", "팰리세이드 주행 중 시동 꺼졌어요", "아이오닉5 지하주차장 화재", "팰리세이드 시트 끼임 사고", "2열 전동시트에 아이 손 끼었어요", "브레이크 밀림으로 앞차 추돌", "주행 중 핸들 잠김 사고 날 뻔", "보닛에서 연기가 나요"]) {
     const l = [];
     await sendAlerts([mk(t)], { settings: { ...DEFAULT_SETTINGS } }, {}, l);
     assert.deepEqual(l, ["알림: 카카오 키 없음"], t);
