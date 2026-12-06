@@ -329,12 +329,15 @@ export async function render(root, store) {
       const bb = topA.querySelector("path").getBBox();
       const cp = mk("clipPath", { id: "rgClip" }); cp.append(mk("path", { d })); defs.append(cp);
       const lg = mk("linearGradient", { id: "rgSheenG", x1: "0", y1: "0", x2: "1", y2: "0" });
-      for (const [o2, c, a] of [["0", "#fff", "0"], [".42", "#fff", ".15"], [".5", "#fff", ".95"], [".58", "#fff", ".15"], ["1", "#fff", "0"]]) lg.append(mk("stop", { offset: o2, "stop-color": c, "stop-opacity": a }));
+      // 넓고 은은한 빛 (가운데도 반투명 · 양쪽으로 길게 흐려짐)
+      for (const [o2, a] of [["0", "0"], [".25", ".06"], [".5", ".38"], [".75", ".06"], ["1", "0"]]) lg.append(mk("stop", { offset: o2, "stop-color": "#fff", "stop-opacity": a }));
       defs.append(lg);
-      const W = Math.max(28, bb.width * 0.55), span = bb.width + W * 2;
+      // 빛줄기가 기울어져 있어 끝에 지역 안에 남았다가 처음 자리로 '뚝' 돌아가던 문제 → 기울기만큼 더 멀리서 출발해 완전히 지나간 뒤 돌아감
+      const W = Math.max(60, bb.width * 1.1), H = bb.height * 3, slack = H * Math.sin(18 * Math.PI / 180) / 2 + 4;
+      const span = bb.width + W + slack * 2;
       const sg = mk("g", { "clip-path": "url(#rgClip)", class: "top1-sheen", "pointer-events": "none" });
-      const rect = mk("rect", { x: bb.x - W * 1.5, y: bb.y - bb.height, width: W, height: bb.height * 3, fill: "url(#rgSheenG)", transform: `rotate(18 ${bb.x + bb.width / 2} ${bb.y + bb.height / 2})` });
-      const an = mk("animateTransform", { attributeName: "transform", type: "translate", additive: "sum", values: `0 0;${span} 0;${span} 0`, keyTimes: "0;.45;1", dur: "3.6s", begin: "indefinite", repeatCount: "indefinite" });
+      const rect = mk("rect", { x: bb.x - W - slack, y: bb.y - bb.height, width: W, height: H, fill: "url(#rgSheenG)", transform: `rotate(18 ${bb.x + bb.width / 2} ${bb.y + bb.height / 2})` });
+      const an = mk("animateTransform", { attributeName: "transform", type: "translate", additive: "sum", values: `0 0;${span} 0;${span} 0`, keyTimes: "0;.5;1", calcMode: "spline", keySplines: ".45 0 .55 1;0 0 1 1", dur: "3.6s", begin: "indefinite", repeatCount: "indefinite" });
       rect.append(an); sg.append(rect); topA.append(sg);
       // 컴퓨터: 계속 · 폰: 지도가 화면에 들어올 때마다 다시 시작해 몇 번만 (끝없이 그리면 같은 화면의 흐르는 줄이 버벅임)
       const phone = matchMedia("(hover: none)").matches;

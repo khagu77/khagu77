@@ -1813,9 +1813,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (hover: none) { .kk-track { -webkit-mask-image: none; mask-image: none; } }
 /* 폰: 지도 1위 지역 번쩍임은 매 장면 지도 전체를 다시 그려 같은 화면의 흐르는 줄·카톡 띠까지 버벅이게 함 → 3번만 번쩍이고 은은하게 켜진 채로 멈춤 */
 @media (hover: none) {
-  .region-map.inview path.top1-glow { animation-iteration-count: 4; animation-fill-mode: forwards; animation-name: rgGlowEnd; }
-  .region-map.inview path.top1-hi { animation-iteration-count: 4; }
-  @keyframes rgGlowEnd { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .6; } }
+  /* 번쩍임 4번(매번 같은 밝기에서 시작·끝 → 이음매 없이) → 그다음 천천히 은은한 빛으로 (예전엔 매번 .6 에서 끝나고 .25 에서 다시 시작해 뚝 끊겨 보였음) */
+  .region-map.inview path.top1-glow { animation: rgGlow 1.8s ease-in-out 0s 4, rgSettle 1.2s ease-in-out 7.2s forwards; }
+  .region-map.inview path.top1-hi { animation: rgHi 1.8s ease-in-out 0s 4; }
+  @keyframes rgSettle { from { opacity: .25; } to { opacity: .6; } }
 }
 /* 폰·태블릿: 꾸밈용 반복 효과(번쩍임·빛남·반짝임 등)는 3번만 — 끝없이 다시 그리느라 흐르는 줄·카톡 띠가 버벅이던 문제 · 흐르는 띠와 로딩 표시는 계속 */
 @media (hover: none) {
