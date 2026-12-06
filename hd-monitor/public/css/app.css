@@ -1903,3 +1903,13 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes klSpot { 50% { box-shadow: 0 0 0 2px rgba(255, 140, 90, .8), 0 0 40px rgba(255, 110, 80, .45); } }
 @media (prefers-reduced-motion: reduce) { .nav-hot, .tabs button.hot .tab-hot, .kwlog .kl-row.kl-strong, .card.kl-spot { animation: none; } }
 @media (hover: none) { .nav-hot, .tabs button.hot .tab-hot, .kwlog .kl-row.kl-strong { animation-iteration-count: 3; } }
+
+/* 모바일 당겨서 새로고침 (설치 앱·앱 안 브라우저) */
+.ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translate(-50%, -60px); opacity: 0; z-index: 400; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; transition: transform .25s ease, opacity .2s; }
+.ptr.on { transition: none; }
+.ptr.spin { transition: transform .2s ease; opacity: 1; }
+.ptr-ball { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-solid); color: var(--text-2); border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.ptr.go .ptr-ball, .ptr.spin .ptr-ball { color: #fff; background: var(--brand); border-color: transparent; }
+.ptr.spin .ptr-ball svg { animation: ptrSpin .8s linear infinite; }
+.ptr-txt { font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--panel-solid); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+@keyframes ptrSpin { to { transform: rotate(360deg); } }
