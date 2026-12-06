@@ -759,3 +759,17 @@ test("사고 알림: 다른 화물차 화재와 안 묶임 · 본문의 연식·
   assert.equal(A.isDeath(p), false); // 본문에 '인명피해는 없었다'
   assert.deepEqual(A.infoLines(p), ["[ 🛞 : 01년식 현대 카고 4.5톤 화물차 ]", "[ ⚠️ : 운행 중 과열 ]"]);
 });
+
+test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반영 (기사에 없는 차량은 안 씀)", async () => {
+  const A = await import("../src/alerts.js");
+  const t = "칠곡군 가산면 중앙고속도로서 4.5톤 화물차 화재… 차량 반소";
+  const body = "이번 화재로 2001년식 현대 카고 4.5톤 화물차 1대가 반소됐다. 소방당국은 원인을 조사하고 있다.";
+  const p = { title: t, kwGroups: ["accident"], kw: [], _body: body, _death: true, _tags: ["타이어 발화 시작"], _aiCar: "2001년식 현대 카고 4.5톤 화물차", _aiCause: "운행 중 과열", _aiHarm: "없음" };
+  assert.equal(A.isDeath(p), false);
+  assert.deepEqual(A.infoLines(p), ["[ 🛞 : 01년식 현대 카고 4.5톤 화물차 ]", "[ ⚠️ : 운행 중 과열 ]"]);
+  // 기사에 없는 차종을 AI가 말하면 안 씀
+  const q = { ...p, _aiCar: "포터2", _body: "4.5톤 화물차가 불에 탔다." };
+  assert.ok(!A.infoLines(q)[0].includes("포터"));
+  // AI가 사망이라 하면 사망
+  assert.equal(A.isDeath({ title: t, kwGroups: ["accident"], kw: [], _aiHarm: "사망" }), true);
+});
