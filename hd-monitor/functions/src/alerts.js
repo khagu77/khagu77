@@ -52,7 +52,8 @@ const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) ||
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
 export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
 // 사고 원인 요약 (카톡 알림 차종 줄 옆) — 글 제목·요약에서 원인이 드러날 때만 · 부정('음주는 아닌', '음주 감지 안 돼')은 뺌
-const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(아니|아닌|않|안\\s*돼|없|무관|음성|감지되지|확인되지|여부)`);
+// '음주 상태나 약물 투약 상태는 아니었던 것으로' · '음주·약물 검사 결과 음성'처럼 좀 떨어져 있어도 부정 (상태·운전·검사·측정 말이 있을 때만 넉넉하게)
+const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(아니|아냐|아님|아닌|않|안\\s*돼|없|무관|음성|감지되지|확인되지|여부)|${w}[^.。\n]{0,24}(상태|운전|검사|측정|반응)[^.。\n]{0,10}(아니|아냐|아님|아닌|않|음성|없었|없는|감지되지|확인되지)`);
 const DRUNK = /음주|만취|술에\s*취|혈중\s*알코올|면허\s*(취소|정지)\s*수치|숙취\s*운전/;
 const DRUG = /마약|약물|투약|필로폰|대마|졸피뎀|프로포폴|환각/;
 const has = (t, re, neg) => re.test(t) && !NEG(neg).test(t);
@@ -147,7 +148,10 @@ export function infoLines(p, maxModels = 3) {
   const own = causeTags(t, kind);
   // AI가 본문에서 읽은 원인이 있으면 맨 앞 (규칙 태그와 겹치면 하나만)
   const ai = p._aiCause && !own.some((x) => p._aiCause.includes(x) || x.includes(p._aiCause)) ? [p._aiCause] : [];
-  const tags = (ai.length || own.length ? [...ai, ...own] : [...new Set(p._tags || [])]).slice(0, 2);
+  let tags = (ai.length || own.length ? [...ai, ...own] : [...new Set(p._tags || [])]);
+  // AI가 기사를 읽고도 음주·약물이라 하지 않았으면 규칙이 단어만 보고 붙인 음주·약물은 버림 ('음주 상태는 아니었다' 같은 문장)
+  if (p._aiRead && !/음주|만취|약물|마약/.test(p._aiCause || "")) tags = tags.filter((x) => !/음주|약물/.test(x));
+  tags = tags.slice(0, 2);
   // [🛞 : 차종] · [⚠️ : 원인] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
   // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [🛞 : 차종] · [⚠️ : 원인] · [😠 : 부정]
   const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [];
@@ -334,6 +338,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
         if (!r) continue;
         if (!r.real) { drop.push({ p, r }); continue; }
         // AI가 기사(본문)에서 읽은 차량·원인·인명 피해 → 카톡 카드에
+        p._aiRead = true;
         if (r.car) p._aiCar = r.car;
         if (r.cause) p._aiCause = r.cause;
         if (r.harm) p._aiHarm = r.harm;

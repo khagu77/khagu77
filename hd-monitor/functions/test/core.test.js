@@ -813,3 +813,12 @@ test("알림: 차종 없는 현대차 전반·브랜드 비판 글은 [🔍 : �
   // 차종이 있으면 차종
   assert.equal(A.infoLines({ title: "현대차 그랜저 또 결함", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] })[0], "[🛞 : 그랜저]");
 });
+
+test("사고 원인: '음주·약물 상태는 아니었다'는 음주 사고 아님 · AI가 원인 없다 하면 규칙 음주 태그 버림", async () => {
+  const A = await import("../src/alerts.js");
+  assert.deepEqual(A.causeTags("사고 당시 A 씨는 음주 상태나 약물 투약 상태는 아니었던 것으로 확인됐다.", "crash"), []);
+  assert.deepEqual(A.causeTags("음주·약물 검사 결과 모두 음성으로 나왔다", "crash"), []);
+  assert.deepEqual(A.causeTags("만취 상태로 운전하다 식당 돌진", "crash"), ["음주 사고"]);
+  const p = { title: "60대女 몰던 차량, 노량진역 식당으로 돌진…인명 피해 없어", desc: "음주 운전 여부를 조사", kw: ["돌진"], kwGroups: ["accident"], _aiRead: true, _aiCause: "" };
+  assert.ok(!A.infoLines(p).join(" ").includes("음주"));
+});
