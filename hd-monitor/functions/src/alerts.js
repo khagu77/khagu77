@@ -180,7 +180,8 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const fresh = (p) => !p.time?.toMillis || Date.now() - p.time.toMillis() <= maxAgeMs;
   // 동호회는 사고 이슈(화재·급발진·돌진·역주행·시동꺼짐·사망)만 알림 — 정비·품질 불만 글은 목록·통계에만 (설정에서 끌 수 있음)
   const accOnly = { cafe: true, ...(ctx.settings.alert?.accidentOnly || {}) };
-  const isAcc = (p) => !!KIND[issueEmoji(p)] || /시동\s*꺼|화재|불났|불이\s*나|불길|전소|급발진|돌진|역주행/.test(p.title || "") || isDeath(p);
+  // LX3 전동시트 끼임(그룹 'lx3' 또는 제목의 '끼임')도 사고로 봄
+  const isAcc = (p) => !!KIND[issueEmoji(p)] || (p.kwGroups || []).includes("lx3") || /시동\s*꺼|화재|불났|불이\s*나|불길|전소|급발진|돌진|역주행|끼임|끼었|끼여|끼이/.test(p.title || "") || isDeath(p);
   const cand = created.filter((p) => p.alert && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => a.time.toMillis() - b.time.toMillis());
   if (!cand.length) return;
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }

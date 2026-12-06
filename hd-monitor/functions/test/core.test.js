@@ -272,7 +272,7 @@ test("알림: 가입인사·등업 신청 글은 보내지 않음", async () => 
   const log = [];
   await sendAlerts([mk("[가입인사] 팰리세이드 출고했습니다"), mk("등업 신청합니다 LX3 리콜")], ctx2, {}, log);
   assert.deepEqual(log, []); // 후보가 없어 아무 것도 안 함
-  await sendAlerts([mk("팰리세이드 주차장 화재")], ctx2, {}, log);
+  await sendAlerts([mk("팰리세이드 시트 끼임 사고")], ctx2, {}, log);
   assert.deepEqual(log, ["알림: 카카오 키 없음"]);
 });
 
@@ -282,7 +282,7 @@ test("알림: 동호회는 사고 이슈(화재·급발진·돌진·시동꺼짐
   const log = [];
   await sendAlerts([mk("블루핸즈 엔진오일 누유 불친절"), mk("싼타페 미션 덜컹 결함")], { settings: { ...DEFAULT_SETTINGS } }, {}, log);
   assert.deepEqual(log, []); // 정비·품질 불만은 카톡 안 감
-  for (const t of ["그랜저 급발진 의심", "팰리세이드 주행 중 시동 꺼졌어요", "아이오닉5 지하주차장 화재"]) {
+  for (const t of ["그랜저 급발진 의심", "팰리세이드 주행 중 시동 꺼졌어요", "아이오닉5 지하주차장 화재", "팰리세이드 시트 끼임 사고", "2열 전동시트에 아이 손 끼었어요"]) {
     const l = [];
     await sendAlerts([mk(t)], { settings: { ...DEFAULT_SETTINGS } }, {}, l);
     assert.deepEqual(l, ["알림: 카카오 키 없음"], t);
