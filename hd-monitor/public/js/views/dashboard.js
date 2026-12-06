@@ -50,6 +50,7 @@ function medal(rank) {
 <g clip-path="url(#${id}c)"><rect class="medal-sh" x="0" y="5" width="20" height="18" fill="url(#${id}s)"/></g></svg>`;
 }
 export async function render(root, store) {
+  let regionIO = null; // 폰: 지도가 화면에 들어올 때 1위 지역 번쩍임·반사광 다시 시작
   let period = 1; // 기본: 오늘 (월간 실적보고 기준이면 실적 기간 시작~오늘 일수)
   let monthly = false, rp = reportPeriod();
   const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
@@ -324,6 +325,30 @@ export async function render(root, store) {
       const d = topA.querySelector("path").getAttribute("d");
       topA.prepend(mk("path", { d, class: "top1-glow", filter: "url(#rgGlowF)" })); // 뒤쪽 파란 빛 번짐
       topA.append(mk("path", { d, class: "top1-hi" })); // 위쪽 밝아짐
+      // 반사광: 비스듬한 빛줄기가 지역 모양 안에서만 왼쪽 → 오른쪽으로 훑고 지나감 (SVG 자체 움직임이라 아이폰에서도 됨)
+      const bb = topA.querySelector("path").getBBox();
+      const cp = mk("clipPath", { id: "rgClip" }); cp.append(mk("path", { d })); defs.append(cp);
+      const lg = mk("linearGradient", { id: "rgSheenG", x1: "0", y1: "0", x2: "1", y2: "0" });
+      for (const [o2, c, a] of [["0", "#fff", "0"], [".42", "#fff", ".15"], [".5", "#fff", ".95"], [".58", "#fff", ".15"], ["1", "#fff", "0"]]) lg.append(mk("stop", { offset: o2, "stop-color": c, "stop-opacity": a }));
+      defs.append(lg);
+      const W = Math.max(28, bb.width * 0.55), span = bb.width + W * 2;
+      const sg = mk("g", { "clip-path": "url(#rgClip)", class: "top1-sheen", "pointer-events": "none" });
+      const rect = mk("rect", { x: bb.x - W * 1.5, y: bb.y - bb.height, width: W, height: bb.height * 3, fill: "url(#rgSheenG)", transform: `rotate(18 ${bb.x + bb.width / 2} ${bb.y + bb.height / 2})` });
+      const an = mk("animateTransform", { attributeName: "transform", type: "translate", additive: "sum", values: `0 0;${span} 0;${span} 0`, keyTimes: "0;.45;1", dur: "3.6s", begin: "indefinite", repeatCount: "indefinite" });
+      rect.append(an); sg.append(rect); topA.append(sg);
+      // 컴퓨터: 계속 · 폰: 지도가 화면에 들어올 때마다 다시 시작해 몇 번만 (끝없이 그리면 같은 화면의 흐르는 줄이 버벅임)
+      const phone = matchMedia("(hover: none)").matches;
+      const mapEl = el.querySelector(".region-map");
+      if (!phone) { mapEl.classList.add("inview"); try { an.beginElement(); } catch {} }
+      else {
+        an.setAttribute("repeatCount", "3");
+        regionIO?.disconnect();
+        regionIO = new IntersectionObserver(([e]) => {
+          if (e.isIntersecting) { mapEl.classList.remove("inview"); void mapEl.offsetWidth; mapEl.classList.add("inview"); try { an.beginElement(); } catch {} }
+          else mapEl.classList.remove("inview");
+        }, { threshold: 0.45 });
+        regionIO.observe(mapEl);
+      }
     }
     const NUDGE = { 경기: [22, 30], 충남: [-8, 0], 경북: [10, 0], 전남: [8, -10], 경남: [0, -8], 인천: [-14, 0] };
     for (const a of svg.querySelectorAll("a[data-k]")) {
@@ -779,5 +804,5 @@ export async function render(root, store) {
     topSig = sig; topItems = items;
     drawTop("views", first); drawTop("comments", first);
   });
-  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); removeEventListener("scroll", blurQ); document.removeEventListener("click", closeMxPop); qPop.remove(); clearInterval(tick); clearInterval(clock); unTop?.(); } };
+  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); removeEventListener("scroll", blurQ); document.removeEventListener("click", closeMxPop); qPop.remove(); clearInterval(tick); clearInterval(clock); unTop?.(); regionIO?.disconnect(); } };
 }

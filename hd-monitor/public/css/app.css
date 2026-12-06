@@ -1200,13 +1200,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .region-list .r .rg-name { flex: none; font-size: 14.5px; font-weight: 800; letter-spacing: -.02em; color: var(--text); min-width: 2.6em; }
 .region-list .r:first-child .rg-name { color: #7fb4ff; }
 /* 지역 분포 지도: 1위 지역 번쩍 */
-.region-map path.top1 { stroke: #bcd7ff; stroke-width: 1.6; }
-.region-map path.top1-glow { fill: #78b4ff; stroke: #9cc8ff; stroke-width: 6; pointer-events: none; opacity: 0; animation: rgGlow 1.8s ease-in-out infinite; }
-.region-map path.top1-hi { fill: #fff; stroke: none; pointer-events: none; opacity: 0; animation: rgHi 1.8s ease-in-out infinite; }
-@keyframes rgGlow { 50% { opacity: .95; } }
-@keyframes rgHi { 50% { opacity: .3; } }
+.region-map path.top1 { stroke: #e3efff; stroke-width: 2; }
+/* 더 눈에 띄게: 빛 번짐을 넓고 진하게 · 밝아짐도 세게 · 반사광 빛줄기 (지도가 보일 때 .inview) */
+.region-map path.top1-glow { fill: #8cc2ff; stroke: #b5d8ff; stroke-width: 10; pointer-events: none; opacity: 0; }
+.region-map path.top1-hi { fill: #fff; stroke: none; pointer-events: none; opacity: 0; }
+.region-map.inview path.top1-glow { animation: rgGlow 1.8s ease-in-out infinite; }
+.region-map.inview path.top1-hi { animation: rgHi 1.8s ease-in-out infinite; }
+.region-map .top1-sheen { mix-blend-mode: screen; }
+@keyframes rgGlow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes rgHi { 50% { opacity: .45; } }
 .region-map a:has(path.top1) { position: relative; }
-@media (prefers-reduced-motion: reduce) { .region-map path.top1-glow, .region-map path.top1-hi { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .region-map.inview path.top1-glow, .region-map.inview path.top1-hi { animation: none; } .region-map path.top1-glow { opacity: .6; } .region-map .top1-sheen { display: none; } }
 
 /* ── 그래프 꾸밈: 그라데이션·광택·색 번짐 · 최고치 · 평균선 · 진행 중 ── */
 .chart.sbars .col { transform-box: fill-box; transform-origin: bottom; animation: grow .9s var(--spring) both; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gc) 38%, transparent)); transition: opacity .2s, filter .2s; }
@@ -1809,9 +1813,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (hover: none) { .kk-track { -webkit-mask-image: none; mask-image: none; } }
 /* 폰: 지도 1위 지역 번쩍임은 매 장면 지도 전체를 다시 그려 같은 화면의 흐르는 줄·카톡 띠까지 버벅이게 함 → 3번만 번쩍이고 은은하게 켜진 채로 멈춤 */
 @media (hover: none) {
-  .region-map path.top1-glow { animation-iteration-count: 3; animation-fill-mode: forwards; animation-name: rgGlowEnd; }
-  .region-map path.top1-hi { animation-iteration-count: 3; }
-  @keyframes rgGlowEnd { 50% { opacity: .95; } 100% { opacity: .55; } }
+  .region-map.inview path.top1-glow { animation-iteration-count: 4; animation-fill-mode: forwards; animation-name: rgGlowEnd; }
+  .region-map.inview path.top1-hi { animation-iteration-count: 4; }
+  @keyframes rgGlowEnd { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .6; } }
 }
 /* 폰·태블릿: 꾸밈용 반복 효과(번쩍임·빛남·반짝임 등)는 3번만 — 끝없이 다시 그리느라 흐르는 줄·카톡 띠가 버벅이던 문제 · 흐르는 띠와 로딩 표시는 계속 */
 @media (hover: none) {
