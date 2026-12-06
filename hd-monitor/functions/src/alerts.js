@@ -143,21 +143,19 @@ export function infoLines(p, maxModels = 3) {
   if (!kind && !ms.length && !yrTxt) { const b = brandWord(p); if (b) head = `🔍 : ${b}`; }
   if (!kind) return SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${head}]`, `[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [`[${head}]`];
   const t = crashText(p);
-  // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
-  // 이 기사(본문 포함)에 원인이 있으면 그것만 · 없을 때만 같은 사고 다른 기사에서 빌려 옴
-  const own = causeTags(t, kind);
-  // AI가 본문에서 읽은 원인이 있으면 맨 앞 (규칙 태그와 겹치면 하나만)
-  const ai = p._aiCause && !own.some((x) => p._aiCause.includes(x) || x.includes(p._aiCause)) ? [p._aiCause] : [];
-  let tags = (ai.length || own.length ? [...ai, ...own] : [...new Set(p._tags || [])]);
-  // AI가 기사를 읽고도 음주·약물이라 하지 않았으면 규칙이 단어만 보고 붙인 음주·약물은 버림 ('음주 상태는 아니었다' 같은 문장)
-  if (p._aiRead && !/음주|만취|약물|마약/.test(p._aiCause || "")) tags = tags.filter((x) => !/음주|약물/.test(x));
+  // 원인: AI가 기사 전문(본문)을 읽고 판정한 원인만 씀 — 단어 몇 글자 거리로 보는 규칙은 AI를 못 썼을 때만 (예비)
+  //  규칙 예비: 이 기사(본문 포함)에 원인이 있으면 그것만 · 없을 때만 같은 사고 다른 기사에서 빌려 옴
+  let tags;
+  if (p._aiRead) tags = p._aiCause ? [p._aiCause] : [];
+  else { const own = causeTags(t, kind); tags = own.length ? own : [...new Set(p._tags || [])]; }
   tags = tags.slice(0, 2);
   // [🛞 : 차종] · [⚠️ : 원인] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
   // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [🛞 : 차종] · [⚠️ : 원인] · [😠 : 부정]
   const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [];
   if (kind === "fire") return [`[${head}]`, `[⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"}]`, ...sx];
   if (kind === "stall") return [`[${head}]`, `[⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""}]`, ...sx];
-  const claim = /급발진/.test(t) || !!p._claim;
+  // 급발진 주장: AI가 전문을 읽고 판정했으면 그 판정 · 못 했으면 규칙
+  const claim = p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(t) || !!p._claim;
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
   return [`[${head}]`, `[⚠️ : ${parts.join(" · ")}]`, ...sx];
 }
@@ -342,6 +340,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
         if (r.car) p._aiCar = r.car;
         if (r.cause) p._aiCause = r.cause;
         if (r.harm) p._aiHarm = r.harm;
+        if (typeof r.claim === "boolean") p._aiClaim = r.claim;
         // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
         if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || aiCarText(p)) continue;
         // 같은 사고를 앞서 사진으로 확인한 차종이 있으면 그대로

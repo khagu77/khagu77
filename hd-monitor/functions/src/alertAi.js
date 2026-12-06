@@ -23,7 +23,8 @@ const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모
   · 추측하지 마세요. 틀린 차종을 말하는 것보다 ""가 훨씬 낫습니다. 전기차 기사라고 해서 특정 전기차로 짐작하지 마세요. 확신이 없으면 model은 "", conf는 0.
 - cands: [사진 id=…] 사진 속 사고 차량이 될 수 있는 현대·제네시스 차종 후보를 위 목록 이름으로 최대 3개 (확신 없어도 됨 · 비슷해 보이는 순). 사진이 없거나 차가 안 보이거나 분명히 타사면 [].
 - car: 이 기사(body 우선, 없으면 title·desc)에 글자로 적힌 사고 차량 표기를 그대로 30자 이내로 (연식·제조사·차종·톤수 포함, 예: "2001년식 현대 카고 4.5톤 화물차", "아이오닉5", "1톤 포터"). 기사에 안 적혀 있으면 "" — 사진·추측으로 채우지 마세요.
-- cause: 이 기사에 적힌 사고 원인을 15자 이내로 (예: "운행 중 과열", "페달 오조작 추정", "배터리 열폭주 추정", "졸음운전"). 소방·경찰이 '조사 중'이라고만 하면 "". "음주·약물 상태는 아니었다"처럼 아니라고 한 것은 원인이 아닙니다. 다른 기사·일반 상식으로 짐작하지 마세요.
+- cause: title·desc·body 전문을 끝까지 다 읽고, 이 기사에 적힌 사고 원인을 15자 이내로 (예: "운행 중 과열", "페달 오조작 추정", "배터리 열폭주 추정", "졸음운전"). 소방·경찰이 '조사 중'이라고만 하면 "". "음주·약물 상태는 아니었다"처럼 아니라고 한 것은 원인이 아닙니다. 다른 기사·일반 상식으로 짐작하지 마세요.
+- claim: 운전자·가족 등이 '급발진'을 주장하는가 (기사 전문 기준 · 기자가 가능성만 언급하거나 급발진이 아니라고 확인됐으면 false).
 - harm: 이 기사 기준 인명 피해. "사망"(숨지거나 사망자 발생), "부상"(다쳤지만 사망 없음), "없음"(인명 피해 없다고 적힘), "불명"(안 나옴) 중 하나.
 - conf: model 확신 정도 0~1 (사진이 흐리거나 다 탔거나 가려졌거나, 자료사진·소방차만 보이면 0.5 이하).
 
@@ -39,7 +40,7 @@ export function bodyText(html) {
     const t = sct.replace(/\s+/g, " ").trim();
     if (t.length >= 15 && t.length <= 400 && /[가-힣]/.test(t) && /다\.$/.test(t) && !out.includes(t)) out.push(t);
   }
-  return out.join(" ").slice(0, 2500);
+  return out.join(" ").slice(0, 6000);
 }
 // 기사 원문: 대표 사진(og:image) + 본문 — 평범한 요청 한 번 (브라우저 흉내 없음) · 실패하면 없이
 export async function fetchArticle(url) {
@@ -107,7 +108,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   const list = posts.slice(0, 10);
   const imgs = await Promise.all(list.map((p) => (p._img !== undefined ? p._img : p.url && /^https?:/.test(p.url) ? ogImage(p.url) : null)));
   // 본문을 읽었으면 본문까지 (차종·원인·인명 피해를 본문으로 판단)
-  const items = list.map((p) => ({ id: p.id, kind: KIND_KO[kindOf(p)] || "사고", channel: p.channel, source: String(p.source || "").slice(0, 30), title: String(p.title || "").slice(0, 160), desc: String(p.desc || "").slice(0, 400), ...(p._body ? { body: String(p._body).slice(0, 1500) } : {}), photo: !!imgs[list.indexOf(p)] }));
+  const items = list.map((p) => ({ id: p.id, kind: KIND_KO[kindOf(p)] || "사고", channel: p.channel, source: String(p.source || "").slice(0, 30), title: String(p.title || "").slice(0, 160), desc: String(p.desc || "").slice(0, 400), ...(p._body ? { body: String(p._body).slice(0, 6000) } : {}), photo: !!imgs[list.indexOf(p)] }));
   const parts = [{ text: PROMPT(items, imgs.some(Boolean)) }];
   list.forEach((p, i) => { if (imgs[i]) parts.push({ text: `[사진 id=${p.id}]` }, { inline_data: imgs[i] }); });
   const model = ai.alertModel || "gemini-flash-lite-latest";
@@ -118,7 +119,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
         contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, cands: { type: "ARRAY", items: { type: "STRING" } }, conf: { type: "NUMBER" }, car: { type: "STRING" }, cause: { type: "STRING" }, harm: { type: "STRING", enum: ["사망", "부상", "없음", "불명"] } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
+          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, cands: { type: "ARRAY", items: { type: "STRING" } }, conf: { type: "NUMBER" }, car: { type: "STRING" }, cause: { type: "STRING" }, claim: { type: "BOOLEAN" }, harm: { type: "STRING", enum: ["사망", "부상", "없음", "불명"] } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
         },
       }, secrets, settings, 75000, freeBlocked);
     const j = r.j;
@@ -130,7 +131,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
     }
     const arr = JSON.parse(j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
     const out = new Map();
-    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)], img: imgs[list.findIndex((p) => p.id === x.id)] || null, car: String(x.car || "").trim().slice(0, 30), cause: String(x.cause || "").trim().slice(0, 20), harm: ["사망", "부상", "없음"].includes(x.harm) ? x.harm : "", cands: Array.isArray(x.cands) ? x.cands.map((c) => asModel(String(c))).filter(Boolean).map((c) => c.replace(/\s*EV$/, " EV")).slice(0, 3) : [] });
+    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)], img: imgs[list.findIndex((p) => p.id === x.id)] || null, car: String(x.car || "").trim().slice(0, 30), cause: String(x.cause || "").trim().slice(0, 20), harm: ["사망", "부상", "없음"].includes(x.harm) ? x.harm : "", claim: typeof x.claim === "boolean" ? x.claim : null, cands: Array.isArray(x.cands) ? x.cands.map((c) => asModel(String(c))).filter(Boolean).map((c) => c.replace(/\s*EV$/, " EV")).slice(0, 3) : [] });
     st.lastErr = null;
     await setState("ai_alert", st);
     return out;

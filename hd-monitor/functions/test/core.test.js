@@ -764,7 +764,7 @@ test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반
   const A = await import("../src/alerts.js");
   const t = "칠곡군 가산면 중앙고속도로서 4.5톤 화물차 화재… 차량 반소";
   const body = "이번 화재로 2001년식 현대 카고 4.5톤 화물차 1대가 반소됐다. 소방당국은 원인을 조사하고 있다.";
-  const p = { title: t, kwGroups: ["accident"], kw: [], _body: body, _death: true, _tags: ["타이어 발화 시작"], _aiCar: "2001년식 현대 카고 4.5톤 화물차", _aiCause: "운행 중 과열", _aiHarm: "없음" };
+  const p = { title: t, kwGroups: ["accident"], kw: [], _body: body, _death: true, _tags: ["타이어 발화 시작"], _aiRead: true, _aiCar: "2001년식 현대 카고 4.5톤 화물차", _aiCause: "운행 중 과열", _aiHarm: "없음" };
   assert.equal(A.isDeath(p), false);
   assert.deepEqual(A.infoLines(p), ["[🛞 : 01년식 현대 카고 4.5톤 화물차]", "[⚠️ : 운행 중 과열]"]);
   // 기사에 없는 차종을 AI가 말하면 안 씀
@@ -821,4 +821,16 @@ test("사고 원인: '음주·약물 상태는 아니었다'는 음주 사고 �
   assert.deepEqual(A.causeTags("만취 상태로 운전하다 식당 돌진", "crash"), ["음주 사고"]);
   const p = { title: "60대女 몰던 차량, 노량진역 식당으로 돌진…인명 피해 없어", desc: "음주 운전 여부를 조사", kw: ["돌진"], kwGroups: ["accident"], _aiRead: true, _aiCause: "" };
   assert.ok(!A.infoLines(p).join(" ").includes("음주"));
+});
+
+test("사고 원인: AI가 기사 전문을 읽었으면 AI 판정만 (규칙 단어 매칭 안 씀)", async () => {
+  const A = await import("../src/alerts.js");
+  const base = { title: "60대 몰던 차량, 식당으로 돌진", desc: "만취 상태로 운전하다", kw: ["돌진"], kwGroups: ["accident"] };
+  // AI를 못 썼을 때만 규칙
+  assert.ok(A.infoLines(base).join(" ").includes("음주 사고"));
+  // AI가 읽고 원인 없다 → 규칙 태그 안 씀
+  assert.ok(!A.infoLines({ ...base, _aiRead: true, _aiCause: "", _aiClaim: false }).join(" ").includes("음주"));
+  // AI 원인 · 급발진 주장
+  const L = A.infoLines({ ...base, _aiRead: true, _aiCause: "페달 오인 조작 추정", _aiClaim: true }).join(" ");
+  assert.ok(L.includes("페달 오인 조작 추정") && L.includes("급발진 주장"));
 });
