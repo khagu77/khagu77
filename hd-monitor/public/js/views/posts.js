@@ -10,8 +10,11 @@ import { safeKinds } from "../shared/classify.js";
 // mode "magic": 빛줄기가 훑고 금빛으로 빛나며 금빛 소용돌이로 · 반짝이 가루 · 도착하면 반짝 터짐
 // 메뉴가 안 보이는 폰 화면에서는 ☰ 버튼으로 · 움직임 줄이기 설정이면 생략
 const FULL_BIN = `<svg class="full-bin" viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><circle cx="7" cy="5.6" r="2.4" fill="#e8ebf0"/><path d="M5.8 5 7.4 6.6M7.6 4.5 6.4 6" stroke="#9aa1ad" stroke-width=".6"/><circle cx="12.6" cy="5" r="2.2" fill="#d4d8df"/><path d="M11.6 4.4 13.4 5.8" stroke="#8a919c" stroke-width=".6"/><path d="M9.4 2.2 12 1.6 11.4 4.8 8.8 5Z" fill="#f4f1e6"/><circle cx="10" cy="6.4" r="1.9" fill="#bfc4cc"/><rect x="2.6" y="7" width="14.8" height="2" rx=".9" fill="#8a909b"/><path d="M4 9.2h12l-1.1 9a1.3 1.3 0 0 1-1.3 1.1H6.4a1.3 1.3 0 0 1-1.3-1.1Z" fill="#6c727d"/><path d="M7.4 11v6.2M10 11v6.2M12.6 11v6.2" stroke="#4d525b" stroke-width="1" stroke-linecap="round"/></svg>`;
+// 모션이 다 끝나면 풀리는 Promise 를 돌려줌 (그때 목록에서 뺌)
 function suckInto(ids, catFor, mode = "trash") {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
+  let done;
+  const fin = new Promise((r) => { done = r; });
   const pt = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? { x: r.left + Math.min(r.width / 2, 34), y: r.top + r.height / 2, el } : null; };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const trash = mode === "trash";
@@ -20,9 +23,12 @@ function suckInto(ids, catFor, mode = "trash") {
   document.body.appendChild(layer);
   const add = (cls, css, html = "") => { const e = document.createElement("i"); e.className = cls; e.style.cssText = css; e.innerHTML = html; layer.appendChild(e); return e; };
   const jobs = [];
-  const PREP = trash ? 480 : 520, DUR = 1150, GAP = 150;
+  // 여러 건이면 한 건씩 차례로 (앞 글이 거의 빨려 들어갈 즈음 다음 글 출발) · 조각 수를 줄이고 빛 그림자는 한 건일 때만 → 버벅여 모션이 안 보이던 문제
+  const vis = [...ids].filter((id) => { const r = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect(); return r && r.bottom > 0 && r.top < innerHeight; }).slice(0, 6);
+  const many = vis.length > 1;
+  const PREP = trash ? 480 : 520, DUR = many ? 950 : 1150, GAP = many ? 560 : 0;
   const targets = new Map();
-  [...ids].slice(0, 5).forEach((id, k) => {
+  vis.forEach((id, k) => {
     const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
     const r = row?.getBoundingClientRect();
     if (!r || r.bottom < 0 || r.top > innerHeight) return;
@@ -30,7 +36,7 @@ function suckInto(ids, catFor, mode = "trash") {
     if (!t) return;
     if (!targets.has(t.el)) targets.set(t.el, { t, n: 0, first: k * GAP });
     targets.get(t.el).n++;
-    const COLS = Math.max(36, Math.min(72, Math.round(r.width / 14)));
+    const COLS = many ? Math.max(24, Math.min(36, Math.round(r.width / 30))) : Math.max(36, Math.min(72, Math.round(r.width / 14)));
     const near = t.x < r.left + r.width / 2;
     const cols = [];
     for (let i = 0; i < COLS; i++) {
@@ -56,7 +62,7 @@ function suckInto(ids, catFor, mode = "trash") {
       over = add("suck-sweep", `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`);
       over.animate([{ backgroundPosition: "-60% 0", opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { backgroundPosition: "160% 0", opacity: 0 }], { duration: PREP, delay: k * GAP, easing: "ease-in-out", fill: "both" });
     }
-    jobs.push({ cols, r, t, start: k * GAP, over });
+    jobs.push({ id, cols, r, t, start: k * GAP, over });
     // 먼지·파편 / 반짝이 가루
     const N = trash ? 14 : 22;
     for (let n = 0; n < N; n++) {
@@ -73,7 +79,7 @@ function suckInto(ids, catFor, mode = "trash") {
       ], { duration: rnd(950, 1250), delay: st, easing: "cubic-bezier(.5,0,.75,.35)", fill: "both" });
     }
   });
-  if (!jobs.length) { layer.remove(); return; }
+  if (!jobs.length) { layer.remove(); return Promise.resolve(); }
   const lerp = (a, b, q) => a + (b - a) * q;
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const ease = (q) => q * q * (3 - 2 * q);
@@ -81,9 +87,11 @@ function suckInto(ids, catFor, mode = "trash") {
   const end = Math.max(...jobs.map((j) => j.start)) + PREP + DUR + 400;
   const landed = new Set();
   const land = (j) => {
+    // 글마다 도착할 때 메뉴가 반짝 (같은 메뉴로 여러 건이면 +1 · +2 … 로 늘어남)
     const T = targets.get(j.t.el);
-    if (landed.has(j.t.el)) return;
-    landed.add(j.t.el);
+    if (landed.has(j)) return;
+    landed.add(j);
+    T.c = (T.c || 0) + 1;
     const n = j.t.el;
     n.classList.remove("suck-hit", "magic"); void n.offsetWidth; n.classList.add("suck-hit", ...(trash ? [] : ["magic"]));
     // 가비지 쓰레기통: 오물거리는 동안 꽉 찬 쓰레기통으로 잠깐 바뀜
@@ -94,7 +102,7 @@ function suckInto(ids, catFor, mode = "trash") {
       n.classList.remove("suck-hit", "magic");
       if (ico && ico.dataset.full) { ico.innerHTML = ico.dataset.was || "🗑"; delete ico.dataset.full; }
     }, 1250);
-    const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${T.n}`);
+    const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${many ? T.c : T.n}`);
     plus.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-90%) scale(1.25)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-200%) scale(.9)", opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "both" });
     for (let q = 0; q < (trash ? 10 : 18); q++) {
       const a = (q / (trash ? 10 : 18)) * Math.PI * 2, R = rnd(22, 46);
@@ -106,7 +114,9 @@ function suckInto(ids, catFor, mode = "trash") {
     const el = now - t0;
     for (const j of jobs) {
       const e = el - j.start;
-      if (e < 0) continue;
+      if (e < 0 || j.gone) continue;
+      // 출발하는 순간 목록의 원래 줄을 가림 (차례를 기다리는 글은 목록에 그대로 보임 · 목록에서 빼는 건 모션이 다 끝난 뒤)
+      if (!j.started) { j.started = true; const row = document.querySelector(`.post[data-id="${CSS.escape(j.id)}"]`); if (row) row.style.visibility = "hidden"; }
       const prep = clamp(e / PREP);
       const T = clamp((e - PREP) / DUR);
       const cy = j.r.top + j.r.height / 2;
@@ -135,17 +145,19 @@ function suckInto(ids, catFor, mode = "trash") {
         } else {
           const glow = Math.sin(prep * Math.PI) * 0.6 + q;
           extra = ` translateY(${-5 * Math.sin(prep * Math.PI / 2) * (1 - q)}px)`;
-          filt = `brightness(${1 + 0.35 * prep + 0.7 * q}) saturate(${1 + 0.7 * glow}) drop-shadow(0 0 ${3 + 9 * glow}px rgba(255,214,102,${0.45 + 0.5 * Math.min(1, glow)}))`;
+          filt = `brightness(${1 + 0.35 * prep + 0.7 * q}) saturate(${1 + 0.7 * glow})${many ? "" : ` drop-shadow(0 0 ${3 + 9 * glow}px rgba(255,214,102,${0.45 + 0.5 * Math.min(1, glow)}))`}`;
         }
         c.g.style.transform = `translate(${x - c.cx}px, ${y - cy}px)${extra} skewY(${skew}rad) scale(${Math.min(2.2, gapFix)}, ${sy})`;
         c.g.style.filter = filt;
         c.g.style.opacity = q > 0.88 ? String(1 - (q - 0.88) / 0.12) : "1";
       });
       if (T > 0.9) land(j); // 다 삼킨 뒤 꿀꺽
+      if (T >= 1) { j.gone = true; for (const c of j.cols) c.g.remove(); } // 다 들어간 글은 조각을 치워 다음 글이 가볍게
     }
-    if (el < end) requestAnimationFrame(frame); else layer.remove();
+    if (el < end) requestAnimationFrame(frame); else { layer.remove(); done(); }
   };
   requestAnimationFrame(frame);
+  return fin;
 }
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 const SAFE_NAME = { fire: "🔥 화재", sudden: "💥 급발진·돌진", stall: "⚠️ 시동꺼짐" };
@@ -661,14 +673,14 @@ export async function render(root, store, { arg, qs }) {
         if (!ok) return;
         await busy(b, async () => {
           const r = await store.be.moveToGarbage(ids, allG);
-          suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
+          const anim = suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
           toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
           const changes = [];
           for (const p of selected()) { const before = { ...p }; Object.assign(p, allG ? { manualGarbage: false, isIssue: true } : { manualGarbage: true, manualIssue: false, isIssue: false, must: false, alert: false }); changes.push({ before, after: { ...p } }); }
           store.emit({ type: "moved", changes });
           // 가비지로 옮긴 글은 이슈 카테고리 · '이슈 글만' 목록에서 바로 빠짐 / 되돌린 글은 가비지 목록에서 빠짐
           const gone = allG ? cat.id === "garbage" : cat.id !== "garbage" && (cat.id !== "all" || st.issueOnly);
-          if (gone) { all = all.filter((p) => !sel.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - changes.length); }
+          if (gone) { const gs = new Set(ids); anim.then(() => { all = all.filter((p) => !gs.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - changes.length); apply(); }); }
           sel.clear();
         });
       }
@@ -679,11 +691,11 @@ export async function render(root, store, { arg, qs }) {
         if (!ok) return;
         await busy(b, async () => {
           const r = await store.be.moveToGarbage(g.map((p) => p.id), false, "issue");
-          suckInto(g.map((p) => p.id), (id) => chanCat(g.find((p) => p.id === id)), "magic");
+          const anim = suckInto(g.map((p) => p.id), (id) => chanCat(g.find((p) => p.id === id)), "magic");
           toast(`${r.moved}건을 이슈 글로 옮겼습니다`);
           const changes = g.map((p) => { const before = { ...p }; Object.assign(p, { manualGarbage: false, manualIssue: true, isIssue: true }); return { before, after: { ...p } }; });
           store.emit({ type: "moved", changes });
-          if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); all = all.filter((p) => !gs.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - g.length); }
+          if (cat.id === "garbage") { const gs = new Set(g.map((p) => p.id)); anim.then(() => { all = all.filter((p) => !gs.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - g.length); apply(); }); }
           sel.clear();
         });
       }
