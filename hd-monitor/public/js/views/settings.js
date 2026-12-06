@@ -106,15 +106,24 @@ export async function render(root, store, { arg }) {
       return "현대차 기본어";
     };
     const ACT = { add: ["➕ 추가", "b-info"], remove: ["➖ 삭제", "b-warn"], suggest_remove: ["💡 삭제 추천", "b-neu"] };
+    // 성향 사전 기록: 성향 이름을 성향 색으로 (긍정 파랑 · 부정 빨강 · 단순비난 노랑)
+    const LEXC = { abuse: ["단순비난", "b-abuse"], negative: ["부정", "b-neg"], positive: ["긍정", "b-pos"] };
+    const whereBadge = (e) => {
+      const g = String(e.group || "");
+      const lx = g.startsWith("lexicon:") ? LEXC[g.split(":")[1]] : null;
+      return lx ? `<span class="badge ${lx[1]}">성향 사전 · ${lx[0]}</span>` : `<span class="badge b-neu">${esc(kwWhere(e))}</span>`;
+    };
+    const SXC = { "단순비난": "abuse", "부정": "neg", "긍정": "pos", "중립": "neu" };
+    const tintSent = (t) => String(t).split(/('(?:단순비난|부정|긍정|중립)')/).map((x, i) => (i % 2 ? `<b class="sx sx-${SXC[x.slice(1, -1)]}">${esc(x)}</b>` : esc(x))).join("");
     const drawKw = async () => {
       const el = v.querySelector("#kwlog");
       try {
         const list = await store.be.listKwLog();
         el.innerHTML = list.length ? list.map((e) => `<div class="kl-row">
-          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b><span class="badge b-neu">${esc(kwWhere(e))}</span><span class="hint">${esc(fmtTime(e.at, true))}</span>
+          <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b>${whereBadge(e)}<span class="hint">${esc(fmtTime(e.at, true))}</span>
             <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
               : e.action === "suggest_remove" ? `<button class="btn sm" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
-          <div class="hint">${esc(e.reason || "")}</div>
+          <div class="hint">${tintSent(e.reason || "")}</div>
           ${(e.samples || []).length ? `<div class="kl-sm">${e.samples.map((t) => `<div>· ${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
           : `<div class="hint">아직 자동으로 바꾼 키워드가 없습니다. 새 차명·코드명이 여러 매체에서 반복되면 여기에 기록됩니다.</div>`;
       } catch (err) { el.innerHTML = `<div class="hint err">${esc(err.message)}</div>`; }

@@ -183,6 +183,8 @@ export function createDemoBackend() {
     reclassify: async () => { await delay(1500); return { scanned: posts.length, changed: 42, days: 3 }; },
     listKwLog: async () => [
       { id: "k1", at: new Date(Date.now() - 3600e3), action: "add", word: "JX1", reason: "최근 7일 9건 · 매체 5곳에서 신차 관련 제목에 반복 등장", samples: ["제네시스 GV90 다음은 코드명 JX1…신형 대형 세단 출시 임박"], by: "auto" },
+      { id: "k3", at: new Date(Date.now() - 5400e3), action: "suggest_remove", group: "lexicon:negative", word: "피해", reason: "이 단어가 든 글 27건 중 '부정'로 정해진 건 1건뿐 — 사전에서 뺄지 확인해 주세요", by: "auto" },
+      { id: "k4", at: new Date(Date.now() - 5400e3), action: "add", group: "lexicon:positive", word: "만족", reason: "담당자·AI가 정한 성향 12건 중 92%가 '긍정'", by: "auto" },
       { id: "k2", at: new Date(Date.now() - 86400e3), action: "suggest_remove", word: "satafe", reason: "60일 동안 이 단어가 들어간 글이 하나도 없음 — 지울지 확인해 주세요", by: "auto" },
     ],
     listSettingsHistory: async () => [{ id: "h1", at: new Date(Date.now() - 7200e3), names: ["키워드"], diff: ["현대차 관련 기본어 ➕ JX1"], by: "자동 고도화" }],

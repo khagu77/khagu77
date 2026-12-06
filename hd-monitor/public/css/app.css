@@ -1885,3 +1885,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .mxr:has(.mx-plus:hover, .mx-pop:hover), .mxr.pop-on,
 .r3-row:has(.mxr.pop-on, .mx-plus:hover, .mx-pop:hover) { transition: z-index 0s; }
 .card.r3-mx:has(.mxr.pop-on, .mx-plus:hover, .mx-pop:hover) { transition: transform .35s var(--ease), border-color .3s, box-shadow .35s, z-index 0s; }
+
+/* 성향 이름 글자색 (설정 › 자동 고도화 기록 등) */
+.sx { font-weight: 800; } .sx-pos { color: var(--pos); } .sx-neg { color: var(--neg); } .sx-abuse { color: var(--abuse); } .sx-neu { color: var(--neu); }
