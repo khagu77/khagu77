@@ -834,3 +834,10 @@ test("사고 원인: AI가 기사 전문을 읽었으면 AI 판정만 (규칙 �
   const L = A.infoLines({ ...base, _aiRead: true, _aiCause: "페달 오인 조작 추정", _aiClaim: true }).join(" ");
   assert.ok(L.includes("페달 오인 조작 추정") && L.includes("급발진 주장"));
 });
+
+test("사고 원인 예비 규칙: 같은 문장 50자 안 부정까지 · '다친 사람은 없었다'·'달아나지 않고'는 부정 아님", async () => {
+  const A = await import("../src/alerts.js");
+  assert.deepEqual(A.causeTags("경찰은 운전자를 상대로 음주 측정을 했지만 술을 마신 상태에서 운전한 것으로는 확인되지 않았다", "crash"), []);
+  assert.deepEqual(A.causeTags("음주운전 차량이 돌진해 다친 사람은 없었다", "crash"), ["음주 사고"]);
+  assert.deepEqual(A.causeTags("음주운전을 하다 사고를 낸 뒤 달아나지 않고 현장에 있었다", "crash"), ["음주 사고"]);
+});

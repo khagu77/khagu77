@@ -52,8 +52,8 @@ const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) ||
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
 export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
 // 사고 원인 요약 (카톡 알림 차종 줄 옆) — 글 제목·요약에서 원인이 드러날 때만 · 부정('음주는 아닌', '음주 감지 안 돼')은 뺌
-// '음주 상태나 약물 투약 상태는 아니었던 것으로' · '음주·약물 검사 결과 음성'처럼 좀 떨어져 있어도 부정 (상태·운전·검사·측정 말이 있을 때만 넉넉하게)
-const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(아니|아냐|아님|아닌|않|안\\s*돼|없|무관|음성|감지되지|확인되지|여부)|${w}[^.。\n]{0,24}(상태|운전|검사|측정|반응)[^.。\n]{0,10}(아니|아냐|아님|아닌|않|음성|없었|없는|감지되지|확인되지)`);
+// 부정 판단 (AI를 못 쓸 때 예비): 같은 문장 안 50자까지 '아니·않·음성·확인되지' 등 · '없·여부'는 흔해서('다친 사람은 없었다') 10자 안만
+const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(없|여부)|${w}[^.。\n]{0,50}(아니|아냐|아님|아닌|않(?!고)|안\\s*돼|무관|음성|감지되지|확인되지|없었던\\s*것으로)`);
 const DRUNK = /음주|만취|술에\s*취|혈중\s*알코올|면허\s*(취소|정지)\s*수치|숙취\s*운전/;
 const DRUG = /마약|약물|투약|필로폰|대마|졸피뎀|프로포폴|환각/;
 const has = (t, re, neg) => re.test(t) && !NEG(neg).test(t);
