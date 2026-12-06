@@ -111,6 +111,15 @@ const SENT_KO = { neg: "부정", abuse: "단순비난", neu: "중립", pos: "긍
 const SENT_EM = { neg: "😠", abuse: "🤬", neu: "😐", pos: "😊" };
 // 동호회·자동차 커뮤니티 카톡(사고 글 아닐 때): 차종 옆 원인 자리에 성향 → [🛞 : 차종] · [😠 : 부정]
 const SENT_CH = ["cafe", "bobae", "clien", "ppomppu"];
+// 현대차 전반·회사·브랜드를 가리키는 말 (제목에서 먼저 나온 것 · 없으면 요약)
+const BRAND_RE = /흉기차|현기차|현대자동차그룹|현대차그룹|현대자동차|현대차|현대모비스|현대글로비스|제네시스|정의선|블루핸즈|현기|현차|hyundai|genesis/gi;
+export function brandWord(p) {
+  for (const t of [p.title || "", p.desc || ""]) {
+    const m = String(t).match(BRAND_RE);
+    if (m) return m[0].replace(/^hyundai$/i, "Hyundai").replace(/^genesis$/i, "Genesis");
+  }
+  return "";
+}
 export function infoLines(p, maxModels = 3) {
   let ms = modelsIn(p, maxModels);
   // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
@@ -127,8 +136,10 @@ export function infoLines(p, maxModels = 3) {
   // '2001년식 현대 카고 4.5톤 화물차'처럼 사이에 제조사·이름·톤수가 끼어도 → '01년식 현대 카고 4.5톤 화물차'
   const yr = ms.length ? null : crashText(p).match(/(?:19|20)?(\d{2})\s*년\s*식\s*((?:[가-힣A-Za-z0-9.]{1,8}\s*){0,3}?)(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
   const yrTxt = yr ? `${yr[1]}년식 ${`${yr[2] || ""}${yr[3]}`.replace(/\s+/g, " ").trim()}`.slice(0, 26) : "";
-  const head = `🛞 : ${ms.length ? ms.join(", ") : yrTxt || "미상"}`;
+  let head = `🛞 : ${ms.length ? ms.join(", ") : yrTxt || "미상"}`;
   const kind = KIND[issueEmoji(p)];
+  // 차종이 없는 일반 글(사고 아님)이 현대차 전반·회사·브랜드를 말하면 차종 칸 대신 대상 핵심어 → [🔍 : 흉기차]
+  if (!kind && !ms.length && !yrTxt) { const b = brandWord(p); if (b) head = `🔍 : ${b}`; }
   if (!kind) return SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${head}]`, `[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [`[${head}]`];
   const t = crashText(p);
   // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)

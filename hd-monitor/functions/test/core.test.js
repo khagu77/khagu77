@@ -805,3 +805,11 @@ test("알림: 날씨·재해 종합 기사는 차량 사고로 안 봄 (제목�
   assert.ok(A.WEATHER.test("강풍·폭우로 전국 곳곳 인명피해·시스템 오류 속출"));
   assert.ok(!/차량|현대/.test(t1));
 });
+
+test("알림: 차종 없는 현대차 전반·브랜드 비판 글은 [🔍 : 대상어]", async () => {
+  const A = await import("../src/alerts.js");
+  assert.deepEqual(A.infoLines({ title: "현기차 진짜 ㅈ된듯 ㅋㅋ", channel: "ppomppu", sentiment: "abuse", kw: [], kwGroups: [] }), ["[🔍 : 현기차]", "[🤬 : 단순비난]"]);
+  assert.equal(A.infoLines({ title: "역시 흉기차 현대차 답없다", channel: "clien", sentiment: "abuse", kw: [], kwGroups: [] })[0], "[🔍 : 흉기차]");
+  // 차종이 있으면 차종
+  assert.equal(A.infoLines({ title: "현대차 그랜저 또 결함", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] })[0], "[🛞 : 그랜저]");
+});
