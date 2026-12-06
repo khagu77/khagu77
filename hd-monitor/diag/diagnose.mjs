@@ -1,25 +1,18 @@
-// 점검(읽기 전용): 보배드림 새 글 멈춤 — 목록 읽기 · 파싱 · 최근 저장 글 · 실행 기록
+// 점검(읽기 전용): 보배드림 목록 HTML 구조 · 14:3x~14:5x 알림 기록(낙뢰 화재·강풍 기사)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, getState } = await import("./src/db.js");
-const { boardAdapter, parseBoardList } = await import("./src/collectors/community.js");
 const { fetchHtml } = await import("./src/util.js");
 const kst = (t) => t ? new Date((t.toDate ? t.toDate() : new Date(t)).getTime() + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "-";
-const seen = await getState("community_seen");
-console.log(" R _ok", JSON.stringify(Object.fromEntries(Object.entries(seen._ok || {}).map(([k, v]) => [k, kst(v)]))));
-for (const k of Object.keys(seen).filter((k) => k.startsWith("bobae"))) console.log(" R seen", k, seen[k].length, seen[k].slice(0, 5).join(","));
-for (const code of ["national", "freeb"]) {
-  const ad = boardAdapter(`https://www.bobaedream.co.kr/list?code=${code}`);
-  try {
-    const html = await fetchHtml(ad.listUrl(1), { Referer: ad.listUrl(1) });
-    const rows = parseBoardList(html, ad);
-    console.log(" R", code, "html", html.length, "rows", rows.length, "새(안 본)", rows.filter((r) => !(seen[ad.key] || []).includes(r.id)).length);
-    for (const r of rows.slice(0, 6)) console.log(" R  ", r.id, kst(r.date), r.title.slice(0, 40));
-  } catch (e) { console.log(" R", code, "rror", e.message); }
-}
-const st = await getState("watch");
-console.log(" R watch.last.bobae", kst((st.last || {}).bobae));
-const s = await db.collection("posts").where("cats", "array-contains", "all").where("channel", "==", "bobae").orderBy("collectedAt", "desc").limit(5).select("title", "collectedAt", "time").get();
-for (const d of s.docs) console.log(" R 저장", kst(d.data().collectedAt), d.data().title.slice(0, 40));
+const html = await fetchHtml("https://www.bobaedream.co.kr/list?code=national&page=1", { Referer: "https://www.bobaedream.co.kr/list?code=national&page=1" });
+const hrefs = [...html.matchAll(/href=["']([^"']*(?:view|No=)[^"']*)["']/gi)].map((m) => m[1]);
+console.log(" R hrefs", hrefs.length);
+for (const h of [...new Set(hrefs)].slice(0, 12)) console.log(" R href", h.slice(0, 120));
+const i = html.indexOf("2425192");
+console.log(" R near", JSON.stringify(html.slice(Math.max(0, i - 600), i + 200)).slice(0, 900));
+const tb = html.search(/<tbody|class="?pl14|bsubject/);
+console.log(" R tbody at", tb, JSON.stringify(html.slice(tb, tb + 700)).slice(0, 800));
 const runs = (await getState("runs")).items || [];
-for (const r of runs.slice(0, 6)) for (const l of r.log || []) if (/커뮤니티/.test(l)) console.log(" R log", kst(r.at), l.slice(0, 160));
+for (const r of runs.slice(0, 8)) for (const l of r.log || []) if (/알림/.test(l)) console.log(" R log", kst(r.at), l.slice(0, 220));
+const s = await db.collection("posts").where("cats", "array-contains", "all").where("channel", "==", "news").where("collectedAt", ">=", new Date(Date.now() - 3 * 3600e3)).orderBy("collectedAt", "desc").get();
+for (const d of s.docs) { const p = d.data(); if (!/낙뢰|강풍/.test(p.title)) continue; console.log(" R post", kst(p.collectedAt), p.title, "| kw", JSON.stringify(p.kw), "grp", JSON.stringify(p.kwGroups), "targets", JSON.stringify(p.targets), "ai", JSON.stringify(p.aiAlert || null), "alerted", p.alerted, "| desc", String(p.desc || "").slice(0, 200)); }
