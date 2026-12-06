@@ -100,6 +100,36 @@ function withPriority(base) {
   return out;
 }
 
+// 언론 전용 줄 (수집 도우미 1.7.0부터): 카톡 알림에서 가장 중요한 언론 사고 기사(사망·화재·급발진·시동꺼짐…)를 가장 자주 찾음
+//  5분마다 네이버 검색 12번 중 언론에 8번: top 2 · core 2 · acc 1 · rest 3 (나머지 4번은 블로그·카페 순번)
+//  top: 가장 중요한 사고 검색어 6개 — 각각 약 15분마다 · core: 다음 사고 검색어 — 약 30분마다
+//  acc: 그 밖의 사고 검색어 (앞 단어 하나로 이미 찾는 '○○ 급발진'·'○○ 시동꺼짐' 등은 뺌) — 약 2시간마다
+//  rest: 차종·브랜드 등 — 한 단어 검색어는 5개씩 '|'(또는)로 묶어 한 번에, 기사가 많은 '현대차·제네시스' 묶음은 2쪽(20건)까지 — 약 50분마다
+const TOP_ACC = ["급발진", "전기차 화재", "차량 화재", "시동꺼짐", "자동차 사망", "차량화재"];
+const CORE_ACC = ["전기차 사망", "승용차 화재", "자동차 화재", "차량 불", "차량 돌진", "역주행", "주차장 차량 화재", "트럭 화재", "화물차 화재", "버스 화재", "고속도로 화재", "터널 화재"];
+const ACC_RE = /화재|불났|불$|\s불\s|급발진|시동꺼짐|돌진|역주행|쾅|사망|추돌/;
+export function newsLane(queries) {
+  const has = new Set(queries);
+  const top = TOP_ACC.filter((q) => has.has(q) || PRIORITY_Q.includes(q) || q === "급발진" || q === "시동꺼짐");
+  const core = [...CORE_ACC, ...PRIORITY_Q].filter((q, i, a) => a.indexOf(q) === i && !top.includes(q));
+  const covered = (q) => q.split(/\s+/).some((w) => top.includes(w) || core.includes(w)); // '버스 급발진' ⊂ '급발진'
+  const acc = queries.filter((q) => ACC_RE.test(q) && !top.includes(q) && !core.includes(q) && !(/\s/.test(q) && covered(q)));
+  const groups = [];
+  const multi = [];
+  const singles = [];
+  for (const q of queries) {
+    if (ACC_RE.test(q) || top.includes(q) || core.includes(q)) continue;
+    if (/\s/.test(q)) multi.push({ q, pages: 1 }); else singles.push(q);
+  }
+  for (let k = 0; k < singles.length; k += 5) {
+    const g = singles.slice(k, k + 5);
+    groups.push({ q: g.join(" | "), pages: g.some((x) => /^(현대|현대차|현대자동차|제네시스|hyundai|genesis)$/i.test(x)) ? 2 : 1 });
+  }
+  // '현대 산타페'·'현대차 전기차'처럼 묶음 속 한 단어로 이미 찾는 검색어는 언론 줄에서 뺌
+  const inSingles = (q) => q.split(/\s+/).some((w) => singles.includes(w));
+  return { top, core, acc, rest: [...groups, ...multi.filter((m) => !inSingles(m.q))], slots: { top: 2, core: 2, acc: 1, rest: 3 } };
+}
+
 // 수집 도우미가 5분마다 받아 가는 설정: 네이버 검색어·종류 (서버가 네이버에 막혀 PC 크롬이 대신 검색)
 export async function extensionConfig(secrets) {
   const settings = await getSettings();
@@ -111,6 +141,7 @@ export async function extensionConfig(secrets) {
       kinds: ["news", "blog", "cafe"].filter((k) => settings.collect.naver?.[k]),
       queries: withPriority(collectQueries(ctx.compiled)),
       perRun: Number(settings.collect.extNaverPerRun) || 12,
+      newsLane: settings.collect.extNewsLane === false ? null : newsLane(collectQueries(ctx.compiled)),
     },
     favCafes: (settings.favCafes || []).map((c) => ({ id: c.id, name: c.name })),
     cafeLookup: await (await import("./cafeNames.js")).unknownCafes(15), // 이름을 알아 와 줄 카페

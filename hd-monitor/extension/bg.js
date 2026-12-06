@@ -88,9 +88,13 @@ async function collectNaver(cfg, items, status, names) {
   if (!n.on || !n.queries?.length || !n.kinds?.length) return;
   const st = await chrome.storage.local.get(["naverCursor", "naverSeen", "naverPauseUntil"]);
   if (st.naverPauseUntil > Date.now()) { status.naver = `네이버 잠시 쉼 (${Math.ceil((st.naverPauseUntil - Date.now()) / 60000)}분)`; return; }
+  // 언론 전용 줄(시스템이 newsLane 을 주면): 언론은 따로 더 자주 — ① 사고 핵심 검색어(화재·급발진·시동꺼짐…) ② 그 밖의 사고 검색어 ③ 차종·브랜드(5개씩 묶어 | 검색)
+  //  나머지 순번(블로그·카페)은 남은 횟수로 → 한 번에 네이버에 보내는 검색 횟수는 예전과 같음
+  const lane = n.newsLane && n.kinds.includes("news") ? n.newsLane : null;
+  const kinds = lane ? n.kinds.filter((k) => k !== "news") : n.kinds;
   const calls = [];
-  for (const q of n.queries) for (const k of n.kinds) calls.push({ q, k });
-  let i = (st.naverCursor || 0) % calls.length;
+  for (const q of n.queries) for (const k of kinds) calls.push({ q, k });
+  let i = calls.length ? (st.naverCursor || 0) % calls.length : 0;
   const seen = st.naverSeen || {};
   const perRun = Math.max(3, Math.min(30, Number(n.perRun) || 12));
   const dict = await cafeDict();
@@ -99,18 +103,19 @@ async function collectNaver(cfg, items, status, names) {
   await ensureOffscreen();
   let done = 0;
   let got = 0;
-  for (let x = 0; x < Math.min(perRun, calls.length); x++) {
-    const { q, k } = calls[i];
-    i = (i + 1) % calls.length;
-    const r = await fetch(HDNaver.searchUrl(k, q), { credentials: "include", cache: "no-store" });
+  let laneGot = 0;
+  let blocked = false;
+  const searchOne = async (k, q, page = 1, laneHit = false) => {
+    const r = await fetch(HDNaver.searchUrl(k, q, page), { credentials: "include", cache: "no-store" });
     const html = await r.text();
     if (HDNaver.isBlocked(html, r.status)) {
       await chrome.storage.local.set({ naverPauseUntil: Date.now() + 30 * 60e3 });
       status.naver = "네이버가 잠시 막음 → 30분 쉼";
-      break;
+      blocked = true;
+      return;
     }
     const { rows = [] } = await chrome.runtime.sendMessage({ target: "offscreen", type: "parseNaver", html, kind: k });
-    const sk = `${k}|${q}`;
+    const sk = page > 1 ? `${k}|${q}|p${page}` : `${k}|${q}`;
     const prev = new Set(seen[sk] || []);
     for (const row of rows) {
       if (k === "cafe") {
@@ -125,6 +130,7 @@ async function collectNaver(cfg, items, status, names) {
       const hh = h8(row.url);
       if (prev.has(hh)) continue;
       got++;
+      if (laneHit) laneGot++;
       items.push({
         channel: k, title: row.title, desc: row.snippet, url: row.url, extUrl: row.extUrl, source: row.source,
         sourceId: k === "cafe" ? row.club : k === "blog" ? row.owner : "", postedAt: row.date, fromSearch: true, query: q,
@@ -133,6 +139,31 @@ async function collectNaver(cfg, items, status, names) {
     seen[sk] = rows.map((row) => h8(row.url)).slice(0, 40);
     done++;
     await sleep(2500 + Math.random() * 3000); // 사람이 검색하는 정도의 간격
+  };
+  let budget = perRun;
+  if (lane) {
+    const lc = (await chrome.storage.local.get("newsLaneCur")).newsLaneCur || {};
+    const take = async (name, list, n) => {
+      if (!list?.length) return;
+      let c = (lc[name] || 0) % list.length;
+      for (let x = 0; x < Math.min(n, list.length) && budget > 0 && !blocked; x++) {
+        const e = typeof list[c] === "string" ? { q: list[c], pages: 1 } : list[c];
+        c = (c + 1) % list.length;
+        for (let pg = 1; pg <= Math.min(2, e.pages || 1) && budget > 0 && !blocked; pg++) { budget--; await searchOne("news", e.q, pg, true); }
+      }
+      lc[name] = c;
+    };
+    const sl = lane.slots || {};
+    await take("top", lane.top, sl.top ?? 2);
+    await take("core", lane.core, sl.core ?? 2);
+    await take("acc", lane.acc, sl.acc ?? 1);
+    await take("rest", lane.rest, sl.rest ?? 3);
+    await chrome.storage.local.set({ newsLaneCur: lc });
+  }
+  for (let x = 0; x < Math.min(budget, calls.length) && !blocked; x++) {
+    const { q, k } = calls[i];
+    i = (i + 1) % calls.length;
+    await searchOne(k, q);
   }
   // 이름 모르는 카페 · 번호 모르는 관심 동호회를 몇 곳씩 알아 둠 (다음 수집부터 이름 표시·관심 동호회 확인)
   const favNoNum = (cfg.favCafes || []).map((c) => c.id).filter((id) => !dict[String(id).toLowerCase()]?.num);
@@ -149,7 +180,7 @@ async function collectNaver(cfg, items, status, names) {
     if (Object.keys(names).length >= 200) break;
   }
   await chrome.storage.local.set({ naverCursor: i, naverSeen: seen, cafeDict: dict });
-  status.naver ||= `네이버 검색 ${done}회 (전체 ${calls.length}개 중), 새 글 ${got}건`;
+  status.naver ||= `네이버 검색 ${done}회 (블로그·카페 ${calls.length}개 중${lane ? ` · 언론 전용 새 글 ${laneGot}건` : ""}), 새 글 ${got}건`;
 }
 
 // ── 네이버 뉴스 댓글 수: 시스템이 물어본 이슈 기사를 배경 탭에서 실제로 열어, 화면에 표시된 댓글 수를 읽음 ──
