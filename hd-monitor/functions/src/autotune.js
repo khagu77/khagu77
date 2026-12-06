@@ -288,7 +288,7 @@ export async function runLexTune(settings, cfg, log) {
     if (sugAt[`${b}:${t}`] && now - sugAt[`${b}:${t}`] < 30 * 86400e3) continue;
     sugAt[`${b}:${t}`] = now;
     suggested.push(`${LEX_NAME[b]}: ${t}`);
-    await addLog({ action: "suggest_remove", group: `lexicon:${b}`, word: t, rule: t, reason: `이 단어가 든 글 ${total(c)}건 중 '${LEX_NAME[b]}'로 정해진 건 ${mine}건뿐 — 사전에서 뺄지 확인해 주세요` });
+    await addLog({ action: "suggest_remove", group: `lexicon:${b}`, word: t, rule: t, total: total(c), mine, strong: total(c) >= 15 && mine / total(c) <= 0.1, reason: `이 단어가 든 글 ${total(c)}건 중 '${LEX_NAME[b]}'로 정해진 건 ${mine}건뿐 — 사전에서 뺄지 확인해 주세요` });
     if (suggested.length >= 5) break;
   }
   if (added.length) { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ lexicon: lex }, "자동 고도화"); }
