@@ -748,3 +748,14 @@ test("같은 사고 판정: 묶음 기사 제목도 같은 사고로", async () 
   assert.equal(_crashTest("[오늘(5일)의 사건·사고] 거제 캠핑장 차량 돌진 어린이 사망.. 부산 아파트 화재", "거제 캠핑장서 SUV가 어린이 3명 치어"), true);
   assert.equal(_crashTest("익산 주택가 전기차 화재", "광명 식당 SUV 돌진"), false);
 });
+
+test("사고 알림: 다른 화물차 화재와 안 묶임 · 본문의 연식·원인·인명 피해 반영", async () => {
+  const A = await import("../src/alerts.js");
+  const t = "칠곡군 가산면 중앙고속도로서 4.5톤 화물차 화재… 차량 반소";
+  assert.equal(A._crashTest(t, "영동고속도로서 화물차 화재로 운전자 숨져"), false);
+  assert.equal(A._crashTest(t, "칠곡 가산면 중앙고속도로 화물차 불"), true);
+  const body = "이번 화재로 2001년식 현대 카고 4.5톤 화물차 1대가 반소되는 재산 피해가 발생했으나, 다행히 인명피해는 없었다. 소방당국은 차량 운행 중 과열로 인해 불이 난 것으로 추정하고 있다.";
+  const p = { title: t, kwGroups: ["accident"], kw: [], _body: body, _death: true, _tags: ["타이어 발화 시작"] };
+  assert.equal(A.isDeath(p), false); // 본문에 '인명피해는 없었다'
+  assert.deepEqual(A.infoLines(p), ["[ 🛞 : 01년식 현대 카고 4.5톤 화물차 ]", "[ ⚠️ : 운행 중 과열 ]"]);
+});

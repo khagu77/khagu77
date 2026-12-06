@@ -10,7 +10,7 @@ const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 const KIND_KO = { fire: "차량 화재", crash: "돌진·역주행 사고", sudden: "급발진 주장 사고", stall: "주행 중 시동꺼짐(동력 상실)" };
 
 const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 각 글에 대해 다음 항목을 따로따로 판단하세요.
-주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요.
+주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요. body가 있으면 기사 원문 본문이니 차종·연식·인명 피해·원인은 body를 가장 믿으세요.
 
 - vehicle: 제목의 사건이 '자동차(승용차·SUV·트럭·버스·택시 등) 자체에 불이 남', '차가 돌진·역주행·충돌함', '급발진 주장 사고', '주행 중 시동꺼짐·동력 상실(로 인한 사고 포함)' 중 하나인가. 시동 꺼짐 '기능'(ISG·오토스탑) 소개, 방전·겨울철 시동 팁은 false. 차 안 물건(부탄가스·라이터·보조배터리)이 터져 차에 불이 난 것도 true.
   false 예: 건물·주택·식당·공장 가스폭발이나 화재, 산불·폭풍 같은 재해, 버스 운행·민원·정책, 캠페인·교육·보험·통계·주가, 영화·게임, 지명·이름이 차종과 같을 뿐인 글(미국 '○○ 카운티').
@@ -27,15 +27,38 @@ const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모
 ${photo ? `[차종 도감] 사진으로 차종을 볼 때 아래 특징과 실제로 맞춰 보세요. 도감 특징이 사진에서 2가지 이상 확인될 때만 그 차종입니다.\n${bookText()}\n\n` : ""}글 목록(JSON):
 ${JSON.stringify(items)}`;
 
-// 기사 원문의 대표 사진(og:image) — 평범한 요청만 (브라우저 흉내 없음) · 실패하면 사진 없이
+// 기사 본문 글자: 문장('…다.')만 모아 앞에서부터 (메뉴·광고·다른 기사 제목은 대개 '다.'로 안 끝나 빠짐)
+export function bodyText(html) {
+  const b = String(html).replace(/<(script|style|noscript|svg|header|footer|nav|aside|form|button|select)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d|td)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&#\d+;/g, " ");
+  const out = [];
+  for (const line of b.split(/\n+/)) for (const sct of line.split(/(?<=다\.)\s+/)) {
+    const t = sct.replace(/\s+/g, " ").trim();
+    if (t.length >= 15 && t.length <= 400 && /[가-힣]/.test(t) && /다\.$/.test(t) && !out.includes(t)) out.push(t);
+  }
+  return out.join(" ").slice(0, 2500);
+}
+// 기사 원문: 대표 사진(og:image) + 본문 — 평범한 요청 한 번 (브라우저 흉내 없음) · 실패하면 없이
+export async function fetchArticle(url) {
+  try {
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(7000) });
+    if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return { img: null, text: "" };
+    const html = (await r.text()).slice(0, 600000);
+    return { img: await imgFrom(html, r.url), text: bodyText(html) };
+  } catch { return { img: null, text: "" }; }
+}
 export async function ogImage(url) {
   try {
     const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(6000) });
     if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return null;
-    const html = (await r.text()).slice(0, 400000);
+    return await imgFrom((await r.text()).slice(0, 400000), r.url);
+  } catch { return null; }
+}
+async function imgFrom(html, base) {
+  try {
     const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
     if (!m) return null;
-    const src = new URL(m[1].replace(/&#x3[dD];|&#61;/g, "=").replace(/&amp;|&#x26;|&#38;/g, "&"), r.url).href;
+    const src = new URL(m[1].replace(/&#x3[dD];|&#61;/g, "=").replace(/&amp;|&#x26;|&#38;/g, "&"), base).href;
     const im = await fetch(src, { redirect: "follow", signal: AbortSignal.timeout(6000) });
     const type = (im.headers.get("content-type") || "").split(";")[0].trim();
     if (!im.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null;
@@ -79,8 +102,9 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
   const freeBlocked = st.blockedUntil > Date.now();
   if ((freeBlocked && !secrets.geminiPaidKey) || (st.used || 0) >= maxDay) return null;
   const list = posts.slice(0, 10);
-  const imgs = await Promise.all(list.map((p) => (p.url && /^https?:/.test(p.url) ? ogImage(p.url) : null)));
-  const items = list.map((p) => ({ id: p.id, kind: KIND_KO[kindOf(p)] || "사고", channel: p.channel, source: String(p.source || "").slice(0, 30), title: String(p.title || "").slice(0, 160), desc: String(p.desc || "").slice(0, 400), photo: !!imgs[list.indexOf(p)] }));
+  const imgs = await Promise.all(list.map((p) => (p._img !== undefined ? p._img : p.url && /^https?:/.test(p.url) ? ogImage(p.url) : null)));
+  // 본문을 읽었으면 본문까지 (차종·원인·인명 피해를 본문으로 판단)
+  const items = list.map((p) => ({ id: p.id, kind: KIND_KO[kindOf(p)] || "사고", channel: p.channel, source: String(p.source || "").slice(0, 30), title: String(p.title || "").slice(0, 160), desc: String(p.desc || "").slice(0, 400), ...(p._body ? { body: String(p._body).slice(0, 1500) } : {}), photo: !!imgs[list.indexOf(p)] }));
   const parts = [{ text: PROMPT(items, imgs.some(Boolean)) }];
   list.forEach((p, i) => { if (imgs[i]) parts.push({ text: `[사진 id=${p.id}]` }, { inline_data: imgs[i] }); });
   const model = ai.alertModel || "gemini-flash-lite-latest";

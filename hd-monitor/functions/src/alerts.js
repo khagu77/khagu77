@@ -42,10 +42,12 @@ export function channelIcon(ch, site = SITE_URL) {
 
 // 페달 오인 조작: '가속페달을 브레이크로 착각' · '페달 오조작' · 요약이 잘려 '가속페달을 브레이크로…'에서 끝난 경우 · 제목의 "가속페달 밟아"(운전자 진술)
 const PEDAL_MISOP = /(가속\s*페달|엑셀|액셀|악셀|브레이크|페달)[^.。\n]{0,15}(착각|오인|혼동|헷갈|잘못\s*밟)|페달\s*(오조작|오인|조작\s*실수|실수)|(착각|혼동)[^.。\n]{0,6}(가속\s*페달|엑셀|액셀|브레이크)|(가속\s*페달|엑셀|액셀|악셀)[을를]\s*브레이크로|브레이크[를을]?\s*(가속\s*페달|엑셀|액셀)로|["“'‘]\s*(가속\s*페달|엑셀|액셀)\s*밟/;
-const crashText = (p) => `${p.title || ""} ${p.desc || ""} ${(p.kw || []).join(" ")}`;
+const crashText = (p) => `${p.title || ""} ${p.desc || ""} ${p._body || ""} ${(p.kw || []).join(" ")}`;
 // 같은 사고 기사 묶기: 제목에서 흔한 말을 뺀 두 글자 이상 낱말이 2개 이상 겹치면 같은 사고로 봄 (예: 광명 · 대기실)
-const CRASH_COMMON = new Set(["돌진", "사고", "차량", "경상", "부상", "중상", "사망", "운전자", "몰던", "운전", "들이받", "발생", "경찰", "70대", "60대", "80대", "50대", "4명", "3명", "2명", "1명", "5명", "급발진", "주장", "식당", "음식점", "SUV", "승용차", "택시", "트럭"]);
-const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) || []).map((w) => w.replace(/(에서|으로|로|에|서|의|가|이|을|를|은|는)$/, "")).filter((w) => w.length >= 2 && !CRASH_COMMON.has(w)));
+const CRASH_COMMON = new Set(["돌진", "사고", "차량", "경상", "부상", "중상", "사망", "운전자", "몰던", "운전", "들이받", "발생", "경찰", "70대", "60대", "80대", "50대", "4명", "3명", "2명", "1명", "5명", "급발진", "주장", "식당", "음식점", "SUV", "승용차", "택시", "트럭",
+  // 사고 종류·차 종류·도로 종류처럼 흔한 말 — '화물차'·'화재'만 겹쳐도 다른 사고를 같은 사고로 묶어 사망·원인을 잘못 빌려 오던 문제
+  "화재", "불나", "불이", "불길", "전소", "반소", "화물차", "버스", "전기차", "승합차", "고속도로", "도로", "국도", "숨져", "숨진", "숨지", "사상자", "인명피해", "진화", "소방", "소방당국", "주행", "운행", "대형", "차량화재", "추돌", "충돌", "역주행", "시동꺼짐", "부상자", "현장", "오전", "오후", "새벽"]);
+const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) || []).map((w) => w.replace(/(에서|으로|로|에|서|의|가|이|을|를|은|는)$/, "")).filter((w) => w.length >= 2 && !CRASH_COMMON.has(w) && !/^\d+(톤|대|명|시|분|일|km|m)?$/.test(w)));
 // '대기실'과 '외부대기실'처럼 한쪽이 다른 쪽을 품어도 같은 낱말로 셈
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
 export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
@@ -78,6 +80,8 @@ export function causeTags(t, kind) {
     // "트럭 타이어에 불이 난 것으로 파악" · "타이어에서 불이 시작" · "타이어 화재"
     if (/타이어\s*(에서|에|쪽|부근|부분|부위)?[^.。\n]{0,4}(불이|불길|불꽃|불\s*(나|붙)|화재|발화|연기)/.test(t)) out.push("타이어 발화 시작");
     if (/타이어[^.。\n]{0,8}(과열|마찰|펑크)/.test(t)) out.push("타이어 과열");
+    // "차량 운행 중 과열로 불이 난 것으로 추정" — 타이어·브레이크 과열은 위에서 따로
+    else if (!/브레이크[^.。\n]{0,8}(과열|열)/.test(t) && /과열[^.。\n]{0,12}(불|화재|발화)|(불|화재)[^.。\n]{0,15}과열/.test(t)) out.push(/(운행|주행)\s*(중|하던|하다)/.test(t) ? "운행 중 과열" : "과열");
   } else {
     if (PEDAL_MISOP.test(t)) out.push("페달 오인 조작");
     if (drunk) out.push(wrong ? "음주 역주행" : "음주 사고");
@@ -99,16 +103,22 @@ export function infoLines(p, maxModels = 3) {
   // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
   if (!ms.length && p.channel === "cafe") { const m = sourceModel(p, true); if (m) ms = [m]; }
   // 글·동호회 이름으로 못 찾으면 알림 AI가 기사 사진(휠·전조등·후미등·실루엣)으로 본 차종
+  // 본문에 현대차·제네시스 차종 이름이 나오면 (제목·요약엔 없어도)
+  if (!ms.length && p._body && /현대|제네시스|hyundai|genesis/i.test(p._body)) { const m = sourceModel({ source: p._body, title: "" }, true); if (m) ms = [m]; } // 차종이 하나만 나올 때만
   if (!ms.length && p._crashModel) ms = [p._crashModel];
   if (!ms.length && p._photoModel) ms = [`${p._photoModel}(사진 추정)`];
   // 차종 이름이 없으면 '2022년식 전기차'처럼 연식+차 종류가 나올 때 → '22년식 전기차'
-  const yr = ms.length ? null : crashText(p).match(/(?:20)?(\d{2})\s*년\s*식\s*(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
-  const head = `🛞 : ${ms.length ? ms.join(", ") : yr ? `${yr[1]}년식 ${yr[2].replace(/\s+/g, "")}` : "미상"}`;
+  // '2001년식 현대 카고 4.5톤 화물차'처럼 사이에 제조사·이름·톤수가 끼어도 → '01년식 현대 카고 4.5톤 화물차'
+  const yr = ms.length ? null : crashText(p).match(/(?:19|20)?(\d{2})\s*년\s*식\s*((?:[가-힣A-Za-z0-9.]{1,8}\s*){0,3}?)(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
+  const yrTxt = yr ? `${yr[1]}년식 ${`${yr[2] || ""}${yr[3]}`.replace(/\s+/g, " ").trim()}`.slice(0, 26) : "";
+  const head = `🛞 : ${ms.length ? ms.join(", ") : yrTxt || "미상"}`;
   const kind = KIND[issueEmoji(p)];
   if (!kind) return [`[ ${head} ]`];
   const t = crashText(p);
   // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
-  const tags = [...new Set([...causeTags(t, kind), ...(p._tags || [])])].slice(0, 2);
+  // 이 기사(본문 포함)에 원인이 있으면 그것만 · 없을 때만 같은 사고 다른 기사에서 빌려 옴
+  const own = causeTags(t, kind);
+  const tags = (own.length ? own : [...new Set(p._tags || [])]).slice(0, 2);
   // [ 🛞 : 차종 ] · [ ⚠️ : 원인 ] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
   if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`];
   if (kind === "stall") return [`[ ${head} ]`, `[ ⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""} ]`];
@@ -164,7 +174,9 @@ export function formatAlert(p) {
 // 사망 사고 (가장 중요) — 제목에 사망·숨짐 등 · '사망자는 없어'처럼 부정은 뺌
 const DEATH = /사망|숨져|숨진|숨졌|숨지|목숨|참변|사상자|희생자|즉사|별세/;
 const NO_DEATH = /(사망자|사상자|인명\s*피해)(는|가)?\s*(없|발생하지\s*않)/;
-export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && (p._death || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
+// 본문에 '인명 피해는 없었다'면 같은 사고 다른 기사에서 빌려 온 '사망'도 무시
+const NO_HARM = /(인명\s*피해|사상자|사망자|다친\s*사람|부상자)(는|은|가)?\s*(없|발생하지)/;
+export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && !(p._body && NO_HARM.test(p._body) && !DEATH.test(p.title || "")) && (p._death || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
 const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
 // 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 주행 중 시동꺼짐 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
@@ -207,6 +219,16 @@ export async function sendAlerts(created, ctx, secrets, log) {
     if (kind && recent.some((x) => x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead))) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); continue; }
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     picked.push(p);
+  }
+  // 보낼 사고 기사는 원문을 한 번 읽어 둠: 본문(차종·연식·원인·인명 피해) + 대표 사진(AI 확인용) — 최대 8건
+  {
+    const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && /^https?:/.test(p.url || "")).slice(0, 8);
+    if (need.length) {
+      const { fetchArticle } = await import("./alertAi.js");
+      const got = await Promise.all(need.map((p) => fetchArticle(p.url)));
+      need.forEach((p, i) => { p._img = got[i].img; if (got[i].text) p._body = got[i].text; });
+      log.push(`알림: 사고 기사 본문 읽음 ${got.filter((g) => g.text).length}/${need.length}건`);
+    }
   }
   // 같은 사고 기사들의 단서(급발진 주장 · 원인 요약)를 모음: 이번에 들어온 글 + 최근 24시간 동안 본 사고 기사
   const crashes = (st.crashes || []).filter((x) => x.at > now - 24 * 3600e3);
