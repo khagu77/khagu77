@@ -1870,3 +1870,13 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .qtip-body[hidden] { display: none; }
 /* 좁은 화면: 기준 배지·기간은 제목 아래 줄로 */
 @media (max-width: 640px) { .card h3:has(.cnt-basis) { flex-wrap: wrap; } .card h3 .sub:has(.cnt-basis) { margin-left: 0; flex-basis: 100%; } }
+/* '그 밖 N' 차종 목록이 사라질 때 두 번에 끊겨 보이던 문제: 마우스가 나가는 순간 줄·카드의 z-index가 바로 내려가
+   목록이 옆·아래 내용에 먼저 가려지고(1단계) 그다음 흐려졌음(2단계) → 목록이 다 사라질 때까지 z-index를 늦게 내림 */
+.r3-row { position: relative; }
+/* z-index를 숫자로 두어야(auto면 바로 바뀜) 늦게 내리기가 먹힘 */
+.mxr, .r3-row, .card.r3-mx { z-index: 0; }
+.mxr, .r3-row { transition: z-index 0s .4s; }
+.card.r3-mx { transition: transform .35s var(--ease), border-color .3s, box-shadow .35s, z-index 0s .4s; }
+.mxr:has(.mx-plus:hover, .mx-pop:hover), .mxr.pop-on,
+.r3-row:has(.mxr.pop-on, .mx-plus:hover, .mx-pop:hover) { transition: z-index 0s; }
+.card.r3-mx:has(.mxr.pop-on, .mx-plus:hover, .mx-pop:hover) { transition: transform .35s var(--ease), border-color .3s, box-shadow .35s, z-index 0s; }
