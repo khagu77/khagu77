@@ -257,6 +257,8 @@ export async function render(root, store) {
     }).join("");
   }
   // '+N' — 마우스를 올리면 나머지 차종(CSS) · 휴대폰은 눌러서 열고 닫음(줄의 게시물 링크로 넘어가지 않게)
+  const closeMxPop = (e) => { if (!e.target.closest?.(".mx-plus")) root.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on")); };
+  document.addEventListener("click", closeMxPop);
   function bindMxPlus(el) {
     if (el._pop) return;
     el._pop = true;
@@ -269,7 +271,7 @@ export async function render(root, store) {
       el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on"));
       r.classList.toggle("pop-on", on);
     });
-    document.addEventListener("click", (e) => { if (!e.target.closest?.(".mx-plus")) el.querySelectorAll(".mxr.pop-on").forEach((x) => x.classList.remove("pop-on")); });
+    // 바깥을 누르면 닫기: 화면 전체 감시는 대시보드에 하나만 두고, 대시보드를 떠날 때 지움 (화면을 오갈 때마다 쌓이지 않게)
   }
   function drawRegion() {
     const el = $q("#region");
@@ -777,5 +779,5 @@ export async function render(root, store) {
     topSig = sig; topItems = items;
     drawTop("views", first); drawTop("comments", first);
   });
-  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); removeEventListener("scroll", blurQ); qPop.remove(); clearInterval(tick); clearInterval(clock); unTop?.(); } };
+  return { cleanup() { store.listeners.delete(onEv); window.removeEventListener("resize", onResize); removeEventListener("scroll", blurQ); document.removeEventListener("click", closeMxPop); qPop.remove(); clearInterval(tick); clearInterval(clock); unTop?.(); } };
 }
