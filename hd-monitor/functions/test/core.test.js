@@ -788,3 +788,12 @@ test("알림: 동호회·커뮤니티 사고 글은 원인 + 성향 둘 다", as
   assert.equal(L[2], "[ 😠 : 부정 ]");
   assert.ok(L[1].startsWith("[ ⚠️ : "));
 });
+
+test("분류: '현기차 진짜 ㅈ된듯' 같은 비하 표현 글도 카톡 대상", () => {
+  // 운영 설정처럼 현대차 관련 기본어에 '현기'가 있을 때
+  const s = { ...DEFAULT_SETTINGS, keywordGroups: DEFAULT_SETTINGS.keywordGroups.map((g) => (g.role === "target" ? { ...g, rules: `${g.rules} + 현기` } : g)) };
+  const ctx = buildContext(s);
+  const c = classify({ channel: "ppomppu", title: "현기차 진짜 ㅈ된듯 ㅋㅋ", desc: "판매가액에 근거가 사라질듯? 대체 왜 그가격인거야?" }, ctx);
+  assert.ok(c.isIssue);
+  assert.ok(c.alert);
+});

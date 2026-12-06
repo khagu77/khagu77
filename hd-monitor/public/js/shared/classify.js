@@ -88,6 +88,8 @@ export function classify(item, ctx) {
   ])];
   // '현대'·'JG'처럼 2글자 이하 단어는 뜻이 여러 개라(현대캐피탈·현대그룹…) 가까이 판단·카톡 판단에는 안 씀
   const tStrong = tWords.filter((w) => w.length >= 3);
+  // '현기'는 2글자라 위에서 빠지지만 '현기차'·'흉기차'는 현대차를 가리키는 게 분명 → 카톡 판단에는 현대차 글로 봄 (예: 뽐뿌 '현기차 진짜 ㅈ된듯')
+  const HMC_SLANG = /현기차|흉기차/;
   const nearTarget = (r, gap) => ruleWords(r).some((w) => tStrong.some((tw) => nearHit(text, [w, tw], gap)));
   const kw = [];
   const kwGroups = [];
@@ -172,7 +174,7 @@ export function classify(item, ctx) {
     // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
     // 그룹에 '현대차 단어 없어도 카톡'을 켜 두면 차종미상 사고 글도 알림
     // 필수 수집 채널(예: 인싸케이)은 카톡 발송 제외어와 관계없이 무조건 알림 ('카톡 안 보냄'을 켠 경우만 빼고)
-    alert: must ? !chNoAlert : (alert || must) && !chNoAlert && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || favMentions.length > 0),
+    alert: must ? !chNoAlert : (alert || must) && !chNoAlert && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || HMC_SLANG.test(text) || favMentions.length > 0),
     // 사고·화재 그룹에 걸렸는데 현대차 차종이 안 나오면 '차종미상'
     ...(unknownModel && !tStrong.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,
