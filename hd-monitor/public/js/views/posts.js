@@ -24,17 +24,27 @@ function suckInto(ids, catFor, mode = "trash") {
   const add = (cls, css, html = "") => { const e = document.createElement("i"); e.className = cls; e.style.cssText = css; e.innerHTML = html; layer.appendChild(e); return e; };
   const jobs = [];
   // 여러 건이면 한 건씩 차례로 (앞 글이 거의 빨려 들어갈 즈음 다음 글 출발) · 조각 수를 줄이고 빛 그림자는 한 건일 때만 → 버벅여 모션이 안 보이던 문제
-  const vis = [...ids].filter((id) => { const r = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect(); return r && r.bottom > 0 && r.top < innerHeight; }).slice(0, 6);
-  const many = vis.length > 1;
+  // 날릴 글 고르기: 채널(도착 메뉴)마다 적어도 한 건은 꼭 (화면 밖 글이면 화면 가장자리에서 출발) → 그다음 화면에 보이는 글을 더해 최대 6건
+  const rowOf = (id) => document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
+  const navPt = (id) => pt(document.querySelector(`#nav a[data-cat="${CSS.escape(catFor(id) || "all")}"]`)) || pt(document.querySelector(`#nav a[data-cat="all"]`)) || pt(document.getElementById("menuBtn"));
+  const cand = [...ids].map((id) => { const row = rowOf(id); const r = row?.getBoundingClientRect(); const t = r && r.width ? navPt(id) : null; return t ? { id, row, r, t, seen: r.bottom > 0 && r.top < innerHeight } : null; }).filter(Boolean);
+  const totals = new Map(); for (const c of cand) totals.set(c.t.el, (totals.get(c.t.el) || 0) + 1);
+  const pick = [];
+  for (const el of totals.keys()) { const c = cand.find((x) => x.t.el === el && x.seen) || cand.find((x) => x.t.el === el); if (c) pick.push(c); }
+  for (const c of cand) if (pick.length < 6 && c.seen && !pick.includes(c)) pick.push(c);
+  pick.sort((x, y) => x.r.top - y.r.top);
+  const many = pick.length > 1;
   const PREP = trash ? 480 : 520, DUR = many ? 950 : 1150, GAP = many ? 560 : 0;
   const targets = new Map();
-  vis.forEach((id, k) => {
-    const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
-    const r = row?.getBoundingClientRect();
-    if (!r || r.bottom < 0 || r.top > innerHeight) return;
-    const t = pt(document.querySelector(`#nav a[data-cat="${CSS.escape(catFor(id) || "all")}"]`)) || pt(document.querySelector(`#nav a[data-cat="all"]`)) || pt(document.getElementById("menuBtn"));
-    if (!t) return;
-    if (!targets.has(t.el)) targets.set(t.el, { t, n: 0, first: k * GAP });
+  pick.forEach(({ id, row, t }, k) => {
+    let r = row.getBoundingClientRect();
+    const off = r.bottom < 0 || r.top > innerHeight;
+    // 화면 밖 글: 화면 위·아래 가장자리로 끌어와서 출발 (목록에서 그 자리를 가릴 필요 없음)
+    if (r.bottom < 0 || r.top > innerHeight) {
+      const top = r.top > innerHeight ? innerHeight - r.height - 12 : 80;
+      r = { left: r.left, top, width: r.width, height: r.height, bottom: top + r.height };
+    }
+    if (!targets.has(t.el)) targets.set(t.el, { t, n: 0, total: totals.get(t.el), left: pick.filter((x) => x.t.el === t.el).length, first: k * GAP });
     targets.get(t.el).n++;
     const COLS = many ? Math.max(24, Math.min(36, Math.round(r.width / 30))) : Math.max(36, Math.min(72, Math.round(r.width / 14)));
     const near = t.x < r.left + r.width / 2;
@@ -44,7 +54,7 @@ function suckInto(ids, catFor, mode = "trash") {
       const g = row.cloneNode(true);
       g.className = `${row.className.replace(/\b(sel|alerted)\b/g, "")} suck-ghost`;
       g.removeAttribute("data-id");
-      g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${(x0 + x1) / 2}px ${r.height / 2}px;clip-path:inset(0 ${r.width - x1}px 0 ${x0}px)`;
+      g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${(x0 + x1) / 2}px ${r.height / 2}px;clip-path:inset(0 ${r.width - x1}px 0 ${x0}px)${off && k ? ";visibility:hidden" : ""}`;
       layer.appendChild(g);
       cols.push({ g, cx: r.left + (x0 + x1) / 2, u: near ? i / (COLS - 1) : 1 - i / (COLS - 1), j: 0 });
     }
@@ -102,7 +112,7 @@ function suckInto(ids, catFor, mode = "trash") {
       n.classList.remove("suck-hit", "magic");
       if (ico && ico.dataset.full) { ico.innerHTML = ico.dataset.was || "🗑"; delete ico.dataset.full; }
     }, 1250);
-    const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${many ? T.c : T.n}`);
+    const plus = add(`suck-plus ${mode}`, `left:${j.t.x + 70}px;top:${j.t.y}px`, `+${T.c >= T.left ? T.total : T.c}`); // 마지막 도착 때는 그 메뉴로 옮긴 전체 건수
     plus.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-90%) scale(1.25)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .7 }, { transform: "translate(-50%,-200%) scale(.9)", opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "both" });
     for (let q = 0; q < (trash ? 10 : 18); q++) {
       const a = (q / (trash ? 10 : 18)) * Math.PI * 2, R = rnd(22, 46);
@@ -116,7 +126,7 @@ function suckInto(ids, catFor, mode = "trash") {
       const e = el - j.start;
       if (e < 0 || j.gone) continue;
       // 출발하는 순간 목록의 원래 줄을 가림 (차례를 기다리는 글은 목록에 그대로 보임 · 목록에서 빼는 건 모션이 다 끝난 뒤)
-      if (!j.started) { j.started = true; const row = document.querySelector(`.post[data-id="${CSS.escape(j.id)}"]`); if (row) row.style.visibility = "hidden"; }
+      if (!j.started) { j.started = true; const row = document.querySelector(`.post[data-id="${CSS.escape(j.id)}"]`); if (row) row.style.visibility = "hidden"; for (const c of j.cols) c.g.style.visibility = ""; }
       const prep = clamp(e / PREP);
       const T = clamp((e - PREP) / DUR);
       const cy = j.r.top + j.r.height / 2;
