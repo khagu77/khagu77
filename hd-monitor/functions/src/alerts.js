@@ -107,6 +107,10 @@ function aiCarText(p) {
   const ws = c.replace(/\d{2}년식/, "").split(/\s+/).filter((w) => w.length >= 2 && !GENERIC_CAR.test(w));
   return ws.length && ws.some((w) => t.includes(w)) ? c.slice(0, 26) : "";
 }
+const SENT_KO = { neg: "부정", abuse: "단순비난", neu: "중립", pos: "긍정" };
+const SENT_EM = { neg: "😠", abuse: "🤬", neu: "😐", pos: "😊" };
+// 동호회·자동차 커뮤니티 카톡(사고 글 아닐 때): 차종 옆 원인 자리에 성향 → [ 🛞 : 차종 ] · [ 😠 : 부정 ]
+const SENT_CH = ["cafe", "bobae", "clien", "ppomppu"];
 export function infoLines(p, maxModels = 3) {
   let ms = modelsIn(p, maxModels);
   // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
@@ -125,7 +129,7 @@ export function infoLines(p, maxModels = 3) {
   const yrTxt = yr ? `${yr[1]}년식 ${`${yr[2] || ""}${yr[3]}`.replace(/\s+/g, " ").trim()}`.slice(0, 26) : "";
   const head = `🛞 : ${ms.length ? ms.join(", ") : yrTxt || "미상"}`;
   const kind = KIND[issueEmoji(p)];
-  if (!kind) return [`[ ${head} ]`];
+  if (!kind) return SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[ ${head} ]`, `[ ${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]} ]`] : [`[ ${head} ]`];
   const t = crashText(p);
   // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
   // 이 기사(본문 포함)에 원인이 있으면 그것만 · 없을 때만 같은 사고 다른 기사에서 빌려 옴
@@ -215,6 +219,26 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const cand = created.filter((p) => p.alert && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => a.time.toMillis() - b.time.toMillis());
   if (!cand.length) return;
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }
+  // 동호회·자동차 커뮤니티: AI가 글을 읽고 '부정'·'단순비난'으로 본 것만 (화재·급발진·돌진·시동꺼짐 사고와 꼭 받을 글은 그대로)
+  const sentOnly = { ...(DEFAULT_SETTINGS.alert.sentOnly || {}), ...(ctx.settings.alert?.sentOnly || {}) };
+  const sentChk = cand.filter((p) => sentOnly[p.channel] && !p.must && !KIND[issueEmoji(p)]);
+  if (sentChk.length) {
+    const need = sentChk.filter((p) => p.sentimentBy !== "manual" && p.sentimentBy !== "gemini" && p.sentimentBy !== "claude");
+    if (need.length) {
+      const { alertSentiment } = await import("./ai.js");
+      const res = await alertSentiment(need, ctx.settings, secrets, log);
+      if (res?.length) {
+        const { applySentiment } = await import("./sentimentApply.js");
+        await applySentiment(res, new Map(need.map((p) => [p.id, p]))).catch((e) => log.push(`알림 성향 저장 오류: ${e.message}`.slice(0, 100)));
+      }
+    }
+    const out = sentChk.filter((p) => p.sentiment !== "neg" && p.sentiment !== "abuse");
+    if (out.length) {
+      for (const p of out) cand.splice(cand.indexOf(p), 1);
+      log.push(`알림: 동호회·커뮤니티 부정·단순비난 아님 ${out.length}건 뺌 (${out.slice(0, 3).map((p) => `${String(p.title).slice(0, 16)}: ${SENT_KO[p.sentiment] || p.sentiment}`).join(" / ")})`.slice(0, 300));
+    }
+    if (!cand.length) return;
+  }
   const cfg = ctx.settings.alert || {};
   const th = Number(cfg.dupThreshold) || 0.8;
   const now = Date.now();

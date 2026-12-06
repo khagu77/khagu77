@@ -218,3 +218,26 @@ export async function aiBackfill(settings, secrets) {
   const n = await applySentiment(res, new Map(posts.map((p) => [p.id, p])));
   return { done: res.length, changed: n, log: log.slice(-2) };
 }
+
+// 카톡 알림 직전 성향 확인 (동호회·자동차 커뮤니티) — Gemini 무료 키만 · 가벼운 모델(알림 AI와 같은 것) · 하루 150회까지
+// 반환: [{id, sentiment, reason, by}] 또는 null(못 씀 → 규칙 성향 그대로)
+export async function alertSentiment(posts, settings, secrets, log = []) {
+  if (!posts.length || !secrets.geminiKey) return null;
+  const st = await getState("ai_alert_sent");
+  if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
+  if (st.blockedUntil > Date.now() || (st.used || 0) >= (Number(settings.ai?.alertSentDailyMax) || 150)) return null;
+  st.used = (st.used || 0) + 1; st.lastAt = Date.now();
+  try {
+    const res = await geminiOnce(posts.slice(0, 30), secrets.geminiKey, settings.ai?.alertModel || "gemini-flash-lite-latest", await manualExamples());
+    st.lastErr = null;
+    await setState("ai_alert_sent", st);
+    const ids = new Set(posts.map((p) => p.id));
+    return res.filter((r) => ids.has(r.id) && LABELS.includes(r.sentiment)).map((r) => ({ ...r, reason: String(r.reason || "").slice(0, 80), by: "gemini" }));
+  } catch (e) {
+    st.lastErr = { at: Date.now(), msg: String(e.message).slice(0, 200) };
+    if (e.quota) st.blockedUntil = Date.now() + 30 * 60e3;
+    await setState("ai_alert_sent", st);
+    log.push(`알림 성향 AI 건너뜀(규칙 성향으로): ${String(e.message).slice(0, 100)}`);
+    return null;
+  }
+}

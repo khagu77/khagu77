@@ -773,3 +773,10 @@ test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반
   // AI가 사망이라 하면 사망
   assert.equal(A.isDeath({ title: t, kwGroups: ["accident"], kw: [], _aiHarm: "사망" }), true);
 });
+
+test("알림: 동호회·커뮤니티는 차종 옆에 성향 (사고 글은 원인)", async () => {
+  const A = await import("../src/alerts.js");
+  assert.deepEqual(A.infoLines({ title: "그랜저 미션 또 고장 서비스센터 최악", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] }), ["[ 🛞 : 그랜저 ]", "[ 😠 : 부정 ]"]);
+  assert.deepEqual(A.infoLines({ title: "역시 흉기차", channel: "clien", sentiment: "abuse", kw: [], kwGroups: [] })[1], "[ 🤬 : 단순비난 ]");
+  assert.equal(A.infoLines({ title: "그랜저 신차 소식", channel: "news", sentiment: "neg", kw: [], kwGroups: [] }).length, 1);
+});
