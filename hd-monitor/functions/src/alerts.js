@@ -97,7 +97,7 @@ export function causeTags(t, kind) {
   return [...new Set(out)];
 }
 const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire", "🛑🚗": "stall" };
-// 날짜 아래 덧붙이는 줄: [ 차종 : 쏘나타 ] · [ 원인 : 음주 사고 ] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
+// 날짜 아래 덧붙이는 줄: [차종 : 쏘나타] · [원인 : 음주 사고] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 const GENERIC_CAR = /^(차량|차|자동차|승용차|화물차|트럭|버스|SUV|승합차|전기차|택시|\d+\s*대)$/;
 function aiCarText(p) {
   const c = String(p._aiCar || "").replace(/(?:19|20)(\d{2})\s*년\s*식/, "$1년식").replace(/\s+/g, " ").trim();
@@ -109,7 +109,7 @@ function aiCarText(p) {
 }
 const SENT_KO = { neg: "부정", abuse: "단순비난", neu: "중립", pos: "긍정" };
 const SENT_EM = { neg: "😠", abuse: "🤬", neu: "😐", pos: "😊" };
-// 동호회·자동차 커뮤니티 카톡(사고 글 아닐 때): 차종 옆 원인 자리에 성향 → [ 🛞 : 차종 ] · [ 😠 : 부정 ]
+// 동호회·자동차 커뮤니티 카톡(사고 글 아닐 때): 차종 옆 원인 자리에 성향 → [🛞 : 차종] · [😠 : 부정]
 const SENT_CH = ["cafe", "bobae", "clien", "ppomppu"];
 export function infoLines(p, maxModels = 3) {
   let ms = modelsIn(p, maxModels);
@@ -129,7 +129,7 @@ export function infoLines(p, maxModels = 3) {
   const yrTxt = yr ? `${yr[1]}년식 ${`${yr[2] || ""}${yr[3]}`.replace(/\s+/g, " ").trim()}`.slice(0, 26) : "";
   const head = `🛞 : ${ms.length ? ms.join(", ") : yrTxt || "미상"}`;
   const kind = KIND[issueEmoji(p)];
-  if (!kind) return SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[ ${head} ]`, `[ ${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]} ]`] : [`[ ${head} ]`];
+  if (!kind) return SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${head}]`, `[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [`[${head}]`];
   const t = crashText(p);
   // 이 글 요약에 없어도 같은 사고 다른 기사에 나오면 반영 (p._tags · p._claim: 알림 보낼 때 채움)
   // 이 기사(본문 포함)에 원인이 있으면 그것만 · 없을 때만 같은 사고 다른 기사에서 빌려 옴
@@ -137,17 +137,17 @@ export function infoLines(p, maxModels = 3) {
   // AI가 본문에서 읽은 원인이 있으면 맨 앞 (규칙 태그와 겹치면 하나만)
   const ai = p._aiCause && !own.some((x) => p._aiCause.includes(x) || x.includes(p._aiCause)) ? [p._aiCause] : [];
   const tags = (ai.length || own.length ? [...ai, ...own] : [...new Set(p._tags || [])]).slice(0, 2);
-  // [ 🛞 : 차종 ] · [ ⚠️ : 원인 ] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
-  // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [ 🛞 : 차종 ] · [ ⚠️ : 원인 ] · [ 😠 : 부정 ]
-  const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[ ${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]} ]`] : [];
-  if (kind === "fire") return [`[ ${head} ]`, `[ ⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"} ]`, ...sx];
-  if (kind === "stall") return [`[ ${head} ]`, `[ ⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""} ]`, ...sx];
+  // [🛞 : 차종] · [⚠️ : 원인] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
+  // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [🛞 : 차종] · [⚠️ : 원인] · [😠 : 부정]
+  const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [];
+  if (kind === "fire") return [`[${head}]`, `[⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"}]`, ...sx];
+  if (kind === "stall") return [`[${head}]`, `[⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""}]`, ...sx];
   const claim = /급발진/.test(t) || !!p._claim;
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
-  return [`[ ${head} ]`, `[ ⚠️ : ${parts.join(" · ")} ]`, ...sx];
+  return [`[${head}]`, `[⚠️ : ${parts.join(" · ")}]`, ...sx];
 }
 
-// 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [ 날짜 : … ] / 게시물 보기
+// 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [날짜 : …] / 게시물 보기
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
@@ -159,13 +159,13 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
-  const line2 = when ? `[ 날짜 : ${when.slice(5)} ]` : "";
+  const line2 = when ? `[날짜 : ${when.slice(5)}]` : "";
   // 카톡 카드 맨 위 이름 칸은 16자까지만 보임
   const src = String(p.source || "").trim();
   const full = `${ch.name}${src ? ` · ${src}` : ""}`;
-  // 채널은 카드 그림(색 띠·아이콘)으로 구분되므로: '채널 · 이름'이 길면 이름만, 이름만으로도 길면 위엔 채널 · 날짜 위 줄에 [ 이름 ]
+  // 채널은 카드 그림(색 띠·아이콘)으로 구분되므로: '채널 · 이름'이 길면 이름만, 이름만으로도 길면 위엔 채널 · 날짜 위 줄에 [이름]
   const top = full.length <= 16 ? full : src && src.length <= 16 ? src : ch.name;
-  const srcLine = src && !top.includes(src) ? `[ ${src} ]` : "";
+  const srcLine = src && !top.includes(src) ? `[${src}]` : "";
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보여서, 차종·급발진 주장은 한 줄로 합침 (셋째 줄이 '…'로 잘리던 문제)
   const info = infoLines(p, 2).join(" · ");
   const desc = [note, info, line2, srcLine].filter(Boolean).join("\n");
@@ -183,7 +183,7 @@ export function formatAlert(p) {
   const ch = CHANNELS[p.channel] || { name: p.channel, icon: "🔔" };
   const head = `${ch.icon} [${ch.name}]${p.source ? ` ${p.source}` : ""}`.slice(0, 50);
   const w = alertWhen(p);
-  const when = [w ? `[ 날짜 : ${w} ]` : "", ...infoLines(p)].filter(Boolean).map((x) => `\n${x}`).join("");
+  const when = [w ? `[날짜 : ${w}]` : "", ...infoLines(p)].filter(Boolean).map((x) => `\n${x}`).join("");
   const tail = `${when}\n\n${p.url}`;
   const room = Math.max(20, 200 - head.length - tail.length - 2);
   const raw = `${headEm(p)}${p.title}`;

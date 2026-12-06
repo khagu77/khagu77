@@ -479,9 +479,9 @@ test("영문 단어(ECU 등)는 낱말로만: molecule 속 ecu는 안 걸림", (
   assert.deepEqual(m("PTC히터 고장"), ["ptc"]);
 });
 
-test("카톡 알림: 작성 일시 '[ 날짜 : YYYY/MM/DD HH:mm ]' (한국 시각)", () => {
+test("카톡 알림: 작성 일시 '[날짜 : YYYY/MM/DD HH:mm]' (한국 시각)", () => {
   const t = formatAlert({ channel: "news", title: "그랜저 리콜", url: "https://n.news.naver.com/a", source: "연합뉴스", postedAt: new Date("2026-11-29T04:19:00Z") });
-  assert.ok(t.includes("[ 날짜 : 2026/11/29 13:19 ]"), t);
+  assert.ok(t.includes("[날짜 : 2026/11/29 13:19]"), t);
   assert.ok(t.endsWith("https://n.news.naver.com/a"));
 });
 
@@ -502,7 +502,7 @@ test("카톡 카드: 유튜브는 썸네일 + 채널 아이콘, 언론은 아이
   assert.equal(y.object_type, "feed");
   assert.ok(y.content.image_url.includes("IoAbvF2Q0rY"));
   assert.ok(y.item_content.profile_image_url.endsWith("/img/ch-youtube.png"));
-  assert.ok(y.content.description.includes("[ 날짜 : 11/29 13:19 ]"));
+  assert.ok(y.content.description.includes("[날짜 : 11/29 13:19]"));
   const n = alertCard({ channel: "ppomppu", title: "시동꺼짐", url: "https://www.ppomppu.co.kr/a", source: "뽐뿌", unknownModel: true }, "https://x/go");
   assert.ok(n.content.image_url.endsWith("/img/kakao/ppomppu.jpg?v=11"));
   const f = alertCard({ channel: "news", title: "승용차 엔진룸 화재", url: "https://a", kwGroups: ["accident"] }, "https://x");
@@ -698,17 +698,17 @@ test("화재 원인 요약: 타이어 발화 · 배터리", () => {
 });
 
 test("차종 이름이 없으면 연식+차 종류로", () => {
-  assert.equal(infoLines({ title: "주차장서 2022년식 전기차에 불이 붙었습니다", kwGroups: ["accident"] }, 2)[0], "[ 🛞 : 22년식 전기차 ]");
-  assert.equal(infoLines({ title: "주차된 차량에서 불", kwGroups: ["accident"] }, 2)[0], "[ 🛞 : 미상 ]");
+  assert.equal(infoLines({ title: "주차장서 2022년식 전기차에 불이 붙었습니다", kwGroups: ["accident"] }, 2)[0], "[🛞 : 22년식 전기차]");
+  assert.equal(infoLines({ title: "주차된 차량에서 불", kwGroups: ["accident"] }, 2)[0], "[🛞 : 미상]");
 });
 
 test("카톡 차종: 글에 없으면 차종이 분명한 동호회 이름으로", () => {
   const f = (source, title = "문의") => infoLines({ channel: "cafe", source, title }, 2)[0];
-  assert.equal(f("그랜저리더스클럽", "B필러 고무몰딩 사이 벌어짐"), "[ 🛞 : 그랜저 ]");
-  assert.equal(f("아반떼 쏘나타 오너스"), "[ 🛞 : 미상 ]");
-  assert.equal(f("캐스퍼 일렉트릭 오너클럽"), "[ 🛞 : 캐스퍼 EV ]");
-  assert.equal(f("전기차 동호회"), "[ 🛞 : 미상 ]");
-  assert.equal(infoLines({ channel: "news", source: "그랜저일보", title: "문의" }, 2)[0], "[ 🛞 : 미상 ]");
+  assert.equal(f("그랜저리더스클럽", "B필러 고무몰딩 사이 벌어짐"), "[🛞 : 그랜저]");
+  assert.equal(f("아반떼 쏘나타 오너스"), "[🛞 : 미상]");
+  assert.equal(f("캐스퍼 일렉트릭 오너클럽"), "[🛞 : 캐스퍼 EV]");
+  assert.equal(f("전기차 동호회"), "[🛞 : 미상]");
+  assert.equal(infoLines({ channel: "news", source: "그랜저일보", title: "문의" }, 2)[0], "[🛞 : 미상]");
 });
 
 test("해외 사고 제목 판별 (인도로 돌진·8日·파리바게뜨는 국내)", async () => {
@@ -733,7 +733,7 @@ test("주행 중 시동꺼짐 사고 알림 (차종미상 포함)", async () => 
   const p = { title: "고속도로 주행 중 시동 꺼져 추돌…운전자 숨져", kwGroups: ["acc_stall"] };
   assert.equal(issueEmoji(p), "🛑🚗");
   assert.ok(isDeath(p));
-  assert.equal(infoLines(p, 2)[1], "[ ⚠️ : 🛑 주행 중 시동꺼짐 ]");
+  assert.equal(infoLines(p, 2)[1], "[⚠️ : 🛑 주행 중 시동꺼짐]");
 });
 
 test("isDeath: 같은 사고 다른 기사에서 사망 이어받기", async () => {
@@ -757,7 +757,7 @@ test("사고 알림: 다른 화물차 화재와 안 묶임 · 본문의 연식·
   const body = "이번 화재로 2001년식 현대 카고 4.5톤 화물차 1대가 반소되는 재산 피해가 발생했으나, 다행히 인명피해는 없었다. 소방당국은 차량 운행 중 과열로 인해 불이 난 것으로 추정하고 있다.";
   const p = { title: t, kwGroups: ["accident"], kw: [], _body: body, _death: true, _tags: ["타이어 발화 시작"] };
   assert.equal(A.isDeath(p), false); // 본문에 '인명피해는 없었다'
-  assert.deepEqual(A.infoLines(p), ["[ 🛞 : 01년식 현대 카고 4.5톤 화물차 ]", "[ ⚠️ : 운행 중 과열 ]"]);
+  assert.deepEqual(A.infoLines(p), ["[🛞 : 01년식 현대 카고 4.5톤 화물차]", "[⚠️ : 운행 중 과열]"]);
 });
 
 test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반영 (기사에 없는 차량은 안 씀)", async () => {
@@ -766,7 +766,7 @@ test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반
   const body = "이번 화재로 2001년식 현대 카고 4.5톤 화물차 1대가 반소됐다. 소방당국은 원인을 조사하고 있다.";
   const p = { title: t, kwGroups: ["accident"], kw: [], _body: body, _death: true, _tags: ["타이어 발화 시작"], _aiCar: "2001년식 현대 카고 4.5톤 화물차", _aiCause: "운행 중 과열", _aiHarm: "없음" };
   assert.equal(A.isDeath(p), false);
-  assert.deepEqual(A.infoLines(p), ["[ 🛞 : 01년식 현대 카고 4.5톤 화물차 ]", "[ ⚠️ : 운행 중 과열 ]"]);
+  assert.deepEqual(A.infoLines(p), ["[🛞 : 01년식 현대 카고 4.5톤 화물차]", "[⚠️ : 운행 중 과열]"]);
   // 기사에 없는 차종을 AI가 말하면 안 씀
   const q = { ...p, _aiCar: "포터2", _body: "4.5톤 화물차가 불에 탔다." };
   assert.ok(!A.infoLines(q)[0].includes("포터"));
@@ -776,8 +776,8 @@ test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반
 
 test("알림: 동호회·커뮤니티는 차종 옆에 성향 (사고 글은 원인)", async () => {
   const A = await import("../src/alerts.js");
-  assert.deepEqual(A.infoLines({ title: "그랜저 미션 또 고장 서비스센터 최악", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] }), ["[ 🛞 : 그랜저 ]", "[ 😠 : 부정 ]"]);
-  assert.deepEqual(A.infoLines({ title: "역시 흉기차", channel: "clien", sentiment: "abuse", kw: [], kwGroups: [] })[1], "[ 🤬 : 단순비난 ]");
+  assert.deepEqual(A.infoLines({ title: "그랜저 미션 또 고장 서비스센터 최악", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] }), ["[🛞 : 그랜저]", "[😠 : 부정]"]);
+  assert.deepEqual(A.infoLines({ title: "역시 흉기차", channel: "clien", sentiment: "abuse", kw: [], kwGroups: [] })[1], "[🤬 : 단순비난]");
   assert.equal(A.infoLines({ title: "그랜저 신차 소식", channel: "news", sentiment: "neg", kw: [], kwGroups: [] }).length, 1);
 });
 
@@ -785,8 +785,8 @@ test("알림: 동호회·커뮤니티 사고 글은 원인 + 성향 둘 다", as
   const A = await import("../src/alerts.js");
   const L = A.infoLines({ title: "아이오닉5 주행 중 화재 났습니다", channel: "cafe", source: "아이오닉 멤버스", sentiment: "neg", targets: ["아이오닉5"], kw: ["화재"], kwGroups: ["accident"] });
   assert.equal(L.length, 3);
-  assert.equal(L[2], "[ 😠 : 부정 ]");
-  assert.ok(L[1].startsWith("[ ⚠️ : "));
+  assert.equal(L[2], "[😠 : 부정]");
+  assert.ok(L[1].startsWith("[⚠️ : "));
 });
 
 test("분류: '현기차 진짜 ㅈ된듯' 같은 비하 표현 글도 카톡 대상", () => {
