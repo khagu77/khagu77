@@ -849,3 +849,10 @@ test("화재 원인: 충돌 뒤 불이 났으면 '충돌 후 화재' (AI가 원�
   assert.equal(A.infoLines({ ...p, _aiCause: "중앙선 침범" })[1], "[⚠️ : 충돌 후 화재 · 중앙선 침범]");
   assert.equal(A.infoLines({ ...p, _aiCause: "충돌 후 화재" })[1], "[⚠️ : 충돌 후 화재]");
 });
+
+test("유튜브: 설명란 목차·▶ 안내 줄의 제외어는 안 걸림 · 수집 전용 채널 목록", async () => {
+  const { ytDescCore } = await import("../src/classify.js");
+  const d = "알면 힘이 되는 지식\n▶ 협업제안 : x@y.com\n00:38 투싼 하이브리드 장거리 시승\n1:02:03 날씨\n#현대차";
+  assert.ok(!/시승|날씨|협업/.test(ytDescCore(d)));
+  assert.ok(DEFAULT_SETTINGS.watchYoutube.length >= 20 && DEFAULT_SETTINGS.watchYoutube.every((c) => /^UC[\w-]{22}$/.test(c.id)));
+});

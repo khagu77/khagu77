@@ -53,6 +53,11 @@ export async function getSettings(fresh = false) {
       d.igCatAdded = true;
       await SETTINGS_REF().set({ categories: d.categories, igCatAdded: true }, { merge: true });
     }
+    // 수집 전용 유튜브 채널 목록이 없으면 기본 목록(경제·시사 주요 채널)으로 한 번 채움 (설정 화면에서 바로 보이고 고칠 수 있게)
+    if (!Array.isArray(d.watchYoutube)) {
+      d.watchYoutube = DEFAULT_SETTINGS.watchYoutube;
+      await SETTINGS_REF().set({ watchYoutube: d.watchYoutube }, { merge: true });
+    }
     // 새 버전에서 추가된 설정 항목은 기본값으로 채움
     cache = {
       ...DEFAULT_SETTINGS,

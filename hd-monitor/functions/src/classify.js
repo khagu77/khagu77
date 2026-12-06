@@ -23,6 +23,7 @@ export function buildContext(settings) {
     // 카페 주소 ID 를 모를 때(새 카페 주소 형식 등) 카페 이름으로도 관심 동호회 확인
     favCafeNames: new Map((settings.favCafes || []).map((c) => [norm(c.name), c])),
     favYoutube: new Map((settings.favYoutube || []).map((c) => [c.id, c])),
+    watchYoutube: new Map((settings.watchYoutube || []).map((c) => [c.id, c])),
     // 관심 유튜브 채널 · 관심 동호회 이름: 제목·내용에 나오면 '현대차 관련' 글로 보고 수집 (3글자 이상만 — 너무 짧은 이름은 엉뚱한 글이 걸림)
     favNames: [...(settings.favYoutube || []), ...(settings.favCafes || [])]
       .map((c) => ({ raw: String(c.name || "").trim(), n: norm(c.name) }))
@@ -48,6 +49,10 @@ export function categoriesFor(p, categories) {
 
 // item: { channel, title, desc, url, source, sourceId, postedAt, requireMatch }
 // 반환: 저장할 필드(분류 결과 포함) 또는 null(제외)
+// 유튜브 설명란에서 목차 줄('00:38 …', '1:02:03 …')과 ▶·■ 안내 줄, 해시태그를 뺀 본문
+export function ytDescCore(desc) {
+  return String(desc || "").split(/\n/).filter((l) => !/^\s*[\[(]?\d{1,2}(:\d{2}){1,2}[\])]?\s/.test(l) && !/^\s*[▶►■□●•※✔✅📌]/.test(l)).join("\n").replace(/#[^\s#]+/g, " ");
+}
 export function classify(item, ctx) {
   // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
   const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
@@ -71,10 +76,14 @@ export function classify(item, ctx) {
     fav = !!y;
     must = !!(y && y.must);
     chNoAlert = !!(y && y.noAlert);
+    // 수집 전용 채널(관심 아님)도 '카톡 안 보냄'을 켜면 알림만 끔
+    if (!y && ctx.watchYoutube?.get(item.sourceId)?.noAlert) chNoAlert = true;
   }
   // 제외어: 카페·블로그 잡글 거르기용 — 뉴스 · 관심 유튜브 채널 · 관심 동호회 · 자동차 커뮤니티(보배·클리앙·뽐뿌) 글에는 적용하지 않음
   const exempt = fav || ["news", "bobae", "clien", "ppomppu"].includes(item.channel);
-  if (!exempt && matchRules(text, compiled.exclude, tk).length) return null;
+  // 유튜브 설명란의 목차(00:38 투싼 시승 …)·▶ 안내 줄(촬영·출연·협업제안)·해시태그는 제외어 비교에서 뺌 (영상 주제가 아닌 말이 걸려 빠지던 문제)
+  const exSrc = item.channel === "youtube" ? `${item.title} ${ytDescCore(item.desc)}` : null;
+  if (!exempt && (exSrc ? matchRules(norm(exSrc).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " "), compiled.exclude, asciiTokens(exSrc)) : matchRules(text, compiled.exclude, tk)).length) return null;
 
   // 대상(현대차) 판단은 '노무현대통령' 같은 가짜 '현대'를 지운 글로
   const tText = norm(stripFakeHyundai(`${item.title} ${item.desc || ""}`)).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");

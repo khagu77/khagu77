@@ -49,7 +49,7 @@ export async function render(root, store, { arg }) {
   const mark = (key) => {
     dirty.add(key);
     $q("#savebar").classList.add("on");
-    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ watch: "감시", autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
+    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ watch: "감시", autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", watchYoutube: "수집 전용 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
   };
   $q("#discard").onclick = () => { draft = structuredClone(store.settings); dirty.clear(); $q("#savebar").classList.remove("on"); draw(); };
   $q("#save").onclick = (e) => busy(e.currentTarget, async () => {
@@ -345,7 +345,14 @@ export async function render(root, store, { arg }) {
     });
   }
   const cafes = (v) => listEditor(v, "favCafes", { title: "☕ 관심 동호회 (네이버 카페)", idLabel: "카페 주소 ID", flag: "joined", flagLabel: "가입됨", flagHint: "우리 계정이 가입한 카페인지 표시합니다 (엑셀 특이사항에 '가입됨'으로 적힘). 카페 글에는 모두 '🔍 검색' 뱃지가 붙어, 제목을 눌러도 글이 안 보이면 뱃지로 네이버 검색 결과에서 열어 볼 수 있어요.", link: (id) => `https://cafe.naver.com/${id}` });
-  const youtube = (v) => listEditor(v, "favYoutube", { title: "▶️ 관심 유튜브 채널", idLabel: "채널 ID", flag: "must", flagLabel: "필수 수집", flagHint: "필수 수집을 켠 채널(예: 인싸케이)은 키워드와 관계없이 모든 새 영상을 수집하고 카톡 알림도 보냅니다. 채널 ID 는 UC 로 시작하는 24자입니다. '카톡 안 보냄'을 켠 채널(예: 한문철TV)은 영상은 그대로 수집·분류하고 카톡 알림만 보내지 않습니다.", flag2: "noAlert", flag2Label: "카톡 안 보냄", flag2Hint: "켜면 이 채널 영상은 카톡 알림을 보내지 않음 (수집·분류는 그대로)", link: (id) => `https://www.youtube.com/channel/${id}` });
+  const youtubeFav = (v) => listEditor(v, "favYoutube", { title: "▶️ 관심 유튜브 채널", idLabel: "채널 ID", flag: "must", flagLabel: "필수 수집", flagHint: "필수 수집을 켠 채널(예: 인싸케이)은 키워드와 관계없이 모든 새 영상을 수집하고 카톡 알림도 보냅니다. 채널 ID 는 UC 로 시작하는 24자입니다. '카톡 안 보냄'을 켠 채널(예: 한문철TV)은 영상은 그대로 수집·분류하고 카톡 알림만 보내지 않습니다.", flag2: "noAlert", flag2Label: "카톡 안 보냄", flag2Hint: "켜면 이 채널 영상은 카톡 알림을 보내지 않음 (수집·분류는 그대로)", link: (id) => `https://www.youtube.com/channel/${id}` });
+  // 수집 전용 유튜브 채널 (관심 아님): 검색에 잘 안 걸리는 채널(예: 압권)의 새 영상을 RSS로 빠짐없이 확인 — 이슈 판단·알림은 일반 유튜브와 같음
+  const youtube = (v) => {
+    if (!Array.isArray(draft.watchYoutube)) draft.watchYoutube = [];
+    v.innerHTML = `<div id="ytFav"></div><div id="ytWatch" style="margin-top:18px"></div>`;
+    youtubeFav(v.querySelector("#ytFav"));
+    listEditor(v.querySelector("#ytWatch"), "watchYoutube", { title: "📡 수집 전용 유튜브 채널 <span class=\"sub\">관심 아님</span>", idLabel: "채널 ID", flag: "noAlert", flagLabel: "카톡 안 보냄", flagHint: "관심 유튜브는 아니지만 현대차 이슈를 자주 다루는 채널(예: 압권)을 넣으면, 유튜브 검색에 안 걸려도 새 영상을 빠짐없이 확인합니다(RSS · 할당량 안 씀). 이슈 판단·목록은 '유튜브 (전체)'와 같고 관심 유튜브 목록·통계에는 들어가지 않습니다. 카톡은 '유튜브는 관심 유튜브만 알림'이 켜져 있으면 가지 않습니다.", link: (id) => `https://www.youtube.com/channel/${id}` });
+  };
 
   function boards(v) {
     const drawB = () => {

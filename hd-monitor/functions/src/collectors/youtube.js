@@ -80,7 +80,12 @@ export async function collectYoutubeRss({ settings, secrets = {}, log }) {
   const fav = (settings.favYoutube || []).map((c) => ({ ...c, auto: false }));
   let auto = [];
   if (settings.collect.youtubeAuto !== false) { try { auto = (await autoChannels(settings)).map((c) => ({ ...c, auto: true })); } catch (e) { log.push(`유튜브 자동 추적 채널: ${e.message}`.slice(0, 120)); } }
-  const chans = [...fav, ...auto];
+  // 수집 전용 채널(관심 아님): RSS로 새 영상을 빠짐없이 확인 · 실패해도 조용히 (자동 추적과 같게)
+  const favIds = new Set(fav.map((c) => c.id));
+  const watch = (settings.watchYoutube || []).filter((c) => /^UC[\w-]{20,}$/.test(c.id || "") && !favIds.has(c.id)).map((c) => ({ ...c, auto: true, watch: true }));
+  const watchIds = new Set(watch.map((c) => c.id));
+  auto = auto.filter((c) => !watchIds.has(c.id));
+  const chans = [...fav, ...watch, ...auto];
   if (!chans.length) return [];
   const seenDoc = await getState("yt_rss_seen");
   const apiAt = seenDoc._apiAt || {};
@@ -124,14 +129,14 @@ export async function collectYoutubeRss({ settings, secrets = {}, log }) {
     read += items.length;
     const seen = new Set(seenDoc[c.id] || []);
     const oldMs = Date.now() - (Number(settings.collect.youtubeRssMaxDays) || 3) * 86400e3;
-    for (const it of items) if (!seen.has(it.vid) && !(it.postedAt && it.postedAt.getTime() < oldMs)) { const { _api, ...rest } = it; out.push({ ...rest, source: c.name || it.source, requireMatch: true, ...(c.trade ? { strict: true } : {}), via: _api ? "yt:api" : c.auto ? "yt:auto" : via }); }
+    for (const it of items) if (!seen.has(it.vid) && !(it.postedAt && it.postedAt.getTime() < oldMs)) { const { _api, ...rest } = it; out.push({ ...rest, source: c.name || it.source, requireMatch: true, ...(c.trade ? { strict: true } : {}), via: _api ? "yt:api" : c.watch ? "yt:watch" : c.auto ? "yt:auto" : via }); }
     seenDoc[c.id] = [...new Set([...items.map((x) => x.vid), ...seen])].slice(0, 40);
   });
   seenDoc._apiAt = apiAt;
   await markShorts(out.filter((x) => x.via === "yt:api"));
   for (const r of res) if (!r.ok) { fail++; if (fail <= 2) log.push(`유튜브 RSS: ${r.error.message}`); }
   await setState("yt_rss_seen", seenDoc);
-  log.push(`유튜브 관심 채널 ${fav.length}곳${auto.length ? `·자동 추적 ${auto.length}곳(판매·화물 채널 ${auto.filter((c) => c.trade).length}곳은 심각한 이슈만)` : ""} 확인 (영상 ${read}개 읽음${viaApi ? `, RSS 대신 API ${viaApi}곳` : ""}${peakApi ? `, 아침 집중 확인 API ${peakApi}곳${peakApiNew ? `·RSS보다 먼저 ${peakApiNew}건` : ""}` : ""}), 새 영상 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
+  log.push(`유튜브 관심 채널 ${fav.length}곳${watch.length ? `·수집 전용 ${watch.length}곳` : ""}${auto.length ? `·자동 추적 ${auto.length}곳(판매·화물 채널 ${auto.filter((c) => c.trade).length}곳은 심각한 이슈만)` : ""} 확인 (영상 ${read}개 읽음${viaApi ? `, RSS 대신 API ${viaApi}곳` : ""}${peakApi ? `, 아침 집중 확인 API ${peakApi}곳${peakApiNew ? `·RSS보다 먼저 ${peakApiNew}건` : ""}` : ""}), 새 영상 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
   return out;
 }
 
