@@ -29,6 +29,11 @@ export async function createBackend() {
     }
   };
   const { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, startAfter, onSnapshot, Timestamp, serverTimestamp, getCountFromServer } = F;
+  // '가비지 포함 검색': 카테고리의 채널(1개면 ==, 여럿이면 in) + 관심 여부
+  const scopeCons = (sc) => !sc ? [] : [
+    sc.channels.length === 1 ? where("channel", "==", sc.channels[0]) : where("channel", "in", sc.channels.slice(0, 10)),
+    ...(sc.fav ? [where("fav", "==", true)] : []),
+  ];
 
   return {
     demo: false,
@@ -46,8 +51,11 @@ export async function createBackend() {
     resetSettings: (key) => call("resetSettings", { key }),
 
     // sents: 성향으로 서버에서 거름 (화면에서 3,000건만 읽고 거르면 적은 성향 글을 못 찾음)
-    async listPosts({ cat = "all", from, to, sort = "time", pageSize = 200, cursor = null, sents = null, region = null, issue = false }) {
-      const cons = [where("cats", "array-contains", cat)];
+    // scope: '가비지 포함 검색' — 카테고리 대신 전체 글에서 그 카테고리의 채널(·관심 여부)로 고름 → 이슈 글 + 가비지 글이 한 줄로 최신순
+    //  (지역·성향은 화면에서 거름 · 색인: cats + channel (+ fav) + 시각)
+    async listPosts({ cat = "all", from, to, sort = "time", pageSize = 200, cursor = null, sents = null, region = null, issue = false, scope = null }) {
+      const cons = [where("cats", "array-contains", scope ? "all" : cat), ...scopeCons(scope)];
+      if (scope) { sents = null; region = null; issue = false; }
       if (issue) cons.push(where("isIssue", "==", true)); // '이슈 글만': 서버에서 거름 (글 많은 날 목록·건수가 대시보드와 달랐던 문제)
       if (region) cons.push(where("region", "==", region)); // 지도에서 누른 지역: 서버에서 바로 거름 (글이 많은 날 목록에서 빠지던 문제)
       if (sents?.length) cons.push(where("sentiment", "in", sents.slice(0, 10)));
@@ -59,14 +67,16 @@ export async function createBackend() {
       try { snap = await getDocs(query(collection(db, "posts"), ...cons)); }
       catch (e) {
         // 새 색인을 만드는 중이면 '이슈 글만'을 빼고 불러옴 (화면에서 거름)
+        if (scope && /index|failed-precondition/i.test(`${e.code} ${e.message}`)) throw new Error("'가비지 포함 검색'을 준비하는 중이에요 (서버 색인 만드는 중) — 몇 분 뒤 다시 켜 주세요");
         if (issue && /index|failed-precondition/i.test(`${e.code} ${e.message}`)) return this.listPosts({ cat, from, to, sort, pageSize, cursor, sents, region, issue: false });
         throw e;
       }
       return { items: snap.docs.map((d) => ({ id: d.id, ...d.data() })), cursor: snap.docs[snap.docs.length - 1] || null, done: snap.size < pageSize };
     },
     // 기간 안의 글 수 (글을 다 불러오지 않고 서버에서 셈)
-    async countPosts({ cat = "all", from, to, sort = "time", short = null, sents = null, region = null, issue = false }) {
-      const cons = [where("cats", "array-contains", cat)];
+    async countPosts({ cat = "all", from, to, sort = "time", short = null, sents = null, region = null, issue = false, scope = null }) {
+      if (scope) { sents = null; region = null; issue = false; short = null; }
+      const cons = [where("cats", "array-contains", scope ? "all" : cat), ...scopeCons(scope)];
       if (issue) cons.push(where("isIssue", "==", true));
       if (region) cons.push(where("region", "==", region));
       if (sents?.length) cons.push(where("sentiment", "in", sents.slice(0, 10)));
@@ -76,7 +86,7 @@ export async function createBackend() {
       // 목록과 같은 정렬(최신순)을 붙여야 이미 있는 색인(카테고리 + 시각 내림차순)을 씀 — 없으면 세기가 실패해 '300+' 로 나왔음
       cons.push(orderBy(sort, "desc"));
       try { return (await getCountFromServer(query(collection(db, "posts"), ...cons))).data().count; }
-      catch (e) { if (issue && /index|failed-precondition/i.test(`${e.code} ${e.message}`)) return null; throw e; } // 색인 만드는 중: 건수는 화면에서
+      catch (e) { if ((issue || scope) && /index|failed-precondition/i.test(`${e.code} ${e.message}`)) return null; throw e; } // 색인 만드는 중: 건수는 화면에서
     },
     updatePost: (id, patch) => updateDoc(doc(db, "posts", id), patch),
     watchLive: (cb) => onSnapshot(doc(db, "status/live"), (s) => cb(s.data() || { items: [] })),

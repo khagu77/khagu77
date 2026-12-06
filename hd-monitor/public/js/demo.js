@@ -128,10 +128,11 @@ export function createDemoBackend() {
     watchSettings: (cb) => { cb(settings); return () => {}; },
     saveSettings: async (patch) => { Object.assign(settings, patch); await delay(); },
     resetSettings: async (key) => { settings[key] = structuredClone(DEFAULT_SETTINGS[key]); },
-    async countPosts({ cat = "all", from, to, sort = "time", short = null, sents = null }) { return posts.filter((p) => p.cats.includes(cat) && (!sents?.length || sents.includes(p.sentiment)) && (short === null || !!p.short === short) && (!from || p[sort] >= from) && (!to || p[sort] < to)).length; },
-    async listPosts({ cat = "all", from, to, sort = "time", pageSize = 200, cursor = null, sents = null }) {
+    async countPosts({ cat = "all", from, to, sort = "time", short = null, sents = null, scope = null }) { if (scope) { cat = "all"; sents = null; short = null; } return posts.filter((p) => p.cats.includes(cat) && (!scope || (scope.channels.includes(p.channel) && (!scope.fav || p.fav))) && (!sents?.length || sents.includes(p.sentiment)) && (short === null || !!p.short === short) && (!from || p[sort] >= from) && (!to || p[sort] < to)).length; },
+    async listPosts({ cat = "all", from, to, sort = "time", pageSize = 200, cursor = null, sents = null, scope = null }) {
       await delay(350);
-      let list = posts.filter((p) => p.cats.includes(cat) && (!sents?.length || sents.includes(p.sentiment)) && (!from || p[sort] >= from) && (!to || p[sort] < to)).sort((a, b) => b[sort] - a[sort]);
+      if (scope) { cat = "all"; sents = null; }
+      let list = posts.filter((p) => p.cats.includes(cat) && (!scope || (scope.channels.includes(p.channel) && (!scope.fav || p.fav))) && (!sents?.length || sents.includes(p.sentiment)) && (!from || p[sort] >= from) && (!to || p[sort] < to)).sort((a, b) => b[sort] - a[sort]);
       const start = cursor || 0;
       const items = list.slice(start, start + pageSize);
       return { items, cursor: start + pageSize, done: start + pageSize >= list.length };

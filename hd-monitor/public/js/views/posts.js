@@ -169,17 +169,21 @@ export async function render(root, store, { arg, qs }) {
   // 이슈로 옮긴 글이 들어갈 메뉴: 그 글의 채널만 담는 카테고리 → 채널을 담는 카테고리 → 전체
   const chanCat = (p) => { const cs = (store.settings.categories || []).filter((c) => !c.fav && c.id !== "garbage" && (c.channels || []).includes(p?.channel)); return (cs.find((c) => c.channels.length === 1) || cs[0])?.id || "all"; };
   // '이슈 글만'은 서버에서 거름 (지역 조건일 땐 지역 색인으로 이미 좁혀져 화면에서 거름)
-  const srvIssue = () => !!(st.issueOnly && !st.region);
+  const srvIssue = () => !!(st.issueOnly && !st.region && !gScope());
+  // '가비지 포함 검색': 이슈 글만 담는 메뉴(관심 동호회 등)에서 가비지로 분류된 같은 범위의 글까지 불러옴 (전체 채널 메뉴는 해당 없음)
+  const gScope = () => (st.withGarbage && canGarbage ? { channels: cat.channels, fav: !!cat.fav } : null);
   const catId = arg || "all";
   const cats = store.settings.categories || [];
   const cat = cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
   const chList = cat.channels?.includes("*") ? CH_ORDER : CH_ORDER.filter((c) => cat.channels.includes(c));
   const groups = (store.settings.keywordGroups || []).filter((g) => g.role === "issue");
+  const canGarbage = cat.filter === "issue" && (cat.channels || []).length > 0 && !cat.channels.includes("*") && cat.channels.length <= 10;
   const hasYt = (cat.channels || []).includes("youtube") || (cat.channels || []).includes("*");
   const ytOnly = (cat.channels || []).length > 0 && cat.channels.every((c) => c === "youtube"); // 유튜브 카테고리에만 '어제 11시~오늘 11시' 버튼
   const st = {
     period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: qs.get("period") === "custom" ? qs.get("from") || "" : "", to: qs.get("period") === "custom" ? qs.get("to") || "" : "", sort: ["collectedAt", "alertedAt"].includes(qs.get("sort")) ? qs.get("sort") : "time", q: qs.get("q") || "", alertedOnly: qs.get("alerted") === "1",
     issueOnly: qs.get("issue") === "1",
+    withGarbage: qs.get("garbage") === "1",
     commented: qs.get("commented") === "1",
     src: qs.get("src") || "",
     club: (qs.get("club") || "").toLowerCase(), // 대시보드 '동호회 이슈 순위'에서 누름: 카페 주소 ID
@@ -211,7 +215,7 @@ export async function render(root, store, { arg, qs }) {
     <div class="card filters">
       <div class="frow"><span class="lbl">기간</span>
         <div class="seg" id="period">${[...PERIODS.slice(0, 2), ...(ytOnly ? [["y11", "어제 11시~오늘 11시"]] : []), ...PERIODS.slice(2)].map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
-        <span id="custom" style="display:none;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button></span>
+        <span id="custom" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button></span>
         <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button><button data-v="alertedAt" class="${st.sort === "alertedAt" ? "on" : ""}" title="카톡 알림이 나간 시각 기준 (카톡 발송된 글만)">💬 카톡 발송일 기준</button></div>
       </div>
       ${chList.length > 1 ? `<div class="frow"><span class="lbl">채널</span><div class="chips" id="chs">${chList.map((c) => `<button class="chip ${st.ch.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${CH[c].name}</button>`).join("")}</div></div>` : ""}
@@ -226,6 +230,7 @@ export async function render(root, store, { arg, qs }) {
           <span><kbd>＋</kbd> 결과 내 검색 = 2차·3차로 좁히기</span></div>
         ${(cat.channels || []).some((c) => c === "news" || c === "*") ? `<label class="toggle-row" title="네이버 뉴스(n.news.naver.com)에 올라온 기사만"><span class="switch"><input type="checkbox" id="naverOnly" ${st.naverOnly ? "checked" : ""}><span></span></span><span class="nv-n">N</span>네이버 기사만</label>` : ""}
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="dedupe" ${st.dedupe ? "checked" : ""}><span></span></span>유사 기사 묶기</label>
+        ${canGarbage ? `<label class="toggle-row" title="이 메뉴는 이슈 글만 보여 줌 — 켜면 이슈 키워드가 없어 가비지로 분류된 ${esc(cat.name)} 글까지 함께 찾음 (글이 많아 불러오기가 느려질 수 있음)"><span class="switch"><input type="checkbox" id="withGarbage" ${st.withGarbage ? "checked" : ""}><span></span></span>🗑️ 가비지 포함 검색</label>` : ""}
         ${st.club ? `<button class="chip on" id="clubChip" title="눌러서 동호회 조건 지우기">${esc(cafeTitle(st.club))} ✕</button>` : ""}
         ${st.src ? `<button class="chip on" id="srcChip" title="눌러서 매체 조건 지우기">${esc(st.src)} ✕</button>` : ""}
         ${st.region ? `<button class="chip on" id="regionChip" title="눌러서 조건 지우기">📍 ${esc(st.region)} (닉네임 추정) ✕</button>` : ""}
@@ -260,22 +265,24 @@ export async function render(root, store, { arg, qs }) {
   document.body.append(bulk); // 화면 아래 고정
 
   const localStr = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  // 기간 버튼을 누르면 옆 달력·시각 칸에도 그 기간을 채워 보여 줌 (칸을 고치고 '조회'를 누르면 '직접'으로 바뀜)
+  const fillRange = (v) => {
+    if (v === "custom") return;
+    const [f, t] = rangeOf(v);
+    $q("#from").value = localStr(f); $q("#to").value = localStr(t || new Date());
+  };
   segmented($q("#period"), (v) => {
     st.period = v;
-    $q("#custom").style.display = v === "custom" ? "inline-flex" : "none";
-    if (v === "custom") {
-      // 처음 열면 '오늘 0시 ~ 지금' 으로 채워 둠
-      if (!$q("#from").value) { const n = new Date(); $q("#from").value = localStr(new Date(n.getFullYear(), n.getMonth(), n.getDate())); $q("#to").value = localStr(n); }
-      st.from = $q("#from").value; st.to = $q("#to").value;
-    }
+    if (v === "custom") { st.from = $q("#from").value; st.to = $q("#to").value; }
+    else fillRange(v);
     reload();
   });
   segmented($q("#sort"), (v) => { st.sort = v; reload(); });
-  if (st.period === "custom") { $q("#custom").style.display = "inline-flex"; $q("#from").value = st.from; $q("#to").value = st.to; }
+  if (st.period === "custom") { $q("#from").value = st.from; $q("#to").value = st.to; } else fillRange(st.period);
   $q("#applyRange").onclick = () => {
-    st.from = $q("#from").value; st.to = $q("#to").value;
-    if (st.from && st.to && st.from > st.to) return toast("시작 시각이 끝 시각보다 늦습니다", "err");
-    reload();
+    const f = $q("#from").value, t = $q("#to").value;
+    if (f && t && f > t) return toast("시작 시각이 끝 시각보다 늦습니다", "err");
+    $q('#period button[data-v="custom"]').click(); // '직접'으로 바꾸고 칸의 기간으로 다시 불러옴
   };
   const chipSet = (box, set) => box?.addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (!b) return; set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.classList.toggle("on"); apply(); });
   chipSet($q("#chs"), st.ch);
@@ -321,6 +328,7 @@ export async function render(root, store, { arg, qs }) {
   $q("#naverOnly")?.addEventListener("change", (e) => { st.naverOnly = e.target.checked; apply(); });
   for (const k of ["dedupe", "star", "showHidden", "alertedOnly"]) $q(`#${k}`).onchange = (e) => { st[k] = e.target.checked; apply(); };
   $q("#issueOnly").onchange = (e) => { st.issueOnly = e.target.checked; reload(); }; // 서버에서 거르므로 다시 불러옴
+  $q("#withGarbage")?.addEventListener("change", (e) => { st.withGarbage = e.target.checked; reload(); });
   $q("#commented").onchange = (e) => { st.commented = e.target.checked; apply(); ensureEnough(); };
 
   let totalCount = null;
@@ -331,7 +339,7 @@ export async function render(root, store, { arg, qs }) {
     const g = ++gen;
     totalCount = null;
     const [cf, ct] = rangeOf(st.period, st.from, st.to);
-    store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue() }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
+    store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue(), scope: gScope() }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
     all = []; cursor = null; done = false; sel.clear(); newestMs = 0; drawn = []; shown = 0; searching = false; pending = null; loading = false;
     $q("#banner").innerHTML = "";
     $q("#list").innerHTML = Array.from({ length: 8 }, () => `<div class="post"><span></span><div class="skeleton" style="width:30px;height:30px"></div><div><div class="skeleton" style="height:14px;width:70%"></div><div class="skeleton" style="height:10px;width:40%;margin-top:8px"></div></div><div class="skeleton" style="height:12px"></div><div class="skeleton" style="height:12px"></div></div>`).join("");
@@ -347,7 +355,7 @@ export async function render(root, store, { arg, qs }) {
     pending = (async () => {
       try {
         const [from, to] = rangeOf(st.period, st.from, st.to);
-        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue() });
+        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue(), scope: gScope() });
         if (g !== gen) return; // 그사이 기간이 바뀜 → 버림
         all.push(...r.items);
         cursor = r.cursor; done = r.done || !r.items.length;
@@ -374,7 +382,7 @@ export async function render(root, store, { arg, qs }) {
       const q = st.qs.some((x) => x.trim());
       // 대시보드에서 눌러 온 조건(안전 이슈 종류·키워드·채널명)도 검색처럼 기간 끝까지 훑음 — 대시보드 숫자와 목록 건수가 맞게
       const deep = q || !!(st.safe || st.kw || st.src || st.club || st.region || st.ch.size);
-      const cap = deep ? 15000 : 3000;
+      const cap = deep ? (gScope() ? 40000 : 15000) : 3000; // 가비지 포함이면 글이 훨씬 많음 (관심 동호회 1주 ≈ 1만 2천 건)
       while (g === gen && !done && (deep || view.length < 60) && all.length < cap) {
         const before = all.length;
         await fetchMore();
@@ -489,6 +497,7 @@ export async function render(root, store, { arg, qs }) {
       p.alerted ? `<span class="badge b-kakao" title="${esc(`카톡 발송 ${fmtTime(p.alertedAt, true)} · ${(p.alertedTo || []).join(", ")}`)}">💬 카톡 발송${p.alertedAt ? ` <small class="k-at">${esc(fmtTime(p.alertedAt))}</small>` : ""}</span>` : "",
       sentBadge(p.sentiment, p.sentimentBy, p.sentimentReason),
       p.must ? `<span class="badge b-info">필수 수집</span>` : "",
+      st.withGarbage && !(p.isIssue || p.must) ? `<span class="badge b-neu" title="이슈 키워드가 없어 가비지로 분류된 글 ('가비지 포함 검색'으로 함께 보임)">🗑️ 가비지</span>` : "",
       p.unknownModel ? `<span class="badge b-neu" title="차량 사고·화재 글인데 현대차 차종이 안 나옴">차종미상</span>` : "",
       p.fav ? `<span class="badge b-info">⭐ 관심</span>` : "",
       p.dupCount ? `<span class="badge b-warn">유사 ${p.dupCount}건</span>` : "",
