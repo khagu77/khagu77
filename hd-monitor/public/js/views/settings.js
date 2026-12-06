@@ -129,7 +129,7 @@ export async function render(root, store, { arg }) {
         el.innerHTML = list.length ? list.map((e) => `<div class="kl-row">
           <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b>${whereBadge(e)}<span class="hint">${esc(fmtTime(e.at, true))}</span>
             <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
-              : e.action === "suggest_remove" ? `${strongSug(e) ? `<span class="kl-hot" title="담당자·AI가 정한 성향과 이 사전 단어가 거의 늘 어긋납니다 — 빼는 것을 강력히 추천">🔥 강추</span>` : ""}<button class="btn sm${strongSug(e) ? " primary kl-hot-btn" : ""}" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
+              : e.action === "suggest_remove" ? `${strongSug(e) ? `<span class="kl-hot" title="담당자·AI가 정한 성향과 이 사전 단어가 거의 늘 어긋납니다 — 빼는 것을 강력히 추천">🔥 강추! 👉🏻</span>` : ""}<button class="btn sm${strongSug(e) ? " primary kl-hot-btn" : ""}" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
           <div class="hint">${tintSent(e.reason || "")}</div>
           ${(e.samples || []).length ? `<div class="kl-sm">${e.samples.map((t) => `<div>· ${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
           : `<div class="hint">아직 자동으로 바꾼 키워드가 없습니다. 새 차명·코드명이 여러 매체에서 반복되면 여기에 기록됩니다.</div>`;
