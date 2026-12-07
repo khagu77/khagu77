@@ -237,7 +237,7 @@ export async function render(root, store, { arg, qs }) {
     <div class="card filters">
       <div class="frow"><span class="lbl">기간</span>
         <div class="seg" id="period">${[...PERIODS.slice(0, 2), ...(ytOnly ? [["y11", "어제 11시~오늘 11시"]] : []), ...PERIODS.slice(2)].map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
-        <span id="custom" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button><span class="hourq" id="hourq" title="어제 그 시각 ~ 오늘 그 시각으로 바로 조회">${[9, 10, 11, 12].map((hh) => `<button type="button" class="btn xs" data-h="${hh}">${hh === 12 ? "정오 12시" : `오전 ${hh}시`}</button>`).join("")}</span></span>
+        <span id="custom" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button><span class="hourq" id="hourq" title="고른 기간(오늘·24시간·3일·7일·30일)을 그 시각 기준으로 맞춤 · 예) 7일 + 오전 10시 → 7일 전 10:00 ~ 오늘 10:00">${[9, 10, 11, 12].map((hh) => `<button type="button" class="btn xs" data-h="${hh}">${hh === 12 ? "정오 12시" : `오전 ${hh}시`}</button>`).join("")}</span></span>
         <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button><button data-v="alertedAt" class="${st.sort === "alertedAt" ? "on" : ""}" title="카톡 알림이 나간 시각 기준 (카톡 발송된 글만)">💬 카톡 발송일 기준</button></div>
       </div>
       ${chList.length > 1 ? `<div class="frow"><span class="lbl">채널</span><div class="chips" id="chs">${chList.map((c) => `<button class="chip ${st.ch.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${CH[c].name}</button>`).join("")}</div></div>` : ""}
@@ -345,15 +345,33 @@ export async function render(root, store, { arg, qs }) {
     st.qs = b.classList.contains("on") ? [""] : qs.length ? qs : [""];
     drawQ(); drawFav(); apply(); ensureEnough();
   });
-  // 오전 9·10·11시 · 정오 12시 기준: 어제 그 시각 ~ 오늘 그 시각
+  // 오전 9·10·11시 · 정오 12시 기준: 고른 기간(오늘·24시간=1일 · 3일 · 7일 · 30일)을 그 시각에 맞춤
+  //  예) 7일 + 10시 → 7일 전 10:00 ~ 오늘 10:00 · '직접'이면 고른 날짜는 그대로 두고 시각만 그 시각으로
+  const DAYS = { today: 1, "24h": 1, y11: 1, "3d": 3, "7d": 7, "30d": 30 };
+  let hourBase = st.period !== "custom" ? st.period : null;
+  const markHour = (hh) => $q("#hourq").querySelectorAll("[data-h]").forEach((x) => x.classList.toggle("primary", +x.dataset.h === hh));
+  $q("#period").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) { hourBase = b.dataset.v !== "custom" ? b.dataset.v : null; markHour(null); } });
   $q("#hourq").addEventListener("click", (e) => {
     const b = e.target.closest("[data-h]");
     if (!b) return;
-    const now = new Date();
-    const to = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +b.dataset.h, 0);
-    const from = new Date(to.getTime() - 86400e3);
+    const hh = +b.dataset.h;
+    const at = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, 0);
+    let from, to;
+    if (hourBase && DAYS[hourBase]) {
+      to = at(new Date());
+      from = new Date(to); from.setDate(from.getDate() - DAYS[hourBase]);
+    } else {
+      // 직접 고른 기간: 날짜는 그대로, 시각만
+      const f = $q("#from").value ? new Date($q("#from").value) : new Date(Date.now() - 86400e3);
+      const t = $q("#to").value ? new Date($q("#to").value) : new Date();
+      from = at(f); to = at(t);
+      if (from >= to) from.setDate(from.getDate() - 1);
+    }
     $q("#from").value = localStr(from); $q("#to").value = localStr(to);
+    const base = hourBase;
     $q('#period button[data-v="custom"]').click();
+    hourBase = base; // 다른 시각 버튼을 눌러도 같은 기간(예: 7일) 기준으로
+    markHour(hh);
   });
   $q("#qsteps").addEventListener("input", (e) => {
     const lv = e.target.dataset.q;
