@@ -159,6 +159,17 @@ export function classify(item, ctx) {
     isIssue = true;
     kwGroups.push("fav_target");
   }
+  // 자동차 커뮤니티(보배·클리앙·뽐뿌): 제목에 현대차 관련어(현대·현기·제네시스·차종 등)가 있으면 이슈어가 없어도 이슈
+  //  (차 게시판에서 '현대'는 거의 현대차 · '현대가 살아남기 위해선..' 같은 여론 글이 가비지로 빠져 담당자가 매번 옮기던 문제)
+  //  카톡은 이 글도 AI가 '부정'·'단순비난'으로 본 것만 (알림 쪽 성향 거르기)
+  let commTitle = false;
+  if (!isIssue && ["bobae", "clien", "ppomppu"].includes(item.channel) && ctx.settings?.collect?.communityTitleIssue !== false
+    && matchRules(norm(stripFakeHyundai(item.title || "")), compiled.target, tkTitle).length) {
+    isIssue = true;
+    alert = true;
+    commTitle = true;
+    kwGroups.push("comm_title");
+  }
   if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
   // 블로그 가비지는 차종·브랜드명(3글자 이상 · 코나·포터·베뉴 포함)이 있을 때만 저장 (맛집·광택·부동산 글 등으로 쓰기·읽기 사용량이 커서)
   if (item.channel === "blog" && !isIssue && !must && !fav && !favMentions.length
@@ -183,7 +194,7 @@ export function classify(item, ctx) {
     // 현대차 관련어(또는 관심 채널·동호회 이름)가 없는 글은 카톡을 보내지 않음 (설정에서 끌 수 있음 · 필수 수집 채널은 예외)
     // 그룹에 '현대차 단어 없어도 카톡'을 켜 두면 차종미상 사고 글도 알림
     // 필수 수집 채널(예: 인싸케이)은 카톡 발송 제외어와 관계없이 무조건 알림 ('카톡 안 보냄'을 켠 경우만 빼고)
-    alert: must ? !chNoAlert : (alert || must) && !chNoAlert && !noAlert.length && (must || alertAny || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || HMC_SLANG.test(text) || favMentions.length > 0),
+    alert: must ? !chNoAlert : (alert || must) && !chNoAlert && !noAlert.length && (must || alertAny || commTitle || ctx.settings?.alert?.requireTarget === false || tStrong.length > 0 || HMC_SLANG.test(text) || favMentions.length > 0),
     // 사고·화재 그룹에 걸렸는데 현대차 차종이 안 나오면 '차종미상'
     ...(unknownModel && !tStrong.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,

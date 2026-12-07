@@ -874,3 +874,16 @@ test("차종 미상일 때 차 종류 · 바퀴 발화 원인 · 없는 원인 �
   const ai = { ...roundup, _aiRead: true, _aiCause: "충돌 후 화재 · 라이터 폭발" };
   assert.match(infoLines(ai, 2)[1], /\[⚠️ : 충돌 후 화재\]/);
 });
+
+test("자동차 커뮤니티: 제목에 현대차 관련어만 있어도 이슈", () => {
+  // 운영 설정처럼 현대차 관련 기본어에 '현대'(현대아울렛 등 제외)·'현기'가 있을 때
+  const s = { ...DEFAULT_SETTINGS, keywordGroups: DEFAULT_SETTINGS.keywordGroups.map((g) => (g.role === "target" ? { ...g, rules: `${g.rules} + 현대*!현대아울렛*!현대백화점 + 현기` } : g)) };
+  const ctx = buildContext(s);
+  const c = classify({ channel: "ppomppu", title: "개인적으로 현대가 살아남기위해선..", desc: "", requireMatch: true }, ctx);
+  assert.equal(c.isIssue, true);
+  assert.equal(c.alert, true);
+  const n = classify({ channel: "ppomppu", title: "주말에 캠핑 다녀왔어요", desc: "현대 아울렛 들렀다", requireMatch: true }, ctx);
+  assert.ok(!n || !n.isIssue);
+  const b = classify({ channel: "cafe", title: "개인적으로 현대가 살아남기위해선..", desc: "" }, ctx);
+  assert.ok(!b || !b.kwGroups.includes("comm_title"));
+});
