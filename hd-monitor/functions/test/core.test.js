@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
 import { parseRss } from "../src/collectors/youtube.js";
 import { normalizeItem, pressName } from "../src/collectors/naver.js";
-import { formatAlert, causeTags, infoLines } from "../src/alerts.js";
+import { formatAlert, causeTags, infoLines, vehType, aiCauseOk } from "../src/alerts.js";
 
 test("키워드 문법: + , OR / * AND / #숫자 무시", () => {
   const r = parseRules("그랜저#10+팰리세이드*끼임, 차량 화재");
@@ -855,4 +855,22 @@ test("유튜브: 설명란 목차·▶ 안내 줄의 제외어는 안 걸림 · 
   const d = "알면 힘이 되는 지식\n▶ 협업제안 : x@y.com\n00:38 투싼 하이브리드 장거리 시승\n1:02:03 날씨\n#현대차";
   assert.ok(!/시승|날씨|협업/.test(ytDescCore(d)));
   assert.ok(DEFAULT_SETTINGS.watchYoutube.length >= 20 && DEFAULT_SETTINGS.watchYoutube.every((c) => /^UC[\w-]{22}$/.test(c.id)));
+});
+
+test("차종 미상일 때 차 종류 · 바퀴 발화 원인 · 없는 원인 막기", () => {
+  const bus = { title: "동두천서 달리던 버스 화재…인명피해 없어", kwGroups: ["accident"], _body: "동두천시 생연동의 한 도로에서 운행중인 마을버스에 화재가 발생했다. 운전기사 A씨는 운행중 타는 냄새가 나자 버스를 정차시켰고 왼쪽 앞바퀴에서 연기와 불꽃이 발생한 것을 발견했다. 당국은 정확한 화재 원인을 조사중이다." };
+  const l = infoLines(bus, 2);
+  assert.equal(l[0], "[🛞 : 마을버스]");
+  assert.match(l[1], /왼쪽 앞바퀴 연기·불꽃/);
+  assert.equal(vehType({ title: "고속도로 달리던 SUV 화재" }), "미상(SUV)");
+  assert.equal(vehType({ title: "도로서 1톤 트럭 화재" }), "미상(1톤 트럭)");
+  assert.equal(vehType({ title: "주차된 차량에서 불", _aiBody: "버스" }), "미상(버스)");
+  assert.equal(vehType({ title: "주차된 차량에서 불" }), "미상");
+  // 본문의 차와 무관한 문장(다른 기사)·검색 요약의 '라이터'는 원인에 안 붙음
+  const roundup = { title: "용인 상가 건물서 큰불…사고로 선 화물차 추돌해 2명 사망", desc: "라이터를 켜다 폭발", kwGroups: ["accident"], _body: "상가 건물에서 불이 났다. 사고로 멈춰 선 화물차를 뒤따르던 차가 추돌해 2명이 숨졌다." };
+  assert.doesNotMatch(infoLines(roundup, 2)[1], /라이터/);
+  assert.equal(aiCauseOk("라이터 폭발", "버스에서 불이 났다."), false);
+  assert.equal(aiCauseOk("앞바퀴 연기·불꽃 발생", "왼쪽 앞바퀴에서 연기와 불꽃이 발생"), true);
+  const ai = { ...roundup, _aiRead: true, _aiCause: "충돌 후 화재 · 라이터 폭발" };
+  assert.match(infoLines(ai, 2)[1], /\[⚠️ : 충돌 후 화재\]/);
 });

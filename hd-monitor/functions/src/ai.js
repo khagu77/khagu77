@@ -53,11 +53,11 @@ const ITEM_SCHEMA = {
 };
 
 // 503(구글 쪽 모델 과부하)·500 은 잠깐 뒤 다시 시도 (최대 2번, 3초·8초 간격)
-async function gemini(posts, key, model, ex, onTry = () => {}) {
+async function gemini(posts, key, model, ex, onTry = () => {}, retries = 1) {
   for (let i = 0; ; i++) {
     onTry(); // Google 은 다시 시도한 요청도 하루 요청 수(RPD)에 셈
     try { return await geminiOnce(posts, key, model, ex); } catch (e) {
-      if (!e.retry || i >= 2) throw e;
+      if (!e.retry || i >= retries) throw e;
       await new Promise((ok) => setTimeout(ok, i ? 8000 : 3000));
     }
   }
@@ -122,7 +122,7 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
   // Gemini 무료 한도: 하루 요청 수(RPD)를 직접 세서 넘지 않게
   // Google 은 미국 태평양 시간 자정(한국 오후 5시 · 서머타임엔 4시)에 초기화 → 같은 날짜 기준으로 셈 · reserve = 새 글용으로 남겨 둘 요청 수
   const today = ptDay();
-  if (st.day !== today) { st.day = today; st.used = 0; }
+  if (st.day !== today) { st.day = today; st.used = 0; st.liteUsed = 0; }
   const maxDay = Math.max(1, Number(ai.geminiDailyMax) || 18);
   const SIZE = 100; // 요청 1번에 글 100건 (하루 무료 20회 × 100 ≈ 2,000건 · 입력 약 2만 토큰이라 분당 25만 한도 안)
   for (let i = 0; i < posts.length; i += SIZE) {
@@ -136,11 +136,26 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
         // 설정에 적힌 모델을 그대로 씀 (화면과 실제가 같게)
         res = await gemini(chunk, secrets.geminiKey, ai.geminiModel || "gemini-flash-latest", ex, () => { st.used = (st.used || 0) + 1; });
         by = "gemini";
-      } catch (e) {
+      } catch (e0) {
+        let e = e0;
+        // 구글 쪽 과부하(503)로 계속 실패하면 무료 몫만 닳음 → 한도가 따로인 가벼운 모델(flash-lite)로 한 번 더 (하루 최대 liteMax회)
+        const lite = ai.geminiLiteModel || "gemini-flash-lite-latest";
+        const liteMax = Math.max(1, Number(ai.geminiLiteDailyMax) || 18);
+        if (e0.retry && lite !== (ai.geminiModel || "gemini-flash-latest") && (st.liteUsed || 0) < liteMax) {
+          try {
+            res = await gemini(chunk, secrets.geminiKey, lite, ex, () => { st.liteUsed = (st.liteUsed || 0) + 1; }, 0);
+            by = "gemini";
+            log.push(`AI 분석: ${String(e0.message).slice(0, 40)} → 가벼운 모델로 분석`);
+          } catch (e1) { e = e1; }
+        }
+        if (!res) {
         log.push(e.message);
         st.lastErr = { at: Date.now(), msg: String(e.message).slice(0, 300) };
         // 한도 초과면 30분 동안 Gemini 를 건너뛰고 Claude 로
         if (e.quota) st.geminiBlockedUntil = Date.now() + 30 * 60e3;
+        // 과부하(503)면 15분 쉼 (5분마다 다시 시도하며 무료 몫을 다 써 버리던 문제)
+        else if (e0.retry) st.geminiBlockedUntil = Date.now() + 15 * 60e3;
+        }
       }
       await setState("ai", st);
     }

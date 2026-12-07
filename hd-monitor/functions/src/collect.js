@@ -75,7 +75,8 @@ export async function runCollection({ force = false, parts = null } = {}) {
     await (await import("./topStats.js")).updateTop(created).catch((e) => log.push(`조회수 TOP: ${e.message}`.slice(0, 100)));
     await (await import("./newsComments.js")).queueNews(created).then((n) => { if (n) log.push(`뉴스 댓글 대기열 +${n}`); }).catch((e) => log.push(`뉴스 댓글 대기열 오류: ${e.message}`.slice(0, 140)));
     await (await import("./cafeAuthors.js")).queueCafe(created).catch((e) => log.push(`동호회 닉네임 대기열 오류: ${e.message}`.slice(0, 140)));
-    await autoAnalyze(created, settings, secrets, log);
+    // AI 성향 분석이 실패해도 카톡 알림은 반드시 (꼭 받을 글이 알림 없이 지나가던 문제)
+    await autoAnalyze(created, settings, secrets, log).catch((e) => log.push(`자동 AI 분석 오류: ${e.message}`.slice(0, 140)));
     await sendAlerts(created, ctx, secrets, log);
   } catch (e) {
     log.push(`저장/알림 오류: ${e.message}`);

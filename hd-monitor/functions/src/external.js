@@ -78,7 +78,7 @@ export async function ingestFromExtension(body, secrets) {
     const n = await (await import("./newsComments.js")).applyNewsComments(body.newsComments);
     log.push(`뉴스 댓글수 ${Object.keys(body.newsComments).length}건 확인${n ? `, 바뀜 ${n}건` : ""}`);
   }
-  if (created.length) await autoAnalyze(created, settings, secrets, log);
+  if (created.length) await autoAnalyze(created, settings, secrets, log).catch((e) => log.push(`자동 AI 분석 오류: ${e.message}`.slice(0, 140)));
   if (created.length) await sendAlerts(created, ctx, secrets, log);
   if (body.naver) log.unshift(String(body.naver).slice(0, 120));
   const run = { at: Timestamp.now(), received: items.length, created: created.length, client: String(body.client || "").slice(0, 60), naver: String(body.naver || "").slice(0, 120), log };
