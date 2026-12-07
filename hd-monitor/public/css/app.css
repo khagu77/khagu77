@@ -1925,3 +1925,26 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .qline { flex-wrap: wrap; }
   .favq { max-width: 100%; flex-basis: 100%; padding-left: 56px; }
 }
+
+/* 즐겨찾는 검색어 뱃지: 살짝 빛나는 테두리 · 올리면 떠오름 · 켜지면 그라데이션 */
+.favq .favq-b {
+  position: relative; overflow: hidden;
+  border: 1px solid rgba(255, 200, 80, .45);
+  background: linear-gradient(135deg, rgba(255, 196, 60, .12), rgba(120, 140, 255, .10));
+  box-shadow: 0 0 0 0 rgba(255, 196, 60, 0), inset 0 1px 0 rgba(255, 255, 255, .08);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.favq .favq-b::after {
+  content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent);
+  transform: skewX(-20deg); animation: favqShine 4.5s ease-in-out infinite; pointer-events: none;
+}
+.favq .favq-b:nth-of-type(2n)::after { animation-delay: .6s; }
+.favq .favq-b:nth-of-type(3n)::after { animation-delay: 1.2s; }
+.favq .favq-b:hover { transform: translateY(-1px); border-color: rgba(255, 210, 100, .85); box-shadow: 0 4px 14px rgba(255, 190, 60, .25); }
+.favq .favq-b.on { border-color: transparent; color: #fff; background: linear-gradient(135deg, #f5a623, #ff6a88 55%, #7b6cff); box-shadow: 0 4px 16px rgba(255, 120, 100, .35); }
+.favq-lbl { animation: favqStar 3s ease-in-out infinite; display: inline-block; }
+@keyframes favqShine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+@keyframes favqStar { 0%, 100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 0 rgba(255, 200, 60, 0)); } 50% { transform: scale(1.12) rotate(-8deg); filter: drop-shadow(0 0 4px rgba(255, 200, 60, .7)); } }
+@media (prefers-reduced-motion: reduce) { .favq .favq-b::after, .favq-lbl { animation: none; } }
+:root[data-theme="light"] .favq .favq-b { border-color: rgba(220, 150, 20, .5); background: linear-gradient(135deg, rgba(255, 196, 60, .16), rgba(120, 140, 255, .10)); }
