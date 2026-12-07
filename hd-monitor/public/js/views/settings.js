@@ -7,7 +7,7 @@ import { buildContext, classify } from "../shared/classify.js";
 
 const TABS = [
   ["keywords", "🔑 키워드"], ["categories", "🗂 카테고리"], ["cafes", "☕ 관심 동호회"], ["youtube", "▶️ 관심 유튜브"],
-  ["boards", "🚗 커뮤니티 게시판"], ["lexicon", "🎭 성향 사전"], ["collect", "⚙️ 수집·알림·AI"], ["keys", "🔐 API 키"], ["status", "🛰 수집 현황"], ["install", "📲 바로가기 안내"],
+  ["boards", "🚗 커뮤니티 게시판"], ["lexicon", "🎭 성향 사전"], ["favsearch", "⭐ 즐겨찾는 검색어"], ["collect", "⚙️ 수집·알림·AI"], ["keys", "🔐 API 키"], ["status", "🛰 수집 현황"], ["install", "📲 바로가기 안내"],
 ];
 const ROLES = { target: "현대차 관련 기본어", issue: "이슈 키워드", other: "참고(분류 안 함)", exclude: "제외어", noalert: "카톡 발송 제외어" };
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -49,11 +49,12 @@ export async function render(root, store, { arg }) {
   const mark = (key) => {
     dirty.add(key);
     $q("#savebar").classList.add("on");
-    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ watch: "감시", autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", watchYoutube: "수집 전용 유튜브", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
+    $q("#dirtyTxt").textContent = `저장하지 않은 변경: ${[...dirty].map((k) => ({ watch: "감시", autoTune: "자동 고도화", keywordGroups: "키워드", categories: "카테고리", favCafes: "관심 동호회", favYoutube: "관심 유튜브", watchYoutube: "수집 전용 유튜브", favSearches: "즐겨찾는 검색어", boards: "게시판", lexicon: "성향 사전", collect: "수집", alert: "알림", ai: "AI", instagram: "인스타그램" }[k] || k)).join(", ")}`;
   };
   $q("#discard").onclick = () => { draft = structuredClone(store.settings); dirty.clear(); $q("#savebar").classList.remove("on"); draw(); };
   $q("#save").onclick = (e) => busy(e.currentTarget, async () => {
     const patch = {};
+    if (dirty.has("favSearches")) draft.favSearches = (draft.favSearches || []).map((c) => ({ name: String(c.name || "").trim(), q1: String(c.q1 || "").trim(), q2: String(c.q2 || "").trim(), q3: String(c.q3 || "").trim() })).filter((c) => c.q1 || c.q2 || c.q3);
     for (const k of dirty) patch[k] = draft[k];
     try {
       const tracked = ["keywordGroups", "categories", "favCafes", "favYoutube", "lexicon"].some((k) => dirty.has(k));
@@ -75,7 +76,42 @@ export async function render(root, store, { arg }) {
     pane.innerHTML = "";
     const v = h(`<div class="view"></div>`);
     pane.append(v);
-    ({ keywords, categories, cafes, youtube, boards, lexicon, collect, keys, status, install })[tab](v);
+    ({ keywords, categories, cafes, youtube, boards, lexicon, favsearch, collect, keys, status, install })[tab](v);
+  }
+
+  // ── 즐겨찾는 검색어: 이름 + 1차·2차·3차 검색어 → 게시물 화면 검색창 옆 버튼으로 바로 검색 (모든 사용자 공용) ──
+  function favsearch(v) {
+    if (!Array.isArray(draft.favSearches)) draft.favSearches = [];
+    const draw2 = () => {
+      const list = draft.favSearches;
+      v.innerHTML = `<div class="card"><h3>⭐ 즐겨찾는 검색어 <span class="sub">${list.length}개</span></h3>
+        <p class="hint">여기서 만든 검색어는 게시물 화면 검색창 옆에 이 순서대로 버튼으로 나옵니다. 버튼을 누르면 1차 → 2차(1차 결과 안에서) → 3차 검색이 한 번에 채워져 바로 검색돼요. 검색어 쓰는 법은 검색창과 같아요 (쉼표 = 하나라도 · 띄어쓰기 = 모두 포함 · -단어 = 제외).</p>
+        <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>즐겨찾는 검색어명</th><th>1차 검색어</th><th>2차 검색어</th><th>3차 검색어</th><th class="fl-act">순서</th><th class="fl-act">삭제</th></tr></thead><tbody>
+        ${list.map((c, i) => `<tr data-i="${i}"><td class="hint">${i + 1}</td>
+          <td><input class="input" data-f="name" value="${esc(c.name || "")}" placeholder="예: 블루핸즈 불만"></td>
+          <td><input class="input" data-f="q1" value="${esc(c.q1 || "")}" placeholder="예: 블루핸즈, 하이테크센터"></td>
+          <td><input class="input" data-f="q2" value="${esc(c.q2 || "")}" placeholder="(선택) 예: 불친절, 황당"></td>
+          <td><input class="input" data-f="q3" value="${esc(c.q3 || "")}" placeholder="(선택) 예: -광고"></td>
+          <td class="fl-act" style="white-space:nowrap"><button class="btn sm" data-mv="-1" ${i ? "" : "disabled"} title="위로">▲</button> <button class="btn sm" data-mv="1" ${i < list.length - 1 ? "" : "disabled"} title="아래로">▼</button></td>
+          <td class="fl-act"><button class="btn sm fl-del" data-del title="이 줄 삭제 (저장해야 반영)"><span class="fl-bin">🗑</span>삭제</button></td></tr>`).join("")}</tbody></table></div>
+        <button class="btn" id="addFs" style="margin-top:10px">＋ 추가</button></div>`;
+      v.querySelector("#addFs").onclick = () => { list.push({ name: "", q1: "", q2: "", q3: "" }); mark("favSearches"); draw2(); v.querySelector(`tr[data-i="${list.length - 1}"] input`)?.focus(); };
+    };
+    draw2();
+    v.addEventListener("input", (e) => {
+      const tr = e.target.closest("tr[data-i]");
+      if (!tr || !e.target.dataset.f) return;
+      draft.favSearches[+tr.dataset.i][e.target.dataset.f] = e.target.value;
+      mark("favSearches");
+    });
+    v.addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-i]");
+      if (!tr) return;
+      const i = +tr.dataset.i, list = draft.favSearches;
+      const mv = e.target.closest("[data-mv]");
+      if (mv) { const j = i + +mv.dataset.mv; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; mark("favSearches"); draw2(); return; }
+      if (e.target.closest("[data-del]")) { list.splice(i, 1); mark("favSearches"); draw2(); }
+    });
   }
 
   // ── 바로가기 만드는 법 (윈도우·맥·아이폰·안드로이드) ──

@@ -237,14 +237,14 @@ export async function render(root, store, { arg, qs }) {
     <div class="card filters">
       <div class="frow"><span class="lbl">기간</span>
         <div class="seg" id="period">${[...PERIODS.slice(0, 2), ...(ytOnly ? [["y11", "어제 11시~오늘 11시"]] : []), ...PERIODS.slice(2)].map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
-        <span id="custom" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button></span>
+        <span id="custom" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button><span class="hourq" id="hourq" title="어제 그 시각 ~ 오늘 그 시각으로 바로 조회">${[9, 10, 11, 12].map((hh) => `<button type="button" class="btn xs" data-h="${hh}">${hh === 12 ? "정오 12시" : `오전 ${hh}시`}</button>`).join("")}</span></span>
         <div class="seg" id="sort" style="margin-left:auto"><button data-v="time" class="${st.sort === "time" ? "on" : ""}">작성일 기준</button><button data-v="collectedAt" class="${st.sort === "collectedAt" ? "on" : ""}">수집일 기준</button><button data-v="alertedAt" class="${st.sort === "alertedAt" ? "on" : ""}" title="카톡 알림이 나간 시각 기준 (카톡 발송된 글만)">💬 카톡 발송일 기준</button></div>
       </div>
       ${chList.length > 1 ? `<div class="frow"><span class="lbl">채널</span><div class="chips" id="chs">${chList.map((c) => `<button class="chip ${st.ch.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${CH[c].name}</button>`).join("")}</div></div>` : ""}
       <div class="frow"><span class="lbl">성향</span><div class="chips" id="sents"><button class="chip ${st.sent.size ? "" : "on"}" data-all>전체</button>${SENT_ORDER.map((s) => `<button class="chip ${st.sent.has(s) ? "on" : ""}" data-v="${s}">${SENT[s].name}</button>`).join("")}</div>
         <select class="input" id="grp" style="margin-left:8px"><option value="">키워드 그룹 전체</option>${groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select>
       </div>
-      <div class="frow"><div class="qline"><span class="lbl">검색</span><div class="qsteps" id="qsteps"></div></div>
+      <div class="frow"><div class="qline"><span class="lbl">검색</span><div class="qsteps" id="qsteps"></div><div class="favq" id="favq"></div></div>
         <div class="qhelp">💡 <b>검색 방법</b>
           <span><kbd>,</kbd> 쉼표 = 하나라도 <em>블루핸즈, 하이테크센터, 파란손</em></span>
           <span><kbd>␣</kbd> 띄어쓰기 = 모두 포함 <em>블루핸즈 불친절</em></span>
@@ -327,18 +327,46 @@ export async function render(root, store, { arg, qs }) {
       + (st.qs.length < 3 ? `<button type="button" class="btn sm" id="qAdd" ${st.qs[st.qs.length - 1].trim() ? "" : "disabled"} title="지금 결과 안에서 한 번 더 검색">＋ 결과 내 검색</button>` : "");
   }
   drawQ();
+  // 즐겨찾는 검색어 (설정 › 즐겨찾는 검색어): 누르면 1차·2차·3차 검색어를 한 번에 채워 바로 검색 · 다시 누르면 검색 지움
+  const favQs = (store.settings.favSearches || []).filter((f) => f && (f.q1 || f.q2 || f.q3));
+  const favKey = (qs) => qs.map((x) => String(x || "").trim()).join("\u0001");
+  const favOf = (f) => [f.q1, f.q2, f.q3].map((x) => String(x || "").trim()).filter(Boolean);
+  const drawFav = () => {
+    const box = $q("#favq");
+    if (!box) return;
+    const cur = favKey(st.qs.filter((x) => String(x || "").trim()));
+    box.innerHTML = favQs.length ? `<span class="favq-lbl">⭐</span>${favQs.map((f, i) => `<button type="button" class="chip favq-b ${favKey(favOf(f)) === cur ? "on" : ""}" data-fq="${i}" title="${esc(favOf(f).map((q, k) => `${k + 1}차: ${q}`).join(" › "))}">${esc(f.name || favOf(f)[0] || "검색")}</button>`).join("")}` : "";
+  };
+  drawFav();
+  $q("#favq")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fq]");
+    if (!b) return;
+    const qs = favOf(favQs[+b.dataset.fq]);
+    st.qs = b.classList.contains("on") ? [""] : qs.length ? qs : [""];
+    drawQ(); drawFav(); apply(); ensureEnough();
+  });
+  // 오전 9·10·11시 · 정오 12시 기준: 어제 그 시각 ~ 오늘 그 시각
+  $q("#hourq").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-h]");
+    if (!b) return;
+    const now = new Date();
+    const to = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +b.dataset.h, 0);
+    const from = new Date(to.getTime() - 86400e3);
+    $q("#from").value = localStr(from); $q("#to").value = localStr(to);
+    $q('#period button[data-v="custom"]').click();
+  });
   $q("#qsteps").addEventListener("input", (e) => {
     const lv = e.target.dataset.q;
     if (lv == null) return;
     st.qs[+lv] = e.target.value;
     const add = $q("#qAdd");
     if (add) add.disabled = !st.qs[st.qs.length - 1].trim();
-    clearTimeout(qt); qt = setTimeout(() => { apply(); ensureEnough(); }, 220);
+    clearTimeout(qt); qt = setTimeout(() => { drawFav(); apply(); ensureEnough(); }, 220);
   });
   $q("#qsteps").addEventListener("click", (e) => {
     if (e.target.closest("#qAdd")) { st.qs.push(""); drawQ(); $q(`[data-q="${st.qs.length - 1}"]`).focus(); apply(); return; }
     const x = e.target.closest("[data-qx]");
-    if (x) { st.qs.splice(+x.dataset.qx); drawQ(); apply(); ensureEnough(); }
+    if (x) { st.qs.splice(+x.dataset.qx); drawQ(); drawFav(); apply(); ensureEnough(); }
   });
   if ($q("#noFavYt")) $q("#noFavYt").onchange = (e) => { st.noFavYt = e.target.checked; try { localStorage.setItem("hdmon-nofavyt", st.noFavYt ? "1" : "0"); } catch {} apply(); };
   if ($q("#shortsSeg")) segmented($q("#shortsSeg"), (v) => { st.shorts = v; try { localStorage.setItem("hdmon-shorts", v); } catch {} apply(); });

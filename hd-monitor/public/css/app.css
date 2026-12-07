@@ -1913,3 +1913,15 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ptr.spin .ptr-ball svg { animation: ptrSpin .8s linear infinite; }
 .ptr-txt { font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--panel-solid); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
 @keyframes ptrSpin { to { transform: rotate(360deg); } }
+
+/* 즐겨찾는 검색어 버튼 (검색창 옆) · 기간 시각 기준 작은 버튼 */
+.favq { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: 0 1 auto; max-width: 48%; min-height: 36px; }
+.favq:empty { display: none; }
+.favq-lbl { font-size: 13px; }
+.favq .favq-b { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.btn.xs { height: 24px; padding: 0 7px; font-size: 11px; border-radius: 6px; }
+.hourq { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: 2px; }
+@media (max-width: 760px) {
+  .qline { flex-wrap: wrap; }
+  .favq { max-width: 100%; flex-basis: 100%; padding-left: 56px; }
+}
