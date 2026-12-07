@@ -1,21 +1,21 @@
-// 점검(읽기 전용): 인싸케이 영상 카톡 알림이 안 온 이유 — 최근 영상 저장·must·alert·발송 여부 · 실행 기록
+// 점검(읽기 전용): AI 분석 상태 · 용인 화재 알림 원인 · 인싸케이 알림 누락
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
-const { db, getState, getSettings } = await import("./src/db.js");
+const { db, getState } = await import("./src/db.js");
 const kst = (t) => t ? new Date((t.toDate ? t.toDate() : new Date(t)).getTime() + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "-";
-const s = await getSettings();
-const ch = (s.favYoutube || []).filter((c) => /인싸/.test(c.name));
-console.log(" R fav", JSON.stringify(ch));
-for (const c of ch) {
-  const q0 = await db.collection("posts").where("cats", "array-contains", "all").where("channel", "==", "youtube").where("collectedAt", ">=", new Date(Date.now() - 2 * 864e5)).orderBy("collectedAt", "desc").get();
-  const q = { docs: q0.docs.filter((d) => d.data().sourceId === c.id).slice(0, 6) };
-  const aq = await db.collection("posts").where("cats", "array-contains", "all").where("alertedAt", ">=", new Date(Date.now() - 864e5)).orderBy("alertedAt", "desc").limit(10).get().catch((e) => ({ docs: [] }));
-  for (const d of aq.docs) console.log(" R 최근 발송", kst(d.data().alertedAt), d.data().channel, (d.data().title || "").slice(0, 30));
-  for (const d of q.docs) { const p = d.data(); console.log(" R", kst(p.time), "수집", kst(p.collectedAt), "| must", p.must, "alert", p.alert, "issue", p.isIssue, "fav", p.fav, "alerted", p.alerted, kst(p.alertedAt), "garbage", p.manualGarbage, "dup", p.dupOf || "", "short", p.isShort, "via", p.via, "|", (p.title || "").slice(0, 40)); }
-}
-const us = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();
-for (const u of us.docs) { const x = u.data(); console.log(" R 사용자", x.name || "(이름없음)", "kakao", !!x.kakaoConnected, "channels", JSON.stringify(x.alertChannels || "전체"), "issueOnly", !!x.alertIssueOnly); }
-const seen = await getState("yt_rss_seen");
-for (const c of ch) console.log(" R seen", c.id, (seen[c.id] || []).slice(0, 5).join(","));
+const j = (x) => JSON.stringify(x).slice(0, 400);
+for (const k of ["ai", "ai_alert", "ai_alert_sent", "ai_paid"]) { const s = await getState(k); console.log(" R state", k, j({ ...s, lastAt: kst(s.lastAt), geminiBlockedUntil: kst(s.geminiBlockedUntil), blockedUntil: kst(s.blockedUntil), lastErrAt: kst(s.lastErr?.at), lastErr: s.lastErr?.msg })); }
 const runs = (await getState("runs")).items || [];
-for (const r of runs.slice(0, 30)) for (const l of r.log || []) if (/알림|오류|rror/.test(l)) console.log(" R log", kst(r.at), String(l).slice(0, 200));
+for (const r of runs.slice(0, 30)) for (const l of r.log || []) if (/AI|성향|알림|오류|rror/.test(l)) console.log(" R log", kst(r.at), String(l).slice(0, 220));
+const ar = await getState("alert_recent");
+for (const x of (ar.items || []).slice(-40)) console.log(" R recent", kst(x.at), x.k || "", String(x.t).slice(0, 50));
+for (const x of (ar.crashes || []).filter((c) => (c.tg || []).some((t) => /라이터/.test(t)) || (c.w || []).some((w) => /용인|상가/.test(w)))) console.log(" R crash", kst(x.at), j(x));
+const al = await db.collection("alerts").where("at", ">=", new Date(Date.now() - 2 * 864e5)).orderBy("at", "desc").get();
+for (const d of al.docs) { const a = d.data(); console.log(" R alerts", kst(a.at), a.sent, a.failed, (a.posts || []).map((p) => `${p.channel}:${String(p.title).slice(0, 30)}`).join(" | ").slice(0, 300)); }
+const day = await db.collection("posts").where("cats", "array-contains", "all").where("collectedAt", ">=", new Date(Date.now() - 864e5)).get();
+const by = {};
+for (const d of day.docs) { const p = d.data(); if (!(p.isIssue || p.must) || p.manualGarbage) continue; const h = kst(p.collectedAt).slice(0, 8) + "h"; by[h] = by[h] || {}; by[h][p.sentimentBy || "?"] = (by[h][p.sentimentBy || "?"] || 0) + 1; }
+for (const [h, v] of Object.entries(by).sort()) console.log(" R 성향", h, j(v));
+for (const d of day.docs) { const p = d.data(); if (/용인/.test(p.title || "")) console.log(" R 용인", p.channel, kst(p.time), p.alerted, "|", p.title, "|", String(p.desc || "").slice(0, 300), "|", j(p.kw)); }
+const s = await (await import("./src/db.js")).getSettings();
+console.log(" R ai settings", j(s.ai), "alert", j({ aiGate: s.alert?.aiGate, maxAgeHours: s.alert?.maxAgeHours }));
