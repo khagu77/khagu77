@@ -53,6 +53,17 @@ export function categoriesFor(p, categories) {
 export function ytDescCore(desc) {
   return String(desc || "").split(/\n/).filter((l) => !/^\s*[\[(]?\d{1,2}(:\d{2}){1,2}[\])]?\s/.test(l) && !/^\s*[▶►■□●•※✔✅📌]/.test(l)).join("\n").replace(/#[^\s#]+/g, " ");
 }
+// 커뮤니티 제목의 현대차 관련어: 낱말 첫머리에 있어야 (띄어쓰기를 지우고 보면 '전상현 기아'→'현기', '서포터'→'포터'로 잘못 걸리던 문제)
+function commTitleHit(title, rules, tk) {
+  const raw = stripFakeHyundai(String(title || "")).toLowerCase();
+  const nt = norm(raw);
+  return rules.filter((r) => ruleHit(nt, r, tk)).some((r) => r.all.some((w) => {
+    const ww = String(w).toLowerCase();
+    let i = raw.indexOf(ww);
+    while (i >= 0) { if (i === 0 || !/[가-힣a-z0-9]/.test(raw[i - 1])) return true; i = raw.indexOf(ww, i + 1); }
+    return false;
+  }));
+}
 export function classify(item, ctx) {
   // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
   const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
@@ -164,7 +175,7 @@ export function classify(item, ctx) {
   //  카톡은 이 글도 AI가 '부정'·'단순비난'으로 본 것만 (알림 쪽 성향 거르기)
   let commTitle = false;
   if (!isIssue && ["bobae", "clien", "ppomppu"].includes(item.channel) && ctx.settings?.collect?.communityTitleIssue !== false
-    && matchRules(norm(stripFakeHyundai(item.title || "")), compiled.target, tkTitle).length) {
+    && commTitleHit(item.title, compiled.target, tkTitle)) {
     isIssue = true;
     alert = true;
     commTitle = true;
