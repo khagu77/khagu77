@@ -152,7 +152,19 @@ async function startShell() {
   $("#menuBtn").onclick = (e) => { e.stopPropagation(); $(".sidebar").classList.toggle("open"); };
   // 모바일 메뉴: 메뉴 안 항목을 누르면 (지금 보던 화면이어도) 닫고, 메뉴 바깥을 누르면 닫음
   $(".sidebar")?.addEventListener("click", (e) => { if (e.target.closest("a[href]")) $(".sidebar").classList.remove("open"); });
-  document.addEventListener("click", (e) => { const sb = $(".sidebar"); if (sb?.classList.contains("open") && !e.target.closest(".sidebar, #menuBtn")) sb.classList.remove("open"); });
+  // 왼쪽 메뉴가 펼쳐진 동안 바깥을 누르면 '메뉴 접기'만 (누른 자리의 카드·버튼·링크는 눌리지 않게 그 터치를 삼킴)
+  let swallow = 0;
+  const outside = (e) => { const sb = $(".sidebar"); return sb?.classList.contains("open") && !e.target.closest?.(".sidebar, #menuBtn"); };
+  document.addEventListener("pointerdown", (e) => {
+    if (!outside(e)) return;
+    swallow = Date.now();
+    e.preventDefault(); e.stopPropagation();
+    $(".sidebar").classList.remove("open");
+  }, { capture: true });
+  document.addEventListener("click", (e) => {
+    if (swallow && Date.now() - swallow < 800) { swallow = 0; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (outside(e)) { e.preventDefault(); e.stopImmediatePropagation(); $(".sidebar").classList.remove("open"); }
+  }, { capture: true });
   $("#themeBtn").onclick = () => {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;
