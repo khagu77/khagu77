@@ -117,7 +117,7 @@ export async function runSelfCheck({ force = false } = {}) {
   }
 
   // 2) 학습된 카톡 제외어: 담당자가 같은 말이 든 글을 직접 카톡으로 공유했으면(알려야 할 글) 빼기
-  {
+  try {
     const g = groups.find((x) => x.id === "learned_noalert");
     const words = ruleList(g?.rules);
     if (words.length) {
@@ -129,13 +129,14 @@ export async function runSelfCheck({ force = false } = {}) {
         push("learned_noalert", "fix", `카톡 제외어 ${bad.map((w) => `'${w}'`).join(", ")} 뺌 (담당자가 직접 공유한 글에 나옴)`);
       } else push("learned_noalert", "ok", `학습된 카톡 제외어 ${words.length}개 이상 없음`);
     }
-  }
+  } catch (e) { push("learned_noalert", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
   // 3) 자동 학습 예외어 · 자동 추가 관련어 (3시간마다): 담당자 판단과 어긋나거나 AI 가 흔한 말이라고 보면 빼기
-  if (heavy) {
+  if (heavy) try {
     const man = await getState("autotune_manual");
-    const q = await db.collection("kwlog").where("by", "==", "auto").where("action", "==", "add").where("undone", "==", false).limit(300).get();
-    const logs = q.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // 조건 하나로만 찾고 나머지는 여기서 거름 (여러 조건을 한 번에 찾으면 데이터베이스 색인이 따로 필요해 오류)
+    const q = await db.collection("kwlog").where("by", "==", "auto").orderBy("at", "desc").limit(400).get().catch(() => db.collection("kwlog").where("by", "==", "auto").limit(400).get());
+    const logs = q.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.action === "add" && !e.undone);
     // 예외어: 담당자가 그 말이 든 글을 이슈로 두 번 넘게 올렸으면 → 진짜 이슈를 가리는 예외어
     const ex = logs.filter((e) => e.field === "except" && e.gid);
     const exBad = new Map();
@@ -185,8 +186,8 @@ export async function runSelfCheck({ force = false } = {}) {
     if (auto.length && !items.some((x) => x.k === "target")) push("target", "ok", `자동 추가 관련어 ${auto.length}개 이상 없음`);
 
     // 성향 사전: 담당자·AI 판단과 거의 늘 어긋나는 단어(강력 추천)는 바로 삭제 적용
-    const sq = await db.collection("kwlog").where("action", "==", "suggest_remove").where("undone", "==", false).limit(100).get();
-    const strong = sq.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.applied && String(e.group || "").startsWith("lexicon:") && (typeof e.strong === "boolean" ? e.strong : (() => { const m = String(e.reason || "").match(/글\s*(\d+)건 중 .*?(\d+)건뿐/); return !!m && +m[1] >= 15 && +m[2] / +m[1] <= 0.1; })()));
+    const sq = await db.collection("kwlog").where("action", "==", "suggest_remove").limit(200).get();
+    const strong = sq.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.undone && !e.applied && String(e.group || "").startsWith("lexicon:") && (typeof e.strong === "boolean" ? e.strong : (() => { const m = String(e.reason || "").match(/글\s*(\d+)건 중 .*?(\d+)건뿐/); return !!m && +m[1] >= 15 && +m[2] / +m[1] <= 0.1; })()));
     if (strong.length) {
       const { applyKwLog } = await import("./autotune.js");
       const done = [];
@@ -202,7 +203,7 @@ export async function runSelfCheck({ force = false } = {}) {
       if (r.rejected.length) push("alertTune", "ok", `카톡 알림 학습 후보 중 AI가 흔한 말로 본 것 건너뜀: ${r.rejected.join(", ")}`);
     } catch (e) { push("alertTune", "warn", `카톡 알림 학습 오류: ${e.message}`); }
     sc.heavyAt = now;
-  }
+  } catch (e) { push("heavy", "warn", `자동 학습 단어 점검 오류: ${String(e.message).slice(0, 120)}`); sc.heavyAt = now; }
 
   if (groupsChanged) {
     const { saveTracked, reclassifyRange } = await import("./settingsTrack.js");
@@ -247,7 +248,7 @@ export async function runSelfCheck({ force = false } = {}) {
   }
 
   // 5) AI 성향 분석 멈춤: 마지막 성공이 4시간 넘었는데 하루 몫이 남아 있으면 → 오래 걸린 쉬는 표시 풀기 + 경고
-  {
+  try {
     const st = await getState("ai");
     const lastOk = st.lastOk?.at || 0;
     const capped = st.day === ptDay() && (st.used || 0) >= 16 && (st.liteUsed || 0) >= 16;
@@ -257,18 +258,18 @@ export async function runSelfCheck({ force = false } = {}) {
       if (cleared) await setState("ai", st);
       push("ai", "warn", `AI 성향 분석 마지막 성공 ${lastOk ? `${Math.round((now - lastOk) / 3600e3)}시간 전` : "기록 없음"}${st.lastErr?.msg ? ` · 최근 오류: ${String(st.lastErr.msg).slice(0, 80)}` : ""}${cleared ? " · 오래 걸린 쉬는 표시를 풀어 다시 시도" : ""}`);
     } else push("ai", "ok", capped ? "AI 성향 분석: 오늘 무료 몫 소진 (오후 5시 초기화)" : "AI 성향 분석 정상");
-  }
+  } catch (e) { push("ai", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
   // 6) 꼭 받을 글(필수 수집 채널 등)인데 카톡이 안 나간 글 (최근 24시간)
-  {
+  try {
     const mm = await getState("must_missed");
     const recent = (mm.items || []).filter((x) => now - x.at < 24 * 3600e3 && !/가비지|중복|알림 대상 아님/.test(x.why || ""));
     if (recent.length) push("must", "warn", `꼭 받을 글 ${recent.length}건 카톡 안 나감: ${recent.slice(-3).map((x) => `${x.t} (${x.why})`).join(" / ")}`);
     else push("must", "ok", "꼭 받을 글 카톡 모두 나감");
-  }
+  } catch (e) { push("must", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
   // 7) 수집 멈춤
-  {
+  try {
     const s = (await db.doc("status/main").get()).data() || {};
     const at = s.lastRun?.at?.toMillis?.() || +new Date(s.lastRun?.at || 0);
     if (at && now - at > 20 * 60e3) push("collect", "warn", `마지막 수집이 ${Math.round((now - at) / 60e3)}분 전 — 수집이 멈췄을 수 있음`);
@@ -277,10 +278,10 @@ export async function runSelfCheck({ force = false } = {}) {
     const ext = s.extLast?.at?.toMillis?.() || +new Date(s.extLast?.at || 0);
     if (ext && now - ext > 3 * 3600e3) push("ext", "warn", `크롬 수집 도우미가 ${Math.round((now - ext) / 3600e3)}시간째 안 들어옴 — 수집 PC의 크롬·도우미를 확인해 주세요`);
     else if (ext) push("ext", "ok", "크롬 수집 도우미 정상");
-  }
+  } catch (e) { push("collect", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
   // 8) 최근 1시간 수집 기록의 오류·실패 (카톡 발송 실패 = 카카오 연결 만료 등 → 담당자가 다시 연결해야 함)
-  {
+  try {
     const runs = ((await getState("runs")).items || []).filter((r) => now - (r.at?.toMillis?.() || +new Date(r.at || 0)) < 3600e3);
     const lines = runs.flatMap((r) => (r.log || []).map(String)).filter((l) => /오류|실패|rror|막힘/.test(l) && !/Gemini 503|과부하|high demand/.test(l));
     const kakao = lines.filter((l) => /알림 실패|카톡/.test(l));
@@ -289,7 +290,7 @@ export async function runSelfCheck({ force = false } = {}) {
     else push("kakao", "ok", "카톡 발송 정상");
     if (uniq.length >= 1 && lines.length - kakao.length >= 3) push("errors", "warn", `최근 1시간 수집 오류 ${lines.length - kakao.length}건 (예: ${lines.filter((l) => !kakao.includes(l)).slice(-2).map((l) => l.slice(0, 70)).join(" / ")})`);
     else push("errors", "ok", "최근 1시간 수집 오류 없음");
-  }
+  } catch (e) { push("kakao", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
   const res = { at: new Date(now), fixed: items.filter((x) => x.level === "fix").length, warn: items.filter((x) => x.level === "warn").length, ok: items.filter((x) => x.level === "ok").length, items };
   const hist = [...(sc.history || []), ...items.filter((x) => x.level !== "ok").map((x) => ({ ...x, at: now }))].slice(-60);
