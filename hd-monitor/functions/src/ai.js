@@ -52,14 +52,13 @@ const ITEM_SCHEMA = {
   additionalProperties: false,
 };
 
-// 503(구글 쪽 모델 과부하)·500 은 잠깐 뒤 다시 시도 (최대 2번, 3초·8초 간격)
-async function gemini(posts, key, model, ex, onTry = () => {}, retries = 1) {
-  for (let i = 0; ; i++) {
-    onTry(); // Google 은 다시 시도한 요청도 하루 요청 수(RPD)에 셈
-    try { return await geminiOnce(posts, key, model, ex); } catch (e) {
-      if (!e.retry || i >= retries) throw e;
-      await new Promise((ok) => setTimeout(ok, i ? 8000 : 3000));
-    }
+// 503(구글 쪽 모델 과부하)·500 은 바로 다시 시도하지 않음 → 그 모델만 15분 쉬고 다음 차례에
+//  · 우리 쪽 하루 사용 수(RPD)는 '처리된 요청'만 셈 (과부하 503 이 몫을 다 잡아먹어 18회가 금방 차고
+//    실제로는 몇 번 분석 못 한 채 오후 5시까지 멈추던 문제) — 정말 한도를 넘으면 Google 이 429 로 알려 줌
+async function gemini(posts, key, model, ex, onTry = () => {}) {
+  try { const r = await geminiOnce(posts, key, model, ex); onTry(); return r; } catch (e) {
+    if (!e.retry) onTry();
+    throw e;
   }
 }
 
