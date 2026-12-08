@@ -1948,3 +1948,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes favqStar { 0%, 100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 0 rgba(255, 200, 60, 0)); } 50% { transform: scale(1.12) rotate(-8deg); filter: drop-shadow(0 0 4px rgba(255, 200, 60, .7)); } }
 @media (prefers-reduced-motion: reduce) { .favq .favq-b::after, .favq-lbl { animation: none; } }
 :root[data-theme="light"] .favq .favq-b { border-color: rgba(220, 150, 20, .5); background: linear-gradient(135deg, rgba(255, 196, 60, .16), rgba(120, 140, 255, .10)); }
+
+/* 성향 뱃지: 색을 꽉 채우고 흰 글자 (이슈·채널 등 다른 뱃지와 한눈에 구분) */
+.badge.b-sent { color: #fff; border-color: transparent; text-shadow: 0 1px 1px rgba(0, 0, 0, .18); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.badge.b-sent.b-neg { background: var(--neg); }
+.badge.b-sent.b-abuse { background: var(--abuse); }
+.badge.b-sent.b-neu { background: var(--neu); }
+.badge.b-sent.b-pos { background: var(--pos); }

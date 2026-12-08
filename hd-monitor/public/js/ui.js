@@ -94,7 +94,7 @@ export const isShorts = (p) => p.channel === "youtube" && (p.short === true || /
 export const sentBadge = (s, by, reason = "") => {
   const m = SENT[s] || SENT.neu;
   const ai = by && by !== "rule" && by !== "manual";
-  return `<span class="badge ${m.cls}">${m.name}</span>${ai ? `<span class="badge b-ai" title="${esc(`AI 성향 분석 (${by === "claude" ? "Claude" : "Gemini"})${reason ? ` · ${reason}` : ""}`)}"><i class="ai-star">✦</i>AI 분석</span>` : ""}`;
+  return `<span class="badge b-sent ${m.cls}">${m.name}</span>${ai ? `<span class="badge b-ai" title="${esc(`AI 성향 분석 (${by === "claude" ? "Claude" : "Gemini"})${reason ? ` · ${reason}` : ""}`)}"><i class="ai-star">✦</i>AI 분석</span>` : ""}`;
 };
 
 export const toDate = (t) => (t ? (t.toDate ? t.toDate() : t instanceof Date ? t : new Date(t.seconds ? t.seconds * 1000 : t)) : null);
