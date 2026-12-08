@@ -98,7 +98,7 @@ export async function render(root, store) {
       <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 관심 동호회 이슈${CNT_Q} <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
       </div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
-      <div class="card span-12" style="--i:11"><h3>🩺 자가 점검 <span class="sub" id="scSub"></span>${store.isAdmin() ? `<button class="btn xs ghost" id="scNow">지금 점검</button>` : ""}</h3><div class="status-log sc-log" id="sclog"></div></div>
+      <div class="card span-12" style="--i:11"><h3>🩺 자가 점검 <span class="sub" id="scSub"></span>${store.isAdmin() ? `<button class="sc-btn" id="scNow" type="button"><span class="sc-ico">🩺</span><span class="sc-lbl">지금 점검</span></button>` : ""}</h3><div class="status-log sc-log" id="sclog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
   function $q(s) { return root.querySelector(s); }
@@ -735,9 +735,20 @@ export async function render(root, store) {
     drawRp();
     load();
   });
-  $q("#scNow")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
-    try { const r = await store.be.selfCheckRun(); toast(`자가 점검 완료 · 스스로 고침 ${r.fixed}건 · 확인 필요 ${r.warn}건`); } catch (err) { toast(err.message, "err", 6000); }
-  }));
+  // 지금 점검: 누르면 '점검 중' 진행 모션 (돌아가는 고리 + 흐르는 진행 줄 + 점검 항목이 차례로 바뀜)
+  $q("#scNow")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    if (b.classList.contains("run")) return;
+    const lbl = b.querySelector(".sc-lbl");
+    const STEPS = ["학습 단어 점검 중", "AI 검토 중", "그래프 숫자 맞춰 보는 중", "알림·수집 확인 중"];
+    let i = 0;
+    b.classList.add("run"); b.disabled = true; lbl.textContent = STEPS[0];
+    $q("#sclog").classList.add("sc-dim");
+    const tick = setInterval(() => { lbl.textContent = STEPS[++i % STEPS.length]; }, 1800);
+    try { const r = await store.be.selfCheckRun(); toast(`자가 점검 완료 · 스스로 고침 ${r.fixed}건 · 확인 필요 ${r.warn}건`); }
+    catch (err) { toast(err.message, "err", 6000); }
+    finally { clearInterval(tick); b.classList.remove("run"); b.disabled = false; lbl.textContent = "지금 점검"; $q("#sclog")?.classList.remove("sc-dim"); }
+  });
   $q("#runNow")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try { const r = await store.be.runNow(); toast(`수집 완료 · 새 글 ${r.created}건`); load(); } catch (err) { toast(err.message, "err", 6000); }
   }));
