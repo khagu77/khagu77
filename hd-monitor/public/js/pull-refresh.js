@@ -3,7 +3,7 @@
 import { isStandalone } from "./install.js";
 
 const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i;
-const GO = 72; // 이만큼(px) 당기면 놓을 때 새로고침
+const GO = 130; // 이만큼(px) 당기면 놓을 때 새로고침 (72px 는 살짝만 당겨도 새로고침돼 너무 예민했음)
 
 let done = false;
 export function pullRefresh() {
@@ -20,7 +20,7 @@ export function pullRefresh() {
   const innerScrolled = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0 && n.scrollHeight > n.clientHeight) return true; return false; };
   const show = (d) => {
     const p = Math.min(d / GO, 1);
-    el.style.transform = `translate(-50%, ${Math.min(d * 0.55, 90) - 60}px)`;
+    el.style.transform = `translate(-50%, ${Math.min(d * 0.5, 80) - 60}px)`;
     el.style.opacity = String(Math.min(1, d / 30));
     ball.style.transform = `rotate(${p * 300}deg)`;
     el.classList.toggle("go", d >= GO);
