@@ -111,7 +111,7 @@ async function startShell() {
   await store.be.getCafeBook?.().then(setCafeBook).catch(() => {});
   const app = h(`<div class="app">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-logo-wrap"><img class="brand-logo" src="/img/hyundai-logo-white.png" alt="HYUNDAI"></span><div class="brand-text"><b>Intelligence Monitoring</b><span>HYUNDAI · GENESIS</span></div></div>
+      <div class="brand"><span class="brand-logo-wrap"><img class="brand-logo" src="/img/hyundai-logo-white.png?v=2" alt="HYUNDAI"></span><div class="brand-text"><b>Intelligence Monitoring</b><span>HYUNDAI · GENESIS</span></div></div>
       <nav class="nav" id="nav"><span class="nav-indicator"></span></nav>
       <a class="side-link" href="https://linesquare--monitor.web.app/" target="_blank" rel="noopener" title="새 창으로 열기"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#fff"/><path d="M11.2 5.6 19 10l-7.8 4.4z" fill="#ff0000"/></svg><span>유튜브 영상 분석 시스템</span><i>↗</i></a>
       <div class="powered">Powered by <b>LINESQUARE</b></div>
