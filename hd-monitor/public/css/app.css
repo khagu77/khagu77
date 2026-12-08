@@ -1961,3 +1961,5 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .badge.b-sent.b-neu::before { content: "😐"; }
 .badge.b-sent.b-pos { background: var(--pos); }
 .badge.b-sent.b-pos::before { content: "😊"; }
+/* 성향 분포 범례도 실시간 피드와 같은 성향 뱃지 모양 (휴대폰 범례 여백 덮어쓰기 막음) */
+.dlegend .r .badge.b-sent { height: 21px; padding: 0 6px 0 0; font-size: 11px; }
