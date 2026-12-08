@@ -14,6 +14,8 @@ const FICTION = /무림|무협|판타지|웹소설|웹툰|회귀|빙의|환생|�
 const FICTION_HD = /현대(?!\s*(차|자동차|모비스|제네시스|기아|그룹|모터))/g;
 const stripFakeHyundai = (s) => { const t = String(s || "").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
 
+// 사고 말 (카톡 제외어가 사고 자체를 겨냥한 것인지 가릴 때)
+const ACC_WORD = /화재|급발진|돌진|역주행|시동|전소|폭발/;
 export function buildContext(settings) {
   return {
     settings,
@@ -196,7 +198,10 @@ export function classify(item, ctx) {
   // 예외: 제목에 리콜·화재·결함 같은 품질 이슈어가 있거나, '현대차 주가 하락'처럼 현대차·제네시스 주가가 떨어졌다는 내용
   if (isIssue && !must && STOCK_RE.test(item.title || "") && !REAL_ISSUE_RE.test(item.title || "") && !HMC_DROP_RE.test(item.title || "")) isIssue = false;
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
-  const noAlert = matchRules(text, compiled.noalert || [], tk);
+  //  단, 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐 그룹에 걸림)는 '도주'·'정부' 같은 일반 제외어로 빠지지 않게 —
+  //  제외어 자체에 사고 말이 들어 있는 것(예: '화재*소화 장비' — 소화 장비 신제품 기사)만 적용 (대구 음주 역주행 '도주' 기사가 모두 빠지던 문제)
+  let noAlert = matchRules(text, compiled.noalert || [], tk);
+  if (noAlert.length && item.channel === "news" && kwGroups.some((id) => /^acc_|^accident$/.test(id))) noAlert = noAlert.filter((w) => ACC_WORD.test(w));
   const out = {
     targets: [...targets, ...favMentions.filter((m) => !targets.includes(m)).map((m) => `관심: ${m}`)].slice(0, 10),
     kw: kw.slice(0, 20),

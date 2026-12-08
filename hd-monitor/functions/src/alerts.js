@@ -53,7 +53,11 @@ const causeText = (p) => p._body ? `${p.title || ""}. ${String(p._body).split(/(
 // 같은 사고 기사 묶기: 제목에서 흔한 말을 뺀 두 글자 이상 낱말이 2개 이상 겹치면 같은 사고로 봄 (예: 광명 · 대기실)
 const CRASH_COMMON = new Set(["돌진", "사고", "차량", "경상", "부상", "중상", "사망", "운전자", "몰던", "운전", "들이받", "발생", "경찰", "70대", "60대", "80대", "50대", "4명", "3명", "2명", "1명", "5명", "급발진", "주장", "식당", "음식점", "SUV", "승용차", "택시", "트럭",
   // 사고 종류·차 종류·도로 종류처럼 흔한 말 — '화물차'·'화재'만 겹쳐도 다른 사고를 같은 사고로 묶어 사망·원인을 잘못 빌려 오던 문제
-  "화재", "불나", "불이", "불길", "전소", "반소", "화물차", "버스", "전기차", "승합차", "고속도로", "도로", "국도", "숨져", "숨진", "숨지", "사상자", "인명피해", "진화", "소방", "소방당국", "주행", "운행", "대형", "차량화재", "추돌", "충돌", "역주행", "시동꺼짐", "부상자", "현장", "오전", "오후", "새벽"]);
+  "화재", "불나", "불이", "불길", "전소", "반소", "화물차", "버스", "전기차", "승합차", "고속도로", "도로", "국도", "숨져", "숨진", "숨지", "사상자", "인명피해", "진화", "소방", "소방당국", "주행", "운행", "대형", "차량화재", "추돌", "충돌", "역주행", "시동꺼짐", "부상자", "현장", "오전", "오후", "새벽",
+  // 지역 큰 단위·피해 없음·검거 같은 기사 상투어 — '경기 ○○서 … 다친 사람 없어'끼리 다른 화재를 같은 사고로 묶어 알림이 빠지던 문제
+  "서울", "경기", "경북", "경남", "전북", "전남", "충북", "충남", "강원", "제주", "다친", "다쳐", "사람", "없어", "없다", "없었", "없음", "인명", "피해",
+  "주차장", "지하주차장", "아파트", "휴게소", "달리던", "만에", "입건", "검거", "체포", "붙잡혀", "혐의", "음주", "만취", "음주운전", "도주", "달아나", "달아난",
+  "속보", "단독", "종합", "도심", "한복판", "인도", "보행자", "들이받고", "들이받아", "들이받은", "앵커리포트", "초기", "불길", "피해없어"]);
 const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) || []).map((w) => w.replace(/(에서|으로|로|에|서|의|가|이|을|를|은|는)$/, "")).filter((w) => w.length >= 2 && !CRASH_COMMON.has(w) && !/^\d+(톤|대|명|시|분|일|km|m)?$/.test(w)));
 // '대기실'과 '외부대기실'처럼 한쪽이 다른 쪽을 품어도 같은 낱말로 셈
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
@@ -276,7 +280,13 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const skipRules = parseRules(ctx.settings.alert?.excludeTitle ?? DEFAULT_SETTINGS.alert.excludeTitle);
   const maxAgeMs = (Number(ctx.settings.alert?.maxAgeHours) || 3) * 3600e3;
   // 꼭 받을 글은 RSS·검색에 늦게 잡혀도 12시간 안이면 보냄
-  const fresh = (p) => Date.now() - tms(p) <= (p.must ? Math.max(maxAgeMs, 12 * 3600e3) : maxAgeMs);
+  //  언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐)도 늦게 잡히는 일이 있어 12시간 안이면 보냄 (오산 휴게소 차량 화재: 8시간 늦게 잡혀 빠졌던 문제)
+  const accNews = (p) => p.channel === "news" && !!KIND[issueEmoji(p)];
+  const fresh = (p) => Date.now() - tms(p) <= (p.must || accNews(p) ? Math.max(maxAgeMs, 12 * 3600e3) : maxAgeMs);
+  // 자가 점검용: 언론 사고 기사가 카톡에서 빠지면 이유를 남김 ('같은 사고'·'중복'은 정상 · 그 밖은 자가 점검에 경고)
+  const accMiss = [];
+  const missAcc = (p, why) => { if (accNews(p) && p.isIssue) accMiss.push({ id: p.id, t: String(p.title).slice(0, 34), why: String(why).slice(0, 60), at: Date.now() }); };
+  const saveAccMiss = async () => { if (!accMiss.length) return; try { const s0 = await getState("acc_missed"); await setState("acc_missed", { items: [...(s0.items || []), ...accMiss].slice(-60) }); } catch {} };
   // 동호회는 사고 이슈(화재·급발진·돌진·역주행·시동꺼짐·사망)만 알림 — 정비·품질 불만 글은 목록·통계에만 (설정에서 끌 수 있음)
   const accOnly = { cafe: true, ...(ctx.settings.alert?.accidentOnly || {}) };
   // 품질 때문에 실제로 사건·사고가 난 글도 사고로 봄 (시트 끼임·부상·충돌·브레이크 고장·연기·폭발 등) — 단순 불만(누유·소음·불친절)은 빠짐
@@ -300,8 +310,10 @@ export async function sendAlerts(created, ctx, secrets, log) {
       await setState("must_missed", { items: [...(mm.items || []), ...mustMiss.map((p) => ({ id: p.id, t: String(p.title).slice(0, 30), why: mustWhy(p) || "?", at: Date.now() }))].slice(-40) });
     } catch {}
   }
-  if (!cand.length) return;
-  if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }
+  for (const p of created) if (!p.alert && p.noAlert?.length && !p.dupOf && !p.manualGarbage) missAcc(p, `카톡 제외어: ${p.noAlert.join(", ")}`);
+  for (const p of created) if (!cand.includes(p) && p.alert && !p.dupOf && !p.manualGarbage) missAcc(p, !fresh(p) ? `올린 지 ${Math.round((Date.now() - tms(p)) / 3600e3)}시간 지남` : !notWeather(p) ? "날씨 종합 기사" : "알림 제외 규칙");
+  if (!cand.length) { await saveAccMiss(); return; }
+  if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); await saveAccMiss(); return; }
   // 동호회·자동차 커뮤니티: AI가 글을 읽고 '부정'·'단순비난'으로 본 것만 (화재·급발진·돌진·시동꺼짐 사고와 꼭 받을 글은 그대로)
   const sentOnly = { ...(DEFAULT_SETTINGS.alert.sentOnly || {}), ...(ctx.settings.alert?.sentOnly || {}) };
   // 사고 글도 카드에 성향을 같이 넣으려고 AI로 읽음 (보낼지 말지는 성향과 관계없이)
@@ -322,7 +334,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
       for (const p of out) cand.splice(cand.indexOf(p), 1);
       log.push(`알림: 동호회·커뮤니티 부정·단순비난 아님 ${out.length}건 뺌 (${out.slice(0, 3).map((p) => `${String(p.title).slice(0, 16)}: ${SENT_KO[p.sentiment] || p.sentiment}`).join(" / ")})`.slice(0, 300));
     }
-    if (!cand.length) return;
+    if (!cand.length) { await saveAccMiss(); return; }
   }
   const cfg = ctx.settings.alert || {};
   const th = Number(cfg.dupThreshold) || 0.8;
@@ -336,13 +348,15 @@ export async function sendAlerts(created, ctx, secrets, log) {
   for (const p of cand) {
     // 꼭 받을 글(관심 채널 등)은 다른 매체에 비슷한 제목이 이미 나갔어도 보냄 (같은 글만 한 번)
     const sim = findSimilar(p.title, recent, th);
-    if (sim && (!p.must || sim.item.id === p.id)) continue;
+    if (sim && (!p.must || sim.item.id === p.id)) { missAcc(p, `비슷한 제목 이미 보냄: ${String(sim.item.t || "").slice(0, 24)}`); continue; }
     // 제목이 달라도 같은 종류·같은 사고(장소·상황 단어가 겹침)면 이번 묶음에서 한 건만
     const kind = KIND[issueEmoji(p)];
-    if (kind && picked.some((q) => KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)))) continue;
+    const twin = kind && picked.find((q) => KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)));
+    if (twin) { missAcc(p, `같은 사고 묶음: ${String(twin.title).slice(0, 24)}`); continue; }
     // 최근(24시간)에 이미 보낸 같은 사고면 다시 안 보냄 — 단 이번 기사에서 처음 '사망'이 확인되면 한 번 더
     const dead = kind ? isDeath(p) : false;
-    if (kind && recent.some((x) => x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead))) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); continue; }
+    const prev = kind && recent.find((x) => x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead));
+    if (prev) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); missAcc(p, `같은 사고 이미 보냄: ${String(prev.t).slice(0, 24)}`); continue; }
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     picked.push(p);
   }
@@ -385,6 +399,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
     if (!KIND[issueEmoji(p)] || !FOREIGN.test(p.title || "")) continue;
     if (modelsIn(p, 1).length || /현대|제네시스|hyundai|genesis/i.test(`${p.title} ${p.desc || ""}`)) continue;
     picked.splice(picked.indexOf(p), 1);
+    missAcc(p, "해외 사고(현대차 아님)");
     log.push(`알림: 해외 사고(현대차 아님) 뺌 · ${String(p.title).slice(0, 30)}`);
   }
   // 사고 알림은 보내기 전에 AI로 한 번 더: 진짜 차량 사고가 아니면 빼고 · 사진으로 차종 추정 (AI가 안 되면 규칙대로 다 보냄)
@@ -430,7 +445,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
       // 사진으로 찾은 차종은 같은 사고의 다음 기사에도 쓰게 기억
       if (learned.length) { const s2 = await getState("alert_recent"); await setState("alert_recent", { ...s2, crashes: [...(s2.crashes || []), ...learned].slice(-300) }); }
       if (drop.length) {
-        for (const { p } of drop) picked.splice(picked.indexOf(p), 1);
+        for (const { p, r } of drop) { picked.splice(picked.indexOf(p), 1); missAcc(p, `AI 사고 아님: ${r.reason || ""}`); }
         const b = db.batch();
         for (const { p, r } of drop) b.update(db.doc(`posts/${p.id}`), { aiAlert: { ok: false, reason: r.reason, at: new Date() } });
         await b.commit().catch(() => {});
@@ -438,6 +453,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
       }
     }
   }
+  await saveAccMiss();
   if (!picked.length) return;
   picked.sort((a, b) => rank(a) - rank(b));
 

@@ -268,6 +268,16 @@ export async function runSelfCheck({ force = false } = {}) {
     else push("must", "ok", "꼭 받을 글 카톡 모두 나감");
   } catch (e) { push("must", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
+  // 6-2) 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐) 카톡 누락 감시 (최근 24시간)
+  //   같은 사고 묶음·중복·해외·사고 자체 제외어는 정상 · 늦게 잡힘·제외 규칙·AI '사고 아님'은 확인 필요로 띄움
+  try {
+    const am = await getState("acc_missed");
+    const day = (am.items || []).filter((x) => now - x.at < 24 * 3600e3);
+    const bad = day.filter((x) => !/^(같은 사고|비슷한 제목|해외 사고|카톡 제외어)/.test(x.why || ""));
+    if (bad.length) push("acc", "warn", `언론 사고 기사 ${bad.length}건 카톡 안 나감: ${bad.slice(-3).map((x) => `${x.t} (${x.why})`).join(" / ")}`.slice(0, 400));
+    else push("acc", "ok", `언론 사고 기사 카톡 누락 없음${day.length ? ` (같은 사고 묶음·중복 ${day.length}건은 정상)` : ""}`);
+  } catch (e) { push("acc", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
+
   // 7) 수집 멈춤
   try {
     const s = (await db.doc("status/main").get()).data() || {};
