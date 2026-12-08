@@ -273,6 +273,22 @@ export async function runSelfCheck({ force = false } = {}) {
     const at = s.lastRun?.at?.toMillis?.() || +new Date(s.lastRun?.at || 0);
     if (at && now - at > 20 * 60e3) push("collect", "warn", `마지막 수집이 ${Math.round((now - at) / 60e3)}분 전 — 수집이 멈췄을 수 있음`);
     else push("collect", "ok", "수집 정상 (5분마다)");
+    // 크롬 수집 도우미(네이버 동호회·뽐뿌): 3시간 넘게 안 들어오면 PC·크롬이 꺼졌거나 도우미가 멈춘 것
+    const ext = s.extLast?.at?.toMillis?.() || +new Date(s.extLast?.at || 0);
+    if (ext && now - ext > 3 * 3600e3) push("ext", "warn", `크롬 수집 도우미가 ${Math.round((now - ext) / 3600e3)}시간째 안 들어옴 — 수집 PC의 크롬·도우미를 확인해 주세요`);
+    else if (ext) push("ext", "ok", "크롬 수집 도우미 정상");
+  }
+
+  // 8) 최근 1시간 수집 기록의 오류·실패 (카톡 발송 실패 = 카카오 연결 만료 등 → 담당자가 다시 연결해야 함)
+  {
+    const runs = ((await getState("runs")).items || []).filter((r) => now - (r.at?.toMillis?.() || +new Date(r.at || 0)) < 3600e3);
+    const lines = runs.flatMap((r) => (r.log || []).map(String)).filter((l) => /오류|실패|rror|막힘/.test(l) && !/Gemini 503|과부하|high demand/.test(l));
+    const kakao = lines.filter((l) => /알림 실패|카톡/.test(l));
+    const uniq = [...new Set(lines.map((l) => l.replace(/\d+/g, "#").slice(0, 60)))];
+    if (kakao.length) push("kakao", "warn", `카톡 발송 실패 ${kakao.length}건: ${kakao[kakao.length - 1].slice(0, 120)} — 해당 담당자는 '내 알림 · 정보'에서 카카오톡 다시 연결`);
+    else push("kakao", "ok", "카톡 발송 정상");
+    if (uniq.length >= 1 && lines.length - kakao.length >= 3) push("errors", "warn", `최근 1시간 수집 오류 ${lines.length - kakao.length}건 (예: ${lines.filter((l) => !kakao.includes(l)).slice(-2).map((l) => l.slice(0, 70)).join(" / ")})`);
+    else push("errors", "ok", "최근 1시간 수집 오류 없음");
   }
 
   const res = { at: new Date(now), fixed: items.filter((x) => x.level === "fix").length, warn: items.filter((x) => x.level === "warn").length, ok: items.filter((x) => x.level === "ok").length, items };
