@@ -14,6 +14,7 @@
     yTop: 2133600, // 5.93cm
     yImg: 2889250, // 8.03cm
     yBottom: 6165850, // 17.13cm
+    xTableR: 9572669, // 26.59cm (표 오른쪽 끝)
   };
   const GAP = 0.3 * CM;
   const IMG_GAP = 0.2 * CM;
@@ -123,18 +124,47 @@
     if (!best) return null;
     const { bounds, scale } = best;
     const w = inkW * emuPerPx * scale;
+    // 단마다 글자가 실제로 있는 폭까지만 (담당자 수정 2026-12-08 avantemd/1967441: 둘째 단 오른쪽 빈 여백 잘라냄)
+    const colInk = (y0, y1) => Math.min(inkW, Math.max(1, inkWidthOf(body.canvas, y0, y1) || inkW));
     return {
       plan: { ...p, scale, fits: true, body: null },
-      placements: bounds.slice(0, -1).map((y0, i) => ({
-        kind: "body",
-        item: body,
-        region: { y0, y1: bounds[i + 1], w: inkW },
-        x: x0 + i * (w + COL_GAP), // 둘째 단은 첫 단 바로 옆에 (사이 0.4cm)
-        y,
-        w,
-        h: (bounds[i + 1] - y0) * emuPerPx * scale,
-      })),
+      placements: bounds.slice(0, -1).map((y0, i) => {
+        const cw = bounds.length > 2 ? colInk(y0, bounds[i + 1]) : inkW;
+        return {
+          kind: "body",
+          item: body,
+          region: { y0, y1: bounds[i + 1], w: cw },
+          x: x0 + i * (w + COL_GAP), // 둘째 단은 첫 단 바로 옆에 (사이 0.4cm)
+          y,
+          w: cw * emuPerPx * scale,
+          h: (bounds[i + 1] - y0) * emuPerPx * scale,
+        };
+      }),
     };
+  }
+
+  // 캔버스 y0~y1 줄에서 배경과 다른 점이 있는 가장 오른쪽 x + 여백 (px)
+  function inkWidthOf(canvas, y0, y1) {
+    try {
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = Math.max(1, y1 - y0);
+      const d = ctx.getImageData(0, y0, W, H).data;
+      const bg = [d[0], d[1], d[2]];
+      let maxX = 0;
+      for (let y = 0; y < H; y += 2) {
+        for (let x = W - 1; x > maxX; x--) {
+          const k = (y * W + x) * 4;
+          if (Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]) > 60) {
+            maxX = x;
+            break;
+          }
+        }
+      }
+      return maxX ? Math.min(W, maxX + 1 + Math.round(8 * (W / 1000))) : 0;
+    } catch {
+      return 0;
+    }
   }
 
   // 본문 글이 없는 글(영상·사진만): 가로로 긴 영상·사진을 본문 자리(4.56~18.66cm, 제목 아래·댓글 위)에
@@ -225,6 +255,16 @@
     }
     let split = null;
     if (!chosen.fits && visuals.body) split = splitBody(visuals.body, chosen, y, !!(visuals.images || []).length);
+    // 긴 본문을 2열로 나눴을 때: 댓글 2개는 나란히 말고 왼쪽에 위아래로 쌓음 (본문 글자 크기가 줄지 않을 때)
+    // (담당자 수정 2026-12-08 avantemd/1967441: 댓글을 아래 한 줄에 나란히 → 왼쪽 위아래로, 사진 줄은 아래 안내선까지 크게)
+    if (split && rowMode) {
+      const stacked = plan(n, SCALES[1]);
+      const s2 = stacked.avail > 1 * CM ? splitBody(visuals.body, stacked, y, !!(visuals.images || []).length) : null;
+      if (s2 && s2.plan.scale >= split.plan.scale * 0.98) {
+        split = s2;
+        rowMode = null;
+      }
+    }
     if (split) {
       chosen = split.plan;
       placements.push(...split.placements);
@@ -298,12 +338,17 @@
       const hs = images.map((im) => (NARROW_W * im.cssHeight) / im.cssWidth);
       const total = hs.reduce((a, b) => a + b, 0) + (images.length - 1) * IMG_GAP;
       const room = imagesBottom - G.yTop;
-      const sc = Math.min(1, room / total);
+      const gaps = (images.length - 1) * IMG_GAP;
+      const sc = Math.min(1, (room - gaps) / (total - gaps)); // 사이 간격은 줄이지 않으므로 빼고 계산 (아래 안내선 넘지 않게)
+      // 본문 단 오른쪽 끝과 표 오른쪽 끝(26.59cm) 사이 가운데 (담당자 수정 2026-12-08)
+      const bodyRight = Math.max(G.xText, ...placements.filter((q) => q.kind === "body").map((q) => q.x + q.w));
       let yy = G.yTop;
       images.forEach((im, k) => {
         const w = NARROW_W * sc;
         const h = hs[k] * sc;
-        placements.push({ kind: "image", item: im, x: x0 + (NARROW_W - w) / 2, y: yy, w, h });
+        const cx = (bodyRight + G.xTableR) / 2;
+        const x = Math.min(G.xImgR + (G.xTableR - G.xImgR) / 2 - w / 2, Math.max(bodyRight + COL_GAP, cx - w / 2));
+        placements.push({ kind: "image", item: im, x, y: yy, w, h });
         yy += h + IMG_GAP;
       });
       images = [];
@@ -311,8 +356,36 @@
     if (images.length) {
       const normal = layoutImagesUniform(images, G.yImg, imagesBottom);
       const tall = layoutImagesUniform(images, G.yTop, imagesBottom);
-      const use = normal.scale >= 0.999 ? normal : tall.scale > normal.scale * 1.1 ? tall : normal; // 크거나 많으면 위로 확장
-      for (const p of use.placed) placements.push({ kind: "image", item: images[p.i], x: p.x, y: p.y, w: p.w, h: p.h });
+      let use = normal.scale >= 0.999 ? normal : tall.scale > normal.scale * 1.1 ? tall : normal; // 크거나 많으면 위로 확장
+      // 위로 확장하는 대신: 8.03cm 부터 위로 확장했을 때와 같은 크기로 두고, 넘치는 만큼 사진 위아래를 잘라 아래 안내선에 맞춤
+      // (담당자 수정 2026-12-08 allfm01/2189591: 사진 줄을 본문 시작 높이에 맞추고 위아래를 잘라 아래까지 채움). 한 장당 35% 까지만 자름
+      let cropped = null;
+      if (use === tall && tall.placed.length) {
+        const rowsY = [...new Set(tall.placed.map((p) => p.y))].sort((a, b) => a - b);
+        const rowH = rowsY.map((ry) => Math.max(...tall.placed.filter((p) => p.y === ry).map((p) => p.h)));
+        const totalH = rowH.reduce((a, b) => a + b, 0) + (rowsY.length - 1) * IMG_GAP;
+        const over = totalH - (imagesBottom - G.yImg);
+        const sumH = rowH.reduce((a, b) => a + b, 0);
+        if (over > 0 && over / sumH <= 0.35) {
+          const f = over / sumH;
+          let yy = G.yImg;
+          cropped = [];
+          rowsY.forEach((ry, r) => {
+            const newH = rowH[r] * (1 - f);
+            for (const p of tall.placed.filter((q) => q.y === ry)) {
+              const im = images[p.i];
+              const H = im.canvas && im.canvas.height ? im.canvas.height : Math.round(im.cssHeight);
+              const W = im.canvas && im.canvas.width ? im.canvas.width : Math.round(im.cssWidth);
+              const keep = Math.min(1, newH / p.h);
+              const cut = Math.round((H * (1 - keep)) / 2); // 가운데 기준 위아래 같은 만큼
+              cropped.push({ kind: "image", item: im, region: { y0: cut, y1: H - cut, w: W }, x: p.x, y: yy, w: p.w, h: p.h * keep });
+            }
+            yy += newH + IMG_GAP;
+          });
+        }
+      }
+      if (cropped) placements.push(...cropped);
+      else for (const p of use.placed) placements.push({ kind: "image", item: images[p.i], x: p.x, y: p.y, w: p.w, h: p.h });
     }
     return { placements, scale: chosen.scale, dropped: rowMode ? 0 : comments.length - chosen.cs.length };
   }
