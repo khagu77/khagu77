@@ -72,6 +72,7 @@ export async function runCollection({ force = false, parts = null } = {}) {
   let created = [];
   try {
     created = await ingest(items, ctx, log);
+    await (await import("./hot.js")).updateHot(created, log).catch((e) => log.push(`몰린 차종 집계 오류: ${e.message}`.slice(0, 100)));
     await (await import("./topStats.js")).updateTop(created).catch((e) => log.push(`조회수 TOP: ${e.message}`.slice(0, 100)));
     await (await import("./newsComments.js")).queueNews(created).then((n) => { if (n) log.push(`뉴스 댓글 대기열 +${n}`); }).catch((e) => log.push(`뉴스 댓글 대기열 오류: ${e.message}`.slice(0, 140)));
     await (await import("./cafeAuthors.js")).queueCafe(created).catch((e) => log.push(`동호회 닉네임 대기열 오류: ${e.message}`.slice(0, 140)));

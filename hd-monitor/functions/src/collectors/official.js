@@ -46,6 +46,8 @@ export async function collectGoogleNews({ queries, settings, log }) {
   // 두 묶음을 5분마다 번갈아 (각 묶음 10분마다) — '승용차 화재'·'주차장서 승용차 화재'처럼 표현이 달라도 잡히게
   const PRI = [["차량 화재", "승용차 화재", "차량 불", "주차장 차량 화재", "전기차 화재"], ["트럭 화재", "화물차 화재", "버스 화재", "급발진", "차량 돌진"]];
   groups.unshift(PRI[Math.floor(Date.now() / 300000) % 2]);
+  // 기사가 몰린 차종(신차 발표 등)은 6시간 동안 5분마다 따로 검색
+  try { const hot = await (await import("../hot.js")).hotModels(); if (hot.length) groups.unshift(hot); } catch {}
   const seenDoc = await getState("gnews_seen");
   const out = [];
   let fail = 0;
