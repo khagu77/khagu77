@@ -690,7 +690,15 @@ export async function render(root, store) {
     $q("#runSub").innerHTML = subH(r ? `마지막 수집 ${fmtTime(r.at)} (${ago(r.at)}) · ${Math.round((r.ms || 0) / 1000)}초 · 받은 글 ${fmtNum(r.fetched)} · 새 글 ${fmtNum(r.created)} · 검색어 ${fmtNum(store.status.queries || 0)}개` : "아직 수집 기록이 없습니다");
     const x = store.status?.extLast;
     const extLine = x ? `<div>› 🧩 크롬 수집 도우미(네이버·뽐뿌): ${esc(fmtTime(x.at))} (${esc(ago(x.at))}) · 받은 글 ${fmtNum(x.received)} · 새 글 ${fmtNum(x.created)}${x.naver ? ` · ${esc(x.naver)}` : ""}</div>` : `<div>› 🧩 크롬 수집 도우미(네이버·뽐뿌): 아직 받은 기록 없음 (설정 → API 키 → 크롬 수집 도우미)</div>`;
-    $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine;
+    // AI 성향 분석: 마지막 시도 성공·실패 + 마지막 성공 + 오늘 모델별 사용 수
+    const a = store.status?.ai;
+    const ms = (t) => t?.toMillis ? t.toMillis() : +t;
+    const short = (m) => String(m || "").replace(/^gemini-/, "").replace(/-latest$/, "");
+    const pools = (a?.pools || []).map((p) => `${esc(short(p.model))} ${p.used}/${p.max}${p.blockedUntil > Date.now() ? ` (${esc(fmtTime(p.blockedUntil).slice(-5))}까지 쉼)` : ""}`).join(" · ");
+    const aiLine = !a?.last ? `<div>› 🤖 AI 성향 분석: 아직 기록 없음</div>`
+      : `<div>› 🤖 AI 성향 분석: ${a.last.ok ? `<b style="color:#2ecc71">✅ 성공</b> ${fmtNum(a.last.n)}건` : `<b style="color:#ff5a5a">❌ 실패</b>`} · ${esc(fmtTime(ms(a.last.at)))} (${esc(ago(ms(a.last.at)))})${a.last.model ? ` · ${esc(short(a.last.model))}` : ""}${!a.last.ok && a.last.msg ? ` · ${esc(a.last.msg)}` : ""}`
+        + `${!a.last.ok && a.lastOk ? ` · 마지막 성공 ${esc(fmtTime(ms(a.lastOk.at)))} (${fmtNum(a.lastOk.n)}건)` : ""}${pools ? ` · 오늘 사용 ${pools}` : ""}</div>`;
+    $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine + aiLine;
   }
 
   // 실시간 피드

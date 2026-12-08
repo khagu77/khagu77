@@ -122,9 +122,35 @@ function geminiPools(ai = {}) {
   return pools;
 }
 const poolOk = (st, p, reserve = 0) => !(st[p.blocked] > Date.now()) && (st.day !== ptDay() ? 0 : st[p.used] || 0) + reserve < p.max;
-export async function analyzePosts(posts, settings, secrets, log = [], { geminiOnly = false, reserve = 0 } = {}) {
+// 대시보드 '수집 상태'에 보일 AI 분석 결과 (성공·실패 · 오늘 사용 수) — 분석을 시도할 때만 1번 씀
+async function aiStatus(st, ai, x) {
+  const pools = geminiPools(ai);
+  const prev = st.lastOk;
+  if (x.ok) st.lastOk = { at: Date.now(), n: x.n, model: x.model };
+  await db.doc("status/main").set({ ai: {
+    last: { at: Date.now(), ok: x.ok, n: x.n || 0, model: x.model || "", msg: String(x.msg || "").slice(0, 160) },
+    lastOk: st.lastOk || prev || null,
+    pools: pools.map((p) => ({ model: p.model, used: st.day === ptDay() ? st[p.used] || 0 : 0, max: p.max, blockedUntil: st[p.blocked] > Date.now() ? st[p.blocked] : 0 })),
+  } }, { merge: true }).catch(() => {});
+}
+
+export async function analyzePosts(posts, settings, secrets, log = [], opt = {}) {
   const ai = settings.ai || {};
   const st = await getState("ai");
+  const ctx = { model: "" };
+  try {
+    const out = await analyzeInner(posts, settings, secrets, log, opt, st, ctx);
+    await aiStatus(st, ai, { ok: true, n: out.length, model: ctx.model });
+    if (out.length) await setState("ai", st);
+    return out;
+  } catch (e) {
+    await aiStatus(st, ai, { ok: false, model: ctx.model, msg: String(e.message).replace(/^AI 분석 실패: /, "") });
+    throw e;
+  }
+}
+
+async function analyzeInner(posts, settings, secrets, log, { geminiOnly = false, reserve = 0 } = {}, st, ctx) {
+  const ai = settings.ai || {};
   const ex = await manualExamples();
   const out = [];
   // Gemini 무료 한도: 하루 요청 수(RPD)를 직접 세서 넘지 않게
@@ -144,7 +170,7 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
       try {
         st.lastAt = Date.now();
         res = await gemini(chunk, secrets.geminiKey, pool.model, ex, () => { st[pool.used] = (st[pool.used] || 0) + 1; });
-        by = "gemini";
+        by = "gemini"; ctx.model = pool.model;
         if (pool.lite) log.push("AI 분석: 기본 모델 몫이 없어 가벼운 모델로");
       } catch (e) {
         log.push(e.message);
@@ -159,7 +185,7 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
     if (!res && secrets.claudeKey && !geminiOnly && settings.ai?.claudeFallback === true) {
       try {
         res = await claude(chunk, secrets.claudeKey, ai.claudeModel || "claude-opus-5-5", ai.claudeEffort || "low", ex);
-        by = "claude";
+        by = "claude"; ctx.model = ai.claudeModel || "claude-opus-5-5";
       } catch (e) {
         log.push(`Claude: ${e.message}`);
       }
