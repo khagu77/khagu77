@@ -268,15 +268,36 @@ export async function runSelfCheck({ force = false } = {}) {
     else push("must", "ok", "꼭 받을 글 카톡 모두 나감");
   } catch (e) { push("must", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
-  // 6-2) 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐) 카톡 누락 감시 (최근 24시간)
-  //   같은 사고 묶음·중복·해외·사고 자체 제외어는 정상 · 늦게 잡힘·제외 규칙·AI '사고 아님'은 확인 필요로 띄움
+  // 6-2) 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐) 카톡 누락 감시 + 자동 재발송 (최근 24시간)
+  //   같은 사고 묶음·비슷한 제목·해외·사고 자체 제외어·AI '사고 아님'은 정상 판단으로 봄
+  //   그 밖(늦게 잡힘·제외 규칙 등)으로 빠진 기사는 12시간 안이면 한 번 다시 보냄 · 다시 보내도 안 나가면 '확인 필요'
   try {
     const am = await getState("acc_missed");
-    const day = (am.items || []).filter((x) => now - x.at < 24 * 3600e3);
-    const bad = day.filter((x) => !/^(같은 사고|비슷한 제목|해외 사고|카톡 제외어)/.test(x.why || ""));
-    if (bad.length) push("acc", "warn", `언론 사고 기사 ${bad.length}건 카톡 안 나감: ${bad.slice(-3).map((x) => `${x.t} (${x.why})`).join(" / ")}`.slice(0, 400));
-    else push("acc", "ok", `언론 사고 기사 카톡 누락 없음${day.length ? ` (같은 사고 묶음·중복 ${day.length}건은 정상)` : ""}`);
-  } catch (e) { push("acc", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
+    const items = (am.items || []).filter((x) => now - x.at < 24 * 3600e3);
+    const ok = (x) => /^(같은 사고|비슷한 제목|해외 사고|카톡 제외어|AI 사고 아님)/.test(x.why || "");
+    const todo = items.filter((x) => !ok(x) && !x.re && now - x.at < 12 * 3600e3);
+    let resent = [];
+    if (todo.length) {
+      const ids = [...new Set(todo.map((x) => x.id))].slice(0, 10);
+      const docs = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
+      const posts = docs.filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.alerted && !p.manualGarbage && !p.dupOf);
+      if (posts.length) {
+        const { sendAlerts } = await import("./alerts.js");
+        const { buildContext } = await import("./classify.js");
+        const log = [];
+        resent = (await sendAlerts(posts, buildContext(settings), secrets, log, { resend: true })) || [];
+        if (!resent.length && log.length) push("acc", "warn", `다시 보내기 안 됨: ${log.slice(-2).join(" / ")}`);
+      }
+      for (const x of todo) { x.re = 1; if (resent.includes(x.id)) x.sent = 1; }
+      await setState("acc_missed", { items: (am.items || []).slice(-60) });
+    }
+    const sentN = items.filter((x) => x.sent).length;
+    const bad = items.filter((x) => !ok(x) && !x.sent);
+    const aiN = items.filter((x) => /^AI 사고 아님/.test(x.why || "")).length;
+    if (resent.length) push("acc", "fix", `놓친 언론 사고 기사 ${resent.length}건 카톡 다시 보냄`);
+    if (bad.length) push("acc", "warn", `언론 사고 기사 ${bad.length}건 카톡 안 나감 (다시 보내도 같은 사고 등으로 빠짐): ${bad.slice(-3).map((x) => `${x.t} (${x.why})`).join(" / ")}`);
+    else if (!resent.length) push("acc", "ok", `언론 사고 기사 카톡 누락 없음 (24시간${sentN ? ` · 다시 보낸 ${sentN}건` : ""}${aiN ? ` · AI가 사고 아님으로 뺀 ${aiN}건` : ""})`);
+  } catch (e) { push("acc", "warn", `사고 기사 누락 점검 오류: ${String(e.message).slice(0, 120)}`); }
 
   // 7) 수집 멈춤
   try {
@@ -297,7 +318,7 @@ export async function runSelfCheck({ force = false } = {}) {
     const kakao = lines.filter((l) => /알림 실패|카톡/.test(l));
     const uniq = [...new Set(lines.map((l) => l.replace(/\d+/g, "#").slice(0, 60)))];
     if (kakao.length) push("kakao", "warn", `카톡 발송 실패 ${kakao.length}건: ${kakao[kakao.length - 1].slice(0, 120)} — 해당 담당자는 '내 알림 · 정보'에서 카카오톡 다시 연결`);
-    else push("kakao", "ok", "카톡 발송 정상");
+    else push("kakao", "ok", "카톡 전송 오류 없음 (최근 1시간 · 카카오 연결·전송 실패만 보는 항목)");
     if (uniq.length >= 1 && lines.length - kakao.length >= 3) push("errors", "warn", `최근 1시간 수집 오류 ${lines.length - kakao.length}건 (예: ${lines.filter((l) => !kakao.includes(l)).slice(-2).map((l) => l.slice(0, 70)).join(" / ")})`);
     else push("errors", "ok", "최근 1시간 수집 오류 없음");
   } catch (e) { push("kakao", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }

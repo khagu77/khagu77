@@ -274,7 +274,9 @@ export const WEATHER = /낙뢰|벼락|천둥|번개|폭우|호우|집중\s*호�
 const CAR_IN_TITLE = /차량|자동차|승용차|전기차|화물차|트럭|버스|택시|SUV|승합차|차에서|차가|차\s*안|운전|주행|급발진|돌진|현대|제네시스|hyundai|genesis/i;
 // 글 시각(밀리초) — 시각이 없는 글이 하나 섞여도 알림 전체가 멈추지 않게
 const tms = (p) => (p.time?.toMillis ? p.time.toMillis() : p.time instanceof Date ? p.time.getTime() : Date.now());
-export async function sendAlerts(created, ctx, secrets, log) {
+// opts.resend: 자가 점검이 '놓친 언론 사고 기사'를 다시 보낼 때 — 시간·제외 규칙 거르기는 건너뛰고(이미 골라 둔 글),
+//  같은 사고 중복·해외·AI '사고 아님' 거르기는 그대로 · 보낸 글 id 목록을 돌려줌
+export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 동호회·유튜브는 관심 목록(관심 동호회 51곳 · 관심 유튜브)에서 나온 글만 알림 (설정에서 끌 수 있음)
   const favOnly = { cafe: true, youtube: true, ...(ctx.settings.alert?.favOnly || {}) };
   const skipRules = parseRules(ctx.settings.alert?.excludeTitle ?? DEFAULT_SETTINGS.alert.excludeTitle);
@@ -285,7 +287,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const fresh = (p) => Date.now() - tms(p) <= (p.must || accNews(p) ? Math.max(maxAgeMs, 12 * 3600e3) : maxAgeMs);
   // 자가 점검용: 언론 사고 기사가 카톡에서 빠지면 이유를 남김 ('같은 사고'·'중복'은 정상 · 그 밖은 자가 점검에 경고)
   const accMiss = [];
-  const missAcc = (p, why) => { if (accNews(p) && p.isIssue) accMiss.push({ id: p.id, t: String(p.title).slice(0, 34), why: String(why).slice(0, 60), at: Date.now() }); };
+  const missAcc = (p, why) => { if (!opts.resend && accNews(p) && p.isIssue) accMiss.push({ id: p.id, t: String(p.title).slice(0, 34), why: String(why).slice(0, 60), at: Date.now() }); };
   const saveAccMiss = async () => { if (!accMiss.length) return; try { const s0 = await getState("acc_missed"); await setState("acc_missed", { items: [...(s0.items || []), ...accMiss].slice(-60) }); } catch {} };
   // 동호회는 사고 이슈(화재·급발진·돌진·역주행·시동꺼짐·사망)만 알림 — 정비·품질 불만 글은 목록·통계에만 (설정에서 끌 수 있음)
   const accOnly = { cafe: true, ...(ctx.settings.alert?.accidentOnly || {}) };
@@ -297,7 +299,7 @@ export async function sendAlerts(created, ctx, secrets, log) {
   // 날씨·재해 종합 기사 (낙뢰·폭우·강풍 '피해 속출'): 요약에 차 한 대 탔다·차 사고 한 줄이 섞여도 현대차 이슈가 아님
   //  → 제목에 차량·현대차 말이 없으면 알림 안 함 (제목에 '차량 화재'·'아반떼' 등이 있으면 그대로)
   const notWeather = (p) => !(WEATHER.test(p.title || "") && !CAR_IN_TITLE.test(p.title || "") && !(p.targets || []).some((t) => String(t).length >= 2 && String(p.title || "").includes(String(t).replace(/^관심:\s*/, ""))));
-  const cand = created.filter((p) => p.alert && (p.must || notWeather(p)) && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => tms(a) - tms(b));
+  const cand = opts.resend ? created.filter((p) => !p.alerted && !p.manualGarbage && !p.dupOf) : created.filter((p) => p.alert && (p.must || notWeather(p)) && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => tms(a) - tms(b));
   // 꼭 받을 글(관심 유튜브 등)이 빠지면 이유를 남김 — 나중에 '왜 안 왔지?'를 바로 확인
   const mustWhy = (p) => !p.alert ? "알림 대상 아님" : p.manualGarbage ? "가비지" : p.dupOf ? "중복 글" : !fresh(p) ? `올린 지 ${Math.round((Date.now() - tms(p)) / 3600e3)}시간 지남` : favOnly[p.channel] && !p.fav ? "관심 목록 아님" : "";
   const mustOut = created.filter((p) => p.must && !cand.includes(p)).map((p) => `${String(p.title).slice(0, 20)}: ${mustWhy(p) || "?"}`);
@@ -509,5 +511,6 @@ export async function sendAlerts(created, ctx, secrets, log) {
   }
   await db.collection("alerts").add({ at: new Date(), posts: picked.map((p) => ({ id: p.id, title: p.title, channel: p.channel, url: p.url })), sent, failed });
   if (cardFail) log.push(`카톡 카드 실패 → 글자 메시지로 보냄: ${cardFail}`.slice(0, 160));
-  log.push(`알림: ${picked.length}건 (메시지 ${sent}통${failed ? `, 실패 ${failed}명` : ""})${sent ? "" : ` — 알림 켠 사용자 ${users.size}명${notConnected ? `, 카톡 미연결 ${notConnected}명` : ""}${noChannel ? `, 받을 채널 아님 ${noChannel}명` : ""}`}`);
+  log.push(`알림${opts.resend ? "(놓친 사고 기사 다시 보냄)" : ""}: ${picked.length}건 (메시지 ${sent}통${failed ? `, 실패 ${failed}명` : ""})${sent ? "" : ` — 알림 켠 사용자 ${users.size}명${notConnected ? `, 카톡 미연결 ${notConnected}명` : ""}${noChannel ? `, 받을 채널 아님 ${noChannel}명` : ""}`}`);
+  return [...perPost.keys()];
 }
