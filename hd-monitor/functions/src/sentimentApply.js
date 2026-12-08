@@ -21,7 +21,7 @@ export async function applySentiment(updates, known = new Map(), extra = {}) {
       if (p.isIssue || p.must) { bump(day, "sentIssue", p.sentiment, -1); bump(day, "sentIssue", u.sentiment, 1); }
     }
     Object.assign(p, { sentiment: u.sentiment, sentimentBy: u.by, sentimentReason: u.reason || "" });
-    changed.set(u.id, u.sentiment);
+    changed.set(u.id, { s: u.sentiment, by: u.by });
   }
   // 성향 사전 자동 고도화용: 담당자·AI가 정한 성향을 정답으로 모음
   try {
@@ -46,7 +46,15 @@ export async function syncLive(changed) {
     const s = await tx.get(ref);
     const items = s.exists ? s.data().items || [] : [];
     let hit = false;
-    const next = items.map((it) => (changed.has(it.id) && it.sentiment !== changed.get(it.id) ? ((hit = true), { ...it, sentiment: changed.get(it.id) }) : it));
+    // 성향과 판정 주체(AI 분석 뱃지용)를 함께 · 예전 호출(id → 성향 글자)도 받음
+    const next = items.map((it) => {
+      if (!changed.has(it.id)) return it;
+      const c = changed.get(it.id);
+      const v = typeof c === "string" ? { s: c } : c;
+      if (it.sentiment === v.s && (!v.by || it.sentimentBy === v.by)) return it;
+      hit = true;
+      return { ...it, sentiment: v.s, ...(v.by ? { sentimentBy: v.by } : {}) };
+    });
     if (hit) tx.update(ref, { items: next });
   });
 }
