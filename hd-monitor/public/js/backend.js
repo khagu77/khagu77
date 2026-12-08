@@ -112,6 +112,7 @@ export async function createBackend() {
     pushUnsubscribe: (endpoint) => call("pushUnsubscribe", { endpoint }),
     pushTest: (kind) => call("pushTest", { kind }),
     runNow: (parts) => call("runNow", { parts }),
+    selfCheckRun: () => call("selfCheckRun", {}),
     reclassify: (days) => call("reclassify", { days }),
     // 키워드 자동 고도화 기록 · 설정 변경 기록 (관리자)
     listKwLog: async () => (await getDocs(query(collection(db, "kwlog"), orderBy("at", "desc"), limit(40)))).docs.map((d) => ({ id: d.id, ...d.data() })),

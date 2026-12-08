@@ -98,6 +98,7 @@ export async function render(root, store) {
       <div class="card r3-mx" style="--i:10"><h3>🧭 차종 · 관심 동호회 이슈${CNT_Q} <span class="sub" id="mxSub"></span></h3><div class="mx-wrap" id="mx"></div></div>
       </div>
       <div class="card span-12" style="--i:10"><h3>🛰 수집 상태 <span class="sub" id="runSub"></span></h3><div class="status-log" id="runlog"></div></div>
+      <div class="card span-12" style="--i:11"><h3>🩺 자가 점검 <span class="sub" id="scSub"></span>${store.isAdmin() ? `<button class="btn xs ghost" id="scNow">지금 점검</button>` : ""}</h3><div class="status-log sc-log" id="sclog"></div></div>
     </div>`;
   $q("#kpis").innerHTML = Array.from({ length: 6 }, () => `<div class="card kpi"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:30px;width:50%;margin-top:10px"></div></div>`).join("");
   function $q(s) { return root.querySelector(s); }
@@ -700,11 +701,15 @@ export async function render(root, store) {
         + `${!a.last.ok && a.lastOk ? ` · 마지막 성공 ${esc(fmtTime(ms(a.lastOk.at)))} (${fmtNum(a.lastOk.n)}건)` : ""}${pools ? ` · 오늘 사용 ${pools}` : ""}</div>`;
     // 자가 점검 (30분마다): 스스로 고친 것(🛠)·확인이 필요한 것(⚠️) — 문제 없으면 한 줄로
     const sc = store.status?.selfCheck;
-    const ICON = { fix: "🛠", warn: "⚠️" };
-    const scLine = !sc ? `<div>› 🩺 자가 점검: 아직 기록 없음 (30분마다 자동)</div>`
-      : `<div>› 🩺 자가 점검 ${esc(fmtTime(ms(sc.at)))} (${esc(ago(ms(sc.at)))}): 정상 ${fmtNum(sc.ok || 0)} · <b style="color:${sc.fixed ? "#4fa8ff" : "inherit"}">스스로 고침 ${fmtNum(sc.fixed || 0)}</b> · <b style="color:${sc.warn ? "#ffb020" : "inherit"}">확인 필요 ${fmtNum(sc.warn || 0)}</b></div>`
-        + (sc.items || []).filter((x) => x.level !== "ok").map((x) => `<div style="padding-left:1.2em">${ICON[x.level] || "·"} ${esc(x.msg)}</div>`).join("");
-    $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine + aiLine + scLine;
+    // 자가 점검은 수집 상태와 따로 (확인 필요 → 스스로 고침 → 정상 순)
+    $q("#scSub").innerHTML = subH(sc ? `${fmtTime(ms(sc.at))} (${ago(ms(sc.at))}) · 30분마다 자동 · 정상 ${fmtNum(sc.ok || 0)} · 스스로 고침 ${fmtNum(sc.fixed || 0)} · 확인 필요 ${fmtNum(sc.warn || 0)}` : "30분마다 자동으로 점검합니다");
+    const ORDER = { warn: 0, fix: 1, ok: 2 };
+    const ICO = { warn: "⚠️", fix: "🛠", ok: "✅" };
+    const past = (sc?.recent || []).filter((x) => !(sc.items || []).some((y) => y.msg === x.msg)).slice(0, 5);
+    $q("#sclog").innerHTML = !sc ? `<div class="hint">아직 점검 기록이 없습니다 (배포 후 30분 안에 첫 점검)</div>`
+      : [...(sc.items || [])].sort((a, b) => ORDER[a.level] - ORDER[b.level]).map((x) => `<div class="sc-${x.level}">${ICO[x.level] || "·"} ${esc(x.msg)}</div>`).join("")
+        + (past.length ? `<div class="hint" style="margin-top:6px">최근 스스로 고친·알린 기록</div>` + past.map((x) => `<div class="sc-past">${ICO[x.level] || "·"} <span class="hint">${esc(fmtTime(x.at))}</span> ${esc(x.msg)}</div>`).join("") : "");
+    $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine + aiLine;
   }
 
   // 실시간 피드
@@ -730,6 +735,9 @@ export async function render(root, store) {
     drawRp();
     load();
   });
+  $q("#scNow")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    try { const r = await store.be.selfCheckRun(); toast(`자가 점검 완료 · 스스로 고침 ${r.fixed}건 · 확인 필요 ${r.warn}건`); } catch (err) { toast(err.message, "err", 6000); }
+  }));
   $q("#runNow")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try { const r = await store.be.runNow(); toast(`수집 완료 · 새 글 ${r.created}건`); load(); } catch (err) { toast(err.message, "err", 6000); }
   }));

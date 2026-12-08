@@ -179,6 +179,7 @@ export function createDemoBackend() {
       });
       return { results: res, log: [] };
     },
+    selfCheckRun: async () => ({ fixed: 0, warn: 0, ok: 10 }),
     runNow: async () => { await delay(2000); return { created: 12, fetched: 300, ms: 18000, log: ["(예시) 수집 완료"] }; },
     reclassify: async () => { await delay(1500); return { scanned: posts.length, changed: 42, days: 3 }; },
     listKwLog: async () => [

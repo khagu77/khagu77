@@ -1965,3 +1965,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .badge.b-sent.b-pos::before { content: "😊"; }
 /* 성향 분포 범례도 실시간 피드와 같은 성향 뱃지 모양 (휴대폰 범례 여백 덮어쓰기 막음) */
 .dlegend .r .badge.b-sent { height: 21px; padding: 0 6px 0 0; font-size: 11px; }
+/* 자가 점검 섹션 */
+.sc-log .sc-warn { color: #ffb020; font-weight: 700; }
+.sc-log .sc-fix { color: #4fa8ff; font-weight: 600; }
+.sc-log .sc-ok { color: var(--text-3); }
+.sc-log .sc-past { color: var(--text-2); font-size: .95em; }
+:root[data-theme="light"] .sc-log .sc-warn { color: #b26a00; }
+:root[data-theme="light"] .sc-log .sc-fix { color: #1c6fd1; }
