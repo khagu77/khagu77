@@ -2013,3 +2013,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .rp-end { display: inline-block; transform-origin: center; animation: rpPulse 1.8s ease-in-out infinite; }
 @keyframes rpPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); text-shadow: 0 0 10px rgba(255, 214, 102, .55); } }
 @media (prefers-reduced-motion: reduce) { .rp-end { animation: none; } }
+/* 웹: 자가 점검 요약은 오른쪽으로 붙이고 '지금 점검' 버튼과 살짝 띄움 (폰은 요약이 제목 아래 줄이라 버튼만 오른쪽) */
+.card h3 #scSub { margin-left: auto; }
+.card h3 .sc-btn { margin-left: 12px; }
+@media (max-width: 640px) { .card h3 #scSub { margin-left: 0; } .card h3 .sc-btn { margin-left: auto; } }
