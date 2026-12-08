@@ -42,7 +42,8 @@ const wrap = (fn) => async (req) => {
 
 // ── 수집 (5분마다) ───────────────────────────────────────────
 export const collectTick = onSchedule(
-  { schedule: "every 5 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 280, memory: "512MiB", maxInstances: 1, retryCount: 0 },
+  // 비용: 수집은 대부분 사이트 응답을 기다리는 시간이라 CPU 1개가 필요 없음 → 메모리에 맞는 작은 CPU(1/3)로 (과금 시간의 대부분을 차지하던 기능)
+  { schedule: "every 5 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 280, memory: "512MiB", cpu: "gcf_gen1", concurrency: 1, maxInstances: 1, retryCount: 0 },
   async () => { await runCollection(); },
 );
 
@@ -77,7 +78,7 @@ export const selfCheckRun = onCall({ timeoutSeconds: 540, memory: "2GiB" }, wrap
 
 // 지난 이슈 글 AI 성향 다시 판정 (20분마다 · Gemini 무료 하루 몫 안에서 · 새 글용 몫은 남겨 둠)
 export const aiBackfillTick = onSchedule(
-  { schedule: "every 20 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 300, memory: "512MiB", maxInstances: 1, retryCount: 0 },
+  { schedule: "every 20 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 300, memory: "512MiB", cpu: "gcf_gen1", concurrency: 1, maxInstances: 1, retryCount: 0 },
   async () => { const { aiBackfill } = await import("./src/ai.js"); const r = await aiBackfill(await getSettings(), await getSecrets()); if (r) console.log("AI 성향 다시 판정", JSON.stringify(r)); },
 );
 
@@ -459,7 +460,7 @@ export const restoreSettings = onCall({ timeoutSeconds: 540, memory: "2GiB" }, w
 
 
 // ── 크롬 확장(수집 도우미)이 보내는 글 받기: 사이트가 서버 접속을 막는 곳(뽐뿌 등)을 담당자 PC 크롬이 읽어 보냄 ──
-export const ingestExternal = onRequest({ timeoutSeconds: 120, memory: "512MiB", invoker: "public" }, async (req, res) => {
+export const ingestExternal = onRequest({ timeoutSeconds: 120, memory: "512MiB", cpu: "gcf_gen1", concurrency: 1, invoker: "public" }, async (req, res) => {
   if (req.method !== "POST" && req.method !== "GET") { res.status(405).json({ error: "GET·POST 만 받습니다" }); return; }
   const token = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const secrets = await getSecrets();
