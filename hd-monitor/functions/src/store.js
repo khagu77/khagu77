@@ -137,8 +137,9 @@ export async function ingest(items, ctx, log) {
       const data = {};
       for (const [f, m] of Object.entries(fields)) {
         if (f === "_") { for (const [k, n] of Object.entries(m)) data[k] = FieldValue.increment(n); continue; }
-        data[f] = {};
-        for (const [k, n] of Object.entries(m)) if (n && k) data[f][k] = FieldValue.increment(n);
+        const o = {};
+        for (const [k, n] of Object.entries(m)) if (n && k) o[k] = FieldValue.increment(n);
+        if (Object.keys(o).length) data[f] = o; // 빈 묶음을 merge 로 쓰면 그 칸이 통째로 지워짐
       }
       return db.doc(`stats/${day}`).set(data, { merge: true });
     }));

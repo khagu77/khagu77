@@ -30,7 +30,9 @@ export async function applySentiment(updates, known = new Map(), extra = {}) {
   } catch {}
   for (const [day, fields] of Object.entries(inc)) {
     const data = {};
-    for (const [f, m] of Object.entries(fields)) { data[f] = {}; for (const [k, n] of Object.entries(m)) if (n) data[f][k] = FieldValue.increment(n); }
+    // 더하고 빼서 0이 된 칸은 빼고, 빈 묶음({})은 아예 안 씀 — merge 로 빈 묶음을 쓰면 그날 성향 건수가 통째로 지워짐 (12/7 막대가 비던 문제)
+    for (const [f, m] of Object.entries(fields)) { const o = {}; for (const [k, n] of Object.entries(m)) if (n) o[k] = FieldValue.increment(n); if (Object.keys(o).length) data[f] = o; }
+    if (!Object.keys(data).length) continue;
     batch.set(db.doc(`stats/${day}`), data, { merge: true });
   }
   await batch.commit();

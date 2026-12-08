@@ -187,7 +187,8 @@ export async function refreshYoutubeStats(secrets, log, ctx) {
       const inc = { shortCat: {}, favYtShort: {} };
       for (const c of pd.cats || []) inc.shortCat[c] = FieldValue.increment(1);
       if (pd.fav) inc.favYtShort[String(pd.sourceId || pd.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 100) || "기타"] = FieldValue.increment(1);
-      w.set(db.doc(`stats/${day}`), inc, { merge: true });
+      for (const k of Object.keys(inc)) if (!Object.keys(inc[k]).length) delete inc[k]; // 빈 묶음은 merge 로 쓰면 그 칸이 지워짐
+      if (Object.keys(inc).length) w.set(db.doc(`stats/${day}`), inc, { merge: true });
       shortsFixed++;
     }
     if (Object.keys(patch).length) { w.update(d.ref, patch); n++; changedPosts.push({ id: d.id, ...d.data(), ...patch }); }
