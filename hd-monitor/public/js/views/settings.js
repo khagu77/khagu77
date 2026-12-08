@@ -463,7 +463,7 @@ export async function render(root, store, { arg }) {
         <label class="field">Claude 생각 깊이 (low 가 가장 빠르고 저렴)<select class="input" data-ai="claudeEffort">${["low", "medium", "high"].map((x) => `<option ${draft.ai.claudeEffort === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
         <div class="field">이슈 글 자동 AI 성향 분석 채널 (가비지 제외 · Gemini 무료 한도 먼저 · 한도가 차면 (Claude 이어 쓰기가 꺼져 있으면) 규칙 성향으로 두었다가 나중에 다시 판정 · 지난 31일 글도 20분마다 조금씩)</div>
         <div class="chips" id="autoCh">${CH_ORDER.map((ch) => `<button class="chip ${(draft.ai.autoChannels?.length ? draft.ai.autoChannels : CH_ORDER).includes(ch) ? "on" : ""}" data-ch="${ch}">${CH[ch].name}</button>`).join("")}</div>
-        <label class="field">Gemini 하루 최대 요청 수 (무료 한도 20회면 18 · 요청 1번에 글 100건 → 하루 약 1,800건 · 한국 오후 5시 초기화)<input class="input" type="number" data-ai="geminiDailyMax" value="${esc(draft.ai.geminiDailyMax ?? 18)}"></label>
+        <label class="field">Gemini 하루 최대 요청 수 (무료 한도 20회면 18 · 요청 1번에 글 100건 → 하루 약 1,800건 · 한국 오후 5시 초기화 · 다 쓰면 가벼운 모델(flash-lite) 몫 18회를 이어서 써서 하루 최대 약 3,600건)<input class="input" type="number" data-ai="geminiDailyMax" value="${esc(draft.ai.geminiDailyMax ?? 18)}"></label>
         <p class="hint">Claude 이어 쓰기를 켜면 새 글 자동 판정과 '선택한 글 AI 분석' 버튼에서 Gemini 가 막혔을 때 Claude 를 써요 (지난 31일 글 다시 판정은 늘 Gemini 무료 한도로만). 끄면 Claude 는 전혀 쓰지 않아요. 담당자가 성향을 직접 고치면 그 사례가 AI 판정 기준 예시로 들어가요.</p>
       </div></div></div>`;
     const est = () => {

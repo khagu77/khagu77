@@ -114,6 +114,15 @@ async function claude(posts, key, model, effort, ex) {
 // posts: [{id, channel, title, desc}] → [{id, sentiment, reason, by}]
 const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 
+// Gemini 무료 몫 묶음: 모델마다 하루 요청 수 한도가 따로
+function geminiPools(ai = {}) {
+  const main = ai.geminiModel || "gemini-flash-latest";
+  const lite = ai.geminiLiteModel || "gemini-flash-lite-latest";
+  const pools = [{ model: main, used: "used", blocked: "geminiBlockedUntil", max: Math.max(1, Number(ai.geminiDailyMax) || 18) }];
+  if (lite !== main && ai.geminiLite !== false) pools.push({ model: lite, used: "liteUsed", blocked: "liteBlockedUntil", max: Math.max(1, Number(ai.geminiLiteDailyMax) || 18), lite: true });
+  return pools;
+}
+const poolOk = (st, p, reserve = 0) => !(st[p.blocked] > Date.now()) && (st.day !== ptDay() ? 0 : st[p.used] || 0) + reserve < p.max;
 export async function analyzePosts(posts, settings, secrets, log = [], { geminiOnly = false, reserve = 0 } = {}) {
   const ai = settings.ai || {};
   const st = await getState("ai");
@@ -129,33 +138,21 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
     const chunk = posts.slice(i, i + SIZE);
     let res = null;
     let by = "";
-    const geminiOk = secrets.geminiKey && !(st.geminiBlockedUntil > Date.now()) && (st.used || 0) + reserve < maxDay;
-    if (geminiOk) {
+    // 무료 몫: 설정 모델(기본 flash) → 다 쓰거나 막히면 한도가 따로인 가벼운 모델(flash-lite) — 하루 분석량이 약 2배
+    //  (flash 몫 18회가 오전에 바닥나 오후 5시까지 분석이 멈추던 문제)
+    for (const pool of geminiPools(ai)) {
+      if (res || !secrets.geminiKey || !poolOk(st, pool, reserve)) continue;
       try {
         st.lastAt = Date.now();
-        // 설정에 적힌 모델을 그대로 씀 (화면과 실제가 같게)
-        res = await gemini(chunk, secrets.geminiKey, ai.geminiModel || "gemini-flash-latest", ex, () => { st.used = (st.used || 0) + 1; });
+        res = await gemini(chunk, secrets.geminiKey, pool.model, ex, () => { st[pool.used] = (st[pool.used] || 0) + 1; });
         by = "gemini";
-      } catch (e0) {
-        let e = e0;
-        // 구글 쪽 과부하(503)로 계속 실패하면 무료 몫만 닳음 → 한도가 따로인 가벼운 모델(flash-lite)로 한 번 더 (하루 최대 liteMax회)
-        const lite = ai.geminiLiteModel || "gemini-flash-lite-latest";
-        const liteMax = Math.max(1, Number(ai.geminiLiteDailyMax) || 18);
-        if (e0.retry && lite !== (ai.geminiModel || "gemini-flash-latest") && (st.liteUsed || 0) < liteMax) {
-          try {
-            res = await gemini(chunk, secrets.geminiKey, lite, ex, () => { st.liteUsed = (st.liteUsed || 0) + 1; }, 0);
-            by = "gemini";
-            log.push(`AI 분석: ${String(e0.message).slice(0, 40)} → 가벼운 모델로 분석`);
-          } catch (e1) { e = e1; }
-        }
-        if (!res) {
+        if (pool.lite) log.push("AI 분석: 기본 모델 몫이 없어 가벼운 모델로");
+      } catch (e) {
         log.push(e.message);
-        st.lastErr = { at: Date.now(), msg: String(e.message).slice(0, 300) };
-        // 한도 초과면 30분 동안 Gemini 를 건너뛰고 Claude 로
-        if (e.quota) st.geminiBlockedUntil = Date.now() + 30 * 60e3;
-        // 과부하(503)면 15분 쉼 (5분마다 다시 시도하며 무료 몫을 다 써 버리던 문제)
-        else if (e0.retry) st.geminiBlockedUntil = Date.now() + 15 * 60e3;
-        }
+        st.lastErr = { at: Date.now(), msg: `${pool.model}: ${String(e.message).slice(0, 280)}` };
+        // 한도 초과면 30분 · 과부하(503)면 15분 그 모델만 쉼 (5분마다 다시 시도하며 무료 몫을 다 써 버리던 문제)
+        if (e.quota) st[pool.blocked] = Date.now() + 30 * 60e3;
+        else if (e.retry) st[pool.blocked] = Date.now() + 15 * 60e3;
       }
       await setState("ai", st);
     }
@@ -172,10 +169,10 @@ export async function analyzePosts(posts, settings, secrets, log = [], { geminiO
       // 앞 묶음은 분석됐으면 그 결과는 살리고 멈춤 (나머지는 다음에 다시)
       if (out.length) { log.push(`AI 분석 일부만 (${out.length}건) · 나머지는 다음에`); break; }
       // 키가 없는 것과, 무료 한도를 넘어 잠시 쉬는 중인 것을 구분해서 알림
-      const capped = secrets.geminiKey && (st.used || 0) + reserve >= maxDay;
-      const paused = secrets.geminiKey && (st.geminiBlockedUntil > Date.now() || capped);
+      const capped = secrets.geminiKey && geminiPools(ai).every((p) => (st[p.used] || 0) + reserve >= p.max);
+      const paused = secrets.geminiKey && !geminiPools(ai).some((p) => poolOk(st, p, reserve));
       const why = log.slice(-2).join(" / ")
-        || (capped ? `오늘 Gemini 무료 사용 몫(${maxDay}회)을 다 써서 오후 5시(한국) 넘어 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : settings.ai?.claudeFallback === true ? "Gemini·Claude API 키를 설정에서 넣어 주세요" : "Gemini API 키를 설정에서 넣어 주세요 (Claude 이어 쓰기는 꺼져 있음)");
+        || (capped ? `오늘 Gemini 무료 사용 몫(기본·가벼운 모델 각 ${maxDay}회)을 다 써서 오후 5시(한국) 넘어 다시` : paused ? `Gemini 무료 한도 초과로 ${new Date(st.geminiBlockedUntil).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}까지 잠시 쉬는 중 (키는 그대로 있음)` : settings.ai?.claudeFallback === true ? "Gemini·Claude API 키를 설정에서 넣어 주세요" : "Gemini API 키를 설정에서 넣어 주세요 (Claude 이어 쓰기는 꺼져 있음)");
       const e = new Error(`AI 분석 실패: ${why}`); e.paused = !!paused; throw e;
     }
     const ids = new Set(chunk.map((p) => p.id));
@@ -215,7 +212,7 @@ export async function aiBackfill(settings, secrets) {
   const st = await getState("ai");
   const maxDay = Math.max(1, Number(settings.ai?.geminiDailyMax) || 18);
   const reserve = Number(settings.ai?.geminiReserve ?? 2);
-  if (st.geminiBlockedUntil > Date.now() || (st.day === ptDay() && (st.used || 0) + reserve >= maxDay)) return { paused: true };
+  if (!geminiPools(settings.ai).some((p) => poolOk(st, p, reserve))) return { paused: true };
   const since = new Date(Date.now() - 31 * 86400e3);
   const chans = [...chansOf(settings)];
   if (!chans.length) return null;
