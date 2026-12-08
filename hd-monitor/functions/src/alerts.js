@@ -22,6 +22,8 @@ export function alertWhen(p) {
 
 // 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 돌진 💥🚘 · 역주행 ⛔🚗 · 화재 🔥
 export function issueEmoji(p) {
+  // 알림 AI가 '사고 아님'으로 본 꼭 받을 글(관심 채널 영상 등): 사고 카드 대신 일반 카드로
+  if (p._notAcc) return "";
   const g = p.kwGroups || [];
   const t = `${p.title || ""} ${(p.kw || []).join(" ")}`;
   if (g.includes("acc_sudden") || /급발진/.test(t)) return "🚙💨💨";
@@ -389,6 +391,9 @@ export async function sendAlerts(created, ctx, secrets, log) {
       for (const p of acc) {
         const r = res.get(p.id);
         if (!r) continue;
+        // 꼭 받을 글(인싸케이 등 필수 수집 채널)은 AI가 사고가 아니라고 해도 빼지 않고 일반 카드로 보냄
+        //  (설명·해시태그의 '#급발진' 때문에 사고 후보가 됐다가 '사고 아님'으로 빠져 알림이 안 가던 문제)
+        if (!r.real && p.must) { p._notAcc = true; log.push(`알림: 꼭 받을 글은 사고 아님이어도 일반 알림으로 · ${String(p.title).slice(0, 24)}`); continue; }
         if (!r.real) { drop.push({ p, r }); continue; }
         // AI가 기사(본문)에서 읽은 차량·원인·인명 피해 → 카톡 카드에
         p._aiRead = true;

@@ -897,3 +897,11 @@ test("역주행은 돌진과 다른 카드 (⛔🚗 · wrong.jpg)", () => {
   assert.equal(issueEmoji({ title: "식당에 SUV 돌진…4명 다쳐", kwGroups: ["acc_crash"] }), "💥🚘");
   assert.equal(issueEmoji({ title: "역주행하다 상가로 돌진", kwGroups: ["acc_crash"] }), "⛔🚗");
 });
+
+test("AI가 사고 아님으로 본 꼭 받을 글은 사고 카드 대신 일반 카드", () => {
+  const p = { channel: "youtube", title: "신형 SUV 국내 출시 확정 #급발진", kwGroups: ["yt_accident"], must: true, url: "https://www.youtube.com/watch?v=abcdefgh" };
+  assert.equal(issueEmoji(p), "🚙💨💨");
+  p._notAcc = true;
+  assert.equal(issueEmoji(p), "");
+  assert.match(alertCard(p, "https://x").content.image_url, /ytimg/);
+});
