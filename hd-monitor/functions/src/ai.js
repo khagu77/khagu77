@@ -82,6 +82,8 @@ async function geminiOnce(posts, key, model, ex) {
     const e = new Error(`Gemini ${r.status}: ${j.error?.message || ""}`.slice(0, 200));
     e.quota = r.status === 429 || /quota|exhausted/i.test(j.error?.message || "");
     e.retry = r.status === 503 || r.status === 500;
+    // 하루 한도(RPD) 초과인지: 구글이 알려 주는 한도 이름에 'PerDay'가 있음 (분당 한도는 'PerMinute')
+    e.daily = e.quota && /PerDay/i.test(JSON.stringify(j.error?.details || ""));
     throw e;
   }
   const text = j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "[]";
@@ -128,7 +130,9 @@ async function aiStatus(st, ai, x) {
   const prev = st.lastOk;
   if (x.ok) st.lastOk = { at: Date.now(), n: x.n, model: x.model };
   await db.doc("status/main").set({ ai: {
-    last: { at: Date.now(), ok: x.ok, n: x.n || 0, model: x.model || "", msg: String(x.msg || "").slice(0, 160) },
+    last: { at: Date.now(), ok: x.ok, n: x.n || 0, model: x.model || "", msg: String(x.msg || "").slice(0, 160),
+      // 실패가 아니라 오늘 무료 몫을 다 쓴 것 (오후 5시 초기화 뒤 못 한 글을 이어서 분석)
+      ...(!x.ok && st.day === ptDay() && pools.every((p) => (st[p.used] || 0) >= p.max) ? { limit: true } : {}) },
     lastOk: st.lastOk || prev || null,
     pools: pools.map((p) => ({ model: p.model, used: st.day === ptDay() ? st[p.used] || 0 : 0, max: p.max, blockedUntil: st[p.blocked] > Date.now() ? st[p.blocked] : 0 })),
   } }, { merge: true }).catch(() => {});
@@ -176,7 +180,10 @@ async function analyzeInner(posts, settings, secrets, log, { geminiOnly = false,
         log.push(e.message);
         st.lastErr = { at: Date.now(), msg: `${pool.model}: ${String(e.message).slice(0, 280)}` };
         // 한도 초과면 30분 · 과부하(503)면 15분 그 모델만 쉼 (5분마다 다시 시도하며 무료 몫을 다 써 버리던 문제)
-        if (e.quota) st[pool.blocked] = Date.now() + 30 * 60e3;
+        //  하루 한도면 그 모델 오늘 몫을 다 쓴 것으로 표시 → 오후 5시(한국) 초기화까지 다시 안 두드림
+        //  (알림 AI·자가 점검도 같은 무료 키를 써서 우리 셈(16/18)보다 구글 쪽이 먼저 차는 일이 있음)
+        if (e.daily) st[pool.used] = pool.max;
+        else if (e.quota) st[pool.blocked] = Date.now() + 30 * 60e3;
         else if (e.retry) st[pool.blocked] = Date.now() + 15 * 60e3;
       }
       await setState("ai", st);

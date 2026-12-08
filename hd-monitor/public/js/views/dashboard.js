@@ -698,7 +698,7 @@ export async function render(root, store) {
     const short = (m) => String(m || "").replace(/^gemini-/, "").replace(/-latest$/, "");
     const pools = (a?.pools || []).map((p) => `${esc(short(p.model))} ${p.used}/${p.max}${p.blockedUntil > Date.now() ? ` (${esc(fmtTime(p.blockedUntil).slice(-5))}까지 쉼)` : ""}`).join(" · ");
     const aiLine = !a?.last ? `<div>› 🤖 AI 성향 분석: 아직 기록 없음</div>`
-      : `<div>› 🤖 AI 성향 분석: ${a.last.ok ? `<b style="color:#2ecc71">✅ 성공</b> ${fmtNum(a.last.n)}건` : `<b style="color:#ff5a5a">❌ 실패</b>`} · ${esc(fmtTime(ms(a.last.at)))} (${esc(ago(ms(a.last.at)))})${a.last.model ? ` · ${esc(short(a.last.model))}` : ""}${!a.last.ok && a.last.msg ? ` · ${esc(a.last.msg)}` : ""}`
+      : `<div>› 🤖 AI 성향 분석: ${a.last.ok ? `<b style="color:#2ecc71">✅ 성공</b> ${fmtNum(a.last.n)}건` : a.last.limit ? `<b style="color:#ffad1f">⏸ 오늘 무료 몫 다 씀</b> · 오후 5시 초기화 뒤 못 한 글 이어서 분석` : `<b style="color:#ff5a5a">❌ 실패</b>`} · ${esc(fmtTime(ms(a.last.at)))} (${esc(ago(ms(a.last.at)))})${a.last.model ? ` · ${esc(short(a.last.model))}` : ""}${!a.last.ok && a.last.msg && !a.last.limit ? ` · ${esc(a.last.msg)}` : ""}`
         + `${!a.last.ok && a.lastOk ? ` · 마지막 성공 ${esc(fmtTime(ms(a.lastOk.at)))} (${fmtNum(a.lastOk.n)}건)` : ""}${pools ? ` · 오늘 사용 ${pools}` : ""}</div>`;
     // 자가 점검 (30분마다): 스스로 고친 것(🛠)·확인이 필요한 것(⚠️) — 문제 없으면 한 줄로
     const sc = store.status?.selfCheck;
