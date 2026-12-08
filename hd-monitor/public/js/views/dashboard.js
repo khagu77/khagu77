@@ -122,7 +122,7 @@ export async function render(root, store) {
     const from = prev[0] < cur[0] ? prev[0] : cur[0];
     const all = await store.be.getStats(from, cur[cur.length - 1]);
     if (seq !== loadSeq) return; // 더 나중 요청이 있으면 그걸로
-    const sig = `${period}|${JSON.stringify(all.map((s) => [s.day, s.total, s.issue, s.garbage, s.cat]).sort())}`;
+    const sig = `${period}|${JSON.stringify(all.map((s) => [s.day, s.total, s.issue, s.garbage, s.cat, s.sentIssue]).sort())}`;
     if (!first && sig === lastSig) return; // 숫자가 그대로면 다시 그리지 않음
     lastSig = sig;
     const by = Object.fromEntries(all.map((s) => [s.day, s]));
