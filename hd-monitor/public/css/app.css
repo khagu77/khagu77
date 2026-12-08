@@ -2004,3 +2004,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes scDots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 .sc-log.sc-dim { opacity: .45; transition: opacity .3s; }
 @media (prefers-reduced-motion: reduce) { .sc-btn::after, .sc-btn.run::before { animation: none; } }
+/* '지금 점검' 버튼 작게 */
+.sc-btn { height: 22px; padding: 0 9px 0 7px; gap: 4px; font-size: 11px; font-weight: 700; box-shadow: 0 2px 8px rgba(47, 123, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .2); }
+.sc-btn .sc-ico { font-size: 11px; }
+.sc-btn.run .sc-ico { width: 10px; height: 10px; border-width: 1.5px; }
+.sc-btn.run::before { height: 2px; }
