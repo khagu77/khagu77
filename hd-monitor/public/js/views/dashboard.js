@@ -285,8 +285,10 @@ export async function render(root, store) {
     $q("#regionSub").innerHTML = `<span class="cnt-basis cb-r">📍 지역 확인된 글 ${fmtNum(tot)}건</span> ${subH(`${PL()} · 닉네임으로 추정`)}`;
     const byId = Object.fromEntries(Object.entries(SIDO).map(([k, id]) => [id, k]));
     const href = (k) => `#/posts/cafe_fav?region=${encodeURIComponent(k)}&issue=1&sort=collectedAt&period=${pq}`;
-    const fill = (v) => (v ? `rgba(77, 141, 255, ${(0.22 + 0.78 * (v / max)).toFixed(2)})` : "var(--map-empty)");
     const rows = SIDO_ORDER.filter((k) => cnt[k]).sort((a, b) => cnt[b] - cnt[a]);
+    // 1~3위(공동 순위 포함)만 파랑 · 나머지 글 있는 지역은 회색 (많을수록 조금 진하게)
+    const top3 = cnt[rows[Math.min(2, rows.length - 1)]] || 0;
+    const fill = (v) => (!v ? "var(--map-empty)" : v >= top3 ? `rgba(77, 141, 255, ${(0.35 + 0.65 * (v / max)).toFixed(2)})` : `rgba(150, 160, 178, ${(0.22 + 0.33 * (v / Math.max(1, top3))).toFixed(2)})`);
     // 지역별 차종 (많은 순 · 최대 3개 + 그 밖 n)
     const models = Object.fromEntries(SIDO_ORDER.map((k) => {
       const m = {};
