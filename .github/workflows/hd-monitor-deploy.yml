@@ -87,7 +87,8 @@ jobs:
           printf '{"v":"%s"}' "$V" > public/version.json
 
       - name: Firebase CLI 설치
-        run: npm i -g firebase-tools
+        # 방금 올라온(아직 내려받기 안 되는) 하위 패키지 때문에 설치가 실패하지 않게: 2일 전까지 나온 버전만
+        run: npm i -g firebase-tools --before="$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)"
 
       - name: 웹 앱 등록 확인 (없으면 만들기 — 화면의 Firebase 설정 /__/firebase/init.json 에 필요)
         run: |
