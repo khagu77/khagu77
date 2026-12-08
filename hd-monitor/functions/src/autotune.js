@@ -386,15 +386,58 @@ export async function runManualTune(settings, cfg, log) {
   return { added };
 }
 
+// 학습된 이슈어 실시간 점검 (30분마다): 너무 흔한 말이 학습돼 이슈 글을 크게 부풀리면 스스로 빼고 다시 분류
+//  · 학습어는 원래 드문 말이어야 함 → 최근(오늘·어제) 이슈 글의 5% 넘게(20건 이상) 걸리면 '너무 넓은 말'로 봄
+//  · 흔한 말 목록(LEARN_STOP)에 든 말도 뺌 · 뺀 말은 다시 배우지 않게 막고, 설정의 자동 고도화 기록에 남김(되돌리기 가능)
+//  (예: '차종'이 학습돼 차종이 들어간 평범한 글까지 이슈로 잡혀 키워드 1위가 되던 문제 — 담당자가 알려 주기 전에 알아서)
+export async function guardLearned({ share = 0.05, minN = 20 } = {}) {
+  const settings = await getSettings(true);
+  const groups = settings.keywordGroups || [];
+  const lg = groups.find((g) => g.id === "learned");
+  const words = ruleList(lg?.rules);
+  if (!words.length) return null;
+  const { day: today } = kstParts();
+  const yday = kstParts(new Date(Date.now() - 86400e3)).day;
+  const stats = (await db.getAll(db.doc(`stats/${today}`), db.doc(`stats/${yday}`))).map((d) => d.data() || {});
+  const issue = stats.reduce((a, x) => a + (x.issue || 0), 0);
+  const key = (w) => w.replace(/[.~*/[\]]/g, " ").trim() || "기타";
+  const drop = [];
+  for (const w of words) {
+    const n = stats.reduce((a, x) => a + (x.kwIssue?.[key(w)] || 0), 0);
+    if (LEARN_STOP.has(w)) drop.push({ w, why: "이슈와 상관없는 흔한 말" });
+    else if (issue && n >= minN && n / issue >= share) drop.push({ w, why: `최근 이슈 글 ${issue}건 중 ${n}건(${Math.round((n / issue) * 100)}%)에 걸리는 너무 넓은 말` });
+  }
+  if (!drop.length) return { checked: words.length, removed: [] };
+  const gone = new Set(drop.map((d) => d.w));
+  const next = groups.map((g) => (g.id === "learned" ? { ...g, rules: words.filter((w) => !gone.has(w)).join(" + ") } : g));
+  const { saveTracked, reclassifyRange } = await import("./settingsTrack.js");
+  await saveTracked({ keywordGroups: next }, "자동 점검: 너무 넓은 학습 이슈어 빼기");
+  const st = await getState("autotune_manual");
+  await setState("autotune_manual", { ...st, blocked: [...new Set([...(st.blocked || []), ...drop.map((d) => `up:${norm(d.w)}`)])].slice(-500) });
+  for (const d of drop) await addLog({ action: "remove", group: "learned", field: "rules", gid: "learned", word: d.w, reason: `자동 점검: ${d.why}` });
+  const r = await reclassifyRange(2); // 오늘은 바로, 어제는 줄에 넣어 다시 분류
+  await db.doc("status/main").set({ learnedGuard: { at: new Date(), removed: drop.map((d) => `${d.w} (${d.why})`) } }, { merge: true }).catch(() => {});
+  return { checked: words.length, removed: drop, reclass: r };
+}
+
 // 학습으로 넣은 이슈어·예외어 되돌리기
 async function applyGroupFieldLog(ref, e, op, who, settings) {
-  if (!(op === "undo" && e.action === "add")) throw new Error("할 수 없는 작업입니다");
+  if (!(op === "undo" && (e.action === "add" || e.action === "remove"))) throw new Error("할 수 없는 작업입니다");
   const k = norm(e.word);
-  const groups = (settings.keywordGroups || []).map((g) => (g.id === e.gid ? { ...g, [e.field]: ruleList(g[e.field]).filter((r) => norm(r) !== k).join(" + ") } : g));
+  const bkey = e.field === "rules" ? `up:${k}` : `ex:${e.gid}:${k}`;
+  // 추가 되돌리기 = 빼고 막기 · 삭제(자동 점검) 되돌리기 = 다시 넣고 막은 것 풀기
+  const groups = (settings.keywordGroups || []).map((g) => {
+    if (g.id !== e.gid) return g;
+    const list = ruleList(g[e.field]).filter((r) => norm(r) !== k);
+    if (e.action === "remove") list.push(e.word);
+    return { ...g, [e.field]: list.join(" + ") };
+  });
   const { saveTracked } = await import("./settingsTrack.js");
   await saveTracked({ keywordGroups: groups }, `자동 고도화 되돌리기: ${who}`);
   const st = await getState("autotune_manual");
-  await setState("autotune_manual", { ...st, blocked: [...new Set([...(st.blocked || []), e.field === "rules" ? `up:${k}` : `ex:${e.gid}:${k}`])].slice(-500) });
+  const bl = new Set(st.blocked || []);
+  if (e.action === "add") bl.add(bkey); else bl.delete(bkey);
+  await setState("autotune_manual", { ...st, blocked: [...bl].slice(-500) });
   await ref.update({ undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() });
   const { reclassifyRange } = await import("./settingsTrack.js");
   return { ok: true, ...(await reclassifyRange(31)) };

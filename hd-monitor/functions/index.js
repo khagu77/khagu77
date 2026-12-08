@@ -64,6 +64,12 @@ export const reclassTick = onSchedule(
   async () => { const { runReclassQueue } = await import("./src/settingsTrack.js"); const r = await runReclassQueue(); if (r) console.log("다시 분류 줄", JSON.stringify(r)); },
 );
 
+// 학습된 이슈어 실시간 점검 (30분마다 · 통계 문서 2건만 읽음): 너무 넓은 말이 학습되면 스스로 빼고 다시 분류
+export const learnedGuardTick = onSchedule(
+  { schedule: "every 30 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retryCount: 0 },
+  async () => { const { guardLearned } = await import("./src/autotune.js"); const r = await guardLearned(); if (r?.removed?.length) console.log("학습 이슈어 자동 점검", JSON.stringify(r)); },
+);
+
 // 지난 이슈 글 AI 성향 다시 판정 (20분마다 · Gemini 무료 하루 몫 안에서 · 새 글용 몫은 남겨 둠)
 export const aiBackfillTick = onSchedule(
   { schedule: "every 20 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 300, memory: "512MiB", maxInstances: 1, retryCount: 0 },
