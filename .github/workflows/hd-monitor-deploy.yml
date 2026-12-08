@@ -134,6 +134,11 @@ jobs:
           done
           exit 1
 
+      - name: 배포 결과물(이미지) 자동 정리 규칙 — 하루 지난 이미지는 지움 (Artifact Registry 저장 요금 절감 · 사용자 승인)
+        # 이미 같은 규칙이 있으면 그대로 · 실패해도 배포는 성공으로 둠
+        continue-on-error: true
+        run: firebase functions:artifacts:setpolicy --location asia-northeast3 --days 1 --force --project "$PROJECT" --non-interactive
+
       - name: 키 파일 지우기
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"
