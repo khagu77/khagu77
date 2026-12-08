@@ -678,7 +678,15 @@ function kakaoBand(doc) {
   const fresh = kkSeen ? items.filter((x) => !kkSeen.has(x.id) && Date.now() - kkMs(x.at) < 10 * 60e3) : [];
   kkSeen = new Set(items.map((x) => x.id));
   const it = (x) => `<a class="kk-it" href="${esc(x.url)}" target="_blank" rel="noopener">${x.emoji ? `${esc(x.emoji)} ` : ""}<span class="t">${esc(x.title)}</span><span class="src">${esc(x.source || "")}</span><span class="ago${Date.now() - kkMs(x.at) < 10 * 60e3 ? " fresh" : ""}" data-at="${kkMs(x.at)}">${kkAgo(kkMs(x.at))}</span></a><span class="kk-sep"></span>`;
-  const list = items.map(it).join("");
+  // 흐르는 줄이 너무 길면(수천 px) 폰이 한 장으로 못 올려 조각조각 다시 그리며 떨림 → 최근 12건만 흐름 (전체는 '전체 보기')
+  const list = items.slice(0, 12).map(it).join("");
+  // 같은 내용이면 다시 그리지 않음 (다시 그리면 흐름이 처음으로 돌아가며 툭 튐)
+  const sig = JSON.stringify([items.slice(0, 12).map((x) => [x.id, x.title, Math.floor((Date.now() - kkMs(x.at)) / 60e3) < 10]), today, kkMuted(), fresh.length]);
+  if (!fresh.length && el.dataset.sig === sig && el.querySelector(".kk-roll, .kk-empty")) {
+    el.querySelectorAll(".kk-roll .ago[data-at]").forEach((a) => { const t = kkAgo(+a.dataset.at); if (a.textContent !== t) a.textContent = t; }); // '몇 분 전'만 그 자리에서 고침
+    return;
+  }
+  el.dataset.sig = sig;
   const pinned = fresh[0] || (el.querySelector(".kk-new") && kkLast.items?.find((x) => x.id === el.querySelector(".kk-new")?.dataset.id));
   el.innerHTML = `<div class="kk-tag">${KK_ICON}<span class="kk-lbl">카톡 알림</span><a class="kk-n" href="#/posts/all?sort=alertedAt&period=today&alerted=1" title="오늘 카톡 발송된 글 모아 보기">오늘 ${fmtN(today)}</a></div>
     ${pinned ? `<a class="kk-new" data-id="${esc(pinned.id)}" href="${esc(pinned.url)}" target="_blank" rel="noopener"><span class="badge-now">방금 발송</span><span class="t">${pinned.emoji ? `${esc(pinned.emoji)} ` : ""}${esc(pinned.title)}</span><span class="src">${esc(pinned.source || "")}</span></a>` : ""}

@@ -1972,3 +1972,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .sc-log .sc-past { color: var(--text-2); font-size: .95em; }
 :root[data-theme="light"] .sc-log .sc-warn { color: #b26a00; }
 :root[data-theme="light"] .sc-log .sc-fix { color: #1c6fd1; }
+/* 카톡 알림 띠가 폰에서 심하게 떨리던 문제: 흐르는 띠가 '뒤 흐림(backdrop-filter)'이 걸린 상단 바 안에 있어 매 장면 흐림을 다시 계산함
+   → 폰에서는 상단 바 흐림을 빼고(배경을 조금 더 진하게) · 띠를 따로 그리는 층으로 분리 */
+@media (hover: none) {
+  .topbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bg) 94%, transparent); }
+}
+.kk { isolation: isolate; contain: paint; transform: translateZ(0); }
+.kk-track { contain: paint; }
