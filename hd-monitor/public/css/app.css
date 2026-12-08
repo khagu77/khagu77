@@ -1979,3 +1979,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 }
 .kk { isolation: isolate; contain: paint; transform: translateZ(0); }
 .kk-track { contain: paint; }
+/* 자가 점검 제목 옆 요약: 작게 · 폰에서는 제목 아래 한 줄로 */
+#scSub { font-size: 10.5px; letter-spacing: -.01em; }
+.card h3:has(#scSub) { flex-wrap: wrap; row-gap: 2px; }
+@media (max-width: 640px) { #scSub { order: 3; flex-basis: 100%; margin-left: 0; } }
