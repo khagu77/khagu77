@@ -292,6 +292,14 @@ export async function sendAlerts(created, ctx, secrets, log) {
   const mustWhy = (p) => !p.alert ? "알림 대상 아님" : p.manualGarbage ? "가비지" : p.dupOf ? "중복 글" : !fresh(p) ? `올린 지 ${Math.round((Date.now() - tms(p)) / 3600e3)}시간 지남` : favOnly[p.channel] && !p.fav ? "관심 목록 아님" : "";
   const mustOut = created.filter((p) => p.must && !cand.includes(p)).map((p) => `${String(p.title).slice(0, 20)}: ${mustWhy(p) || "?"}`);
   if (mustOut.length) log.push(`알림: 꼭 받을 글 ${mustOut.length}건 안 보냄 (${mustOut.slice(0, 3).join(" / ")})`.slice(0, 300));
+  // 자가 점검용: 꼭 받을 글인데 안 보낸 글과 이유를 남김 (대시보드 '자가 점검'에 표시)
+  const mustMiss = created.filter((p) => p.must && !cand.includes(p));
+  if (mustMiss.length) {
+    try {
+      const mm = await getState("must_missed");
+      await setState("must_missed", { items: [...(mm.items || []), ...mustMiss.map((p) => ({ id: p.id, t: String(p.title).slice(0, 30), why: mustWhy(p) || "?", at: Date.now() }))].slice(-40) });
+    } catch {}
+  }
   if (!cand.length) return;
   if (!secrets.kakaoRestKey) { log.push("알림: 카카오 키 없음"); return; }
   // 동호회·자동차 커뮤니티: AI가 글을 읽고 '부정'·'단순비난'으로 본 것만 (화재·급발진·돌진·시동꺼짐 사고와 꼭 받을 글은 그대로)

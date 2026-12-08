@@ -1,0 +1,267 @@
+// 자가 점검 (30분마다): 담당자가 "이상하다"고 알려 주기 전에 시스템이 스스로 살펴보고 고칠 수 있는 건 고치고, 결과를 대시보드에 남김
+//  · 가벼운 점검(문서 몇 건만 읽음)은 매번, 기록을 훑는 무거운 점검·AI 검토는 3시간마다
+//  · 자동으로 바꾼 단어는 설정 → 자동 고도화 기록에 남아 '되돌리기'로 다시 살릴 수 있음
+//  · AI 는 Gemini 무료 키만 (유료 키는 쓰지 않음) · 하루 횟수를 따로 셈
+import { db, getState, setState, getSettings, getSecrets, FieldValue } from "./db.js";
+import { norm } from "./keywords.js";
+import { kstParts } from "./util.js";
+
+const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const ruleList = (rules) => String(rules || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean);
+const kwKey = (w) => String(w).replace(/[.~*/[\]]/g, " ").trim() || "기타";
+const addLog = (e) => db.collection("kwlog").add({ at: FieldValue.serverTimestamp(), by: "auto", undone: false, ...e });
+
+// ── AI 검토: 자동으로 배운(배울) 단어가 '이슈를 가리키는 구체적인 말'인지 '어디에나 나오는 흔한 말'인지 ──
+// words: [{ w, samples: [제목…] }] · purpose: 'issue'(이슈어) | 'alert'(카톡 알림어) | 'noalert'(카톡 제외어) | 'target'(현대차 관련어) | 'except'(예외어)
+// 반환: Map(word → { keep, why }) · AI 를 못 쓰면 null (그땐 규칙만으로 판단)
+const PURPOSE = {
+  issue: "이 말이 들어간 글을 '현대차 이슈 글'로 잡는 이슈어. 결함·고장·사고·리콜·불만·논란·신차 소식처럼 이슈를 직접 가리키는 구체적인 말이어야 함. '차종·새롭게·연간·올해·브랜드'처럼 어떤 글에나 나오는 말은 안 됨",
+  alert: "이 말이 들어간 현대차 글을 담당자에게 카톡으로 바로 알리는 알림어. 담당자가 즉시 알아야 할 위험·결함·사고·논란을 가리키는 구체적인 말이어야 함",
+  noalert: "이 말이 들어간 글은 카톡 알림을 보내지 않는 제외어. 광고·이벤트·홍보·판매·중고 매물·단순 후기처럼 알릴 필요 없는 글을 가리키는 말이어야 하며, 사고·결함·리콜 같은 위험 신호를 가릴 수 있는 말이면 안 됨",
+  target: "이 말이 있으면 현대차·제네시스 관련 글로 보는 관련어. 현대차·제네시스 차종명·코드명·브랜드명처럼 현대차를 분명히 가리키는 말이어야 함. 일반 명사·타사 차·흔한 말은 안 됨",
+  except: "이 말이 있으면 해당 이슈 그룹에서 빼는 예외어. 오탐(다른 뜻으로 쓰인 글)만 골라내는 말이어야 하며, 진짜 이슈 글에도 흔히 나오는 말이면 안 됨",
+};
+export async function aiVet(words, purpose, settings, secrets) {
+  if (!words.length || !secrets.geminiKey) return null;
+  const st = await getState("ai_selfcheck");
+  if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
+  if ((st.used || 0) >= (Number(settings.ai?.selfCheckDailyMax) || 20) || st.blockedUntil > Date.now()) return null;
+  st.used = (st.used || 0) + 1; st.lastAt = Date.now();
+  const model = settings.ai?.alertModel || "gemini-flash-lite-latest";
+  const prompt = `당신은 현대자동차 온라인 이슈 모니터링 시스템의 키워드 관리자입니다. 아래 단어들은 시스템이 담당자 행동에서 자동으로 배운(또는 배우려는) 단어입니다.
+용도: ${PURPOSE[purpose] || purpose}
+각 단어가 이 용도에 맞으면 keep=true, 너무 흔하거나 용도에 안 맞아 오탐을 늘릴 말이면 keep=false. 애매하면 true (함부로 빼지 않음). why는 20자 이내 한국어.
+단어 목록(JSON, samples = 그 단어가 나온 글 제목 예):
+${JSON.stringify(words.slice(0, 30).map((x) => ({ word: x.w, samples: (x.samples || []).slice(0, 3) })))}`;
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(secrets.geminiKey)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json",
+        responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { word: { type: "STRING" }, keep: { type: "BOOLEAN" }, why: { type: "STRING" } }, required: ["word", "keep", "why"] } } } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 429 || r.status === 503) st.blockedUntil = Date.now() + (r.status === 429 ? 60 : 20) * 60e3;
+      st.lastErr = `${r.status}: ${String(j.error?.message || "").slice(0, 120)}`;
+      await setState("ai_selfcheck", st);
+      return null;
+    }
+    const out = JSON.parse(j.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "[]");
+    st.lastErr = null;
+    await setState("ai_selfcheck", st);
+    return new Map(out.filter((x) => x && x.word).map((x) => [String(x.word).trim(), { keep: x.keep !== false, why: String(x.why || "").slice(0, 40) }]));
+  } catch (e) {
+    st.lastErr = String(e.message).slice(0, 120);
+    await setState("ai_selfcheck", st);
+    return null;
+  }
+}
+
+// 그룹 필드에서 단어 빼기 + 다시 배우지 않게 막기 + 기록
+async function dropWords(groups, gid, field, words, reasonOf, blockKey) {
+  const gone = new Set(words.map(norm));
+  const next = groups.map((g) => (g.id === gid ? { ...g, [field]: ruleList(g[field]).filter((r) => !gone.has(norm(r))).join(" + ") } : g));
+  for (const w of words) await addLog({ action: "remove", group: field === "rules" ? gid : `except:${gid}`, field, gid, word: w, reason: `자가 점검: ${reasonOf(w)}` });
+  if (blockKey) {
+    const st = await getState("autotune_manual");
+    await setState("autotune_manual", { ...st, blocked: [...new Set([...(st.blocked || []), ...words.map((w) => blockKey(norm(w)))])].slice(-500) });
+  }
+  return next;
+}
+
+export async function runSelfCheck({ force = false } = {}) {
+  const now = Date.now();
+  const settings = await getSettings(true);
+  const secrets = await getSecrets();
+  const items = []; // { k, level: ok|fix|warn, msg }
+  const push = (k, level, msg) => items.push({ k, level, msg: String(msg).slice(0, 200) });
+  const sc = await getState("selfcheck");
+  const heavy = force || !sc.heavyAt || now - sc.heavyAt > 3 * 3600e3;
+  let groups = [...(settings.keywordGroups || [])];
+  let groupsChanged = false;
+  let reclassDays = 0;
+
+  const { day: today } = kstParts();
+  const days = [0, 1, 2].map((i) => kstParts(new Date(now - i * 86400e3)).day);
+  const stats = (await db.getAll(...days.map((d) => db.doc(`stats/${d}`)))).map((s) => s.data() || {});
+  const issue2 = (stats[0].issue || 0) + (stats[1].issue || 0);
+  const share = (w) => { const n = (stats[0].kwIssue?.[kwKey(w)] || 0) + (stats[1].kwIssue?.[kwKey(w)] || 0); return { n, r: issue2 ? n / issue2 : 0 }; };
+  const { LEARN_STOP } = await import("./autotune.js");
+
+  // 1) 학습된 이슈어·카톡 알림어: 너무 넓게 걸리는 말(최근 이슈 글 5%·20건 이상) · 흔한 말 → 빼고 다시 분류
+  for (const gid of ["learned", "learned_alert"]) {
+    const g = groups.find((x) => x.id === gid);
+    const words = ruleList(g?.rules);
+    if (!words.length) continue;
+    const bad = new Map();
+    for (const w of words) {
+      const s = share(w);
+      if (LEARN_STOP.has(w)) bad.set(w, "이슈와 상관없는 흔한 말");
+      else if (s.n >= 20 && s.r >= 0.05) bad.set(w, `최근 이슈 글 ${issue2}건 중 ${s.n}건(${Math.round(s.r * 100)}%)에 걸리는 너무 넓은 말`);
+    }
+    // AI 검토 (3시간마다 · 아직 검토 안 한 단어만)
+    if (heavy) {
+      const vetted = new Set(sc.vetted?.[gid] || []);
+      const todo = words.filter((w) => !bad.has(w) && !vetted.has(w));
+      const res = await aiVet(todo.map((w) => ({ w })), gid === "learned" ? "issue" : "alert", settings, secrets);
+      if (res) {
+        for (const w of todo) { const v = res.get(w); if (v && !v.keep) bad.set(w, `AI 검토: ${v.why || "흔한 말"}`); else vetted.add(w); }
+        sc.vetted = { ...(sc.vetted || {}), [gid]: [...vetted].slice(-300) };
+      }
+    }
+    if (bad.size) {
+      groups = await dropWords(groups, gid, "rules", [...bad.keys()], (w) => bad.get(w), (k) => (gid === "learned" ? `up:${k}` : `aup:${k}`));
+      groupsChanged = true; reclassDays = 2;
+      push(gid, "fix", `${g.name}: ${[...bad].map(([w, why]) => `'${w}' 뺌 (${why})`).join(" · ")}`);
+    } else push(gid, "ok", `${g.name} ${words.length}개 이상 없음`);
+  }
+
+  // 2) 학습된 카톡 제외어: 담당자가 같은 말이 든 글을 직접 카톡으로 공유했으면(알려야 할 글) 빼기
+  {
+    const g = groups.find((x) => x.id === "learned_noalert");
+    const words = ruleList(g?.rules);
+    if (words.length) {
+      const at = await getState("autotune_alert");
+      const bad = words.filter((w) => (at.up?.[norm(w)]?.n || 0) >= 2);
+      if (bad.length) {
+        groups = await dropWords(groups, "learned_noalert", "rules", bad, (w) => `담당자가 '${w}' 글을 직접 카톡 공유 ${at.up[norm(w)].n}번 — 알려야 할 글을 막는 말`, (k) => `adown:${k}`);
+        groupsChanged = true;
+        push("learned_noalert", "fix", `카톡 제외어 ${bad.map((w) => `'${w}'`).join(", ")} 뺌 (담당자가 직접 공유한 글에 나옴)`);
+      } else push("learned_noalert", "ok", `학습된 카톡 제외어 ${words.length}개 이상 없음`);
+    }
+  }
+
+  // 3) 자동 학습 예외어 · 자동 추가 관련어 (3시간마다): 담당자 판단과 어긋나거나 AI 가 흔한 말이라고 보면 빼기
+  if (heavy) {
+    const man = await getState("autotune_manual");
+    const q = await db.collection("kwlog").where("by", "==", "auto").where("action", "==", "add").where("undone", "==", false).limit(300).get();
+    const logs = q.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // 예외어: 담당자가 그 말이 든 글을 이슈로 두 번 넘게 올렸으면 → 진짜 이슈를 가리는 예외어
+    const ex = logs.filter((e) => e.field === "except" && e.gid);
+    const exBad = new Map();
+    for (const e of ex) {
+      const g = groups.find((x) => x.id === e.gid);
+      if (!g || !ruleList(g.except).some((r) => norm(r) === norm(e.word))) continue;
+      const n = man.up?.[norm(e.word)]?.n || 0;
+      if (n >= 2) (exBad.get(e.gid) || exBad.set(e.gid, new Map()).get(e.gid)).set(e.word, `담당자가 '${e.word}' 글을 이슈로 올림 ${n}번 — 진짜 이슈를 가리는 예외어`);
+    }
+    const exTodo = ex.filter((e) => !(sc.vetted?.except || []).includes(`${e.gid}:${e.word}`) && !exBad.get(e.gid)?.has(e.word) && ruleList(groups.find((x) => x.id === e.gid)?.except).some((r) => norm(r) === norm(e.word)));
+    if (exTodo.length) {
+      const res = await aiVet(exTodo.map((e) => ({ w: e.word, samples: e.samples })), "except", settings, secrets);
+      if (res) {
+        const v2 = new Set(sc.vetted?.except || []);
+        for (const e of exTodo) { const v = res.get(e.word); if (v && !v.keep) (exBad.get(e.gid) || exBad.set(e.gid, new Map()).get(e.gid)).set(e.word, `AI 검토: ${v.why}`); else v2.add(`${e.gid}:${e.word}`); }
+        sc.vetted = { ...(sc.vetted || {}), except: [...v2].slice(-500) };
+      }
+    }
+    for (const [gid, m] of exBad) {
+      groups = await dropWords(groups, gid, "except", [...m.keys()], (w) => m.get(w), (k) => `ex:${gid}:${k}`);
+      groupsChanged = true; reclassDays = 2;
+      push("except", "fix", `${groups.find((x) => x.id === gid)?.name || gid} 예외어: ${[...m].map(([w, why]) => `'${w}' 뺌 (${why})`).join(" · ")}`);
+    }
+    if (ex.length && !exBad.size) push("except", "ok", `자동 학습 예외어 ${ex.length}개 이상 없음`);
+
+    // 자동 추가 관련어(신차명·코드명): AI 가 현대차를 가리키는 말이 아니라고 보면 빼기
+    const ast = await getState("autotune");
+    const tg = groups.find((g) => g.role === "target" || g.id === "target");
+    const auto = (ast.added || []).map((a) => a.w).filter((w) => w && ruleList(tg?.rules).some((r) => norm(r) === norm(w)));
+    const tTodo = auto.filter((w) => !(sc.vetted?.target || []).includes(w));
+    if (tg && tTodo.length) {
+      const res = await aiVet(tTodo.map((w) => ({ w })), "target", settings, secrets);
+      if (res) {
+        const v2 = new Set(sc.vetted?.target || []);
+        const bad = tTodo.filter((w) => res.get(w) && !res.get(w).keep);
+        tTodo.filter((w) => !bad.includes(w)).forEach((w) => v2.add(w));
+        sc.vetted = { ...(sc.vetted || {}), target: [...v2].slice(-500) };
+        if (bad.length) {
+          groups = groups.map((g) => (g === tg ? { ...g, rules: ruleList(g.rules).filter((r) => !bad.some((w) => norm(w) === norm(r))).join(" + ") } : g));
+          await setState("autotune", { ...ast, added: (ast.added || []).filter((a) => !bad.includes(a.w)), blocked: [...new Set([...(ast.blocked || []), ...bad.map(norm)])] });
+          for (const w of bad) await addLog({ action: "remove", group: "target", word: w, reason: `자가 점검 · AI 검토: ${res.get(w).why}` });
+          groupsChanged = true; reclassDays = 2;
+          push("target", "fix", `자동 추가 관련어 ${bad.map((w) => `'${w}' (${res.get(w).why})`).join(", ")} 뺌`);
+        }
+      }
+    }
+    if (auto.length && !items.some((x) => x.k === "target")) push("target", "ok", `자동 추가 관련어 ${auto.length}개 이상 없음`);
+
+    // 성향 사전: 담당자·AI 판단과 거의 늘 어긋나는 단어(강력 추천)는 바로 삭제 적용
+    const sq = await db.collection("kwlog").where("action", "==", "suggest_remove").where("undone", "==", false).limit(100).get();
+    const strong = sq.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.applied && String(e.group || "").startsWith("lexicon:") && (typeof e.strong === "boolean" ? e.strong : (() => { const m = String(e.reason || "").match(/글\s*(\d+)건 중 .*?(\d+)건뿐/); return !!m && +m[1] >= 15 && +m[2] / +m[1] <= 0.1; })()));
+    if (strong.length) {
+      const { applyKwLog } = await import("./autotune.js");
+      const done = [];
+      for (const e of strong.slice(0, 10)) { try { await applyKwLog(e.id, "apply", "자가 점검"); done.push(e.word); } catch {} }
+      if (done.length) push("lexicon", "fix", `성향 사전: 판단과 늘 어긋나는 단어 ${done.map((w) => `'${w}'`).join(", ")} 삭제 적용`);
+    }
+    // 카톡 알림 스스로 고도화: 담당자가 직접 공유한 글(놓친 알림)·알림 받고 가비지로 내린 글에서 알림어·제외어 배우기
+    try {
+      const { runAlertTune } = await import("./autotune.js");
+      const r = await runAlertTune(groups, settings, secrets);
+      if (r.changed) { groups = r.groups; groupsChanged = true; reclassDays = Math.max(reclassDays, 1); }
+      if (r.added.length) push("alertTune", "fix", `카톡 알림 학습: ${r.added.join(" · ")}`);
+      if (r.rejected.length) push("alertTune", "ok", `카톡 알림 학습 후보 중 AI가 흔한 말로 본 것 건너뜀: ${r.rejected.join(", ")}`);
+    } catch (e) { push("alertTune", "warn", `카톡 알림 학습 오류: ${e.message}`); }
+    sc.heavyAt = now;
+  }
+
+  if (groupsChanged) {
+    const { saveTracked, reclassifyRange } = await import("./settingsTrack.js");
+    await saveTracked({ keywordGroups: groups }, "자가 점검: 자동 학습 단어 정리");
+    if (reclassDays) { const r = await reclassifyRange(reclassDays); push("reclass", "fix", `오늘 글 ${r.scanned}건 다시 분류 (${r.changed}건 바뀜)${r.queued ? ` · 어제 글은 이어서` : ""}`); }
+  }
+
+  // 4) 일별 통계 맞춤: 성향 건수 합이 전체·이슈 수와 어긋나면(빈 칸·누락) 그날 게시물로 다시 셈 (한 번에 하루만)
+  {
+    let fixed = false;
+    for (let i = 0; i < days.length && !fixed; i++) {
+      const s = stats[i];
+      if (!s.total) continue;
+      const sum = (m) => Object.values(m || {}).reduce((a, n) => a + (n || 0), 0);
+      const off = (a, b) => Math.abs(a - b) > Math.max(10, b * 0.03);
+      if (!off(sum(s.sent), s.total) && !off(sum(s.sentIssue), s.issue)) continue;
+      const start = new Date(Date.parse(`${days[i]}T00:00:00+09:00`));
+      const snap = await db.collection("posts").where("collectedAt", ">=", start).where("collectedAt", "<", new Date(start.getTime() + 86400e3)).select("sentiment", "isIssue", "must", "excluded").get();
+      const sent = {}, sentIssue = {};
+      for (const d of snap.docs) { const p = d.data(); if (p.excluded || !p.sentiment) continue; sent[p.sentiment] = (sent[p.sentiment] || 0) + 1; if (p.isIssue || p.must) sentIssue[p.sentiment] = (sentIssue[p.sentiment] || 0) + 1; }
+      await db.doc(`stats/${days[i]}`).update({ sent, sentIssue });
+      push("stats", "fix", `${days[i].slice(5)} 성향 통계가 어긋나 다시 셈 (이슈 ${sum(s.sentIssue)} → ${sum(sentIssue)}건)`);
+      fixed = true;
+    }
+    if (!fixed) push("stats", "ok", "최근 3일 성향 통계 맞음");
+  }
+
+  // 5) AI 성향 분석 멈춤: 마지막 성공이 4시간 넘었는데 하루 몫이 남아 있으면 → 오래 걸린 쉬는 표시 풀기 + 경고
+  {
+    const st = await getState("ai");
+    const lastOk = st.lastOk?.at || 0;
+    const capped = st.day === ptDay() && (st.used || 0) >= 16 && (st.liteUsed || 0) >= 16;
+    if (secrets.geminiKey && !capped && now - lastOk > 4 * 3600e3) {
+      let cleared = false;
+      for (const k of ["geminiBlockedUntil", "liteBlockedUntil"]) if (st[k] > now + 45 * 60e3) { st[k] = 0; cleared = true; }
+      if (cleared) await setState("ai", st);
+      push("ai", "warn", `AI 성향 분석 마지막 성공 ${lastOk ? `${Math.round((now - lastOk) / 3600e3)}시간 전` : "기록 없음"}${st.lastErr?.msg ? ` · 최근 오류: ${String(st.lastErr.msg).slice(0, 80)}` : ""}${cleared ? " · 오래 걸린 쉬는 표시를 풀어 다시 시도" : ""}`);
+    } else push("ai", "ok", capped ? "AI 성향 분석: 오늘 무료 몫 소진 (오후 5시 초기화)" : "AI 성향 분석 정상");
+  }
+
+  // 6) 꼭 받을 글(필수 수집 채널 등)인데 카톡이 안 나간 글 (최근 24시간)
+  {
+    const mm = await getState("must_missed");
+    const recent = (mm.items || []).filter((x) => now - x.at < 24 * 3600e3 && !/가비지|중복|알림 대상 아님/.test(x.why || ""));
+    if (recent.length) push("must", "warn", `꼭 받을 글 ${recent.length}건 카톡 안 나감: ${recent.slice(-3).map((x) => `${x.t} (${x.why})`).join(" / ")}`);
+    else push("must", "ok", "꼭 받을 글 카톡 모두 나감");
+  }
+
+  // 7) 수집 멈춤
+  {
+    const s = (await db.doc("status/main").get()).data() || {};
+    const at = s.lastRun?.at?.toMillis?.() || +new Date(s.lastRun?.at || 0);
+    if (at && now - at > 20 * 60e3) push("collect", "warn", `마지막 수집이 ${Math.round((now - at) / 60e3)}분 전 — 수집이 멈췄을 수 있음`);
+    else push("collect", "ok", "수집 정상 (5분마다)");
+  }
+
+  const res = { at: new Date(now), fixed: items.filter((x) => x.level === "fix").length, warn: items.filter((x) => x.level === "warn").length, ok: items.filter((x) => x.level === "ok").length, items };
+  const hist = [...(sc.history || []), ...items.filter((x) => x.level !== "ok").map((x) => ({ ...x, at: now }))].slice(-60);
+  await setState("selfcheck", { ...sc, history: hist, lastAt: now });
+  await db.doc("status/main").set({ selfCheck: { ...res, recent: hist.slice(-8).reverse() } }, { merge: true });
+  return res;
+}

@@ -64,11 +64,16 @@ export const reclassTick = onSchedule(
   async () => { const { runReclassQueue } = await import("./src/settingsTrack.js"); const r = await runReclassQueue(); if (r) console.log("다시 분류 줄", JSON.stringify(r)); },
 );
 
-// 학습된 이슈어 실시간 점검 (30분마다 · 통계 문서 2건만 읽음): 너무 넓은 말이 학습되면 스스로 빼고 다시 분류
-export const learnedGuardTick = onSchedule(
+// 자가 점검 (30분마다): 자동 학습 단어(이슈어·예외어·관련어·성향 사전·카톡 알림어) 정리 · 카톡 알림 스스로 고도화 · 통계 맞춤 · AI·수집·필수 알림 멈춤 감시
+export const selfCheckTick = onSchedule(
   { schedule: "every 30 minutes", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "2GiB", maxInstances: 1, retryCount: 0 },
-  async () => { const { guardLearned } = await import("./src/autotune.js"); const r = await guardLearned(); if (r?.removed?.length) console.log("학습 이슈어 자동 점검", JSON.stringify(r)); },
+  async () => { const { runSelfCheck } = await import("./src/selfcheck.js"); const r = await runSelfCheck(); console.log("자가 점검", JSON.stringify({ fixed: r.fixed, warn: r.warn, ok: r.ok })); },
 );
+export const selfCheckRun = onCall({ timeoutSeconds: 540, memory: "2GiB" }, wrap(async (req) => {
+  await requireUser(req, "admin");
+  const { runSelfCheck } = await import("./src/selfcheck.js");
+  return runSelfCheck({ force: true });
+}));
 
 // 지난 이슈 글 AI 성향 다시 판정 (20분마다 · Gemini 무료 하루 몫 안에서 · 새 글용 몫은 남겨 둠)
 export const aiBackfillTick = onSchedule(
@@ -283,6 +288,8 @@ export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
     } catch (e) { fails.push(`${p.name || p.email}: ${e.message}`); }
   }
   if (got.length) {
+    // 카톡 알림 스스로 고도화: 자동 알림이 안 갔던 글을 담당자가 직접 공유 = 알렸어야 할 글
+    try { const { tallyAlert } = await import("./src/autotune.js"); await tallyAlert(posts.filter((p) => !p.alerted), "up"); } catch (e) { console.error("tallyAlert", e); }
     const batch = db.batch();
     for (const post of posts) batch.update(db.doc(`posts/${post.id}`), { alerted: true, alertedAt: new Date(), alertedTo: FieldValue.arrayUnion(...got.slice(0, 20)) });
     await batch.commit();
@@ -353,6 +360,8 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
   if (n) { try { await (await import("./src/topStats.js")).syncTopFlags(ids); } catch (e) { console.error("syncTopFlags", e); } }
   // 자동 고도화: 담당자가 올리고 내린 글을 학습 자료로 모음
   if (n && !undo) { try { const { tallyManual } = await import("./src/autotune.js"); await tallyManual(snaps.filter((x) => x.exists).map((x) => x.data()), toIssue ? "up" : "down"); } catch (e) { console.error("tallyManual", e); } }
+  // 카톡 알림이 간 글을 가비지로 내림 = 안 알려도 될 글 (카톡 알림 스스로 고도화)
+  if (n && !undo && !toIssue) { try { const { tallyAlert } = await import("./src/autotune.js"); await tallyAlert(snaps.filter((x) => x.exists && x.data().alerted && !x.data().manualGarbage).map((x) => x.data()), "down"); } catch (e) { console.error("tallyAlert", e); } }
   // 실시간 피드의 '이슈' 표시도
   const live = db.doc("status/live");
   await db.runTransaction(async (tx) => {

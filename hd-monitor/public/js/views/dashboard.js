@@ -698,7 +698,13 @@ export async function render(root, store) {
     const aiLine = !a?.last ? `<div>› 🤖 AI 성향 분석: 아직 기록 없음</div>`
       : `<div>› 🤖 AI 성향 분석: ${a.last.ok ? `<b style="color:#2ecc71">✅ 성공</b> ${fmtNum(a.last.n)}건` : `<b style="color:#ff5a5a">❌ 실패</b>`} · ${esc(fmtTime(ms(a.last.at)))} (${esc(ago(ms(a.last.at)))})${a.last.model ? ` · ${esc(short(a.last.model))}` : ""}${!a.last.ok && a.last.msg ? ` · ${esc(a.last.msg)}` : ""}`
         + `${!a.last.ok && a.lastOk ? ` · 마지막 성공 ${esc(fmtTime(ms(a.lastOk.at)))} (${fmtNum(a.lastOk.n)}건)` : ""}${pools ? ` · 오늘 사용 ${pools}` : ""}</div>`;
-    $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine + aiLine;
+    // 자가 점검 (30분마다): 스스로 고친 것(🛠)·확인이 필요한 것(⚠️) — 문제 없으면 한 줄로
+    const sc = store.status?.selfCheck;
+    const ICON = { fix: "🛠", warn: "⚠️" };
+    const scLine = !sc ? `<div>› 🩺 자가 점검: 아직 기록 없음 (30분마다 자동)</div>`
+      : `<div>› 🩺 자가 점검 ${esc(fmtTime(ms(sc.at)))} (${esc(ago(ms(sc.at)))}): 정상 ${fmtNum(sc.ok || 0)} · <b style="color:${sc.fixed ? "#4fa8ff" : "inherit"}">스스로 고침 ${fmtNum(sc.fixed || 0)}</b> · <b style="color:${sc.warn ? "#ffb020" : "inherit"}">확인 필요 ${fmtNum(sc.warn || 0)}</b></div>`
+        + (sc.items || []).filter((x) => x.level !== "ok").map((x) => `<div style="padding-left:1.2em">${ICON[x.level] || "·"} ${esc(x.msg)}</div>`).join("");
+    $q("#runlog").innerHTML = ((r?.log || []).map((l) => `<div>› ${esc(l)}</div>`).join("") || `<div class="hint">설정 → API 키를 넣으면 5분마다 자동으로 수집합니다.</div>`) + extLine + aiLine + scLine;
   }
 
   // 실시간 피드

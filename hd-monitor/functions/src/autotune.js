@@ -334,7 +334,7 @@ export async function tallyManual(posts, dir) {
 }
 
 // 학습 이슈어로 넣지 않는 흔한 말 (예: '주행'은 '자율주행 관련주' 같은 증시 글까지 이슈로 잡음)
-const LEARN_STOP = new Set(["주행", "자율주행", "운전", "운행", "차량", "자동차", "도로", "출시", "가격", "모델", "시장", "판매", "주가", "주식", "투자", "기술", "로봇", "공장", "전기차", "하이브리드", "신차", "중고차", "구매", "계약", "옵션", "디자인", "실내", "외관",
+export const LEARN_STOP = new Set(["주행", "자율주행", "운전", "운행", "차량", "자동차", "도로", "출시", "가격", "모델", "시장", "판매", "주가", "주식", "투자", "기술", "로봇", "공장", "전기차", "하이브리드", "신차", "중고차", "구매", "계약", "옵션", "디자인", "실내", "외관",
   // 이슈와 상관없는 흔한 말 ('차종'이 학습돼 대시보드 많이 걸린 키워드 1위가 되던 문제)
   "차종", "차급", "새롭게", "새로운", "새로", "연간", "연식", "올해", "내년", "작년", "최근", "국내", "해외", "라인업", "브랜드", "세대", "트림", "사양", "신형", "고객", "소비자", "이번", "관련", "정도", "예정"]);
 export async function runManualTune(settings, cfg, log) {
@@ -350,10 +350,15 @@ export async function runManualTune(settings, cfg, log) {
   let lg = groups.find((g) => g.id === "learned");
   if (!lg) { lg = { id: "learned", name: "학습된 이슈어 (담당자가 '가비지에서 제외'한 글에서 배움)", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, nearTarget: 40, rules: "" }; groups.push(lg); }
   const lrules = ruleList(lg.rules);
+  // 배우기 전에 AI(Gemini 무료)에게 '이슈를 가리키는 구체적인 말인지' 먼저 물어봄 → 흔한 말이면 막고 건너뜀
+  const pre = Object.entries(up).sort((a, b) => b[1].n - a[1].n).filter(([t, c]) => c.n >= minN && !blocked.has(`up:${t}`) && !allIssueWords.has(t) && !LEARN_STOP.has(t)).slice(0, 15);
+  let vet = null;
+  if (pre.length) { try { const { aiVet } = await import("./selfcheck.js"); vet = await aiVet(pre.map(([t, c]) => ({ w: t, samples: c.t })), "issue", settings, await getSecrets()); } catch {} }
   for (const [t, c] of Object.entries(up).sort((a, b) => b[1].n - a[1].n)) {
     if (c.n < minN || blocked.has(`up:${t}`) || allIssueWords.has(t) || LEARN_STOP.has(t)) continue;
     const dn = Object.values(down).reduce((a, m) => a + (m[t]?.n || 0), 0);
     if (dn > c.n * 0.25) continue; // 내린 글에도 자주 나오면 판단 보류
+    if (vet?.get(t) && !vet.get(t).keep) { blocked.add(`up:${t}`); st.blocked = [...blocked].slice(-500); log.push(`학습 건너뜀(AI: ${vet.get(t).why}): ${t}`); continue; }
     lrules.push(t); allIssueWords.add(t);
     added.push(`이슈어: ${t}`);
     await addLog({ action: "add", group: "learned", field: "rules", gid: "learned", word: t, reason: `담당자가 이슈로 올린 글 ${c.n}건에 반복 등장`, samples: c.t });
@@ -386,45 +391,11 @@ export async function runManualTune(settings, cfg, log) {
   return { added };
 }
 
-// 학습된 이슈어 실시간 점검 (30분마다): 너무 흔한 말이 학습돼 이슈 글을 크게 부풀리면 스스로 빼고 다시 분류
-//  · 학습어는 원래 드문 말이어야 함 → 최근(오늘·어제) 이슈 글의 5% 넘게(20건 이상) 걸리면 '너무 넓은 말'로 봄
-//  · 흔한 말 목록(LEARN_STOP)에 든 말도 뺌 · 뺀 말은 다시 배우지 않게 막고, 설정의 자동 고도화 기록에 남김(되돌리기 가능)
-//  (예: '차종'이 학습돼 차종이 들어간 평범한 글까지 이슈로 잡혀 키워드 1위가 되던 문제 — 담당자가 알려 주기 전에 알아서)
-export async function guardLearned({ share = 0.05, minN = 20 } = {}) {
-  const settings = await getSettings(true);
-  const groups = settings.keywordGroups || [];
-  const lg = groups.find((g) => g.id === "learned");
-  const words = ruleList(lg?.rules);
-  if (!words.length) return null;
-  const { day: today } = kstParts();
-  const yday = kstParts(new Date(Date.now() - 86400e3)).day;
-  const stats = (await db.getAll(db.doc(`stats/${today}`), db.doc(`stats/${yday}`))).map((d) => d.data() || {});
-  const issue = stats.reduce((a, x) => a + (x.issue || 0), 0);
-  const key = (w) => w.replace(/[.~*/[\]]/g, " ").trim() || "기타";
-  const drop = [];
-  for (const w of words) {
-    const n = stats.reduce((a, x) => a + (x.kwIssue?.[key(w)] || 0), 0);
-    if (LEARN_STOP.has(w)) drop.push({ w, why: "이슈와 상관없는 흔한 말" });
-    else if (issue && n >= minN && n / issue >= share) drop.push({ w, why: `최근 이슈 글 ${issue}건 중 ${n}건(${Math.round((n / issue) * 100)}%)에 걸리는 너무 넓은 말` });
-  }
-  if (!drop.length) return { checked: words.length, removed: [] };
-  const gone = new Set(drop.map((d) => d.w));
-  const next = groups.map((g) => (g.id === "learned" ? { ...g, rules: words.filter((w) => !gone.has(w)).join(" + ") } : g));
-  const { saveTracked, reclassifyRange } = await import("./settingsTrack.js");
-  await saveTracked({ keywordGroups: next }, "자동 점검: 너무 넓은 학습 이슈어 빼기");
-  const st = await getState("autotune_manual");
-  await setState("autotune_manual", { ...st, blocked: [...new Set([...(st.blocked || []), ...drop.map((d) => `up:${norm(d.w)}`)])].slice(-500) });
-  for (const d of drop) await addLog({ action: "remove", group: "learned", field: "rules", gid: "learned", word: d.w, reason: `자동 점검: ${d.why}` });
-  const r = await reclassifyRange(2); // 오늘은 바로, 어제는 줄에 넣어 다시 분류
-  await db.doc("status/main").set({ learnedGuard: { at: new Date(), removed: drop.map((d) => `${d.w} (${d.why})`) } }, { merge: true }).catch(() => {});
-  return { checked: words.length, removed: drop, reclass: r };
-}
-
 // 학습으로 넣은 이슈어·예외어 되돌리기
 async function applyGroupFieldLog(ref, e, op, who, settings) {
   if (!(op === "undo" && (e.action === "add" || e.action === "remove"))) throw new Error("할 수 없는 작업입니다");
   const k = norm(e.word);
-  const bkey = e.field === "rules" ? `up:${k}` : `ex:${e.gid}:${k}`;
+  const bkey = e.field !== "rules" ? `ex:${e.gid}:${k}` : e.gid === "learned_alert" ? `aup:${k}` : e.gid === "learned_noalert" ? `adown:${k}` : `up:${k}`;
   // 추가 되돌리기 = 빼고 막기 · 삭제(자동 점검) 되돌리기 = 다시 넣고 막은 것 풀기
   const groups = (settings.keywordGroups || []).map((g) => {
     if (g.id !== e.gid) return g;
@@ -436,9 +407,64 @@ async function applyGroupFieldLog(ref, e, op, who, settings) {
   await saveTracked({ keywordGroups: groups }, `자동 고도화 되돌리기: ${who}`);
   const st = await getState("autotune_manual");
   const bl = new Set(st.blocked || []);
-  if (e.action === "add") bl.add(bkey); else bl.delete(bkey);
+  if (e.action === "add") bl.add(bkey); else for (const x of [bkey, `aup:${k}`, `adown:${k}`]) bl.delete(x);
   await setState("autotune_manual", { ...st, blocked: [...bl].slice(-500) });
   await ref.update({ undone: true, undoneBy: who, undoneAt: FieldValue.serverTimestamp() });
   const { reclassifyRange } = await import("./settingsTrack.js");
   return { ok: true, ...(await reclassifyRange(31)) };
+}
+
+// ── 카톡 알림 스스로 고도화 ──
+// 담당자가 자동 알림이 안 간 글을 직접 카톡 공유 = '알렸어야 할 글' (up) · 알림이 간 글을 가비지로 내림 = '안 알려도 될 글' (down)
+export async function tallyAlert(posts, dir) {
+  if (!posts.length) return;
+  const st = await getState("autotune_alert");
+  const m = (st[dir] ||= {});
+  const now = Date.now();
+  for (const p of posts) {
+    for (const t of new Set(lexTokens(`${p.title || ""} ${String(p.desc || "").replace(/#[^\s#]+/g, " ")}`))) {
+      const c = (m[t] ||= { n: 0, t: [] }); c.n++; c.last = now; if (c.t.length < 3) c.t.push(String(p.title).slice(0, 80));
+    }
+  }
+  const k = Object.keys(m); if (k.length > 1500) k.sort((a, b) => (m[a].last || 0) - (m[b].last || 0)).slice(0, k.length - 1500).forEach((x) => delete m[x]);
+  await setState("autotune_alert", st);
+}
+
+// 3번 넘게 반복된 말 → AI 검토를 거쳐 '학습된 카톡 알림어'(learned_alert) · '학습된 카톡 제외어'(learned_noalert) 그룹에 넣음 (한 번에 각 3개까지)
+export async function runAlertTune(groups, settings, secrets, minN = 3) {
+  const st = await getState("autotune_alert");
+  const man = await getState("autotune_manual");
+  const blocked = new Set(man.blocked || []);
+  const up = st.up || {}, down = st.down || {};
+  const ruleWords = (txt) => new Set(parseRules(txt).flatMap((r) => r.all));
+  const alertWords = new Set(groups.filter((g) => g.alert && g.role === "issue").flatMap((g) => [...ruleWords(g.rules)]));
+  const noalertWords = new Set(groups.filter((g) => g.role === "noalert").flatMap((g) => [...ruleWords(g.rules)]));
+  const added = [], rejected = [];
+  let changed = false;
+  const { aiVet } = await import("./selfcheck.js");
+  const learn = async (src, other, gid, make, purpose, have, bkey) => {
+    const cands = Object.entries(src).sort((a, b) => b[1].n - a[1].n)
+      .filter(([t, c]) => c.n >= minN && !have.has(t) && !LEARN_STOP.has(t) && !blocked.has(`${bkey}:${t}`) && (other[t]?.n || 0) <= c.n * 0.25).slice(0, 8);
+    if (!cands.length) return;
+    const vet = await aiVet(cands.map(([t, c]) => ({ w: t, samples: c.t })), purpose, settings, secrets);
+    if (!vet) return; // AI 확인 없이는 알림 규칙을 바꾸지 않음 (다음 점검 때 다시)
+    let g = groups.find((x) => x.id === gid);
+    if (!g) { g = make(); groups = [...groups, g]; }
+    const list = ruleList(g.rules);
+    let n = 0;
+    for (const [t, c] of cands) {
+      const v = vet.get(t);
+      if (!v || !v.keep) { rejected.push(t); blocked.add(`${bkey}:${t}`); continue; }
+      list.push(t); have.add(t); delete src[t]; n++;
+      added.push(`${purpose === "alert" ? "알림어" : "제외어"} '${t}'`);
+      await addLog({ action: "add", group: gid, field: "rules", gid, word: t, reason: `${purpose === "alert" ? "담당자가 자동 알림이 안 간 글을 직접 카톡 공유" : "카톡 알림이 간 글을 담당자가 가비지로 내림"} ${c.n}건에 반복 등장 · AI 확인: ${v.why}`, samples: c.t });
+      if (n >= 3) break;
+    }
+    if (n) { groups = groups.map((x) => (x.id === gid ? { ...g, rules: list.join(" + ") } : x)); changed = true; }
+  };
+  await learn(up, down, "learned_alert", () => ({ id: "learned_alert", name: "학습된 카톡 알림어 (담당자가 직접 공유한 글에서 배움)", role: "issue", collect: false, issue: true, alert: true, requireTarget: true, nearTarget: 40, rules: "" }), "alert", alertWords, "aup");
+  await learn(down, up, "learned_noalert", () => ({ id: "learned_noalert", name: "학습된 카톡 제외어 (알림 받고 가비지로 내린 글에서 배움)", role: "noalert", collect: false, issue: false, alert: false, requireTarget: false, rules: "" }), "noalert", noalertWords, "adown");
+  await setState("autotune_alert", { ...st, up, down });
+  await setState("autotune_manual", { ...man, blocked: [...blocked].slice(-500) });
+  return { groups, changed, added, rejected };
 }
