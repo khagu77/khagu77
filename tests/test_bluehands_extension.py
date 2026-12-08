@@ -478,3 +478,76 @@ def test_bluehands(tmp_path: Path):
 
     exported = [[c.value for c in row] for row in load_workbook(db_file).active.iter_rows(min_row=2)]
     assert exported == [data[5]]
+
+
+def make_new_list(path: Path):
+    """새 기사목록 형식 (YYMMDD_관심_동호회_게시물_N건.xlsx) - 작성자가 대부분 들어 있고 빈 칸만 있음."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "게시물"
+    ws.append(["연번", "카테고리", "채널명", "작성일", "제목", "URL", "조회수", "댓글수", "작성자"])
+    ws.append([1, "동호회", "디올뉴 넥쏘카페 / 수소차 동호회", "2026-12-09 04:36", "넥쏘 하이테크센터 후기", "https://cafe.naver.com/nexocafe/201", "", "", "넥쏘ll파일"])
+    ws.append([2, "동호회", "AA 동호회", "2026-12-08 15:00", "블루핸즈 예약 문의", "https://cafe.naver.com/aacafe/102", "", "", "파일ll작성자"])
+    ws.append([3, "동호회", "AA 동호회", "2026-12-08 11:30", "하이테크센터 정비 예약했어요", "https://cafe.naver.com/aacafe/101", "", "", ""])
+    wb.save(path)
+
+
+@pytest.mark.skipif(not CHROMIUM, reason="CHROMIUM_PATH 미설정")
+def test_new_list_fills_only_blank_authors(tmp_path: Path):
+    from playwright.sync_api import sync_playwright
+
+    server = start_fake_naver(tmp_path)
+    port = server.server_address[1]
+    new_list = tmp_path / "261209_관심_동호회_게시물_3건.xlsx"
+    make_new_list(new_list)
+    with sync_playwright() as p:
+        ctx = p.chromium.launch_persistent_context(
+            str(tmp_path / "profile"),
+            executable_path=CHROMIUM,
+            headless=True,
+            timezone_id="Asia/Seoul",
+            args=[
+                f"--disable-extensions-except={EXT_DIR}",
+                f"--load-extension={EXT_DIR}",
+                f"--host-resolver-rules=MAP cafe.naver.com 127.0.0.1:{port}, MAP search.naver.com 127.0.0.1:{port}",
+                "--no-proxy-server",
+                "--ignore-certificate-errors",
+            ],
+            accept_downloads=True,
+        )
+        ctx.add_cookies([{"name": "NID_AUT", "value": "test", "domain": ".naver.com", "path": "/"}])
+        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        page = ctx.new_page()
+        page.goto(f"chrome-extension://{sw.url.split('/')[2]}/bluehands.html")
+        page.evaluate("CAFE_ARTICLE_DELAY.splice(0, 2, 10, 20); CAFE_PAGE_DELAY.splice(0, 2, 10, 20)")
+        page.set_input_files("#listFile", str(new_list))
+        page.locator("#listInfo", has_text="✔").wait_for()
+        assert "작성자 있음 2개 · 빈 작성자 1개(이것만 찾아서 채웁니다)" in page.inner_text("#listInfo")
+        rows = page.locator("#items tbody tr")
+        # 날짜순: 101(빈 작성자) → 102 → 201
+        assert rows.nth(1).locator("td").nth(6).inner_text() == "✔ 기사목록에 있음"
+        assert rows.nth(1).locator(".nick").inner_text() == "파일ll작성자"
+        page.click("#start")
+        page.locator("#summary", has_text="작성자 확인을 마쳤습니다").wait_for(timeout=120000)
+        assert "확인 1개 · 패스 0개" in page.inner_text("#summary")
+        assert rows.nth(0).locator(".nick").inner_text() == "울산ll테스터"
+        # 빈 작성자 글(101)만 열었고, 작성자가 있던 글은 열지도 검색하지도 않았다
+        opened = [h[1] for h in server.hits]
+        assert any(x.startswith("/aacafe/101") for x in opened)
+        assert not [x for x in opened if "/aacafe/102" in x or "/nexocafe/201" in x or "search.naver" in x]
+        assert not [h for h in server.hits if h[0] == "search.naver.com"]
+        with page.expect_download() as dl:
+            page.click("#save", force=True)
+        out = tmp_path / dl.value.suggested_filename
+        dl.value.save_as(out)
+        ctx.close()
+    server.shutdown()
+    data = [[c.value for c in r] for r in load_workbook(out).active.iter_rows(min_row=2)]
+    assert [(r[0], r[1], r[4], r[5], r[6]) for r in data] == [
+        (1, "동호회", "하이테크센터 정비 예약했어요", "울산ll테스터", "https://cafe.naver.com/aacafe/101"),
+        (2, "동호회", "블루핸즈 예약 문의", "파일ll작성자", "https://cafe.naver.com/aacafe/102"),
+        (3, "동호회", "넥쏘 하이테크센터 후기", "넥쏘ll파일", "https://cafe.naver.com/nexocafe/201"),
+    ]
+    assert data[0][3] == datetime(2026, 12, 8, 11, 30)

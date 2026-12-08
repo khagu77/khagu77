@@ -200,6 +200,9 @@ function findColumns(table) {
       cafe: pick(cells, /^(출처|채널명|카페명?|매체명?|사이트명?)$/),
       date: pick(cells, /^(작성시간|작성일시?|게시일시?|등록일시?)$/),
       no: pick(cells, /^(no|연번|순번|번호)$/i),
+      // 새 기사목록(YYMMDD_관심_동호회_게시물_N건.xlsx): 작성자 · 카테고리(동호회) 열이 함께 있음
+      author: pick(cells, /^(작성자|닉네임|글쓴이)$/),
+      category: pick(cells, /^(카테고리|채널|분류)$/),
     };
   }
   throw new Error("머리글(제목 · Link)을 찾지 못했습니다. 모니터링 사이트에서 받은 기사목록 파일인지 확인해 주세요.");
@@ -249,9 +252,11 @@ async function loadListFile(file) {
         cafe: col.cafe >= 0 ? clean(cells[col.cafe]) : "",
         title,
         ...n,
+        channel: col.category >= 0 && /동호회|카페/.test(clean(cells[col.category])) ? clean(cells[col.category]) : CHANNEL,
         state: n.articleId ? "new" : "notcafe",
-        author: "",
-        status: "",
+        // 기사목록에 작성자가 있으면 그대로 쓰고, 빈 글만 찾아서 채운다
+        author: n.articleId && col.author >= 0 ? clean(cells[col.author]) : "",
+        status: n.articleId && col.author >= 0 && clean(cells[col.author]) ? "file" : "",
         note: n.articleId ? "" : "네이버 카페 글 주소가 아님",
       });
     });
@@ -262,7 +267,14 @@ async function loadListFile(file) {
     listName = file.name;
     const dates = rows.map((x) => x.date).filter(Boolean);
     const span = dates.length ? ` (${dateText(dates[0])} ~ ${dateText(dates[dates.length - 1])})` : "";
-    setHint("#listInfo", `✔ ${file.name} - 글 ${rows.length}개${span}`, "ok");
+    const given = rows.filter((x) => x.status === "file").length;
+    const blank = rows.filter((x) => x.state === "new" && !x.author).length;
+    setHint(
+      "#listInfo",
+      `✔ ${file.name} - 글 ${rows.length}개${span}` +
+        (col.author >= 0 ? ` · 작성자 있음 ${given}개 · 빈 작성자 ${blank}개(이것만 찾아서 채웁니다)` : ""),
+      "ok",
+    );
     $("#log").innerHTML = "";
     $("#log").hidden = true;
     setSummary("");
@@ -422,6 +434,7 @@ const STATUS_TEXT = {
   ok: ["✔ 확인", "ok"],
   search: ["✔ 확인(검색 경유)", "ok"],
   manual: ["✔ 직접 입력", "ok"],
+  file: ["✔ 기사목록에 있음", "ok"],
   pass: ["패스", "err"],
   run: ["확인 중…", "run"],
   error: ["오류 - 이어서 진행 때 다시 확인", "err"],
@@ -510,7 +523,9 @@ function updateCounts() {
   const other = items.filter((x) => x.state === "notcafe").length;
   const deleted = items.filter((x) => x.state === "deleted");
   $("#itemCount").textContent =
-    `전체 ${items.length}개 · 새 글 ${fresh.length}개(작성자 확인 ${done.length} · 패스 ${passed.length} · 남음 ${fresh.length - done.length - passed.length})` +
+    `전체 ${items.length}개 · 새 글 ${fresh.length}개(작성자 확인 ${done.length}` +
+    (fresh.some((x) => x.status === "file") ? ` - 기사목록에 있음 ${fresh.filter((x) => x.status === "file").length}` : "") +
+    ` · 패스 ${passed.length} · 남음 ${fresh.length - done.length - passed.length})` +
     (dup ? ` · 이미 보고서에 있음 ${dup}개` : "") +
     (other ? ` · 카페 글 아님 ${other}개` : "") +
     (deleted.length ? ` · 삭제된 게시물 ${deleted.length}개(엑셀에서 뺌)` : "");
@@ -1648,7 +1663,7 @@ function newRecords() {
   assignNumbers();
   return items
     .filter((x) => x.state === "new" && clean(x.author))
-    .map((x) => ({ no: x.no, channel: CHANNEL, cafe: x.cafe, date: dateText(x.date), title: x.title, author: clean(x.author), url: x.url }));
+    .map((x) => ({ no: x.no, channel: x.channel || CHANNEL, cafe: x.cafe, date: dateText(x.date), title: x.title, author: clean(x.author), url: x.url }));
 }
 
 async function saveReport() {

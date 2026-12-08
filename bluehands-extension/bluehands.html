@@ -29,7 +29,7 @@
 
       <section>
         <h2>1. 파일 고르기</h2>
-        <label for="listFile">기사목록 파일 <span class="hint">(모니터링 사이트에서 받은 '기사목록YYYYMMDD.xls')</span></label>
+        <label for="listFile">기사목록 파일 <span class="hint">('YYMMDD_관심_동호회_게시물_N건.xlsx' · 작성자가 빈 글만 찾아서 채웁니다 · 예전 '기사목록YYYYMMDD.xls'도 됨)</span></label>
         <input type="file" id="listFile" accept=".xls,.xlsx,.htm,.html">
         <div id="listInfo" class="hint"></div>
 
@@ -92,7 +92,7 @@
 
       <section id="itemsBox" hidden>
         <h2>2. 작성자 확인</h2>
-        <div class="hint">보고서에 이미 있는 글은 건너뜁니다. 글을 화면에 띄우지 않고 열어 본문이 보이면 작성자를 적고, 본문이 안 보이면 네이버 검색 카페 탭에서 제목으로 같은 글을 찾아 그 링크로 들어가 확인합니다. 그래도 못 보면 <b>패스</b>합니다. 삭제된 게시물(알림창 포함)은 <span class="del-label">빨간 취소선</span>으로 표시하고 엑셀에는 넣지 않습니다.</div>
+        <div class="hint">보고서에 이미 있는 글은 건너뛰고, 기사목록에 작성자가 있는 글은 그대로 씁니다. 작성자가 빈 글만 화면에 띄우지 않고 열어 본문이 보이면 작성자를 적고, 본문이 안 보이면 네이버 검색 카페 탭에서 제목으로 같은 글을 찾아 그 링크로 들어가 확인합니다. 그래도 못 보면 <b>패스</b>합니다. 삭제된 게시물(알림창 포함)은 <span class="del-label">빨간 취소선</span>으로 표시하고 엑셀에는 넣지 않습니다.</div>
         <table id="items">
           <thead><tr><th>연번</th><th>작성일</th><th>채널명</th><th>제목</th><th>URL</th><th>작성자</th><th>상태</th></tr></thead>
           <tbody></tbody>
