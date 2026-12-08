@@ -1949,9 +1949,15 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (prefers-reduced-motion: reduce) { .favq .favq-b::after, .favq-lbl { animation: none; } }
 :root[data-theme="light"] .favq .favq-b { border-color: rgba(220, 150, 20, .5); background: linear-gradient(135deg, rgba(255, 196, 60, .16), rgba(120, 140, 255, .10)); }
 
-/* 성향 뱃지: 색을 꽉 채우고 흰 글자 (이슈·채널 등 다른 뱃지와 한눈에 구분) */
-.badge.b-sent { color: #fff; border-color: transparent; text-shadow: 0 1px 1px rgba(0, 0, 0, .18); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+/* 성향 뱃지: 태그 모양(왼쪽 뾰족) + 얼굴 아이콘 · 색을 채우고 흰 글자 (이슈·채널 등 다른 뱃지와 한눈에 구분) */
+.badge.b-sent { color: #fff; border: 0; gap: 3px; padding: 0 8px 0 12px; border-radius: 0 5px 5px 0; font-weight: 800; text-shadow: 0 1px 1px rgba(0, 0, 0, .18);
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%); }
+.badge.b-sent::before { font-size: 11px; line-height: 1; text-shadow: none; }
 .badge.b-sent.b-neg { background: var(--neg); }
+.badge.b-sent.b-neg::before { content: "😠"; }
 .badge.b-sent.b-abuse { background: var(--abuse); }
+.badge.b-sent.b-abuse::before { content: "🤬"; }
 .badge.b-sent.b-neu { background: var(--neu); }
+.badge.b-sent.b-neu::before { content: "😐"; }
 .badge.b-sent.b-pos { background: var(--pos); }
+.badge.b-sent.b-pos::before { content: "😊"; }
