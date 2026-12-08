@@ -7,10 +7,21 @@ import { $, $$, h, esc, toast, dayKey, ROLE, setCafeNames, setCafeBook, chIcon, 
 
 // ── 알림 소리 (사이렌·카톡): 휴대폰은 화면을 한 번 누르기 전엔 소리를 막으므로, 첫 터치 때 소리 없이 한 번 재생해 '허용'을 받아 두고 같은 재생기를 계속 씀 ──
 const SFX = {};
+// 허용 받기용 '무음' 소리 (0.05초 · 진짜 알림음으로 허용을 받으면 일부 폰에서 음소거가 늦게 걸려 첫 터치 때 소리가 새어 나왔음)
+const SILENT = (() => {
+  const n = 400, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+  b.fill(128, 44); // 8비트 무음
+  let bin = ""; b.forEach((x) => (bin += String.fromCharCode(x)));
+  return `data:audio/wav;base64,${btoa(bin)}`;
+})();
 function sfxRegister(key, make) { SFX[key] ||= { make }; }
 function sfxPlay(key, make, vol = 1) {
   const o = (SFX[key] ||= { make });
-  if (!o.el) o.el = new Audio(o.make());
+  o.src ||= o.make();
+  if (!o.el) o.el = new Audio(o.src);
+  if (o.el.src !== o.src) o.el.src = o.src; // 무음으로 허용 받은 같은 재생기에 진짜 알림음을 넣어 재생
   o.el.muted = false; o.el.volume = vol;
   try { o.el.currentTime = 0; } catch {}
   return o.el.play();
@@ -21,11 +32,13 @@ function sfxUnlock() {
     if (o.ok) continue;
     o.ok = true;
     try {
-      o.el ||= new Audio(o.make());
-      o.el.muted = true;
-      const p = o.el.play();
-      const done = () => { try { o.el.pause(); o.el.currentTime = 0; } catch {} o.el.muted = false; };
-      p?.then ? p.then(done).catch(() => { o.el.muted = false; }) : done();
+      o.el ||= new Audio();
+      if (o.el.paused) { // 재생 중인 알림음은 건드리지 않음
+        o.el.src = SILENT; o.el.muted = true; o.el.volume = 0;
+        const p = o.el.play();
+        const done = () => { try { o.el.pause(); } catch {} o.el.muted = false; o.el.volume = 1; };
+        p?.then ? p.then(done).catch(done) : done();
+      }
     } catch {}
   }
   if (!sfxSpoke) { sfxSpoke = true; try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {} }
