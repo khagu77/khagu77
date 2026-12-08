@@ -437,7 +437,8 @@ export async function render(root, store) {
     const tabsEl = $q(kind === "views" ? "#topViewsTabs" : "#topCommentsTabs");
     if (!list) return;
     const since = monthly ? rp.start.getTime() : period === 1 ? new Date().setHours(0, 0, 0, 0) : Date.now() - period * 86400e3;
-    const rows = topItems.filter((x) => typeof x[kind] === "number" && x[kind] > 0 && x.time >= since && (topMode === "all" || x.issue !== false)).sort((a, b) => b[kind] - a[kind] || String(a.id).localeCompare(String(b.id)));
+    // 유튜브 숏츠는 빼고 (짧은 영상이라 조회수·댓글수 순위를 차지해 버려서)
+    const rows = topItems.filter((x) => typeof x[kind] === "number" && x[kind] > 0 && x.time >= since && !isShorts(x) && (topMode === "all" || x.issue !== false)).sort((a, b) => b[kind] - a[kind] || String(a.id).localeCompare(String(b.id)));
     const groups = ["all", ...["youtube", "cafe", "community", "instagram", "news", "blog"].filter((g) => rows.some((x) => TOP_GROUP[x.channel] === g))];
     let tab = groups.includes(topTab[kind]) ? topTab[kind] : "all";
     const tabsHtml = groups.map((g) => `<button data-g="${g}" class="${g === tab ? "on" : ""}">${TOP_NAME[g]}</button>`).join("");
