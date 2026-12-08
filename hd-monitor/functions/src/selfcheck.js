@@ -299,6 +299,14 @@ export async function runSelfCheck({ force = false } = {}) {
     else if (!resent.length) push("acc", "ok", `언론 사고 기사 카톡 누락 없음 (24시간${sentN ? ` · 다시 보낸 ${sentN}건` : ""}${aiN ? ` · AI가 사고 아님으로 뺀 ${aiN}건` : ""})`);
   } catch (e) { push("acc", "warn", `사고 기사 누락 점검 오류: ${String(e.message).slice(0, 120)}`); }
 
+  // 6-3) 동호회 이슈 글 작성자(닉네임) 빈칸: 대기열에서 빠진 글을 다시 넣음 (3시간마다 · 최근 3일)
+  if (heavy) try {
+    const { backfillCafe } = await import("./cafeAuthors.js");
+    const n = await backfillCafe(3);
+    if (n) push("author", "fix", `작성자 빈 동호회 글 ${n}건을 닉네임 확인 대기열에 다시 넣음`);
+    else push("author", "ok", "동호회 글 작성자 확인 대기열 정상");
+  } catch (e) { push("author", "warn", `작성자 점검 오류: ${String(e.message).slice(0, 120)}`); }
+
   // 7) 수집 멈춤
   try {
     const s = (await db.doc("status/main").get()).data() || {};

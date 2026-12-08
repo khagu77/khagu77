@@ -12,14 +12,18 @@ const isCafe = (p) => p && p.id && p.channel === "cafe" && (p.isIssue || p.must)
 export async function queueCafe(created) {
   const add = created.filter((p) => isCafe(p) && p.author == null);
   if (!add.length) return 0;
-  const st = await getState(KEY);
-  const now = Date.now();
-  const list = (st.items || []).filter((x) => now - x.at < HOLD);
-  const have = new Set(list.map((x) => x.id));
-  let n = 0;
-  for (const p of add) if (!have.has(p.id)) { list.push({ id: p.id, url: p.url, at: now, tries: 0 }); have.add(p.id); n++; }
-  await setState(KEY, { items: list.slice(-1500) });
-  return n;
+  // 수집(5분마다)과 도우미 응답이 같은 대기열을 동시에 고치면 한쪽이 덮어써 글이 빠지던 문제 → 트랜잭션으로
+  const ref = db.doc(`state/${KEY}`);
+  return db.runTransaction(async (tx) => {
+    const st = (await tx.get(ref)).data() || {};
+    const now = Date.now();
+    const list = (st.items || []).filter((x) => now - x.at < HOLD);
+    const have = new Set(list.map((x) => x.id));
+    let n = 0;
+    for (const p of add) if (!have.has(p.id)) { list.push({ id: p.id, url: p.url, at: now, tries: 0 }); have.add(p.id); n++; }
+    if (n) tx.set(ref, { items: list.slice(-1500) });
+    return n;
+  });
 }
 
 // 수집 도우미에게 줄 글 (오래 안 된 것부터 · 세 번 못 읽으면 포기)
@@ -35,11 +39,14 @@ export async function applyCafeAuthors(map) {
   if (!ids.length) return { saved: 0, region: 0 };
   const now = Date.now();
   const got = new Set(ids.filter((id) => String(map[id] || "").trim()));
-  const st = await getState(KEY);
-  const list = (st.items || [])
-    .filter((x) => !got.has(x.id))
-    .map((x) => (ids.includes(x.id) ? { ...x, tries: (x.tries || 0) + 1, next: now + 3 * 3600e3 } : x));
-  await setState(KEY, { items: list });
+  const ref = db.doc(`state/${KEY}`);
+  await db.runTransaction(async (tx) => {
+    const st = (await tx.get(ref)).data() || {};
+    const list = (st.items || [])
+      .filter((x) => !got.has(x.id))
+      .map((x) => (ids.includes(x.id) ? { ...x, tries: (x.tries || 0) + 1, next: now + 3 * 3600e3 } : x));
+    tx.set(ref, { items: list });
+  });
   if (!got.size) return { saved: 0, region: 0 };
   const snaps = await db.getAll(...[...got].map((id) => db.doc(`posts/${id}`)));
   const batch = db.batch();
@@ -67,7 +74,7 @@ export async function applyCafeAuthors(map) {
 // 1회용: 지난 며칠 이슈 동호회 글 중 닉네임을 아직 모르는 글을 대기열에 넣음
 export async function backfillCafe(days = 31) {
   const start = new Date(Date.now() - days * 86400e3);
-  const snap = await db.collection("posts").where("collectedAt", ">=", start).get();
+  const snap = await db.collection("posts").where("collectedAt", ">=", start).where("channel", "==", "cafe").select("channel", "url", "isIssue", "must", "author", "excluded", "collectedAt").get();
   const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => isCafe(p) && p.author == null && !p.excluded)
     .sort((a, b) => b.collectedAt.toMillis() - a.collectedAt.toMillis());
   return queueCafe(list);
