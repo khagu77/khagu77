@@ -320,6 +320,7 @@ function dayOffReason(d, s) {
 
 // 주요 내용 용어 통일 ("A > B" = A 대신 B, 그 밖의 줄은 AI 에게 주는 표현 기준)
 const DEFAULT_TERMS = `계기판 > 계기반
+오토 와이퍼 > 오토 모드 와이퍼
 크락션 > 클랙슨
 윈도우 > 윈도
 승용차는 트렁크, SUV 및 해치백은 테일게이트
@@ -393,7 +394,7 @@ const MODELS = [
 ];
 
 // 예전 버전에서 저장한 설정에 새 기본값을 보태 준다
-const SETTINGS_VERSION = 21;
+const SETTINGS_VERSION = 22;
 function migrateSettings(s) {
   if ((s.settingsVersion || 1) < 2 && typeof s.keywords === "string") {
     const add = "출고 대기, 출고대기, 출고 기다, 검수 업체, 검수업체, 검수 대행, 검수대행, 광고, 홍보, 오일교환, 오일 교환".split(", ");
@@ -414,6 +415,11 @@ function migrateSettings(s) {
         return missing.length ? `${line}, ${missing.join(", ")}` : line;
       });
     }
+  }
+  if ((s.settingsVersion || 1) < 22 && typeof s.terms === "string" && !/오토\s*와이퍼\s*>/.test(s.terms)) {
+    // 용어 통일: 오토 와이퍼 → 오토 모드 와이퍼 (담당자 수정 2026-12-08, 12/07 PPT)
+    s.terms = s.terms.replace(/^(\s*계기판\s*>.*)$/m, "$1\n오토 와이퍼 > 오토 모드 와이퍼");
+    if (!/오토\s*와이퍼\s*>/.test(s.terms)) s.terms = `오토 와이퍼 > 오토 모드 와이퍼\n${s.terms}`;
   }
   if ((s.settingsVersion || 1) < 21 && Array.isArray(s.cafes)) {
     // 카페 순서: 캐스퍼 일렉트릭 클럽은 넥쏘 오너스 뒤, 스타리아EV & ST1 클럽 앞 (담당자 지정 2026-12-03) — 수집·엑셀 순서

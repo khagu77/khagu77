@@ -128,18 +128,16 @@
     const colInk = (y0, y1) => Math.min(inkW, Math.max(1, inkWidthOf(body.canvas, y0, y1) || inkW));
     return {
       plan: { ...p, scale, fits: true, body: null },
-      placements: bounds.slice(0, -1).map((y0, i) => {
-        const cw = bounds.length > 2 ? colInk(y0, bounds[i + 1]) : inkW;
-        return {
-          kind: "body",
-          item: body,
-          region: { y0, y1: bounds[i + 1], w: cw },
-          x: x0 + i * (w + COL_GAP), // 둘째 단은 첫 단 바로 옆에 (사이 0.4cm)
-          y,
-          w: cw * emuPerPx * scale,
-          h: (bounds[i + 1] - y0) * emuPerPx * scale,
-        };
-      }),
+      // 둘째 단은 첫 단의 글자 끝 바로 옆에 (사이 0.4cm) (담당자 수정 2026-12-08, 12/07 GN7·NE PE: 첫 단 오른쪽 빈칸만큼 당김)
+      placements: (() => {
+        let nx = x0;
+        return bounds.slice(0, -1).map((y0, i) => {
+          const cw = bounds.length > 2 ? colInk(y0, bounds[i + 1]) : inkW;
+          const p = { kind: "body", item: body, region: { y0, y1: bounds[i + 1], w: cw }, x: nx, y, w: cw * emuPerPx * scale, h: (bounds[i + 1] - y0) * emuPerPx * scale };
+          nx += p.w + COL_GAP;
+          return p;
+        });
+      })(),
     };
   }
 
@@ -331,6 +329,12 @@
         }
       }
       images = images.filter((im) => !wide.includes(im));
+    }
+    // 긴 본문이라도 본문이 오른쪽 사진 영역(19.86cm) 앞에서 끝나고 사진이 1~2장이라 제 크기로 들어가면: 좁은 줄 말고 원래 사진 자리(8.03cm~)에
+    // (담당자 수정 2026-12-08, 12/07 GN7 PE 와이퍼: 사진 1장을 오른쪽 영역 전체 폭으로)
+    if (images.length && split && images.length <= 2) {
+      const bodyRight = Math.max(0, ...placements.filter((q) => q.kind === "body").map((q) => q.x + q.w));
+      if (bodyRight <= G.xImg - 0.1 * CM && layoutImagesUniform(images, G.yImg, imagesBottom).scale >= 0.999) split = null;
     }
     if (images.length && split) {
       // 긴 본문: 사진·영상은 오른쪽 끝 좁은 한 줄(3cm)에 위에서부터 세로로, 넘치면 같은 비율로 줄임
