@@ -189,7 +189,7 @@ export function donut(el, { parts, center, sub, onClick }) {
       stroke-dasharray="0 ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 85 85)" data-len="${Math.max(0, len - gap)}" data-t="transition: stroke-dasharray 1.1s ${i * 0.12}s cubic-bezier(.2,.8,.2,1), stroke-width .25s"/>`;
     off += len;
   });
-  el.innerHTML = `<svg class="donut-svg" viewBox="0 0 170 170"><circle class="dn-ring" cx="85" cy="85" r="47" fill="none"/><circle class="dn-ring2" cx="85" cy="85" r="78" fill="none"/><circle cx="85" cy="85" r="${R}" fill="none" stroke="var(--line)" stroke-width="20"/>${segs}
+  el.innerHTML = `<svg class="donut-svg" viewBox="0 0 170 170"><circle class="dn-ring" cx="85" cy="85" r="47" fill="none" pathLength="292.5"/><circle class="dn-ring2" cx="85" cy="85" r="78" fill="none" pathLength="480"/><circle cx="85" cy="85" r="${R}" fill="none" stroke="var(--line)" stroke-width="20"/>${segs}
     <text class="donut-center" x="85" y="88" text-anchor="middle">${esc(center)}</text><text class="donut-sub" x="85" y="106" text-anchor="middle">${esc(sub)}</text></svg>`;
   el.querySelectorAll(".donut-seg").forEach((c) => c.setAttribute("style", `${c.getAttribute("style")};${c.dataset.t}`));
   requestAnimationFrame(() => requestAnimationFrame(() => {

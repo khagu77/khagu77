@@ -1237,6 +1237,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .donut-svg.hov .donut-seg:not(:hover) { opacity: .4; filter: none; }
 .donut-seg:hover { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c) 90%, transparent)) brightness(1.1); }
 .donut-svg .donut-seg { transition: opacity .2s; }
+/* 점선 무늬가 원 둘레에 딱 나눠떨어지게 pathLength 를 무늬 길이의 정수배로 (charts.js) — 이음매에서 간격이 어긋나던 문제 */
 .dn-ring { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 1.5 5; opacity: .45; transform-origin: 85px 85px; animation: spin 40s linear infinite; }
 .dn-ring2 { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 22 8 2 8; opacity: .5; transform-origin: 85px 85px; animation: spin 60s linear infinite reverse; }
 @keyframes spin { to { transform: rotate(360deg); } }
