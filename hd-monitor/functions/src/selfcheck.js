@@ -210,24 +210,40 @@ export async function runSelfCheck({ force = false } = {}) {
     if (reclassDays) { const r = await reclassifyRange(reclassDays); push("reclass", "fix", `오늘 글 ${r.scanned}건 다시 분류 (${r.changed}건 바뀜)${r.queued ? ` · 어제 글은 이어서` : ""}`); }
   }
 
-  // 4) 일별 통계 맞춤: 성향 건수 합이 전체·이슈 수와 어긋나면(빈 칸·누락) 그날 게시물로 다시 셈 (한 번에 하루만)
+  // 4) 그래프 숫자 점검 (최근 7일): 같은 날 통계 안에서 서로 맞아야 하는 숫자들을 맞춰 봄 → 어긋나면(빈 칸·누락) 그날 게시물로 다시 세어 그 칸만 고침
+  //    전체 = 채널별 합 = 성향별 합 = 시간대별 합 = 이슈 + 가비지 · 이슈 = 채널별 이슈 합 = 성향별 이슈 합 = 시간대별 이슈 합
+  //    (12/7 성향 막대·부정 비율 그래프가 비던 것 같은 문제를 담당자가 보기 전에 스스로 찾아 고침 · 한 번에 하루만)
   {
+    const more = (await db.getAll(...[3, 4, 5, 6].map((i) => db.doc(`stats/${kstParts(new Date(now - i * 86400e3)).day}`)))).map((x) => x.data() || {});
+    const all = [...stats, ...more].map((s, i) => ({ s, day: kstParts(new Date(now - i * 86400e3)).day }));
+    const sum = (m) => Object.values(m || {}).reduce((a, n) => a + (typeof n === "number" ? n : 0), 0);
+    const off = (a, b) => Math.abs(a - b) > Math.max(5, b * 0.02);
+    const NAMES = { ch: "채널별", sent: "성향별", hour: "시간대별", chIssue: "채널별 이슈", sentIssue: "성향별 이슈", hourIssue: "시간대별 이슈", split: "이슈+가비지" };
     let fixed = false;
-    for (let i = 0; i < days.length && !fixed; i++) {
-      const s = stats[i];
-      if (!s.total) continue;
-      const sum = (m) => Object.values(m || {}).reduce((a, n) => a + (n || 0), 0);
-      const off = (a, b) => Math.abs(a - b) > Math.max(10, b * 0.03);
-      if (!off(sum(s.sent), s.total) && !off(sum(s.sentIssue), s.issue)) continue;
-      const start = new Date(Date.parse(`${days[i]}T00:00:00+09:00`));
-      const snap = await db.collection("posts").where("collectedAt", ">=", start).where("collectedAt", "<", new Date(start.getTime() + 86400e3)).select("sentiment", "isIssue", "must", "excluded").get();
-      const sent = {}, sentIssue = {};
-      for (const d of snap.docs) { const p = d.data(); if (p.excluded || !p.sentiment) continue; sent[p.sentiment] = (sent[p.sentiment] || 0) + 1; if (p.isIssue || p.must) sentIssue[p.sentiment] = (sentIssue[p.sentiment] || 0) + 1; }
-      await db.doc(`stats/${days[i]}`).update({ sent, sentIssue });
-      push("stats", "fix", `${days[i].slice(5)} 성향 통계가 어긋나 다시 셈 (이슈 ${sum(s.sentIssue)} → ${sum(sentIssue)}건)`);
+    for (const { s, day } of all) {
+      if (fixed || !s.total) continue;
+      const bad = [];
+      for (const f of ["ch", "sent", "hour"]) if (off(sum(s[f]), s.total)) bad.push(f);
+      for (const f of ["chIssue", "sentIssue", "hourIssue"]) if (s[f] !== undefined && off(sum(s[f]), s.issue || 0)) bad.push(f);
+      if (off((s.issue || 0) + (s.garbage || 0), s.total)) bad.push("split");
+      if (!bad.length) continue;
+      const start = new Date(Date.parse(`${day}T00:00:00+09:00`));
+      const snap = await db.collection("posts").where("collectedAt", ">=", start).where("collectedAt", "<", new Date(start.getTime() + 86400e3))
+        .select("channel", "sentiment", "isIssue", "must", "excluded", "collectedAt").get();
+      const { statsDelta } = await import("./store.js");
+      const d = statsDelta(snap.docs.map((x) => x.data()).filter((p) => !p.excluded));
+      // 다시 센 결과도 기록과 같으면(=통계가 아니라 기준 차이) 고치지 않음
+      const patch = {};
+      for (const f of bad) {
+        if (f === "split") { if (d.total === s.total) Object.assign(patch, { issue: d.issue, garbage: d.garbage }); }
+        else if (sum(d[f]) !== sum(s[f])) patch[f] = d[f];
+      }
+      if (!Object.keys(patch).length) continue;
+      await db.doc(`stats/${day}`).update(patch);
+      push("stats", "fix", `${day.slice(5)} 그래프 숫자가 어긋나 다시 셈: ${Object.keys(patch).map((f) => NAMES[f] || f).join(" · ")} (전체 ${d.total}건 · 이슈 ${d.issue}건 기준)`);
       fixed = true;
     }
-    if (!fixed) push("stats", "ok", "최근 3일 성향 통계 맞음");
+    if (!fixed) push("stats", "ok", "최근 7일 그래프 숫자 맞음");
   }
 
   // 5) AI 성향 분석 멈춤: 마지막 성공이 4시간 넘었는데 하루 몫이 남아 있으면 → 오래 걸린 쉬는 표시 풀기 + 경고
