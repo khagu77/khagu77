@@ -66,7 +66,7 @@ export async function render(root, store) {
     el.hidden = !monthly;
     if (!monthly) return;
     const total = Math.round((rp.end - rp.start) / 86400e3) + 1, left = Math.max(0, total - rp.days);
-    el.innerHTML = `<span class="rp-tag">📊 ${rp.month}월 실적보고 기간</span><b>${fullD(rp.start)} ~ ${fullD(rp.end)}</b><span class="rp-meta">${rp.days}일째 / ${total}일${left ? ` · 마감까지 ${left}일` : " · 오늘 마감"}</span>`;
+    el.innerHTML = `<span class="rp-tag">📊 ${rp.month}월 실적보고 기간</span><b>${fullD(rp.start)} ~ <span class="rp-end" title="실적보고서 작성일">${fullD(rp.end)}</span></b><span class="rp-meta">${rp.days}일째 / ${total}일${left ? ` · 마감까지 ${left}일` : " · 오늘 마감"}</span>`;
   }
   const PREV = () => (monthly ? "전월 실적" : period === 1 ? "어제" : `이전 ${period}일`);
   root.innerHTML = `

@@ -2009,3 +2009,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .sc-btn .sc-ico { font-size: 11px; }
 .sc-btn.run .sc-ico { width: 10px; height: 10px; border-width: 1.5px; }
 .sc-btn.run::before { height: 2px; }
+/* 실적보고 기간: 마감(보고서 작성)일만 살짝 커졌다 작아지는 숨쉬기 모션 */
+.rp-end { display: inline-block; transform-origin: center; animation: rpPulse 1.8s ease-in-out infinite; }
+@keyframes rpPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); text-shadow: 0 0 10px rgba(255, 214, 102, .55); } }
+@media (prefers-reduced-motion: reduce) { .rp-end { animation: none; } }
