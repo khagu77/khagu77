@@ -7,7 +7,7 @@ import { asModel } from "./classify.js";
 import { BODY, LINEUP, bookText } from "./carBook.js";
 
 const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
-const KIND_KO = { fire: "차량 화재", crash: "돌진·역주행 사고", sudden: "급발진 주장 사고", stall: "주행 중 시동꺼짐(동력 상실)" };
+const KIND_KO = { fire: "차량 화재", crash: "돌진 사고", wrong: "역주행 사고", sudden: "급발진 주장 사고", stall: "주행 중 시동꺼짐(동력 상실)" };
 
 const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 각 글에 대해 다음 항목을 따로따로 판단하세요.
 주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요. body가 있으면 기사 원문 본문이니 차종·연식·인명 피해·원인은 body를 가장 믿으세요.

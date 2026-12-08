@@ -20,12 +20,14 @@ export function alertWhen(p) {
   return `${k.slice(0, 10).replace(/-/g, "/")} ${k.slice(11, 16)}`;
 }
 
-// 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 급발진 돌진(돌진·역주행) 💥🚘 · 화재 🔥
+// 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 돌진 💥🚘 · 역주행 ⛔🚗 · 화재 🔥
 export function issueEmoji(p) {
   const g = p.kwGroups || [];
   const t = `${p.title || ""} ${(p.kw || []).join(" ")}`;
   if (g.includes("acc_sudden") || /급발진/.test(t)) return "🚙💨💨";
-  if (g.includes("acc_crash") || /돌진|역주행/.test(t)) return "💥🚘";
+  // 역주행은 따로 (돌진 카드와 섞이면 헷갈림) — 제목에 역주행이 있거나, 걸린 말이 역주행이고 제목에 돌진이 없을 때
+  if ((g.includes("acc_crash") || /돌진|역주행/.test(t)) && (/역주행/.test(p.title || "") || (/역주행/.test(t) && !/돌진/.test(p.title || "")))) return "⛔🚗";
+  if (g.includes("acc_crash") || /돌진/.test(t)) return "💥🚘";
   if (g.includes("acc_stall")) return "🛑🚗";
   if (g.includes("accident") || ((g.includes("yt_accident") || g.includes("quality")) && /화재|불이|불길|불타|불났|전소/.test(t))) return "🔥";
   return "";
@@ -103,7 +105,7 @@ export function causeTags(t, kind) {
   }
   return [...new Set(out)];
 }
-const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "🔥": "fire", "🛑🚗": "stall" };
+const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong", "🔥": "fire", "🛑🚗": "stall" };
 // 날짜 아래 덧붙이는 줄: [차종 : 쏘나타] · [원인 : 음주 사고] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 const GENERIC_CAR = /^(차량|차|자동차|승용차|화물차|트럭|버스|SUV|승합차|전기차|택시|\d+\s*대)$/;
 function aiCarText(p) {
@@ -196,6 +198,8 @@ export function infoLines(p, maxModels = 3) {
   const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [];
   if (kind === "fire") return [`[${head}]`, `[⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"}]`, ...sx];
   if (kind === "stall") return [`[${head}]`, `[⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""}]`, ...sx];
+  // 역주행: 원인(음주·고령·졸음 등) · 급발진 주장이 있으면 맨 앞에
+  if (kind === "wrong") { const cl = p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(t) || !!p._claim; const w = [...(cl ? ["🫵🏻 급발진 주장💥"] : []), ...tags]; return [`[${head}]`, `[⚠️ : ${w.length ? w.join(" · ") : "⁉️원인 불상"}]`, ...sx]; }
   // 급발진 주장: AI가 전문을 읽고 판정했으면 그 판정 · 못 했으면 규칙
   const claim = p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(t) || !!p._claim;
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
@@ -207,7 +211,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
-  const kind = { "🔥": "fire", "💥🚘": "crash", "🚙💨💨": "sudden", "🛑🚗": "stall" }[issueEmoji(p)];
+  const kind = KIND[issueEmoji(p)];
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
     : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=11` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
@@ -256,7 +260,7 @@ export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.ti
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
 const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
 // 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 주행 중 시동꺼짐 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
-const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; if (k === "fire" && /전기차|EV|배터리|열\s*폭주|아이오닉|일렉트릭/i.test(`${p.title} ${p.desc || ""}`)) return 1; return { sudden: 2, stall: 3, crash: 4, fire: 5 }[k] ?? (/시동\s*꺼/.test(p.title || "") ? 3 : 6); };
+const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; if (k === "fire" && /전기차|EV|배터리|열\s*폭주|아이오닉|일렉트릭/i.test(`${p.title} ${p.desc || ""}`)) return 1; return { sudden: 2, stall: 3, crash: 4, wrong: 4, fire: 5 }[k] ?? (/시동\s*꺼/.test(p.title || "") ? 3 : 6); };
 
 // 제목의 해외 지명 (중국 中 · 일본 日 · 미국 美 · 대만 · 베트남 · 유럽 등 · '인도'는 보도(인도로 돌진)와 헷갈려 '인도 뉴델리'처럼 분명할 때만 · '8日' 같은 날짜는 뺌) — 해외 사고 알림 거르기
 export const FOREIGN = /(?<![0-9])(中|日|美|英|佛|獨)(?=[\s·,…]|國)|중국|일본|미국|대만|홍콩|베트남|태국|필리핀|인도네시아|말레이시아|러시아|우크라이나|영국|프랑스|독일|이탈리아|스페인|튀르키예|터키|브라질|멕시코|캐나다|호주|뉴질랜드|사우디|이스라엘|이집트|남아공|싱가포르|몽골|푸젠|광둥|베이징|상하이|도쿄|오사카|뉴욕|캘리포니아|텍사스|플로리다|런던|베를린|모스크바|외신|글로벌|인도\s?(뉴델리|뭄바이|북부|남부|서부|동부|정부|경찰)/;

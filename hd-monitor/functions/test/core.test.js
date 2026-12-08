@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
 import { parseRss } from "../src/collectors/youtube.js";
 import { normalizeItem, pressName } from "../src/collectors/naver.js";
-import { formatAlert, causeTags, infoLines, vehType, aiCauseOk } from "../src/alerts.js";
+import { formatAlert, causeTags, infoLines, vehType, aiCauseOk, issueEmoji, alertCard } from "../src/alerts.js";
 
 test("키워드 문법: + , OR / * AND / #숫자 무시", () => {
   const r = parseRules("그랜저#10+팰리세이드*끼임, 차량 화재");
@@ -887,4 +887,13 @@ test("자동차 커뮤니티: 제목에 현대차 관련어만 있어도 이슈"
   for (const t of ["야구) 전상현 기아와 4년 56억 다년계약", "서포터 없는 3D 프린터, 장난 대학교 에서 개발"]) { const x = classify({ channel: "ppomppu", title: t, desc: "", requireMatch: false }, ctx); assert.ok(!x || !x.kwGroups.includes("comm_title"), t); }
   const b = classify({ channel: "cafe", title: "개인적으로 현대가 살아남기위해선..", desc: "" }, ctx);
   assert.ok(!b || !b.kwGroups.includes("comm_title"));
+});
+
+test("역주행은 돌진과 다른 카드 (⛔🚗 · wrong.jpg)", () => {
+  const p = { channel: "news", title: "고속도로 역주행 승용차, 마주 오던 차와 충돌…음주 운전", kwGroups: ["acc_crash"], url: "https://n.news.naver.com/a", time: null };
+  assert.equal(issueEmoji(p), "⛔🚗");
+  assert.match(alertCard(p, "https://x").content.image_url, /\/wrong\.jpg/);
+  assert.match(infoLines(p, 2)[1], /음주 역주행/);
+  assert.equal(issueEmoji({ title: "식당에 SUV 돌진…4명 다쳐", kwGroups: ["acc_crash"] }), "💥🚘");
+  assert.equal(issueEmoji({ title: "역주행하다 상가로 돌진", kwGroups: ["acc_crash"] }), "⛔🚗");
 });

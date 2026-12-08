@@ -41,7 +41,7 @@ export async function render(root, store) {
               <div class="kp-d">[ 날짜 : 2026/11/29 02:33 ]</div>
               <div class="kp-btn">게시물 보기</div></div>
           </div>
-          <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·급발진 🚙💨💨·주행 중 시동꺼짐 🛑🚗 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
+          <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·역주행 ⛔🚗·급발진 🚙💨💨·주행 중 시동꺼짐 🛑🚗 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
       </div>
       <div class="card span-5" style="--i:1"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
