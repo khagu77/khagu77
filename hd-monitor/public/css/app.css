@@ -2044,5 +2044,3 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes flDot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .feed-live .fl-t, .feed-live .fl-dots i { animation: none; } .feed-live .fl-t { -webkit-text-fill-color: currentColor; } .feed-live .fl-dots i { opacity: .7; } }
 
-/* 3분 동안 조작이 없으면 꾸밈 애니메이션 멈춤 (카톡 소식 흐름 띠는 계속) */
-html.idle *:not(.kk-roll), html.idle *::before, html.idle *::after { animation-play-state: paused !important; }

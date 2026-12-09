@@ -758,11 +758,18 @@ function badgeClear() {
   document.addEventListener("visibilitychange", clear);
 }
 
-// 3분 동안 마우스·키보드·스크롤이 없으면 꾸밈 애니메이션을 멈춤 (띄워만 둔 화면이 노트북을 느리게 하지 않게) · 움직이면 바로 다시
+// 3분 동안 마우스·키보드·스크롤이 없으면 '끝없이 반복되는' 꾸밈 애니메이션만 멈춤 (카톡 소식 흐름 띠 제외) (띄워만 둔 화면이 노트북을 느리게 하지 않게)
+// 숫자 떨어짐·막대 자라기처럼 새 값이 들어올 때 한 번 움직이는 모션은 그대로 · 마우스를 움직이면 바로 다시
 function idleCalm() {
-  const root = document.documentElement;
-  let t = 0;
-  const wake = () => { if (root.classList.contains("idle")) root.classList.remove("idle"); clearTimeout(t); t = setTimeout(() => root.classList.add("idle"), 3 * 60e3); };
+  if (!document.getAnimations) return;
+  let t = 0, idle = false, sweep = 0;
+  // 카톡 소식 흐름 띠는 정보라 계속 흐르게 둠
+  const loops = () => document.getAnimations().filter((a) => a.effect?.getTiming?.().iterations === Infinity && !a.effect.target?.closest?.(".kk-roll"));
+  const sleep = () => { idle = true; loops().forEach((a) => a.pause()); sweep = setInterval(() => loops().forEach((a) => a.playState === "running" && a.pause()), 60e3); };
+  const wake = () => {
+    if (idle) { idle = false; clearInterval(sweep); loops().forEach((a) => a.playState === "paused" && a.play()); }
+    clearTimeout(t); t = setTimeout(sleep, 3 * 60e3);
+  };
   for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "focus"]) window.addEventListener(ev, wake, { passive: true });
   wake();
 }
