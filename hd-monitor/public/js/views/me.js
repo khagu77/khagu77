@@ -171,6 +171,7 @@ const b64ToBytes = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); 
 async function drawPush(box, store) {
   if (!box) return;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const phone = ios || /Android/i.test(navigator.userAgent);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!supported) {
@@ -183,10 +184,14 @@ async function drawPush(box, store) {
   const sub = await reg?.pushManager.getSubscription().catch(() => null);
   const perm = Notification.permission;
   box.innerHTML = `
-    <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? "이 기기는 알림이 차단되어 있어요" : "이 기기는 아직 알림을 받지 않아요"}</div>
+    <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? `이 기기는 알림이 <span class="blk-word">차단</span>되어 있어요` : "이 기기는 아직 알림을 받지 않아요"}</div>
     <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn" id="pTestSpike">🚨 이슈 급증 알림 시험</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
-    ${perm === "denied" ? `<p class="hint err">브라우저가 <b>${location.hostname}</b> 알림을 '차단'으로 저장해 둔 상태예요. 컴퓨터·폰 설정에서 알림을 허용해도 이건 따로 풀어야 해요.<br>${/Safari/.test(navigator.userAgent) && !/Chrome|CriOS|Edg/.test(navigator.userAgent) && !ios ? "사파리 → <b>설정 → 웹사이트 → 알림</b> → 이 사이트를 <b>허용</b>" : ios ? "아이폰 <b>설정 → 알림 → 현대차 이슈 모니터링 → 알림 허용</b>" : /Android/.test(navigator.userAgent) ? "크롬 <b>⋮ → 설정 → 사이트 설정 → 알림</b> → 이 사이트를 <b>허용</b>" : "주소창 왼쪽 <b>⚙(자물쇠) 아이콘 → 사이트 설정 → 알림: 허용</b>"} → <b>새로고침</b> 뒤 다시 눌러 주세요.</p>` : ""}
+    ${perm === "denied" ? `<p class="hint err">브라우저가 <b>${location.hostname}</b> 알림을 '차단'으로 저장해 둔 상태예요. 컴퓨터·폰 설정에서 알림을 허용해도 이건 따로 풀어야 해요.<br>${/Safari/.test(navigator.userAgent) && !/Chrome|CriOS|Edg/.test(navigator.userAgent) && !ios ? "사파리 → <b>설정 → 웹사이트 → 알림</b> → 이 사이트를 <b>허용</b>" : ios ? "아이폰 <b>설정 → 알림 → 현대차 이슈 모니터링 → 알림 허용</b>" : /Android/.test(navigator.userAgent) ? "크롬 <b>⋮ → 설정 → 사이트 설정 → 알림</b> → 이 사이트를 <b>허용</b>" : "주소창 왼쪽 <b>⚙(자물쇠) 아이콘 → 사이트 설정 → 알림: 허용</b>"} → <b>새로고침</b> 뒤 다시 눌러 주세요.${phone ? "" : ` <a href="#" class="blk-go" id="blkGo">그림으로 보기 ↓</a>`}</p>` : ""}
     <p class="hint">휴대폰·컴퓨터마다 따로 켜야 합니다. ${ios ? "아이폰 무음 모드에서는 소리 없이 화면에만 뜹니다." : "폰이 무음·방해금지 모드면 소리 없이 뜹니다."}</p>`;
+  // 컴퓨터에서 차단 상태면 아래 '차단 풀기' 안내 칸을 번쩍여 그쪽으로 유도
+  const help = box.closest(".card")?.querySelector(".cr-help");
+  help?.classList.toggle("blk-on", perm === "denied" && !phone);
+  box.querySelector("#blkGo")?.addEventListener("click", (e) => { e.preventDefault(); help?.scrollIntoView({ behavior: "smooth", block: "center" }); });
   box.querySelector("#pOn")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try {
       const p = await Notification.requestPermission();

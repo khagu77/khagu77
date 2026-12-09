@@ -2060,3 +2060,12 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .cr-mock .cr-mk { position: absolute; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; background: #ff3b30; }
 .cr-mock .k1 { top: 2px; left: 0; } .cr-mock .k2 { top: 98px; right: 2px; }
 @media (max-width: 760px) { .os-guide > .cr-help { grid-template-columns: minmax(0, 1fr); } .cr-mock { max-width: 260px; } }
+
+/* 알림 '차단' 상태 강조: 단어는 노랗게 커졌다 작아지며 번쩍 · 아래 '차단 풀기' 안내 칸도 번쩍여 유도 */
+.blk-word { display: inline-block; color: #ffd60a; font-weight: 900; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; animation: blkPulse 1.1s ease-in-out infinite; }
+@keyframes blkPulse { 0%, 100% { transform: scale(1); opacity: 1; text-shadow: 0 0 0 transparent; } 50% { transform: scale(1.22); opacity: .75; text-shadow: 0 0 10px rgba(255, 214, 10, .8); } }
+:root[data-theme="light"] .blk-word { color: #c98a00; }
+.blk-go { color: #ffd60a; font-weight: 800; text-decoration: underline; margin-left: 4px; white-space: nowrap; }
+.os-guide > .cr-help.blk-on { animation: blkCard 1.6s ease-in-out infinite; border-color: #ffd60a; }
+@keyframes blkCard { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 214, 10, .5), 0 0 0 0 rgba(255, 214, 10, 0); } 50% { box-shadow: 0 0 0 2px #ffd60a, 0 0 26px 4px rgba(255, 214, 10, .45); } }
+@media (prefers-reduced-motion: reduce) { .blk-word, .os-guide > .cr-help.blk-on { animation: none; } }
