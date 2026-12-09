@@ -274,7 +274,7 @@ export async function runSelfCheck({ force = false } = {}) {
   try {
     const am = await getState("acc_missed");
     const items = (am.items || []).filter((x) => now - x.at < 24 * 3600e3);
-    const ok = (x) => /^(같은 사고|비슷한 제목|해외 사고|카톡 제외어|AI 사고 아님)/.test(x.why || "");
+    const ok = (x) => /^(같은 사고|비슷한 제목|해외 사고|카톡 제외어|AI 사고 아님|옛 기사 재노출)/.test(x.why || "");
     const todo = items.filter((x) => !ok(x) && !x.re && now - x.at < 12 * 3600e3);
     let resent = [];
     if (todo.length) {

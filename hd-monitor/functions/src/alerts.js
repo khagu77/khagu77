@@ -363,6 +363,33 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     picked.push(p);
   }
+  // 구글 뉴스가 몇 년 전 기사를 오늘 날짜로 다시 내보낼 때가 있음(예: 2013년 기사가 오늘 날짜로) → 같은 제목으로 구글 뉴스를 한 번 더 찾아
+  // 최근 3일 안 같은 사고 기사는 없고 30일 넘은 같은 사고 기사만 2건 이상이면 '옛 기사 재노출'로 보고 보내지 않음 (최대 4건)
+  {
+    const chk = picked.filter((p) => p.via === "gnews" && KIND[issueEmoji(p)]).slice(0, 4);
+    for (const p of chk) {
+      try {
+        const title = String(p.title).replace(/\s+-\s+[^-]+$/, "").slice(0, 80);
+        const r = await fetch(`https://news.google.com/rss/search?${new URLSearchParams({ q: title, hl: "ko", gl: "KR", ceid: "KR:ko" })}`, { signal: AbortSignal.timeout(6000) });
+        if (!r.ok) continue;
+        const mine = crashWords(title);
+        let fresh = 0, old = 0, oldDay = "";
+        for (const it of ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20)) {
+          const t = ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/\s+-\s+[^-]+$/, "");
+          const at = Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || "");
+          if (!t || !at || !sameCrash(mine, crashWords(t))) continue;
+          const age = now - at;
+          if (age < 3 * 86400e3) { if (norm(t) !== norm(title)) fresh++; }
+          else if (age > 30 * 86400e3) { old++; if (!oldDay || at < Date.parse(oldDay)) oldDay = new Date(at).toISOString().slice(0, 10); }
+        }
+        if (!fresh && old >= 2) {
+          picked.splice(picked.indexOf(p), 1);
+          log.push(`알림: 옛 기사 재노출로 보고 뺌 (같은 사건 ${oldDay} 기사 ${old}건) · ${String(p.title).slice(0, 30)}`);
+          missAcc(p, `옛 기사 재노출: 같은 사건 ${oldDay} 보도`);
+        }
+      } catch {}
+    }
+  }
   // 보낼 사고 기사는 원문을 한 번 읽어 둠: 본문(차종·연식·원인·인명 피해) + 대표 사진(AI 확인용) — 최대 8건
   {
     const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && /^https?:/.test(p.url || "")).slice(0, 8);
