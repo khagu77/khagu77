@@ -338,9 +338,7 @@ export async function render(root, store) {
       // 빛줄기가 기울어져 있어 끝에 지역 안에 남았다가 처음 자리로 '뚝' 돌아가던 문제 → 기울기만큼 더 멀리서 출발해 완전히 지나간 뒤 돌아감
       const W = Math.max(60, bb.width * 1.1), H = bb.height * 3, slack = H * Math.sin(18 * Math.PI / 180) / 2 + 4;
       const span = bb.width + W + slack * 2;
-      // TV(LG webOS)는 잘라내기가 안 먹어 빛줄기 사각형이 그대로 번쩍임 → TV에선 반사광 생략 (파란 번짐은 그대로)
-      const tv = /Web0S|webOS|SmartTV|NetCast/i.test(navigator.userAgent);
-      const sg = mk("g", { "clip-path": "url(#rgClip)", class: "top1-sheen", "pointer-events": "none", ...(tv ? { display: "none" } : {}) });
+      const sg = mk("g", { "clip-path": "url(#rgClip)", class: "top1-sheen", "pointer-events": "none" });
       const rect = mk("rect", { x: bb.x - W - slack, y: bb.y - bb.height, width: W, height: H, fill: "url(#rgSheenG)", transform: `rotate(18 ${bb.x + bb.width / 2} ${bb.y + bb.height / 2})` });
       const an = mk("animateTransform", { attributeName: "transform", type: "translate", additive: "sum", values: `0 0;${span} 0;${span} 0`, keyTimes: "0;.5;1", calcMode: "spline", keySplines: ".45 0 .55 1;0 0 1 1", dur: "3.6s", begin: "indefinite", repeatCount: "indefinite" });
       rect.append(an); sg.append(rect); topA.append(sg);
