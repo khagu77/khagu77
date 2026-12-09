@@ -53,6 +53,7 @@ export async function render(root, store) {
             <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#00A4EF" d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg></span><div><b>Windows</b><small>크롬·엣지 · <em>오른쪽 아래</em>에 뜸</small></div></div>
             <ol>
               <li>이 컴퓨터에서 <b>이 기기에서 알림 받기</b> 켜기 <span>컴퓨터마다 따로</span></li>
+              <li>'알림이 차단되어 있어요'가 뜨면: 주소창 왼쪽 <b>⚙(자물쇠) → 사이트 설정 → 알림: 허용</b> → 새로고침 <span>윈도우 설정과 별개</span></li>
               <li><b>설정 → 시스템 → 알림</b>에서 <b>Google Chrome</b>(엣지는 Microsoft Edge) 켜기</li>
               <li><b>방해 금지</b>(집중 지원)가 켜져 있으면 끄기</li>
               <li>아이콘이 예전 모양이면 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> → 크롬을 완전히 껐다 켜기</li>
@@ -62,6 +63,7 @@ export async function render(root, store) {
             <div class="og-h"><span class="og-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span><div><b>macOS</b><small>크롬·사파리 · <em>오른쪽 위</em>에 뜸</small></div></div>
             <ol>
               <li>이 맥에서 <b>이 기기에서 알림 받기</b> 켜기 <span>컴퓨터마다 따로</span></li>
+              <li>'알림이 차단되어 있어요'가 뜨면: 크롬 주소창 왼쪽 <b>⚙(자물쇠) → 사이트 설정 → 알림: 허용</b> → 새로고침 (사파리는 <b>설정 → 웹사이트 → 알림</b>에서 허용) <span>맥 설정과 별개</span></li>
               <li><b>시스템 설정 → 알림 → Google Chrome</b>(사파리는 Safari) → <b>알림 허용</b> 켜고 스타일 <b>배너</b> 또는 <b>알림</b></li>
               <li><b>제어 센터 → 집중 모드</b>가 켜져 있으면 끄기</li>
               <li>크롬 창은 닫아도 되지만 <kbd>⌘</kbd>+<kbd>Q</kbd>로 <b>완전히 끄면</b> 알림이 오지 않음</li>
@@ -169,7 +171,7 @@ async function drawPush(box, store) {
   box.innerHTML = `
     <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? "이 기기는 알림이 차단되어 있어요" : "이 기기는 아직 알림을 받지 않아요"}</div>
     <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn" id="pTestSpike">🚨 이슈 급증 알림 시험</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
-    ${perm === "denied" ? `<p class="hint err">브라우저(또는 폰 설정 → 알림)에서 이 사이트 알림을 '허용'으로 바꾼 뒤 다시 눌러 주세요.</p>` : ""}
+    ${perm === "denied" ? `<p class="hint err">브라우저가 <b>${location.hostname}</b> 알림을 '차단'으로 저장해 둔 상태예요. 컴퓨터·폰 설정에서 알림을 허용해도 이건 따로 풀어야 해요.<br>${/Safari/.test(navigator.userAgent) && !/Chrome|CriOS|Edg/.test(navigator.userAgent) && !ios ? "사파리 → <b>설정 → 웹사이트 → 알림</b> → 이 사이트를 <b>허용</b>" : ios ? "아이폰 <b>설정 → 알림 → 현대차 이슈 모니터링 → 알림 허용</b>" : /Android/.test(navigator.userAgent) ? "크롬 <b>⋮ → 설정 → 사이트 설정 → 알림</b> → 이 사이트를 <b>허용</b>" : "주소창 왼쪽 <b>⚙(자물쇠) 아이콘 → 사이트 설정 → 알림: 허용</b>"} → <b>새로고침</b> 뒤 다시 눌러 주세요.</p>` : ""}
     <p class="hint">휴대폰·컴퓨터마다 따로 켜야 합니다. ${ios ? "아이폰 무음 모드에서는 소리 없이 화면에만 뜹니다." : "폰이 무음·방해금지 모드면 소리 없이 뜹니다."}</p>`;
   box.querySelector("#pOn")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     try {
