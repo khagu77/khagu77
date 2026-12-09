@@ -289,7 +289,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 자가 점검용: 언론 사고 기사가 카톡에서 빠지면 이유를 남김 ('같은 사고'·'중복'은 정상 · 그 밖은 자가 점검에 경고)
   const accMiss = [];
   const missAcc = (p, why) => { if (!opts.resend && accNews(p) && p.isIssue) accMiss.push({ id: p.id, t: String(p.title).slice(0, 34), why: String(why).slice(0, 60), at: Date.now() }); };
-  const saveAccMiss = async () => { if (!accMiss.length) return; try { const s0 = await getState("acc_missed"); await setState("acc_missed", { items: [...(s0.items || []), ...accMiss].slice(-60) }); } catch {} };
+  const saveAccMiss = async () => { if (!accMiss.length) return; try { const s0 = await getState("acc_missed"); await setState("acc_missed", { items: [...(s0.items || []), ...accMiss].slice(-60) }); accMiss.length = 0; } catch {} };
   // 동호회는 사고 이슈(화재·급발진·돌진·역주행·시동꺼짐·사망)만 알림 — 정비·품질 불만 글은 목록·통계에만 (설정에서 끌 수 있음)
   const accOnly = { cafe: true, ...(ctx.settings.alert?.accidentOnly || {}) };
   // 품질 때문에 실제로 사건·사고가 난 글도 사고로 봄 (시트 끼임·부상·충돌·브레이크 고장·연기·폭발 등) — 단순 불만(누유·소음·불친절)은 빠짐
@@ -358,7 +358,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     if (twin) { missAcc(p, `같은 사고 묶음: ${String(twin.title).slice(0, 24)}`); continue; }
     // 최근(24시간)에 이미 보낸 같은 사고면 다시 안 보냄 — 단 이번 기사에서 처음 '사망'이 확인되면 한 번 더
     const dead = kind ? isDeath(p) : false;
-    const prev = kind && recent.find((x) => x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead));
+    const prev = kind && recent.find((x) => x.id !== p.id && x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead)); // 같은 글이 전에 보내다 실패한 기록은 빼고
     if (prev) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); missAcc(p, `같은 사고 이미 보냄: ${String(prev.t).slice(0, 24)}`); continue; }
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     picked.push(p);
@@ -491,7 +491,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   const users = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();
   let sent = 0;
   const perPost = new Map(); // 글 id → 받은 사람 이름
-  let failed = 0;
+  let failed = 0, failNote = "";
   let notConnected = 0;
   let noChannel = 0;
   let cardFail = "";
@@ -511,10 +511,13 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         sent++;
       }
     } catch (e) {
-      failed++;
+      failed++; failNote ||= e.message;
       log.push(`알림 실패 (${prof.name || prof.email}): ${e.message}`);
     }
   }
+  // 아무에게도 못 보낸 사고 기사 → 놓친 사고로 기록해 자가 점검(30분마다)이 다시 보내게 함
+  if (failed) for (const p of picked) if (!perPost.has(p.id)) missAcc(p, `카톡 전송 실패: ${String(failNote || "").slice(0, 30)}`);
+  await saveAccMiss();
   // 카톡으로 나간 글에 표시 (목록에서 '카톡 발송' 뱃지)
   if (perPost.size) {
     const batch = db.batch();

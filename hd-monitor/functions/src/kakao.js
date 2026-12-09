@@ -83,18 +83,27 @@ export async function kakaoSend(uid, text, linkUrl, secrets, buttonTitle = "게�
 export async function kakaoSendCard(uid, card, fallbackText, linkUrl, secrets) {
   try { return await sendTemplate(uid, card, secrets); }
   catch (e) {
-    if (/토큰|만료|로그인|권한|KOE|401/.test(e.message)) throw e; // 연결 문제는 글자로 보내도 안 되므로 그대로 알림
+    if (/토큰|만료|로그인|권한|KOE|401/.test(e.message) || netErr(e)) throw e; // 연결 문제·네트워크 오류는 글자로 보내도 안 되므로 그대로 알림 // 연결 문제는 글자로 보내도 안 되므로 그대로 알림
     await kakaoSend(uid, fallbackText, linkUrl, secrets);
     return { fallback: e.message };
   }
 }
 
+// 카카오 서버에 잠깐 연결이 안 될 때(fetch failed · 시간 초과)는 1.5초·4초 쉬고 다시 (최대 3번)
+const netErr = (e) => /fetch failed|aborted|timeout|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket/i.test(`${e?.message} ${e?.cause?.code || ""}`);
 async function sendTemplate(uid, tpl, secrets) {
+  for (let i = 0; ; i++) {
+    try { return await sendOnce(uid, tpl, secrets); }
+    catch (e) { if (i >= 2 || !netErr(e)) throw e; await new Promise((ok) => setTimeout(ok, i ? 4000 : 1500)); }
+  }
+}
+async function sendOnce(uid, tpl, secrets) {
   const tk = await accessToken(uid, secrets);
   const r = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
     method: "POST",
     headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" },
     body: new URLSearchParams({ template_object: JSON.stringify(tpl) }),
+    signal: AbortSignal.timeout(10000),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.result_code !== 0) throw new Error(errText(j, r.status));
