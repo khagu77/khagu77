@@ -17,7 +17,7 @@ export async function getVapid() {
     await SECRETS_REF().set({ vapid: v }, { merge: true });
   }
   await db.doc("status/push").set({ publicKey: v.publicKey }, { merge: true });
-  webpush.setVapidDetails("https://hd-issue-monitor.web.app", v.publicKey, v.privateKey);
+  webpush.setVapidDetails("https://im.linesquare.kr", v.publicKey, v.privateKey);
   vapid = v;
   return v;
 }

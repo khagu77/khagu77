@@ -184,7 +184,7 @@ async function notifyAdmins(settings, added, removed, suggested, log) {
       suggested.length ? `💡 삭제 추천: ${suggested.join(", ")}` : "",
       "설정 → 키워드에서 기록 확인 · 되돌리기",
     ].filter(Boolean).join("\n").slice(0, 200);
-    for (const d of q.docs) if (d.data().kakaoConnected) await kakaoSend(d.id, text, `${settings.siteUrl || SITE_URL}/#/settings/keywords`, secrets, "기록 보기").catch(() => {});
+    for (const d of q.docs) if (d.data().kakaoConnected) await kakaoSend(d.id, text, `${SITE_URL}/#/settings/keywords`, secrets, "기록 보기").catch(() => {});
   } catch (e) { log.push(`자동 고도화 알림 실패: ${e.message}`.slice(0, 120)); }
 }
 

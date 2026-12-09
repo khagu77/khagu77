@@ -7,7 +7,8 @@ import { findSimilar } from "./similarity.js";
 import { kstParts } from "./util.js";
 import { modelsIn, sourceModel } from "./classify.js";
 
-export const SITE_URL = "https://hd-issue-monitor.web.app";
+// 사이트 주소는 여기 하나로 고정(관리자가 어느 주소로 접속해 저장했는지와 상관없이)
+export const SITE_URL = "https://im.linesquare.kr";
 // 카톡 '게시물 보기': 우리 사이트 /go?id=글ID → 서버가 저장된 원문 주소로 바로 이동 (아무 주소로나 넘기지 않음)
 export const goLink = (site, url, id) => (id ? `${site}/go?id=${encodeURIComponent(id)}` : `${site}/go.html?u=${encodeURIComponent(url)}`);
 
@@ -41,7 +42,7 @@ export function channelIcon(ch, site = SITE_URL) {
   // 뽐뿌는 구글 아이콘 서비스 그림을 카카오가 못 불러와 우리 사이트에 같은 모양 그림을 둠
   const own = { youtube: "ch-youtube", cafe: "ch-cafe", news: "ch-news", blog: "ch-blog", instagram: "ch-instagram", ppomppu: "ch-ppomppu" };
   if (own[ch]) return `${site}/img/${own[ch]}.png`;
-  return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "hd-issue-monitor.web.app");
+  return FAVICON({ bobae: "bobaedream.co.kr", clien: "clien.net", ppomppu: "ppomppu.co.kr" }[ch] || "im.linesquare.kr");
 }
 
 // 페달 오인 조작: '가속페달을 브레이크로 착각' · '페달 오조작' · 요약이 잘려 '가속페달을 브레이크로…'에서 끝난 경우 · 제목의 "가속페달 밟아"(운전자 진술)
@@ -459,7 +460,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   if (!picked.length) return;
   picked.sort((a, b) => rank(a) - rank(b));
 
-  const site = ctx.settings.siteUrl || SITE_URL;
+  const site = SITE_URL;
   const users = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();
   let sent = 0;
   const perPost = new Map(); // 글 id → 받은 사람 이름

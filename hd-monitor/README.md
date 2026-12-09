@@ -3,8 +3,8 @@
 언론 · 네이버 동호회 · 블로그 · 유튜브 · 자동차 커뮤니티(보배드림·클리앙·뽐뿌)에서 현대차·제네시스 관련 게시물을 **5분마다** 모으고,
 품질·안전 등 이슈 키워드로 분류해 **대시보드**와 **카테고리별 목록**으로 보여 주며, 주요 키워드가 걸리면 **카카오톡**으로 알려 줍니다.
 
-- 접속 주소: **https://hd-issue-monitor.web.app** (Firebase 프로젝트 `linesquare--monitor` 안의 별도 사이트)
-- 화면만 미리 보기: 주소 끝에 `?demo` → 예시 데이터로 모든 화면·모션 확인 (예: `https://hd-issue-monitor.web.app/?demo`)
+- 접속 주소: **https://im.linesquare.kr** (예전 주소 https://hd-issue-monitor.web.app 도 계속 열림 · Firebase 프로젝트 `linesquare--monitor` 안의 별도 사이트)
+- 화면만 미리 보기: 주소 끝에 `?demo` → 예시 데이터로 모든 화면·모션 확인 (예: `https://im.linesquare.kr/?demo`)
 
 ## 기존 유튜브 모니터링 시스템과 분리
 
@@ -71,8 +71,8 @@ firebase deploy --only hosting:hdmon,functions:hdmon,firestore
 > `firebase.json` 의 firestore 항목에는 `hdmon` 데이터베이스만 적혀 있어 기존 `(default)` 데이터베이스 규칙은 바뀌지 않습니다.
 
 6. Firebase 콘솔 → Authentication → 로그인 방법에서 **이메일/비밀번호**가 켜져 있는지 확인 (기존 시스템에서 이미 켰다면 그대로)
-7. Firebase 콘솔 → Authentication → 설정 → 승인된 도메인에 `hd-issue-monitor.web.app` 이 없으면 추가
-8. https://hd-issue-monitor.web.app 접속 → **가입 신청** → 맨 처음 가입한 사람이 자동으로 **관리자**
+7. Firebase 콘솔 → Authentication → 설정 → 승인된 도메인에 `im.linesquare.kr`·`hd-issue-monitor.web.app` 이 없으면 추가
+8. https://im.linesquare.kr 접속 → **가입 신청** → 맨 처음 가입한 사람이 자동으로 **관리자**
 9. 설정 → **API 키**에 키를 넣으면 5분 안에 수집이 시작됩니다
 
 ## 넣어야 하는 키 (설정 → API 키)
@@ -86,7 +86,7 @@ firebase deploy --only hosting:hdmon,functions:hdmon,firestore
 | 카카오 REST API 키 · 클라이언트 시크릿 | developers.kakao.com → 내 애플리케이션 | 무료 ('나에게 보내기' 알림 + 다음 블로그 검색) |
 | 크롬 수집 도우미 토큰 | 설정 → API 키 → 🧩 크롬 수집 도우미 → 토큰 만들기 | — |
 
-카카오 앱 설정(새 콘솔): 앱 → 플랫폼 키 → REST API 키 → 리다이렉트 URI `https://hd-issue-monitor.web.app/kakao.html` · 앱 → 제품 링크 관리 → 웹 도메인 `https://hd-issue-monitor.web.app` · 카카오 로그인 ON · 동의항목 '카카오톡 메시지 전송'.
+카카오 앱 설정(새 콘솔): 앱 → 플랫폼 키 → REST API 키 → 리다이렉트 URI `https://im.linesquare.kr/kakao.html`(예전 주소용도 유지) · 앱 → 제품 링크 관리 → 웹 도메인 `https://im.linesquare.kr`(예전 주소도 유지) · 카카오 로그인 ON · 동의항목 '카카오톡 메시지 전송'.
 알림 받을 사람은 각자 **내 알림 → 카카오톡 연결**을 한 번 누르면 됩니다.
 
 ## 동작 방식

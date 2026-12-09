@@ -3,6 +3,7 @@
 //  ② 서버 수집 · PC 수집 도우미 · 채널별 새 글이 오래 끊기면 관리자 카톡 (다시 들어오면 '복구' 카톡)
 import { db, getState, setState, getSettings, getSecrets } from "./db.js";
 import { norm } from "./keywords.js";
+import { SITE_URL } from "./alerts.js";
 
 const BRAND = new Set(["현대", "현대차", "현대자동차", "제네시스", "hyundai", "genesis", "현기", "현기차"]);
 const hourKey = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 13).replace(/[-T]/g, ""); // YYYYMMDDHH (KST)
@@ -117,7 +118,7 @@ async function sendTo(roleFilter, text, link, log, cardObj = null) {
 export async function runWatch(log = []) {
   const settings = await getSettings();
   const cfg = settings.watch || {};
-  const site = settings.siteUrl || "https://hd-issue-monitor.web.app";
+  const site = SITE_URL;
   const now = Date.now();
   const st = await getState("watch");
   const alerted = st.alerted || {};
