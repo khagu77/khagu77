@@ -47,16 +47,19 @@ export async function syncLive(changed) {
   await db.runTransaction(async (tx) => {
     const s = await tx.get(ref);
     const items = s.exists ? s.data().items || [] : [];
+    const issues = s.exists ? s.data().issues || [] : [];
     let hit = false;
     // 성향과 판정 주체(AI 분석 뱃지용)를 함께 · 예전 호출(id → 성향 글자)도 받음
-    const next = items.map((it) => {
+    const upd = (it) => {
       if (!changed.has(it.id)) return it;
       const c = changed.get(it.id);
       const v = typeof c === "string" ? { s: c } : c;
       if (it.sentiment === v.s && (!v.by || it.sentimentBy === v.by)) return it;
       hit = true;
       return { ...it, sentiment: v.s, ...(v.by ? { sentimentBy: v.by } : {}) };
-    });
-    if (hit) tx.update(ref, { items: next });
+    };
+    const next = items.map(upd);
+    const nextIss = issues.map(upd);
+    if (hit) tx.update(ref, { items: next, issues: nextIss });
   });
 }

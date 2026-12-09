@@ -261,7 +261,11 @@ async function updateStats(created, now) {
   const liveRef = db.doc("status/live");
   const snap = await liveRef.get();
   const prev = snap.exists ? snap.data().items || [] : [];
-  const next = pickForFeed(created, 40)
-    .map((p) => ({ id: p.id, site: p.site || null, sourceId: p.sourceId || "", title: p.title, channel: p.channel, source: p.source, url: p.url, time: p.time, sentiment: p.sentiment, sentimentBy: p.sentimentBy || "rule", isIssue: !!(p.isIssue || p.must), kw: (p.kw || []).slice(0, 3) }));
-  await liveRef.set({ items: [...next, ...prev].slice(0, 40), at: Timestamp.fromDate(now) });
+  const prevIss = snap.exists ? snap.data().issues || prev.filter((x) => x.isIssue) : [];
+  const row = (p) => ({ id: p.id, site: p.site || null, sourceId: p.sourceId || "", title: p.title, channel: p.channel, source: p.source, url: p.url, time: p.time, sentiment: p.sentiment, sentimentBy: p.sentimentBy || "rule", isIssue: !!(p.isIssue || p.must), kw: (p.kw || []).slice(0, 3) });
+  const next = pickForFeed(created, 40).map(row);
+  // 피드 '이슈' 탭용: 이슈 글만 따로 40건 (전체 목록에 섞이면 금방 밀려나서)
+  const iss = created.filter((p) => (p.isIssue || p.must) && !p.excluded);
+  const nextIss = iss.length ? pickForFeed(iss, 40).map(row) : [];
+  await liveRef.set({ items: [...next, ...prev].slice(0, 40), issues: [...nextIss, ...prevIss.filter((x) => !nextIss.some((y) => y.id === x.id))].slice(0, 40), at: Timestamp.fromDate(now) });
 }

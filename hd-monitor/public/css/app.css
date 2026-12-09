@@ -2017,3 +2017,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .card h3 #scSub { margin-left: auto; }
 .card h3 .sc-btn { margin-left: 12px; }
 @media (max-width: 640px) { .card h3 #scSub { margin-left: 0; } .card h3 .sc-btn { margin-left: auto; } }
+
+/* 실시간 수집 피드 탭 (전체 게시물 · 이슈 게시물) — 제목 바로 옆 왼쪽 */
+.feed-card h3 { flex-wrap: wrap; row-gap: 6px; }
+.feed-mode { margin-left: 10px; vertical-align: middle; }
+.feed-mode button { font-size: 11.5px; padding: 4px 10px; }
+.feed-card h3 .sub { margin-left: auto; }

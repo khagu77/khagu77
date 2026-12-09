@@ -82,7 +82,7 @@ export async function render(root, store) {
     <div class="kpis stagger" id="kpis"></div>
     <div class="dash-grid stagger" id="grid">
       <div class="card span-8" style="--i:1"><h3>📈 <span id="trendTitle">채널별 이슈 게시물</span> <span class="sub" id="trendSub"></span></h3><div id="trend" style="min-height:260px"></div><div class="legend" id="trendLegend"></div></div>
-      <div class="card span-4 feed-card" style="--i:2;grid-row:span 2"><h3><span class="dot"></span> 실시간 수집 피드 <span class="sub">새 글이 들어오면 바로 표시</span></h3><div class="feed-wrap"><div class="feed" id="feed"></div></div></div>
+      <div class="card span-4 feed-card" style="--i:2;grid-row:span 2"><h3><span class="dot"></span> 실시간 수집 피드 <span class="top-mode feed-mode" id="feedMode"><button data-f="all">전체 게시물</button><button data-f="issue">이슈 게시물</button></span><span class="sub">새 글이 들어오면 바로 표시</span></h3><div class="feed-wrap"><div class="feed" id="feed"></div></div></div>
       <div class="card span-4" style="--i:3"><h3>🎭 성향 분포 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="donut-wrap"><div id="donut"></div><div class="dlegend" id="dlegend"></div></div><div class="sent-trend" id="sentTrend"></div></div>
       <div class="card span-4" style="--i:4"><h3>🔑 많이 걸린 키워드 TOP 10 <span class="sub basis-sub" data-what="이슈 게시물"></span></h3><div class="rank" id="kw"></div></div>
       <div class="card span-3" style="--i:5"><h3>📉 부정·단순비난 비율 <span class="sub basis-sub" data-what="이슈 게시물 중"></span></h3><div id="negline"></div></div>
@@ -715,16 +715,26 @@ export async function render(root, store) {
 
   // 실시간 피드
   const shown = new Set();
+  // 피드 탭: 전체 게시물 · 이슈 게시물 (고른 탭은 기억)
+  let feedMode = (() => { try { return localStorage.getItem("hdmon-feedmode") === "issue" ? "issue" : "all"; } catch { return "all"; } })();
   function drawFeed(animateNew) {
-    const items = store.live?.items || [];
+    root.querySelectorAll("#feedMode button").forEach((b) => b.classList.toggle("on", b.dataset.f === feedMode));
+    const items = feedMode === "issue" ? (store.live?.issues || (store.live?.items || []).filter((p) => p.isIssue)) : (store.live?.items || []);
     // 새 글이 들어올 때 잠깐 깔리는 옅은 배경 = 채널 아이콘·이름표 색
     const FEED_COLOR = { news: "#2f7bff", cafe: "#03c75a", blog: "#17b978", post: "#12a5a5", youtube: "#ff3b3b", bobae: "#ff8a1f", clien: "#3a6df0", ppomppu: "#a259ff", instagram: "#d6249f" };
     let k = 0; // 새 글 순서: 위에서부터 차례로 날아오게
     $q("#feed").innerHTML = items.length ? items.slice(0, 30).map((p) => `<a class="feed-item ${animateNew && !shown.has(p.id) ? "new" : ""}" style="--k:${animateNew && !shown.has(p.id) ? k++ : 0};--chc:${FEED_COLOR[p.channel] || "var(--brand)"}" href="${esc(p.url)}" target="_blank" rel="noopener">
       ${chIcon(p.channel, false, p)}<div style="min-width:0"><div class="t">${srcPill(p)}${naverN(p)}${esc(p.title)}</div><div class="m">${sentBadge(p.sentiment, p.sentimentBy)}${p.isIssue ? `<span class="badge b-warn b-shine">이슈</span>` : ""}<span>${esc(sourceName(p) || p.source || "")}</span><span>· ${ago(p.time)}</span></div></div></a>`).join("")
-      : `<div class="empty"><div class="big">📡</div>수집을 기다리는 중…</div>`;
+      : `<div class="empty"><div class="big">📡</div>${feedMode === "issue" ? "새 이슈 게시물을 기다리는 중…" : "수집을 기다리는 중…"}</div>`;
     items.forEach((p) => shown.add(p.id));
   }
+  $q("#feedMode").onclick = (e) => {
+    const b = e.target.closest("button[data-f]");
+    if (!b || b.dataset.f === feedMode) return;
+    feedMode = b.dataset.f;
+    try { localStorage.setItem("hdmon-feedmode", feedMode); } catch {}
+    drawFeed(false);
+  };
   drawFeed(false);
   loadTop();
 
