@@ -495,7 +495,14 @@ export const openPost = onRequest({ timeoutSeconds: 20, memory: "256MiB", invoke
   const id = String(req.query.id || "").replace(/[^\w-]/g, "").slice(0, 60);
   try {
     const d = id ? await db.doc(`posts/${id}`).get() : null;
-    const url = d?.exists ? String(d.data().url || "") : "";
+    const p = d?.exists ? d.data() : {};
+    let url = String(p.url || "");
+    // 회원만 보는 동호회 글 → 네이버 카페 검색(제목)으로 열어 검색 결과에서 확인
+    if (p.channel === "cafe" && p.title) {
+      const { cafeSlug, lockedCafes, cafeSearchUrl } = await import("./src/cafeAuthors.js");
+      const slug = cafeSlug(url);
+      if (slug && (await lockedCafes()).has(slug)) url = cafeSearchUrl(p.title);
+    }
     if (/^https?:\/\//i.test(url)) { res.set("Cache-Control", "private, max-age=0"); return res.redirect(302, url); }
   } catch {}
   res.redirect(302, "/");

@@ -905,3 +905,13 @@ test("AI가 사고 아님으로 본 꼭 받을 글은 사고 카드 대신 일�
   assert.equal(issueEmoji(p), "");
   assert.match(alertCard(p, "https://x").content.image_url, /ytimg/);
 });
+
+test("회원 전용 동호회 → 네이버 카페 검색 링크", async () => {
+  const { cafeSlug, cafeSearchUrl } = await import("../src/cafeAuthors.js");
+  assert.equal(cafeSlug("https://cafe.naver.com/NexoCafe/12345"), "nexocafe");
+  assert.equal(cafeSlug("https://cafe.naver.com/ca-fe/cafes/1/articles/2"), "");
+  const u = new URL(cafeSearchUrl("정의선  발언에 댓글 폭발"));
+  assert.equal(u.hostname, "search.naver.com");
+  assert.equal(u.searchParams.get("ssc"), "tab.cafe.all");
+  assert.equal(u.searchParams.get("query"), "정의선 발언에 댓글 폭발");
+});

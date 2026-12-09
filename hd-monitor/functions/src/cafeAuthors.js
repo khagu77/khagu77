@@ -7,6 +7,16 @@ import { modelOf } from "./classify.js";
 
 const KEY = "cafe_author_queue";
 const HOLD = 7 * 86400e3;
+const LOCK = "cafe_locked";
+// 네이버 계정으로 글이 안 열리는(회원만 보는) 동호회 → 카톡 '게시물 보기'를 네이버 카페 검색 결과로 보냄
+// 처음부터 넣어 둔 곳 + 수집 도우미가 글을 세 번 못 연 글이 2건 이상 나온 동호회(자동). 그 동호회 글이 한 번이라도 열리면 다시 원문 링크로
+const LOCKED_SEED = ["nexocafe", "truckerking"];
+export const cafeSlug = (url) => { const m = String(url || "").match(/cafe\.naver\.com\/(?!ca-fe\/|f-e\/)([A-Za-z0-9][\w-]*)\/\d+/); return m ? m[1].toLowerCase() : ""; };
+export const cafeSearchUrl = (title) => `https://search.naver.com/search.naver?${new URLSearchParams({ ssc: "tab.cafe.all", query: String(title || "").replace(/\s+/g, " ").trim().slice(0, 80) })}`;
+export async function lockedCafes() {
+  const n = (await getState(LOCK)).n || {};
+  return new Set([...LOCKED_SEED, ...Object.keys(n).filter((k) => n[k] >= 2)]);
+}
 const isCafe = (p) => p && p.id && p.channel === "cafe" && (p.isIssue || p.must) && /cafe\.naver\.com\//.test(String(p.url || ""));
 
 export async function queueCafe(created) {
@@ -40,12 +50,23 @@ export async function applyCafeAuthors(map) {
   const now = Date.now();
   const got = new Set(ids.filter((id) => String(map[id] || "").trim()));
   const ref = db.doc(`state/${KEY}`);
+  const lref = db.doc(`state/${LOCK}`);
   await db.runTransaction(async (tx) => {
     const st = (await tx.get(ref)).data() || {};
-    const list = (st.items || [])
-      .filter((x) => !got.has(x.id))
-      .map((x) => (ids.includes(x.id) ? { ...x, tries: (x.tries || 0) + 1, next: now + 3 * 3600e3 } : x));
+    const lk = (await tx.get(lref)).data() || {};
+    const cnt = { ...(lk.n || {}) };
+    let lkChanged = false;
+    const list = [];
+    for (const x of st.items || []) {
+      const slug = cafeSlug(x.url);
+      if (got.has(x.id)) { if (slug && cnt[slug] != null) { delete cnt[slug]; lkChanged = true; } continue; }
+      if (!ids.includes(x.id)) { list.push(x); continue; }
+      const tries = (x.tries || 0) + 1;
+      if (tries >= 3 && slug) { cnt[slug] = (cnt[slug] || 0) + 1; lkChanged = true; }
+      list.push({ ...x, tries, next: now + 3 * 3600e3 });
+    }
     tx.set(ref, { items: list });
+    if (lkChanged) tx.set(lref, { n: cnt });
   });
   if (!got.size) return { saved: 0, region: 0 };
   const snaps = await db.getAll(...[...got].map((id) => db.doc(`posts/${id}`)));
