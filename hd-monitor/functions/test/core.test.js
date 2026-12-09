@@ -915,3 +915,14 @@ test("회원 전용 동호회 → 네이버 카페 검색 링크", async () => {
   assert.equal(u.searchParams.get("ssc"), "tab.cafe.all");
   assert.equal(u.searchParams.get("query"), "정의선 발언에 댓글 폭발");
 });
+
+test("신차 유출 의심 글 판정 (커뮤니티·동호회만)", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  const c = (title, channel = "bobae") => isLeak({ title, channel });
+  assert.equal(c("신형 g90 공개"), true);
+  assert.equal(c("팰리세이드 위장막 포착"), true);
+  assert.equal(c("아반떼 풀체인지 스파이샷"), true);
+  assert.equal(c("신형 g90 공개", "news"), false);
+  assert.equal(c("그랜저 고속도로 사고 사진"), false);
+  assert.equal(c("싼타페 페이스리프트 실물 봤네요", "cafe"), true);
+});

@@ -113,6 +113,12 @@ export function causeTags(t, kind) {
   return [...new Set(out)];
 }
 const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong", "🔥": "fire", "🛑🚗": "stall" };
+// 신차 유출 의심 글 (자동차 커뮤니티·동호회): 성향·'사고만' 거르기와 관계없이 바로 카톡
+//  '유출·스파이샷·위장막·테스트카'는 그대로 · '공개·포착·실물·사진' 같은 말은 '신형·풀체인지·페이스리프트' 같은 신차 말과 함께일 때만
+const LEAK_STRONG = /유출|스파이\s*샷|위장\s*막|위장\s*테스트|테스트\s*(카|차량)/;
+const LEAK_NEW = /신형|차세대|풀\s*체인지|페이스\s*리프트|부분\s*변경|페리|신차|\bF\/?L\b/i;
+const LEAK_SHOW = /공개|포착|실물|사진|이미지|떴|등장|모습|찍/;
+export const isLeak = (p) => ["bobae", "clien", "ppomppu", "cafe"].includes(p.channel) && (LEAK_STRONG.test(p.title || "") || (LEAK_NEW.test(p.title || "") && LEAK_SHOW.test(p.title || "")));
 // 날짜 아래 덧붙이는 줄: [차종 : 쏘나타] · [원인 : 음주 사고] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 const GENERIC_CAR = /^(차량|차|자동차|승용차|화물차|트럭|버스|SUV|승합차|전기차|택시|\d+\s*대)$/;
 function aiCarText(p) {
@@ -300,7 +306,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 날씨·재해 종합 기사 (낙뢰·폭우·강풍 '피해 속출'): 요약에 차 한 대 탔다·차 사고 한 줄이 섞여도 현대차 이슈가 아님
   //  → 제목에 차량·현대차 말이 없으면 알림 안 함 (제목에 '차량 화재'·'아반떼' 등이 있으면 그대로)
   const notWeather = (p) => !(WEATHER.test(p.title || "") && !CAR_IN_TITLE.test(p.title || "") && !(p.targets || []).some((t) => String(t).length >= 2 && String(p.title || "").includes(String(t).replace(/^관심:\s*/, ""))));
-  const cand = opts.resend ? created.filter((p) => !p.alerted && !p.manualGarbage && !p.dupOf) : created.filter((p) => p.alert && (p.must || notWeather(p)) && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => tms(a) - tms(b));
+  const cand = opts.resend ? created.filter((p) => !p.alerted && !p.manualGarbage && !p.dupOf) : created.filter((p) => (p.alert || (isLeak(p) && !p.noAlert?.length)) && (p.must || notWeather(p)) && (p.isIssue || p.must) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p) || isLeak(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => tms(a) - tms(b));
   // 꼭 받을 글(관심 유튜브 등)이 빠지면 이유를 남김 — 나중에 '왜 안 왔지?'를 바로 확인
   const mustWhy = (p) => !p.alert ? "알림 대상 아님" : p.manualGarbage ? "가비지" : p.dupOf ? "중복 글" : !fresh(p) ? `올린 지 ${Math.round((Date.now() - tms(p)) / 3600e3)}시간 지남` : favOnly[p.channel] && !p.fav ? "관심 목록 아님" : "";
   const mustOut = created.filter((p) => p.must && !cand.includes(p)).map((p) => `${String(p.title).slice(0, 20)}: ${mustWhy(p) || "?"}`);
@@ -321,7 +327,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   const sentOnly = { ...(DEFAULT_SETTINGS.alert.sentOnly || {}), ...(ctx.settings.alert?.sentOnly || {}) };
   // 사고 글도 카드에 성향을 같이 넣으려고 AI로 읽음 (보낼지 말지는 성향과 관계없이)
   const sentAll = cand.filter((p) => sentOnly[p.channel]);
-  const sentChk = sentAll.filter((p) => !p.must && !KIND[issueEmoji(p)]);
+  const sentChk = sentAll.filter((p) => !p.must && !KIND[issueEmoji(p)] && !isLeak(p)); // 유출 의심 글은 성향과 관계없이 보냄
   if (sentAll.length) {
     const need = sentAll.filter((p) => p.sentimentBy !== "manual" && p.sentimentBy !== "gemini" && p.sentimentBy !== "claude");
     if (need.length) {
