@@ -70,6 +70,20 @@ export async function render(root, store) {
               <li>왼쪽 아이콘은 항상 크롬 · 우리 아이콘은 알림 오른쪽 <b>›</b>를 눌러 펼치면 보임</li>
             </ol>
           </div>
+          <div class="og-col cr-help">
+            <div class="cr-txt"><b>'알림이 차단되어 있어요'가 뜰 때</b> <small>윈도우·맥 크롬 같음</small><br>주소창 맨 왼쪽 <b>⚙ 아이콘</b>을 누르면 오른쪽 같은 창이 떠요. <b>알림</b>을 켜고 페이지를 <b>새로고침</b>한 뒤 '이 기기에서 알림 받기'를 다시 누르세요. 컴퓨터 설정에서 알림을 허용해도 이건 따로 켜야 해요.</div>
+            <div class="cr-mock" role="img" aria-label="크롬 사이트 설정 창 예시: 알림 켜기">
+              <div class="cr-bar"><i class="cr-ic">⚙</i><span>${location.hostname}/…</span></div>
+              <div class="cr-pop">
+                <div class="cr-h">${location.hostname}<span>✕</span></div>
+                <div class="cr-r cr-sub">🔒 이 연결은 안전합니다<span>›</span></div>
+                <div class="cr-r cr-hl">🔔 알림<i class="cr-tg on"></i></div>
+                <div class="cr-r">🔊 소리<i class="cr-tg on"></i></div>
+                <div class="cr-r cr-sub">⚙ 사이트 설정<span>↗</span></div>
+              </div>
+              <i class="cr-mk k1">1</i><i class="cr-mk k2">2</i>
+            </div>
+          </div>
         </div>
         <div class="og-title"><span>📱</span>휴대폰 알림 설정 · 화면 보고 따라하기</div>
         <div class="os-guide og-phones">
