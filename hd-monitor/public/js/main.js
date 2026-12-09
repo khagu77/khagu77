@@ -764,7 +764,7 @@ function versionWatch() {
     const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
     const v = r?.ok ? (await r.json().catch(() => ({}))).v : null;
     if (!v || v === APP_V) return;
-    const bar = h(`<div class="new-ver" id="newVer"><span>✨ <b>새 버전이 있어요</b><small class="nv-auto" id="nvAuto"></small></span><button class="btn primary sm" id="nvGo">새로고침</button><button class="pl-x" id="nvX" aria-label="닫기">✕</button></div>`);
+    const bar = h(`<div class="new-ver" id="newVer"><span><b>✨ 새 버전이 있어요</b><small class="nv-auto" id="nvAuto"></small></span><button class="btn primary sm" id="nvGo">새로고침</button><button class="pl-x" id="nvX" aria-label="닫기">✕</button></div>`);
     document.body.append(bar);
     $("#nvGo").onclick = freshOpen;
     $("#nvX").onclick = () => bar.remove();
