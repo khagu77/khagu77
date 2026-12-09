@@ -764,11 +764,28 @@ function versionWatch() {
     const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
     const v = r?.ok ? (await r.json().catch(() => ({}))).v : null;
     if (!v || v === APP_V) return;
-    const bar = h(`<div class="new-ver" id="newVer"><span>✨ <b>새 버전이 있어요</b></span><button class="btn primary sm" id="nvGo">새로고침</button><button class="pl-x" id="nvX" aria-label="닫기">✕</button></div>`);
+    const bar = h(`<div class="new-ver" id="newVer"><span>✨ <b>새 버전이 있어요</b><small class="nv-auto" id="nvAuto"></small></span><button class="btn primary sm" id="nvGo">새로고침</button><button class="pl-x" id="nvX" aria-label="닫기">✕</button></div>`);
     document.body.append(bar);
     $("#nvGo").onclick = freshOpen;
     $("#nvX").onclick = () => bar.remove();
+    autoReload();
   };
+  // 10분 동안 새로고침을 안 누르면 자동으로 새로고침 (닫기를 눌러도) — 단, 글을 쓰는 중이거나 창(팝업)이 열려 있으면 끝날 때까지 기다림
+  let autoAt = 0;
+  const busy = () => {
+    const a = document.activeElement;
+    return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) || !!document.querySelector(".modal-back, .modal");
+  };
+  function autoReload() {
+    if (autoAt) return;
+    autoAt = Date.now() + 10 * 60e3;
+    const t = setInterval(() => {
+      const left = autoAt - Date.now();
+      const el = $("#nvAuto");
+      if (el) el.textContent = left > 60e3 ? `${Math.ceil(left / 60e3)}분 뒤 자동 새로고침` : left > 0 ? `${Math.ceil(left / 1e3)}초 뒤 자동 새로고침` : "작업이 끝나면 자동 새로고침";
+      if (left <= 0 && !busy()) { clearInterval(t); freshOpen(); }
+    }, 1000);
+  }
   setInterval(check, 5 * 60e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
   setTimeout(check, 30e3);
