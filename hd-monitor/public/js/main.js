@@ -24,7 +24,10 @@ function sfxPlay(key, make, vol = 1) {
   if (o.el.src !== o.src) o.el.src = o.src; // 무음으로 허용 받은 같은 재생기에 진짜 알림음을 넣어 재생
   o.el.muted = false; o.el.volume = vol;
   try { o.el.currentTime = 0; } catch {}
-  return o.el.play();
+  const p = o.el.play();
+  // 브라우저가 막으면 다음 클릭·터치 때 다시 허용 받도록 (한 번 허용 받은 걸로 끝내지 않음)
+  p?.catch?.(() => { o.ok = false; });
+  return p;
 }
 let sfxSpoke = false;
 function sfxUnlock() {
@@ -43,7 +46,7 @@ function sfxUnlock() {
   }
   if (!sfxSpoke) { sfxSpoke = true; try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {} }
 }
-for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, sfxUnlock, { capture: true, passive: true });
+for (const ev of ["pointerdown", "mousedown", "click", "touchend", "keydown"]) document.addEventListener(ev, sfxUnlock, { capture: true, passive: true });
 import { renderLogin, renderPending } from "./views/login.js";
 import { categoriesFor } from "./shared/classify.js";
 const toMs = (v) => (v?.toMillis ? v.toMillis() : v?.toDate ? v.toDate().getTime() : v ? new Date(v).getTime() : 0);
