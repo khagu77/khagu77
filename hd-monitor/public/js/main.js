@@ -102,6 +102,7 @@ async function boot() {
     await startShell();
     pushGuard().catch(() => {});
     versionWatch();
+    idleCalm();
     badgeClear();
     scrollHints();
     pullRefresh();
@@ -753,6 +754,15 @@ function badgeClear() {
   };
   clear();
   document.addEventListener("visibilitychange", clear);
+}
+
+// 3분 동안 마우스·키보드·스크롤이 없으면 꾸밈 애니메이션을 멈춤 (띄워만 둔 화면이 노트북을 느리게 하지 않게) · 움직이면 바로 다시
+function idleCalm() {
+  const root = document.documentElement;
+  let t = 0;
+  const wake = () => { if (root.classList.contains("idle")) root.classList.remove("idle"); clearTimeout(t); t = setTimeout(() => root.classList.add("idle"), 3 * 60e3); };
+  for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "focus"]) window.addEventListener(ev, wake, { passive: true });
+  wake();
 }
 
 function versionWatch() {

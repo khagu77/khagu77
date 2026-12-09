@@ -74,7 +74,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bg-fx .blob {
   position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%;
   filter: blur(80px); opacity: .32; mix-blend-mode: screen;
-  animation: drift 26s var(--ease) infinite alternate;
+  /* 화면 전체 크기의 흐린 원이 계속 움직이면 맥(레티나)에서 매 프레임 전체를 다시 그려 CPU를 많이 씀 → 멈춘 배경으로 */
 }
 .bg-fx .b1 { background: #00aad2; top: -18vmax; left: -10vmax; }
 .bg-fx .b2 { background: #2f4bff; bottom: -22vmax; right: -12vmax; animation-duration: 32s; animation-delay: -8s; }
@@ -85,7 +85,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 50% 30%, #000 10%, transparent 60%);
-  animation: gridmove 40s linear infinite;
   opacity: .5;
 }
 @keyframes drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8vmax, 6vmax) scale(1.12); } 100% { transform: translate(-6vmax, 10vmax) scale(.95); } }
@@ -2044,3 +2043,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @keyframes flSweep { from { background-position: 200% 0; } to { background-position: 0 0; } }
 @keyframes flDot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .feed-live .fl-t, .feed-live .fl-dots i { animation: none; } .feed-live .fl-t { -webkit-text-fill-color: currentColor; } .feed-live .fl-dots i { opacity: .7; } }
+
+/* 3분 동안 조작이 없으면 꾸밈 애니메이션 멈춤 (카톡 소식 흐름 띠는 계속) */
+html.idle *:not(.kk-roll), html.idle *::before, html.idle *::after { animation-play-state: paused !important; }

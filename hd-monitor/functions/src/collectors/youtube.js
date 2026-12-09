@@ -94,22 +94,27 @@ export async function collectYoutubeRss({ settings, secrets = {}, log }) {
   let fail = 0;
   let read = 0;
   let viaApi = 0;
+  let covered = 0;
   const { hour, minute } = kstParts();
   const hm = hour * 60 + (minute || 0);
   const peak = hm >= 7 * 60 + 30 && hm < 10 * 60; // 아침 집중 시간
   let peakApi = 0, peakApiNew = 0;
-  const res = await pool(chans, 6, async (c) => {
+  const res = await pool(chans, 4, async (c) => {
     let items = [];
     let via = "yt:rss";
     try {
-      const r = await fetchWithTimeout(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(c.id)}`);
+      const u = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(c.id)}`;
+      let r = await fetchWithTimeout(u).catch(() => null);
+      // 유튜브 RSS 는 가끔 503(일시 오류)을 줌 → 잠깐 쉬고 한 번 더
+      if (!r || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 1500)); r = await fetchWithTimeout(u); }
       if (!r.ok) throw new Error(`${c.name} RSS ${r.status}`);
       items = parseRss(await r.text(), c.id);
       if (!items.length) throw new Error(`${c.name} RSS 비어 있음`);
     } catch (e) {
-      // RSS 실패 → API 로 대신 (채널당 1시간에 한 번)
+      // RSS 실패 → API 로 대신 (관심 채널당 30분에 한 번 · 1단위)
       if (c.auto) return; // 자동 추적 채널은 RSS 실패해도 조용히 넘어감 (할당량·경고 아낌)
-      if (!key || Date.now() - (apiAt[c.id] || 0) < 60 * 60e3) throw e;
+      if (key && Date.now() - (apiAt[c.id] || 0) < 30 * 60e3) { covered++; return; } // 30분 안에 API 로 확인한 채널 → 놓친 영상 없음 (실패로 세지 않음)
+      if (!key) throw e;
       apiAt[c.id] = Date.now();
       items = await channelUploadsApi(c, key);
       via = "yt:api";
@@ -136,7 +141,7 @@ export async function collectYoutubeRss({ settings, secrets = {}, log }) {
   await markShorts(out.filter((x) => x.via === "yt:api"));
   for (const r of res) if (!r.ok) { fail++; if (fail <= 2) log.push(`유튜브 RSS: ${r.error.message}`); }
   await setState("yt_rss_seen", seenDoc);
-  log.push(`유튜브 관심 채널 ${fav.length}곳${watch.length ? `·수집 전용 ${watch.length}곳` : ""}${auto.length ? `·자동 추적 ${auto.length}곳(판매·화물 채널 ${auto.filter((c) => c.trade).length}곳은 심각한 이슈만)` : ""} 확인 (영상 ${read}개 읽음${viaApi ? `, RSS 대신 API ${viaApi}곳` : ""}${peakApi ? `, 아침 집중 확인 API ${peakApi}곳${peakApiNew ? `·RSS보다 먼저 ${peakApiNew}건` : ""}` : ""}), 새 영상 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
+  log.push(`유튜브 관심 채널 ${fav.length}곳${watch.length ? `·수집 전용 ${watch.length}곳` : ""}${auto.length ? `·자동 추적 ${auto.length}곳(판매·화물 채널 ${auto.filter((c) => c.trade).length}곳은 심각한 이슈만)` : ""} 확인 (영상 ${read}개 읽음${viaApi ? `, RSS 대신 API ${viaApi}곳` : ""}${covered ? `, RSS 일시 지연 ${covered}곳은 30분 안에 API로 확인함` : ""}${peakApi ? `, 아침 집중 확인 API ${peakApi}곳${peakApiNew ? `·RSS보다 먼저 ${peakApiNew}건` : ""}` : ""}), 새 영상 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
   return out;
 }
 
