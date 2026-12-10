@@ -1,7 +1,8 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
 import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
-import { safeKinds } from "../shared/classify.js";
+import { safeKinds, modelOf } from "../shared/classify.js";
+import { carImg, mxColor } from "../ui.js";
 
 // 가비지로 이동 · 가비지에서 제외: 고른 글이 왼쪽 메뉴로 엿가락처럼 늘어나며 소용돌이 속으로 '슈우욱' 빨려 들어감 (지니 효과)
 // · 글을 가는 세로 조각으로 잘라, 메뉴에 가까운 조각부터 좁아지며 모임 → 넓은 데서 좁은 데로 깔때기
@@ -187,6 +188,14 @@ function rangeOf(p, from, to) {
   return [from ? new Date(from) : new Date(sod - 6 * 86400e3), to ? new Date(new Date(to).getTime() + 60e3) : null];
 }
 
+// 관심 동호회 글: 동호회 이름 위에 차종 배지 (대시보드 지역 분포의 차종 칩과 같은 모양·색)
+function carChip(p) {
+  if (p.channel !== "cafe" || !p.fav) return "";
+  const m = modelOf(p);
+  if (!m || m === "차종 미상") return "";
+  const f = carImg(m);
+  return `<span class="src-car" style="--c:${mxColor(m)}">${f ? `<img src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : ""}${esc(m)}</span>`;
+}
 export async function render(root, store, { arg, qs }) {
   // 이슈로 옮긴 글이 들어갈 메뉴: 그 글의 채널만 담는 카테고리 → 채널을 담는 카테고리 → 전체
   const chanCat = (p) => { const cs = (store.settings.categories || []).filter((c) => !c.fav && c.id !== "garbage" && (c.channels || []).includes(p?.channel)); return (cs.find((c) => c.channels.length === 1) || cs[0])?.id || "all"; };
@@ -583,7 +592,7 @@ export async function render(root, store, { arg, qs }) {
       ${chIcon(p.channel, false, p)}
       <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${p.region ? `<span class="badge b-region" title="작성자 닉네임 '${esc(p.author || "")}' 에서 추정한 지역">📍${esc(p.regionPlace && p.regionPlace !== p.region ? `${p.region} ${p.regionPlace}` : p.region)}</span>` : ""}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${statsHtml(p)}${badges}</div></div></div>
-      <div class="src">${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
+      <div class="src">${carChip(p)}${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${st.sort === "alertedAt" || p.alerted ? `수집 ${esc(fmtTime(p.collectedAt))}` : `${ago(p.collectedAt)} 수집`}</small>${p.alerted && p.alertedAt ? `<small class="tm-kk">💬 발송 ${esc(fmtTime(p.alertedAt))}</small>` : ""}</div>
       <div class="more"></div>
     </div>`;

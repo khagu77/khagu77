@@ -1,5 +1,5 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
-import { cafeTitle, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate } from "../ui.js";
+import { cafeTitle, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
 import { reportPeriod, ymd, ymd as ymdOf } from "../report-period.js";
@@ -11,8 +11,6 @@ const days = (n, end = new Date()) => Array.from({ length: n }, (_, i) => dayKey
 
 
 // 차종 → 현대차·제네시스 공식 사이트 측면 이미지(작게 줄여 /img/cars에 둠) · 없는 차종(단종 등)은 실루엣
-const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avante", 싼타페: "santafe", 팰리세이드: "palisade", 투싼: "tucson", 코나: "kona", "코나 EV": "kona-ev", 베뉴: "venue", 캐스퍼: "casper", "캐스퍼 EV": "casper-ev", "캐스퍼 일렉트릭": "casper-ev", 스타리아: "staria", "스타리아 EV": "staria-ev", 포터: "porter", "포터 EV": "porter-ev", 카운티: "county", 쏠라티: "solati", 넥쏘: "nexo", 아이오닉5: "ioniq5", 아이오닉6: "ioniq6", 아이오닉9: "ioniq9", "아이오닉5 N": "ioniq5n", "아이오닉6 N": "ioniq6n",
-  G70: "g70", G80: "g80", "G80 EV": "g80-ev", G90: "g90", EQ900: "g90", GV60: "gv60", GV70: "gv70", "GV70 EV": "gv70-ev", GV80: "gv80", GV90: "gv90" };
 // 신차 순서(최근 출시·풀체인지·부분변경이 앞, 2026-12 기준) — 같은 수일 때 신차를 먼저 보여 줌 · 새 차가 나오면 맨 앞에 추가
 // GV90(JG) → 투싼(NX5, 26.10) → 아반떼(CN8, 26.8) → 그랜저(GN7 PE, 26.5) → 스타리아 EV(US4 EV, 26.4) → 넥쏘(NH2) → 아이오닉6 N(CE N) → 아이오닉6(CE PE) → GV60(JW)
 // → 아이오닉9(ME1) → 팰리세이드(LX3) → 캐스퍼 일렉트릭(AX EV) → 아이오닉5(NE PE) → GV70(JK PE) → G70(IK PE) → G80(RG3 PE) → 싼타페(MX5) → GV80(JX PE)
@@ -31,7 +29,6 @@ const CNT_Q = `<span class="qtip" tabindex="0" role="button" aria-label="두 카
   <tr><td>지역 X · 차종 O</td><td class="n">❌</td><td class="y">✅</td></tr></tbody></table>
   <span class="qt-d">지역은 크롬 수집 도우미가 작성자 닉네임을 읽어야 알 수 있어서, 닉네임을 아직 못 읽었거나 닉네임에 지역이 없는 글은 지도에서 빠져요.</span></span></span>`;
 const subH = (t) => String(t).split(" · ").map((x) => `<span class="nw">${esc(x)}</span>`).join(" · ");
-const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
 const CAR_SVG = `<svg viewBox="0 0 64 24" aria-hidden="true"><path d="M4 17.5c0-2.6 1.4-4 4-4.6l8.2-1.8 7.6-5.1c1.4-.9 3-1.4 4.7-1.4h10.3c2 0 3.9.8 5.3 2.2l4.6 4.5 7.1 1.3c2.4.5 4.2 2.5 4.2 5v1.6c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z" fill="currentColor" opacity=".55"/><circle cx="16" cy="19" r="4.2" fill="currentColor"/><circle cx="48" cy="19" r="4.2" fill="currentColor"/></svg>`;
 
 // 1~3위 리본 달린 메달 (금·은·동) — 직접 그린 SVG라 기기마다 똑같이 보임
@@ -223,6 +220,7 @@ export async function render(root, store) {
     const rs = Object.entries(reg).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko"));
     // 차종마다 같은 색 (차종별 수량 순위 기준) — 지역 막대에서도 같은 색으로 이어 보이게
     const colOf = {}; ms.slice(0, MX_PAL.length).forEach(([m], i) => (colOf[m] = MX_PAL[i]));
+    setMxColors(colOf); // 게시물 목록(관심 동호회 글)의 차종 배지도 같은 색으로
     const col = (m) => colOf[m] || "var(--mx-other)"; // 색 순위 밖 차종은 연한 회청색 (차종 미상 줄무늬와 구분)
     const unk = Object.entries(mod).filter(([m]) => UNK(m)).reduce((a, [, n]) => a + n, 0);
     return { reg, mod, cell, UNK, ms, rs, colOf, col, unk, tot: Object.values(reg).reduce((a, b) => a + b, 0) };
