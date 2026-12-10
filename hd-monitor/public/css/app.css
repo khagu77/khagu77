@@ -2316,3 +2316,15 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .ct-tbl .ct-ch .chips { gap: 4px; }
   .ct-tbl .ct-ch .chip { height: 22px !important; padding: 0 7px !important; font-size: 10.5px; }
 }
+/* 모바일 카테고리 카드: 더 촘촘하게 · 높이와 칸 맞춤 */
+@media (max-width: 720px) {
+  .ct-tbl tr { gap: 5px 6px; padding: 8px 0; align-items: end; }
+  .ct-tbl .ct-mv { gap: 0; height: 26px; }
+  .ct-tbl .ct-mv .btn { width: 22px; height: 26px; font-size: 9px; }
+  .ct-tbl .ct-name .input { height: 26px; font-size: 12px; padding: 0 7px; border-radius: 7px; }
+  .ct-tbl .ct-del { height: 26px; } .ct-tbl .ct-del .btn { width: 24px; height: 26px; font-size: 10px; }
+  .ct-tbl :is(.ct-par, .ct-fl, .ct-fav, .ct-ch)::before { font-size: 9.5px; margin: 0 0 1px 1px; line-height: 1.2; }
+  .ct-tbl :is(.ct-par, .ct-fl, .ct-fav) select.input { height: 24px; font-size: 10.5px; padding: 0 18px 0 6px; border-radius: 6px; background-position: right 5px center; }
+  .ct-tbl .ct-ch .chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .ct-tbl .ct-ch .chip { height: 21px !important; padding: 0 2px !important; font-size: 10px; justify-content: center; border-radius: 6px; white-space: nowrap; overflow: hidden; letter-spacing: -0.05em; }
+}
