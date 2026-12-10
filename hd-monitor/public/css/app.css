@@ -2384,3 +2384,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .set-view .card h3 .xls-dl { flex: none; width: 30px; height: 30px; margin-left: 8px; }
   .set-view .card h3 .xls-dl svg, .set-view .card h3 .xls-dl img { width: 18px; height: 18px; }
 }
+/* 성향 뱃지 새 디자인: 둥근 알약 · 옅은 색 바탕 + 같은 색 테두리 · 얼굴 아이콘은 글자 앞에 그대로 (다른 뱃지와 높이·모양 맞춤) */
+.badge.b-sent { --c: var(--neu); clip-path: none; border-radius: 99px; padding: 0 8px 0 4px; gap: 3px; font-weight: 700; text-shadow: none;
+  color: color-mix(in srgb, var(--c) 62%, #fff); background: color-mix(in srgb, var(--c) 17%, transparent) !important; border: 1px solid color-mix(in srgb, var(--c) 48%, transparent); }
+.badge.b-sent::before { background: none; margin: 0; padding: 0; font-size: 11.5px; align-self: center; }
+.badge.b-sent.b-neg { --c: var(--neg); } .badge.b-sent.b-abuse { --c: var(--abuse); } .badge.b-sent.b-neu { --c: var(--neu); } .badge.b-sent.b-pos { --c: var(--pos); }
+:root[data-theme="light"] .badge.b-sent { color: color-mix(in srgb, var(--c) 85%, #000); background: color-mix(in srgb, var(--c) 12%, #fff) !important; }
+.dlegend .r .badge.b-sent { padding: 0 7px 0 3px; }
