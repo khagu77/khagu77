@@ -313,6 +313,22 @@ function otherBrandIn(p) {
   return OTHER_MODEL_EN.some((w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(t));
 }
 // 대표 차종 · 타사 차 글이면 null (지역별 차종 통계에서 뺌)
+// 동호회 닉네임에서 보유 차량 (예: '싼타페MX5_수원' → 싼타페, '대구팰리' → 팰리세이드, 'GN7하브' → 그랜저)
+//  영문 코드명(IG·DM·GN7 …)은 앞뒤에 다른 영문자가 없을 때만 (TIGER 속 IG 같은 오인 방지) · 가장 긴 이름부터
+let NICK_KEYS = null;
+export function nickModel(nick) {
+  const t = String(nick || "").toUpperCase().replace(/\s+/g, "");
+  if (!t) return null;
+  NICK_KEYS ||= [...new Set([...MODEL_NAMES, ...Object.keys(MODEL_ALIAS), "아이오닉5", "아이오닉6", "아이오닉9"])].map((k) => k.replace(/\s+/g, "").toUpperCase()).sort((a, b) => b.length - a.length);
+  for (const k of NICK_KEYS) {
+    const i = t.indexOf(k);
+    if (i < 0) continue;
+    if (/^[A-Z0-9]+$/.test(k) && (/[A-Z]/.test(t[i - 1] || "") || /[A-Z]/.test(t[i + k.length] || ""))) continue;
+    const m = asModel(k);
+    if (m) return m;
+  }
+  return null;
+}
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();

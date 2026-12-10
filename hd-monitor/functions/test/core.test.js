@@ -991,3 +991,12 @@ test("유출 오탐: 이미 나온 차의 시공·컬러 비교 후기는 유출
   assert.equal(isLeak({ channel: "bobae", title: "신형 g90 공개" }), true);
   assert.equal(isLeak({ channel: "cafe", title: "신형 싼타페 위장막 테스트카 포착 (시승 아님)" }), true);
 });
+
+test("닉네임으로 보유 차량", async () => {
+  const { nickModel } = await import("../src/classify.js");
+  assert.equal(nickModel("싼타페MX5_수원"), "싼타페");
+  assert.equal(nickModel("대구팰리"), "팰리세이드");
+  assert.equal(nickModel("GN7 하브 아빠"), "그랜저");
+  assert.equal(nickModel("TIGER_kim"), null);
+  assert.equal(nickModel("행복한하루"), null);
+});
