@@ -1018,3 +1018,10 @@ test("커뮤니티 글 본문의 차종 이름 (기본어에 없는 상용차도
   const L = A.infoLines({ channel: "bobae", title: "상용버스 닐링스위치 작동요류", desc: "", _body: "유니버스2022년식 닐링스위치를 누르면 멈춰버립니다", sentiment: "neg", targets: [] });
   assert.ok(L[0].includes("유니버스"), L[0]);
 });
+
+test("XRT(오프로드 트림)는 같은 차종", async () => {
+  const { asModel, HMG_ANY } = await import("../src/classify.js");
+  assert.equal(asModel("팰리세이드"), "팰리세이드");
+  assert.ok(HMG_ANY.test("2027 Palisade XRT Pro spotted"));
+  assert.ok(HMG_ANY.test("New XRT trim spied"));
+});
