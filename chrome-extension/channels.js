@@ -1088,13 +1088,48 @@ function extractJsonAfter(html, marker) {
   return null;
 }
 
+// 유튜브 영상 정보 받기 → { ok, status, html, player, initialData, viaApi }
+// 영상 화면(watch)을 받는다. 유튜브가 쇼츠 화면(/shorts/)으로 넘기는 영상은 그 넘김을 따라가지 않고
+// (따라가면 크롬이 CORS 로 막아 '오류'에 남고 수집 실패 · 2026-12-10 Gw8QlbmzHY8)
+// 일반 영상처럼 내부 API(next)로 같은 정보(제목·채널·게시일·댓글 시작점)를 받는다.
+const YT_CLIENT_VERSION = "2.20251120.00.00";
+async function youtubeWatch(id) {
+  const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=ko&gl=KR`, { credentials: "omit", cache: "no-store", redirect: "manual" });
+  if (res.type !== "opaqueredirect" && !(res.status >= 300 && res.status < 400)) {
+    if (!res.ok) return { ok: false, status: res.status };
+    const html = await res.text();
+    return { ok: true, html, player: extractJsonAfter(html, "ytInitialPlayerResponse"), initialData: extractJsonAfter(html, "ytInitialData") };
+  }
+  const r = await fetch("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", {
+    method: "POST", credentials: "omit", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: YT_CLIENT_VERSION, hl: "ko", gl: "KR" } }, videoId: id }),
+  });
+  if (!r.ok) return { ok: false, status: r.status };
+  const initialData = await r.json();
+  const txt = (x) => (x ? x.simpleText || (x.runs || []).map((y) => y.text).join("") : "");
+  let title = "", author = "", dateText = "";
+  const walkAll = (o) => {
+    if (!o || typeof o !== "object") return;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === "videoPrimaryInfoRenderer" && !title) { title = txt(v.title); dateText = txt(v.dateText); }
+      if (k === "videoOwnerRenderer" && !author) author = txt(v.title);
+      walkAll(v);
+    }
+  };
+  walkAll(initialData);
+  const m = dateText.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  const publishDate = m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : "";
+  const player = title ? { playabilityStatus: { status: "OK" }, videoDetails: { title, author }, microformat: { playerMicroformatRenderer: { publishDate } } } : null;
+  return { ok: true, html: "", player, initialData, viaApi: true };
+}
+
 // 영상 화면에서 제목·채널 이름·게시일 → { id, url, title, channel, date, hasTime }
 async function readYoutubeInfo(url) {
   const id = youtubeVideoId(url);
   if (!id) throw new Error("유튜브 영상 주소가 아닙니다");
-  const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=ko&gl=KR`, { credentials: "omit", cache: "no-store" });
-  if (!res.ok) throw new Error(`유튜브 ${res.status} 응답`);
-  const player = extractJsonAfter(await res.text(), "ytInitialPlayerResponse");
+  const w = await youtubeWatch(id);
+  if (!w.ok) throw new Error(`유튜브 ${w.status} 응답`);
+  const player = w.player;
   const v = player?.videoDetails;
   if (!v?.title) throw new Error("영상 정보를 읽지 못함 (삭제·비공개 영상일 수 있음)");
   const mf = player.microformat?.playerMicroformatRenderer || {};

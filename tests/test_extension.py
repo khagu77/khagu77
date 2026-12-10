@@ -2030,3 +2030,49 @@ def test_youtube_newest_sort(tmp_path: Path):
         assert sorted(got) == ["새 댓글", "숨겨졌던 댓글", "인기 댓글"], got
         assert seen == ["TOP1", "NEW1"], seen
         ctx.close()
+
+
+def test_youtube_shorts_redirect(tmp_path: Path):
+    """유튜브가 영상을 쇼츠 화면(/shorts/)으로 넘겨도 따라가지 않고(크롬 CORS 오류 · 수집 실패 방지)
+    일반 영상처럼 내부 API(next)로 제목·채널·게시일·댓글을 받는다 (2026-12-10 Gw8QlbmzHY8)."""
+    hits = []
+    next_first = {"contents": {"twoColumnWatchNextResults": {"results": {"results": {"contents": [
+        {"videoPrimaryInfoRenderer": {"title": {"runs": [{"text": "현대차의 군대식 해결방법"}]}, "dateText": {"simpleText": "2026. 5. 7."}}},
+        {"videoSecondaryInfoRenderer": {"owner": {"videoOwnerRenderer": {"title": {"runs": [{"text": "모트라인 MOTline"}]}}}}},
+        {"itemSectionRenderer": {"sectionIdentifier": "comment-item-section", "contents": [
+            {"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {"token": "TOP1"}}}}]}}]}}}}}
+
+    def yt(route):
+        u = route.request.url
+        hits.append(u)
+        if "/watch" in u:
+            return route.fulfill(status=303, headers={"Location": "https://www.youtube.com/shorts/Gw8QlbmzHY8"}, body="")
+        if "/shorts/" in u:
+            return route.fulfill(status=500, body="")
+        body = json.loads(route.request.post_data or "{}")
+        if body.get("videoId"):
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps(next_first))
+        return route.fulfill(status=200, content_type="application/json", body=json.dumps(YT_PAGES.get(body.get("continuation"), {})))
+
+    with sync_playwright() as p:
+        ctx = p.chromium.launch_persistent_context(
+            str(tmp_path / "profile"), executable_path=CHROMIUM, headless=True, timezone_id="Asia/Seoul",
+            args=[f"--disable-extensions-except={EXT_DIR}", f"--load-extension={EXT_DIR}"])
+        ctx.route("https://www.youtube.com/**", yt)
+        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        ext = f"chrome-extension://{sw.url.split('/')[2]}"
+        page = ctx.new_page()
+        errors = []
+        page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        page.goto(f"{ext}/app.html")
+        got = page.evaluate("""async () => { const r = { url: 'https://www.youtube.com/watch?v=Gw8QlbmzHY8' };
+          await collectYoutube(r, () => false); return { n: r.comments.length, title: r.title, author: r.author }; }""")
+        assert got == {"n": 4, "title": "현대차의 군대식 해결방법", "author": "모트라인 MOTline"}, got
+        assert not any("/shorts/" in h for h in hits), hits  # 쇼츠 화면으로 가지 않음
+        assert not [e for e in errors if "CORS" in e], errors
+        # 게시물 찾기 화면의 '유튜브 새 콘텐츠' 추가도 같은 방식
+        page.goto(f"{ext}/lx3.html")
+        info = page.evaluate("""async () => { const v = await readYoutubeInfo('https://youtu.be/Gw8QlbmzHY8');
+          return { title: v.title, channel: v.channel, date: v.date && v.date.toISOString() }; }""")
+        assert info == {"title": "현대차의 군대식 해결방법", "channel": "모트라인 MOTline", "date": "2026-05-06T15:00:00.000Z"}, info
+        ctx.close()

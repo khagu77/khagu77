@@ -351,9 +351,11 @@ async function collectYoutube(result, isStopped, onProgress) {
   let html, player, initialData, ps;
   for (let attempt = 0; ; attempt++) {
     try {
-      const resp = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=ko&gl=KR`, { credentials: "omit", cache: "no-store" });
-      if (!resp.ok) throw new CollectError(`HTTP ${resp.status}`);
-      html = await resp.text();
+      const w = await youtubeWatch(videoId); // 쇼츠로 넘기는 영상도 일반 영상처럼 (넘김을 따라가지 않음)
+      if (!w.ok) throw new CollectError(`HTTP ${w.status}`);
+      html = w.html;
+      player = w.player;
+      initialData = w.initialData;
     } catch (e) {
       if (attempt === 0 && !isStopped()) {
         await sleep(4000);
@@ -361,8 +363,6 @@ async function collectYoutube(result, isStopped, onProgress) {
       }
       throw e instanceof CollectError ? e : new CollectError(`유튜브 접속 실패: ${e.message}`);
     }
-    player = extractJsonAfter(html, "ytInitialPlayerResponse");
-    initialData = extractJsonAfter(html, "ytInitialData");
     ps = player?.playabilityStatus;
     const reason = `${ps?.reason || ""} ${ps?.messages?.join?.(" ") || ""}`;
     const goneNow = ps?.status && ps.status !== "OK" && (ps.status === "ERROR" || GONE.test(reason));
@@ -372,7 +372,7 @@ async function collectYoutube(result, isStopped, onProgress) {
   }
 
   const apiKey = html.match(/"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/)?.[1];
-  const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"/)?.[1] || "2.20241001.00.00";
+  const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"/)?.[1] || YT_CLIENT_VERSION;
   const visitorData = html.match(/"VISITOR_DATA"\s*:\s*"([^"]+)"/)?.[1];
   result.title = player?.videoDetails?.title || "";
   result.author = player?.videoDetails?.author || "";
