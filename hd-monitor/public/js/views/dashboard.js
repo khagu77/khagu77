@@ -150,14 +150,24 @@ export async function render(root, store) {
   const byNonShort = (a, b) => b[1] - a[1] || (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || both(b) - both(a) || (tOf(a) === tOf(b) ? 0 : tOf(a) < tOf(b) ? -1 : 1) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
   // 관심 동호회·유튜브 TOP 줄 수 = 옆 '채널별 이슈' 줄 수 (7~10줄 · 카드 높이를 맞춰 빈 자리 없게)
   let favN = 7;
-  const favLabel = new Map();
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
-    const ck = `${key}${byPosted ? ":posted" : ""}:v7:${monthly ? "m" : ""}${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
+    const ck = `${key}${byPosted ? ":posted" : ""}:v8:${monthly ? "m" : ""}${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
     // 동호회 이름은 짧게: 설정 › 관심 동호회 이름 → 대괄호 안 이름 (누르면 가는 조건은 원래 이름 그대로)
-    const label = catId === "cafe_fav" ? (k) => favLabel.get(k) || cafeTitle(`이름:${k}`) : (k) => k;
-    const show = (entries) => rank(el, entries.slice(0, favN), label, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${PQ()}`);
+    // 동호회는 카페 주소 ID로 셈(같은 카페가 이름만 달라 두 줄로 나오던 것) · 이름은 짧게 · 옆에 아주 작게 (바로가기 주소)
+    const isCafe = catId === "cafe_fav";
+    const clubK = (k) => (String(k).startsWith("club:") ? String(k).slice(5) : "");
+    const label = isCafe ? (k) => (clubK(k) ? cafeTitle(clubK(k)) : cafeTitle(`이름:${k}`)) : (k) => k;
+    const hrefK = (k) => (clubK(k) ? `#/posts/${catId}?club=${encodeURIComponent(clubK(k))}&period=${PQ()}` : `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${PQ()}`);
+    const ytId = new Map((store.settings.favYoutube || []).filter((c) => c.id && c.name).map((c) => [c.name, c.id]));
+    const extOf = (k) => {
+      const c = clubK(k), y = !isCafe && ytId.get(k);
+      const u = c ? `https://cafe.naver.com/${c}` : y ? `https://www.youtube.com/channel/${y}` : "";
+      return u ? `<span class="r-ext" data-ext="${esc(u)}" title="새 창으로 열기">(${esc(u.replace(/^https:\/\/(www\.)?/, ""))})</span>` : "";
+    };
+    if (!el.dataset.extOn) { el.dataset.extOn = 1; el.addEventListener("click", (e) => { const x = e.target.closest(".r-ext"); if (!x) return; e.preventDefault(); e.stopPropagation(); window.open(x.dataset.ext, "_blank", "noopener"); }); }
+    const show = (entries) => rank(el, entries.slice(0, favN), label, hrefK, null, extOf);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
     if (fromStats.length && !byPosted) { favCache[ck] = fromStats.slice(0, 10); save(); return show(fromStats); }
     if (favCache[ck]?.length) show(favCache[ck]); // 새로 셀 동안 마지막 순위 그대로
@@ -169,8 +179,7 @@ export async function render(root, store) {
     store.be.listPosts({ cat: catId, from, sort: "time", pageSize: 1000 }).then(({ items }) => {
       const cnt = new Map();
       for (const p of items) {
-        const n = sourceName(p) || p.source || "기타";
-        if (p.channel === "cafe" && clubOf(p)) favLabel.set(n, cafeTitle(clubOf(p)));
+        const n = p.channel === "cafe" && clubOf(p) ? `club:${clubOf(p)}` : sourceName(p) || p.source || "기타";
         const c = cnt.get(n) || [n, 0, ...(shortMap ? [0] : [])];
         c[1]++;
         if (shortMap && isShorts(p)) c[2]++;
@@ -667,9 +676,9 @@ export async function render(root, store) {
       <div class="ig-legend"><span>전체 <b>${fmtNum(A.total)}</b></span><span style="color:var(--brand)">이슈 <b style="color:var(--brand)">${fmtNum(issueN)}</b></span><span>가비지 <b>${fmtNum(A.garbage)}</b> (${Math.round(gp)}%)</span></div>`;
 
     // 채널·관심
-    const rank = (el, entries, nameOf, hrefOf, icon) => {
+    const rank = (el, entries, nameOf, hrefOf, icon, extOf) => {
       const max = Math.max(1, ...entries.map((e) => e[1] || 0)); // 순위가 수 순서가 아닐 수도 있어 가장 큰 수 기준
-      const html = entries.length ? entries.map(([k, v, sh], i) => `<a class="r" href="${hrefOf(k)}"><span class="n">${icon ? icon(k) : i + 1}</span><span class="name">${esc(nameOf(k))}</span><b>${sh != null ? `<small class="r-sh">숏츠 ${fmtNum(sh)} · 제외 ${fmtNum(Math.max(0, v - sh))}</small>` : ""}${fmtNum(v)}</b><span class="track"><div style="width:${(v / max) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
+      const html = entries.length ? entries.map(([k, v, sh], i) => `<a class="r" href="${hrefOf(k)}"><span class="n">${icon ? icon(k) : i + 1}</span><span class="name">${esc(nameOf(k))}${extOf ? extOf(k) : ""}</span><b>${sh != null ? `<small class="r-sh">숏츠 ${fmtNum(sh)} · 제외 ${fmtNum(Math.max(0, v - sh))}</small>` : ""}${fmtNum(v)}</b><span class="track"><div style="width:${(v / max) * 100}%;animation-delay:${i * 70}ms"></div></span></a>`).join("") : `<div class="hint">이 기간에 해당하는 글이 없습니다</div>`;
       // 내용이 그대로면 다시 그리지 않음 (깜빡임 방지)
       if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
     };

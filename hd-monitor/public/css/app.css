@@ -2374,3 +2374,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .set-view .group-card .g-ctx { gap: 6px; }
   .set-view .group-card .g-ctx .hint { font-size: 10.5px; }
 }
+/* 관심 동호회·유튜브 TOP: 이름 옆 아주 작은 바로가기 주소 */
+.rank .r .name .r-ext { margin-left: 5px; font-size: 10px; font-weight: 500; color: var(--text-3); letter-spacing: -0.02em; cursor: pointer; }
+.rank .r .name .r-ext:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
