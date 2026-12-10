@@ -984,3 +984,10 @@ test("관심 동호회·관심 유튜브에서 이슈 제외(favOut) → 채널 
   assert.deepEqual(categoriesFor({ channel: "cafe", fav: true, isIssue: true, favOut: true }, DEFAULT_CATEGORIES), ["all", "cafe"]);
   assert.deepEqual(categoriesFor({ channel: "youtube", fav: true, isIssue: true, favOut: true }, DEFAULT_CATEGORIES), ["all", "youtube"]);
 });
+
+test("유출 오탐: 이미 나온 차의 시공·컬러 비교 후기는 유출 아님", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  assert.equal(isLeak({ channel: "cafe", title: "신형 투싼 NX5 외장 컬러 3종 실물 비교! 고요 카퍼 펄 썬팅 시공 후기" }), false);
+  assert.equal(isLeak({ channel: "bobae", title: "신형 g90 공개" }), true);
+  assert.equal(isLeak({ channel: "cafe", title: "신형 싼타페 위장막 테스트카 포착 (시승 아님)" }), true);
+});
