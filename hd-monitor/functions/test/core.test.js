@@ -1036,3 +1036,14 @@ test("싼타페 섞어 쓴 표기", async () => {
   assert.deepEqual(modelsIn({ title: "싼타 Fe 라이트 습기", targets: ["싼타페"] }), ["싼타페"]);
   for (const t of ["싼타 Fe", "싼타 페", "싼타fe", "싼타 fe", "싼타FE", "산타 FE", "Santa Fe"]) { assert.ok(norm(`${t} 라이트 습기`).includes("싼타페"), t); assert.equal(nickModel(`경기${t}`), "싼타페", t); }
 });
+
+test("같은 사고 차종 빌리기: 낱말 2개만 겹치는 한 곳의 차종은 안 빌림", async () => {
+  const { _borrowModel } = await import("../src/alerts.js");
+  const W = (s) => s.split(" ");
+  const mine = new Set(W("대법원장 탄핵 반대 국회 분신 시도"));
+  const list = [{ w: W("국회 정문 심정지 이송 분신 추정 태극기"), m: "넥쏘" }, ...Array(8).fill({ w: W("국회 정문 분신 추정") })];
+  assert.equal(_borrowModel(mine, list), null);
+  assert.equal(_borrowModel(mine, [{ w: W("국회 분신 시도 태극기"), m: "넥쏘" }]), "넥쏘");
+  assert.equal(_borrowModel(new Set(W("완주 주택 전복")), [{ w: W("완주 봉동읍 주택"), m: "넥쏘" }, { w: W("완주 주택 전복"), m: "넥쏘" }]), "넥쏘");
+  assert.equal(_borrowModel(new Set(W("완주 주택 전복")), [{ w: W("완주 주택 전복"), m: "넥쏘" }, { w: W("완주 주택 전복"), m: "투싼" }]), null);
+});

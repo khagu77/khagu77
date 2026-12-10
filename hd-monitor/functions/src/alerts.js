@@ -64,6 +64,19 @@ const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) ||
 // '대기실'과 '외부대기실'처럼 한쪽이 다른 쪽을 품어도 같은 낱말로 셈
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
 export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
+// 겹치는 낱말 수 — 차종을 빌릴 때는 더 깐깐하게 봄
+const crashOverlap = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x))) n++; return n; };
+// 같은 사고 기사들에서 차종 빌리기: 두 곳 이상이 같은 차종을 적었거나, 한 곳이라도 낱말 3개 이상 겹칠 때만.
+// 기사들끼리 차종이 갈리거나, 같은 사고 기사가 많은데 차종을 적은 곳이 소수면 빌리지 않음(억지 추정 금지)
+export const _borrowModel = (mine, list) => {
+  const hit = list.filter((x) => sameCrash(mine, new Set(x.w)));
+  const withM = hit.filter((x) => x.m);
+  const ms = [...new Set(withM.map((x) => x.m))];
+  if (ms.length !== 1) return null;
+  if (hit.length >= 5 && withM.length * 3 < hit.length) return null;
+  if (withM.length >= 2 || withM.some((x) => crashOverlap(mine, new Set(x.w)) >= 3)) return ms[0];
+  return null;
+};
 // 사고 원인 요약 (카톡 알림 차종 줄 옆) — 글 제목·요약에서 원인이 드러날 때만 · 부정('음주는 아닌', '음주 감지 안 돼')은 뺌
 // 부정 판단 (AI를 못 쓸 때 예비): 같은 문장 안 50자까지 '아니·않·음성·확인되지' 등 · '없·여부'는 흔해서('다친 사람은 없었다') 10자 안만
 const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(없|여부)|${w}[^.。\n]{0,50}(아니|아냐|아님|아닌|않(?!고)|안\\s*돼|무관|음성|감지되지|확인되지|없었던\\s*것으로)`);
@@ -426,10 +439,12 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     const kind = KIND[issueEmoji(p)];
     if (!kind) continue;
     const mine = crashWords(p.title);
+    const same = crashes.filter((x) => (x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire"));
+    const bm = _borrowModel(mine, same);
+    if (bm && !p._crashModel) p._crashModel = bm;
     for (const x of crashes) if ((x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire")) if (sameCrash(mine, new Set(x.w))) {
       p._tags = [...new Set([...(p._tags || []), ...(x.tg || (x.pd ? ["페달 오인 조작"] : []))])];
       if (x.cl) p._claim = true;
-      if (x.m && !p._crashModel) p._crashModel = x.m;
       if (x.pm && !p._crashPhoto) p._crashPhoto = x.pm;
       if (x.d) p._death = true;
       if (x.u && x.u !== p.url) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
