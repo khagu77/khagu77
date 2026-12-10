@@ -237,6 +237,19 @@ export async function render(root, store, { arg, qs }) {
   let done = false;
   let loading = false;
   let view = [];
+  let offResize = () => {};
+  // 모바일: 제목을 한 줄로 — 칸보다 길면 전광판처럼 흐름 (화면 폭이 바뀌면 다시 잼)
+  function fitTitles() {
+    requestAnimationFrame(() => {
+      const mob = matchMedia("(max-width: 720px)").matches;
+      for (const tl of document.querySelectorAll("#list .tl")) {
+        const over = mob ? tl.firstElementChild.scrollWidth - tl.clientWidth : 0;
+        tl.classList.toggle("run", over > 4);
+        if (over > 4) { tl.style.setProperty("--d", `-${over + 16}px`); tl.style.setProperty("--t", `${(over + 16) / 28 + 4}s`); }
+      }
+    });
+  }
+  { let rt; const onR = () => { clearTimeout(rt); rt = setTimeout(fitTitles, 200); }; addEventListener("resize", onR); offResize = () => removeEventListener("resize", onR); }
   let shown = 0;
   const sel = new Set();
   let newestMs = 0;
@@ -611,12 +624,13 @@ export async function render(root, store, { arg, qs }) {
       p.memo ? `<span class="badge b-kw">📝 메모</span>` : "",
     ].join("");
     const w = words(p);
+    const regionB = p.region ? `<span class="badge b-region" title="작성자 닉네임 '${esc(p.author || "")}' 에서 추정한 지역">📍${esc(p.regionPlace && p.regionPlace !== p.region ? `${p.region} ${p.regionPlace}` : p.region)}</span>` : "";
     const tm = p.postedAt || p.postedDay ? fmtTime(p.postedAt || p.time) : fmtTime(p.time);
     return `<div class="post ${sel.has(p.id) ? "sel" : ""} ${p.hidden ? "hid" : ""} ${p.alerted ? "alerted" : ""}" data-id="${esc(p.id)}" style="--i:${i}">
       <input type="checkbox" class="cbx" ${sel.has(p.id) ? "checked" : ""}>
       ${chIcon(p.channel, false, p)}
-      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${p.region ? `<span class="badge b-region" title="작성자 닉네임 '${esc(p.author || "")}' 에서 추정한 지역">📍${esc(p.regionPlace && p.regionPlace !== p.region ? `${p.region} ${p.regionPlace}` : p.region)}</span>` : ""}
-        ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${statsHtml(p)}${badges}</div></div></div>
+      <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<span class="tl"><span class="tl-in"><a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a></span></span>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${regionB}
+        ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${regionB.replace("b-region", "b-region r-meta")}${statsHtml(p)}${badges}</div></div></div>
       <div class="src">${carChip(p)}${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${st.sort === "alertedAt" || p.alerted ? `수집 ${esc(fmtTime(p.collectedAt))}` : `${ago(p.collectedAt)} 수집`}</small>${p.alerted && p.alertedAt ? `<small class="tm-kk">💬 발송 ${esc(fmtTime(p.alertedAt))}</small>` : ""}</div>
       <div class="more"></div>
@@ -634,6 +648,7 @@ export async function render(root, store, { arg, qs }) {
       const html = next.map((p, i) => rowHtml(p, i)).join("");
       $q("#list").insertAdjacentHTML("beforeend", quiet ? html.replace(/class="post /g, 'class="post quiet ') : html);
       drawn.push(...next.map((p) => p.id));
+      fitTitles();
     }
     shown += next.length;
     updateMoreBtn();
@@ -881,5 +896,5 @@ export async function render(root, store, { arg, qs }) {
   store.listeners.add(onEv);
 
   await reload();
-  return { cleanup() { store.listeners.delete(onEv); io.disconnect(); bulk.remove(); } };
+  return { cleanup() { offResize(); store.listeners.delete(onEv); io.disconnect(); bulk.remove(); } };
 }
