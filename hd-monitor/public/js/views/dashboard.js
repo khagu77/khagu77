@@ -160,10 +160,9 @@ export async function render(root, store) {
     const clubK = (k) => (String(k).startsWith("club:") ? String(k).slice(5) : "");
     const label = isCafe ? (k) => (clubK(k) ? cafeTitle(clubK(k)) : cafeTitle(`이름:${k}`)) : (k) => k;
     const hrefK = (k) => (clubK(k) ? `#/posts/${catId}?club=${encodeURIComponent(clubK(k))}&period=${PQ()}` : `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${PQ()}`);
-    const ytId = new Map((store.settings.favYoutube || []).filter((c) => c.id && c.name).map((c) => [c.name, c.id]));
     const extOf = (k) => {
-      const c = clubK(k), y = !isCafe && ytId.get(k);
-      const u = c ? `https://cafe.naver.com/${c}` : y ? `https://www.youtube.com/channel/${y}` : "";
+      const c = clubK(k); // 유튜브는 채널 주소가 너무 길어서 뺌
+      const u = c ? `https://cafe.naver.com/${c}` : "";
       return u ? `<span class="r-ext" data-ext="${esc(u)}" title="새 창으로 열기">(${esc(u.replace(/^https:\/\/(www\.)?/, ""))})</span>` : "";
     };
     if (!el.dataset.extOn) { el.dataset.extOn = 1; el.addEventListener("click", (e) => { const x = e.target.closest(".r-ext"); if (!x) return; e.preventDefault(); e.stopPropagation(); window.open(x.dataset.ext, "_blank", "noopener"); }); }
