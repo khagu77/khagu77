@@ -1047,3 +1047,16 @@ test("같은 사고 차종 빌리기: 낱말 2개만 겹치는 한 곳의 차종
   assert.equal(_borrowModel(new Set(W("완주 주택 전복")), [{ w: W("완주 봉동읍 주택"), m: "넥쏘" }, { w: W("완주 주택 전복"), m: "넥쏘" }]), "넥쏘");
   assert.equal(_borrowModel(new Set(W("완주 주택 전복")), [{ w: W("완주 주택 전복"), m: "넥쏘" }, { w: W("완주 주택 전복"), m: "투싼" }]), null);
 });
+
+test("줄임말 아5·아6·아9 = 아이오닉5·6·9 (아5분 같은 말은 아님)", async () => {
+  const C = await import("../src/classify.js");
+  assert.equal(C.ioniqShort("아5 ICCU 경고등 떴어요"), "아이오닉5");
+  assert.equal(C.ioniqShort("우리 아9는 2열이 넓어요"), "아이오닉9");
+  assert.equal(C.ioniqShort("[아6] 회생제동 질문"), "아이오닉6");
+  assert.equal(C.ioniqShort("아5분만 기다려"), null);
+  assert.equal(C.ioniqShort("하아5 진짜"), null);
+  assert.equal(C.ioniqShort("아55"), null);
+  assert.equal(C.nickModel("아5오너_수원"), "아이오닉5");
+  assert.equal(C.textModel("아6 문 안 열림"), "아이오닉6");
+  assert.deepEqual(C.modelsIn({ title: "아5 충전 오류", desc: "", targets: [] }), ["아이오닉5"]);
+});

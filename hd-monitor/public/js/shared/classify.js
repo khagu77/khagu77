@@ -331,6 +331,9 @@ function otherBrandIn(p) {
 // 대표 차종 · 타사 차 글이면 null (지역별 차종 통계에서 뺌)
 // 동호회 닉네임에서 보유 차량 (예: '싼타페MX5_수원' → 싼타페, '대구팰리' → 팰리세이드, 'GN7하브' → 그랜저)
 //  영문 코드명(IG·DM·GN7 …)은 앞뒤에 다른 영문자가 없을 때만 (TIGER 속 IG 같은 오인 방지) · 가장 긴 이름부터
+// 줄임말: 아5·아6·아9 = 아이오닉5·6·9 — 붙여 쓴 것만 · 앞에 한글·영문·숫자가 붙지 않고 뒤에 숫자·단위가 오지 않을 때 (예: '아5분', '하아5' 오인 방지)
+const IONIQ_SHORT = /(?:^|[^가-힣A-Za-z0-9])아([569])(?![0-9.,]|\s?(?:분|시|초|년|월|일|만|천|백|개|명|번|살|등|위|키로|km|%|퍼|배|대|층|호|회|권|장|주|시간))/i;
+export const ioniqShort = (t) => { const m = String(t || "").match(IONIQ_SHORT); return m ? `아이오닉${m[1]}` : null; };
 let NICK_KEYS = null;
 export function nickModel(nick) {
   // '싼타 Fe'·'산타FE'·'Santa Fe' 처럼 띄어 쓰거나 영문을 섞은 싼타페
@@ -346,7 +349,7 @@ export function nickModel(nick) {
     const m = asModel(k);
     if (m) return m;
   }
-  return null;
+  return ioniqShort(nick);
 }
 // 글(제목·본문)에 적힌 현대차 차종 이름 찾기 — 현대차 관련 기본어에 없는 차종(유니버스·마이티 등)도 (예: '유니버스2022년식 닐링스위치' → 유니버스)
 //  영문(G90 등)은 앞뒤에 다른 영문자·숫자가 없을 때만 · 두 글자 한글 이름(포터·코나 등)은 앞에 한글이 붙지 않을 때만 (리포터·코나투스 오인 방지)
@@ -364,7 +367,7 @@ export function textModel(text) {
       i = up.indexOf(k, i + 1);
     }
   }
-  if (!best) return null;
+  if (!best) return ioniqShort(t);
   const m = asModel(best.n);
   return m ? evOf({ title: t }, m) : null;
 }
@@ -414,5 +417,7 @@ export function modelsIn(p, max = 3) {
     if (!out.includes(m)) out.push(m);
     if (out.length >= max) break;
   }
+  // 아5·아6·아9 (현대차 관련 기본어에는 없어도 글에 이렇게 쓰는 사람이 많음)
+  if (out.length < max) { const io = ioniqShort(`${p.title || ""} ${p.desc || ""}`); if (io && !out.some((m) => m.startsWith("아이오닉"))) out.push(io); }
   return out;
 }
