@@ -17,6 +17,7 @@ export async function render(root, store, { arg }) {
   let draft = structuredClone(store.settings);
   const dirty = new Set();
 
+  root.classList.add("set-view");
   root.innerHTML = `
     <div class="page-head"><div><h1>설정</h1><p>바꾼 내용은 다음 수집(5분 이내)부터 적용됩니다. 키워드·카테고리·관심 채널을 저장하면 최근 31일 글도 서버가 자동으로 다시 분류합니다.</p></div></div>
     <div class="tabs" id="tabs">${TABS.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}${k === "status" ? `<span class="tab-alert" id="statusAlert" hidden></span>` : ""}</button>`).join("")}</div>
