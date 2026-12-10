@@ -776,7 +776,7 @@ test("사고 알림: AI가 본문에서 읽은 차량·원인·인명 피해 반
 
 test("알림: 동호회·커뮤니티는 차종 옆에 성향 (사고 글은 원인)", async () => {
   const A = await import("../src/alerts.js");
-  assert.deepEqual(A.infoLines({ title: "그랜저 미션 또 고장 서비스센터 최악", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] }), ["[🛞 : 그랜저]", "[😠 : 부정]"]);
+  assert.deepEqual(A.infoLines({ title: "그랜저 미션 또 고장 서비스센터 최악", channel: "bobae", sentiment: "neg", targets: ["그랜저"], kw: [], kwGroups: [] }), ["[🛞 : 그랜저]", "[😡 : 부정]"]);
   assert.deepEqual(A.infoLines({ title: "역시 흉기차", channel: "clien", sentiment: "abuse", kw: [], kwGroups: [] })[1], "[🤬 : 단순비난]");
   assert.equal(A.infoLines({ title: "그랜저 신차 소식", channel: "news", sentiment: "neg", kw: [], kwGroups: [] }).length, 1);
 });
@@ -785,7 +785,7 @@ test("알림: 동호회·커뮤니티 사고 글은 원인 + 성향 둘 다", as
   const A = await import("../src/alerts.js");
   const L = A.infoLines({ title: "아이오닉5 주행 중 화재 났습니다", channel: "cafe", source: "아이오닉 멤버스", sentiment: "neg", targets: ["아이오닉5"], kw: ["화재"], kwGroups: ["accident"] });
   assert.equal(L.length, 3);
-  assert.equal(L[2], "[😠 : 부정]");
+  assert.equal(L[2], "[😡 : 부정]");
   assert.ok(L[1].startsWith("[⚠️ : "));
 });
 
