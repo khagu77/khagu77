@@ -1,7 +1,7 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
 import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
-import { safeKinds, nickModel, modelsIn, modelOf } from "../shared/classify.js";
+import { safeKinds, nickModel, modelsIn } from "../shared/classify.js";
 import { carImg, mxColor } from "../ui.js";
 
 // 가비지로 이동 · 가비지에서 제외: 고른 글이 왼쪽 메뉴로 엿가락처럼 늘어나며 소용돌이 속으로 '슈우욱' 빨려 들어감 (지니 효과)
@@ -189,15 +189,14 @@ function rangeOf(p, from, to) {
 }
 
 // 관심 동호회 글: 동호회 이름 위에 차종 배지 (대시보드 지역 분포의 차종 칩과 같은 모양·색)
-//  ① 글 내용(제목·본문)에 나온 차종 → ② 작성자 닉네임의 보유 차량 → ③ 동호회 이름으로 추정
+//  C = 글 내용(제목·본문)으로 파악된 차종 · N = 내용으로 파악이 안 돼 작성자 닉네임으로 확인한 보유 차량
 function carChip(p) {
   if (p.channel !== "cafe" || !p.fav) return "";
-  let m = modelsIn(p, 1)[0], why = "글 내용으로 확인한 차종";
-  if (!m && p.author) { m = nickModel(p.author); why = "닉네임상 확인 보유 차량"; }
-  if (!m) { m = modelOf(p); why = "동호회 이름으로 추정한 차종"; }
-  if (!m || m === "차종 미상") return "";
+  let m = modelsIn(p, 1)[0], k = "C", why = "내용으로 파악된 차종";
+  if (!m && p.author) { m = nickModel(p.author); k = "N"; why = "닉네임상 확인 보유 차량"; }
+  if (!m) return "";
   const f = carImg(m);
-  return `<span class="src-car" style="--c:${mxColor(m)}" title="${why}">${f ? `<img src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : ""}${esc(m)}</span>`;
+  return `<span class="src-car" style="--c:${mxColor(m)}" title="${why}"><i class="sc-k">${k}</i>${f ? `<img src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : ""}${esc(m)}</span>`;
 }
 export async function render(root, store, { arg, qs }) {
   // 이슈로 옮긴 글이 들어갈 메뉴: 그 글의 채널만 담는 카테고리 → 채널을 담는 카테고리 → 전체
