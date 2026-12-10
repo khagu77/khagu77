@@ -2247,3 +2247,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   #custom input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: 0 6px; font-size: 11.5px; text-align: center; letter-spacing: -0.02em; }
   #custom input[type="datetime-local"]::-webkit-date-and-time-value { text-align: center; margin: 0; }
 }
+@media (max-width: 720px) { .card.filters .qhelp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .card.filters .qhelp > b { display: flex; align-items: center; gap: 4px; } }
+@media (max-width: 720px) {
+  .post .ptext > .src-pill, .post .ptext > .nv-n { align-self: center; line-height: 20px; vertical-align: 0; }
+  .post .ptext > .tl { align-self: center; line-height: 22px; height: 22px; }
+  .post .ptext > .tl .title { line-height: 22px; vertical-align: top; }
+}
