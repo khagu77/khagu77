@@ -1028,3 +1028,11 @@ test("XRT(오프로드 트림)는 같은 차종", async () => {
   assert.ok(HMG_ANY.test("2027 Palisade XRT Pro spotted"));
   assert.ok(HMG_ANY.test("New XRT trim spied"));
 });
+
+test("싼타페 섞어 쓴 표기", async () => {
+  const { norm } = await import("../src/keywords.js");
+  const { nickModel } = await import("../src/classify.js");
+  const { modelsIn } = await import("../src/classify.js");
+  assert.deepEqual(modelsIn({ title: "싼타 Fe 라이트 습기", targets: ["싼타페"] }), ["싼타페"]);
+  for (const t of ["싼타 Fe", "싼타 페", "싼타fe", "싼타 fe", "싼타FE", "산타 FE", "Santa Fe"]) { assert.ok(norm(`${t} 라이트 습기`).includes("싼타페"), t); assert.equal(nickModel(`경기${t}`), "싼타페", t); }
+});

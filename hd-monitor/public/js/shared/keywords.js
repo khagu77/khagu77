@@ -1,7 +1,8 @@
 // 키워드 규칙 해석·매칭
 // 문법: '+' ',' 줄바꿈 = OR / '*' = AND / '#숫자'(기존 시스템 표기)는 무시 / 비교할 때 띄어쓰기·대소문자 무시
 
-export const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
+// 싼타페 영문 정식 표기(SANTA FE)를 섞어 쓴 '싼타 Fe'·'싼타 페'·'싼타fe'·'산타FE'·'santa fe' 도 '싼타페'로
+export const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "").replace(/(싼|산)타(fe|페)|santa-?fe/g, "싼타페");
 
 // 추가 문법 (돈 안 드는 정밀 매칭)
 //   '!단어'  = 이 단어가 있으면 이 규칙은 안 걸림   예) 급발진*!감정*!멘탈

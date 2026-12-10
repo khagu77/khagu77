@@ -374,7 +374,7 @@ export function modelOf(p) {
     if (!w || /[*~!]/.test(w) || BRAND_WORDS.has(w.toLowerCase()) || /^관심/.test(String(t))) continue;
     const m = asModel(w);
     // 글에는 없는 차종(동호회 이름 등에서 붙은 것)인데 타사 차가 적혀 있으면 그 차종으로 보지 않음
-    if (m && otherBrandIn(p) && !String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "").includes(w.toLowerCase().replace(/\s+/g, ""))) continue;
+    if (m && otherBrandIn(p) && !norm(`${p.title || ""} ${p.desc || ""}`).includes(norm(w))) continue;
     if (m) return (/^(아이오닉|IONIQ)/i.test(m) ? ioniqOf(p, m) : evOf(p, m)).slice(0, 30);
   }
   // 글에 현대차 차종이 없는데 타사(기아 포함) 차가 적혀 있으면 차종 통계에서 뺌 (동호회 이름으로 짐작하지 않음)
@@ -402,7 +402,7 @@ export function sourceModel(p, one = false) {
 
 // 글(제목·설명)에 이름이 직접 나온 현대차 차종들 (카톡 알림 '[ 차종 : … ]' · 동호회·채널 이름으로 짐작한 건 뺌 · 타사 차 글이면 없음)
 export function modelsIn(p, max = 3) {
-  const text = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "");
+  const text = norm(`${p.title || ""} ${p.desc || ""}`);
   const out = [];
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();
