@@ -237,19 +237,6 @@ export async function render(root, store, { arg, qs }) {
   let done = false;
   let loading = false;
   let view = [];
-  let offResize = () => {};
-  // 모바일: 제목을 한 줄로 — 칸보다 길면 전광판처럼 흐름 (화면 폭이 바뀌면 다시 잼)
-  function fitTitles() {
-    requestAnimationFrame(() => {
-      const mob = matchMedia("(max-width: 720px)").matches;
-      for (const tl of document.querySelectorAll("#list .tl")) {
-        const over = mob ? tl.firstElementChild.scrollWidth - tl.clientWidth : 0;
-        tl.classList.toggle("run", over > 4);
-        if (over > 4) { tl.style.setProperty("--d", `-${over + 16}px`); tl.style.setProperty("--t", `${(over + 16) / 28 + 4}s`); }
-      }
-    });
-  }
-  { let rt; const onR = () => { clearTimeout(rt); rt = setTimeout(fitTitles, 200); }; addEventListener("resize", onR); offResize = () => removeEventListener("resize", onR); }
   let shown = 0;
   const sel = new Set();
   let newestMs = 0;
@@ -648,7 +635,6 @@ export async function render(root, store, { arg, qs }) {
       const html = next.map((p, i) => rowHtml(p, i)).join("");
       $q("#list").insertAdjacentHTML("beforeend", quiet ? html.replace(/class="post /g, 'class="post quiet ') : html);
       drawn.push(...next.map((p) => p.id));
-      fitTitles();
     }
     shown += next.length;
     updateMoreBtn();
@@ -896,5 +882,5 @@ export async function render(root, store, { arg, qs }) {
   store.listeners.add(onEv);
 
   await reload();
-  return { cleanup() { offResize(); store.listeners.delete(onEv); io.disconnect(); bulk.remove(); } };
+  return { cleanup() { store.listeners.delete(onEv); io.disconnect(); bulk.remove(); } };
 }

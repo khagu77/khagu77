@@ -597,7 +597,7 @@ function avatarChar(name) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   {
     // 휴대폰·태블릿(마우스 없음): 잘린 이름이 화면에 보이면 저절로 흐르고, 화면 밖으로 나가면 멈춤 (터치하면 링크로 넘어가 버려서)
-    const SEL = touch ? `.src-pill, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub, ${AUTO}` : AUTO;
+    const SEL = touch ? `.src-pill, .post .tl, .post .src, .tp-t b, .tp-t small, .feed-item .m span, .rank .r .name, .kpi .k-ttl, .card h3 .sub, ${AUTO}` : AUTO;
     const io = new IntersectionObserver((ents) => {
       for (const en of ents) {
         const el = en.target;
