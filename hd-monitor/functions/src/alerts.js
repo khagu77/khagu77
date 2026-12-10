@@ -5,7 +5,7 @@ import { parseRules, matchRules, norm } from "./keywords.js";
 import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
 import { kstParts } from "./util.js";
-import { modelsIn, sourceModel, HMG_ANY } from "./classify.js";
+import { modelsIn, sourceModel, HMG_ANY, textModel } from "./classify.js";
 import { leakText } from "./leak.js";
 
 // 사이트 주소는 여기 하나로 고정(관리자가 어느 주소로 접속해 저장했는지와 상관없이)
@@ -184,6 +184,8 @@ export function infoLines(p, maxModels = 3) {
   // 글·동호회 이름으로 못 찾으면 알림 AI가 기사 사진(휠·전조등·후미등·실루엣)으로 본 차종
   // 본문에 현대차·제네시스 차종 이름이 나오면 (제목·요약엔 없어도)
   if (!ms.length && p._body && /현대|제네시스|hyundai|genesis/i.test(p._body)) { const m = sourceModel({ source: p._body, title: "" }, true); if (m) ms = [m]; } // 차종이 하나만 나올 때만
+  // 자동차 커뮤니티·동호회 글: 제목·본문에 현대차 차종 이름이 그대로 적혀 있으면 (기본어에 없는 유니버스·마이티 같은 상용차도)
+  if (!ms.length && ["bobae", "clien", "ppomppu", "cafe"].includes(p.channel)) { const m = textModel(`${p.title || ""} ${p.desc || ""} ${p._body || ""}`); if (m) ms = [m]; }
   // AI가 이 기사에서 읽은 차량 표기 (기사 글자에 실제로 있는 말일 때만 · '차량'·'승용차'처럼 뭉뚱그린 말이면 사진 추정이 낫음)
   const aiCar = aiCarText(p);
   if (!ms.length && aiCar) ms = [aiCar];

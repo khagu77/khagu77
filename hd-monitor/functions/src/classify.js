@@ -345,6 +345,26 @@ export function nickModel(nick) {
   }
   return null;
 }
+// 글(제목·본문)에 적힌 현대차 차종 이름 찾기 — 현대차 관련 기본어에 없는 차종(유니버스·마이티 등)도 (예: '유니버스2022년식 닐링스위치' → 유니버스)
+//  영문(G90 등)은 앞뒤에 다른 영문자·숫자가 없을 때만 · 두 글자 한글 이름(포터·코나 등)은 앞에 한글이 붙지 않을 때만 (리포터·코나투스 오인 방지)
+export function textModel(text) {
+  const t = String(text || "");
+  const up = t.toUpperCase();
+  let best = null;
+  for (const n of MODEL_NAMES) {
+    const k = n.toUpperCase();
+    let i = up.indexOf(k);
+    while (i >= 0) {
+      const prev = up[i - 1] || "", next = up[i + k.length] || "";
+      const ok = /^[A-Z0-9 ]+$/.test(k) ? !/[A-Z0-9]/.test(prev) && !/[A-Z]/.test(next) : k.length >= 3 || !/[가-힣]/.test(prev);
+      if (ok) { if (!best || i < best.i) best = { i, n }; break; }
+      i = up.indexOf(k, i + 1);
+    }
+  }
+  if (!best) return null;
+  const m = asModel(best.n);
+  return m ? evOf({ title: t }, m) : null;
+}
 export function modelOf(p) {
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();

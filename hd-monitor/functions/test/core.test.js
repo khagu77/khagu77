@@ -1008,3 +1008,13 @@ test("상용차 파생 모델", async () => {
   assert.equal(modelOf({ title: "카운티 일렉트릭 충전 문제", targets: ["카운티"] }), "카운티 EV");
   assert.equal(modelOf({ title: "유니버스 엔진 경고등", targets: ["유니버스"] }), "유니버스");
 });
+
+test("커뮤니티 글 본문의 차종 이름 (기본어에 없는 상용차도)", async () => {
+  const { textModel } = await import("../src/classify.js");
+  const A = await import("../src/alerts.js");
+  assert.equal(textModel("유니버스2022년식 닐링스위치(버스앞쪽다운)를 누르면"), "유니버스");
+  assert.equal(textModel("리포터가 취재"), null);
+  assert.equal(textModel("마이티 3.5톤 적재함"), "마이티");
+  const L = A.infoLines({ channel: "bobae", title: "상용버스 닐링스위치 작동요류", desc: "", _body: "유니버스2022년식 닐링스위치를 누르면 멈춰버립니다", sentiment: "neg", targets: [] });
+  assert.ok(L[0].includes("유니버스"), L[0]);
+});
