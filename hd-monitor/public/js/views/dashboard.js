@@ -1,5 +1,5 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
-import { cafeTitle, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors } from "../ui.js";
+import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
 import { reportPeriod, ymd, ymd as ymdOf } from "../report-period.js";
@@ -150,11 +150,14 @@ export async function render(root, store) {
   const byNonShort = (a, b) => b[1] - a[1] || (b[1] - (b[2] || 0)) - (a[1] - (a[2] || 0)) || both(b) - both(a) || (tOf(a) === tOf(b) ? 0 : tOf(a) < tOf(b) ? -1 : 1) || (b[2] || 0) - (a[2] || 0) || String(a[0]).localeCompare(String(b[0]), "ko");
   // 관심 동호회·유튜브 TOP 줄 수 = 옆 '채널별 이슈' 줄 수 (7~10줄 · 카드 높이를 맞춰 빈 자리 없게)
   let favN = 7;
+  const favLabel = new Map();
   function favTop(key, catId, statMap, nameOf, rank, shortMap = null, byPosted = false) {
     const el = $q(`#${key}`);
     const ck = `${key}${byPosted ? ":posted" : ""}:v7:${monthly ? "m" : ""}${period}:${dayKey()}`; // 날짜를 넣어 어제 숫자가 남지 않게
     // 누르면 그 동호회·채널 글만 (보던 기간 그대로)
-    const show = (entries) => rank(el, entries.slice(0, favN), (k) => k, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${PQ()}`);
+    // 동호회 이름은 짧게: 설정 › 관심 동호회 이름 → 대괄호 안 이름 (누르면 가는 조건은 원래 이름 그대로)
+    const label = catId === "cafe_fav" ? (k) => favLabel.get(k) || cafeTitle(`이름:${k}`) : (k) => k;
+    const show = (entries) => rank(el, entries.slice(0, favN), label, (k) => `#/posts/${catId}?src=${encodeURIComponent(k)}&period=${PQ()}`);
     const fromStats = Object.entries(statMap || {}).map(([k, v]) => [nameOf(k), v, ...(shortMap ? [shortMap[k] || 0] : [])]).sort(shortMap ? byNonShort : byCount);
     if (fromStats.length && !byPosted) { favCache[ck] = fromStats.slice(0, 10); save(); return show(fromStats); }
     if (favCache[ck]?.length) show(favCache[ck]); // 새로 셀 동안 마지막 순위 그대로
@@ -167,6 +170,7 @@ export async function render(root, store) {
       const cnt = new Map();
       for (const p of items) {
         const n = sourceName(p) || p.source || "기타";
+        if (p.channel === "cafe" && clubOf(p)) favLabel.set(n, cafeTitle(clubOf(p)));
         const c = cnt.get(n) || [n, 0, ...(shortMap ? [0] : [])];
         c[1]++;
         if (shortMap && isShorts(p)) c[2]++;
@@ -676,7 +680,8 @@ export async function render(root, store) {
     // 관심 동호회·유튜브 TOP: 통계 → (비어 있으면) 게시물에서 직접 센 값 → 마지막으로 본 순위를 유지하다가 바뀌면 갱신
     // 기준 설명: 선택한 기간에 수집된 관심 동호회·채널 게시물 수, 많은 순 7곳
     root.querySelectorAll(".fav-sub").forEach((e) => (e.textContent = `${PL()} 수집된 글 수 · 많은 순`));
-    favTop("favCafe", "cafe_fav", A.favCafe, (k) => cafeTitle(k), rank, null, true); // 목록과 같은 기준: 이슈 글 · 작성일
+    const cafeName = Object.fromEntries((store.settings.favCafes || []).map((c) => [c.id.toLowerCase(), c.name]));
+    favTop("favCafe", "cafe_fav", A.favCafe, (k) => cafeName[k.toLowerCase()] || k, rank, null, true); // 목록과 같은 기준: 이슈 글 · 작성일
     $q("#favCafe").parentElement.querySelector(".fav-sub").textContent = `${PL()} 이슈 글 수(작성일) · 많은 순`;
     drawTop("views", first); drawTop("comments", first);
     favTop("favYt", "youtube_fav", A.favYt, (k) => ytName[k] || k, rank, A.favYtShort || {}, true);
