@@ -2081,3 +2081,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .frow > .toggle-row { gap: 8px; padding: 4px 12px 4px 5px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--text) 4%, transparent); transition: background .2s, border-color .2s, color .2s; }
 .frow > .toggle-row:hover { border-color: color-mix(in srgb, var(--accent, #4d8dff) 45%, var(--line)); }
 .frow > .toggle-row:has(input:checked) { border-color: color-mix(in srgb, var(--accent, #4d8dff) 70%, transparent); background: color-mix(in srgb, var(--accent, #4d8dff) 14%, transparent); color: var(--text); font-weight: 600; }
+/* 거르기 스위치 줄: 글씨·스위치 작게 */
+.frow > .toggle-row { font-size: 12px; gap: 6px; padding: 3px 10px 3px 4px; }
+.frow > .toggle-row .switch { width: 30px; height: 17px; }
+.frow > .toggle-row .switch span::after { left: 2px; top: 2px; width: 13px; height: 13px; }
+.frow > .toggle-row .switch input:checked + span::after { transform: translateX(13px); }
+.frow > .toggle-row .nv-n { transform: scale(.85); }
+#shortsSeg { padding: 2px; } #shortsSeg button { font-size: 12px; padding: 3px 12px; min-height: 0; height: auto; }
