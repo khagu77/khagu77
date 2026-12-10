@@ -2077,3 +2077,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* C(내용)·N(닉네임) 표시는 차종 색과 관계없이 늘 같은 색 */
 .post .src .src-car .sc-c { background: #2f7bff; color: #fff; }
 .post .src .src-car .sc-n { background: #ffb020; color: #3a2600; }
+/* 게시물 목록 거르기 스위치: 스위치+이름을 한 칸(둥근 상자)으로 묶어 구분 · 켜진 것은 파랗게 */
+.frow > .toggle-row { gap: 8px; padding: 4px 12px 4px 5px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--text) 4%, transparent); transition: background .2s, border-color .2s, color .2s; }
+.frow > .toggle-row:hover { border-color: color-mix(in srgb, var(--accent, #4d8dff) 45%, var(--line)); }
+.frow > .toggle-row:has(input:checked) { border-color: color-mix(in srgb, var(--accent, #4d8dff) 70%, transparent); background: color-mix(in srgb, var(--accent, #4d8dff) 14%, transparent); color: var(--text); font-weight: 600; }
