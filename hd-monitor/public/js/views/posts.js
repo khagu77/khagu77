@@ -715,6 +715,9 @@ export async function render(root, store, { arg, qs }) {
     bulk.querySelector("#bn").textContent = `${sel.size}개 선택`;
     // 관심 동호회·관심 유튜브에서만 '🚫 이슈 제외'(동호회 네이버 전체·유튜브 전체로 이동) · 그 밖은 원래대로 '🗑 가비지로 이동'
     const gb = bulk.querySelector('[data-a="garbage"]');
+    // '가비지에서 제외 (이슈 등록)'은 가비지 카테고리에서만 · '가비지로 이동'은 가비지 카테고리에서는 안 보임
+    bulk.querySelector('[data-a="toissue"]')?.toggleAttribute("hidden", cat.id !== "garbage");
+    bulk.querySelector('[data-a="garbage"]')?.toggleAttribute("hidden", cat.id === "garbage");
     if (gb) { gb.textContent = cat.fav ? "🚫 이슈 제외" : "🗑 가비지로 이동"; gb.title = cat.fav ? "관심 목록에서 빼서 채널 전체 카테고리로 옮김 (카톡 끔 · 다시 분류해도 유지)" : "이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)"; }
   }
   const selected = () => all.filter((p) => sel.has(p.id));
