@@ -926,3 +926,15 @@ test("신차 유출 의심 글 판정 (커뮤니티·동호회만)", async () =>
   assert.equal(c("그랜저 고속도로 사고 사진"), false);
   assert.equal(c("싼타페 페이스리프트 실물 봤네요", "cafe"), true);
 });
+
+test("인스타 유출: 영문 캡션·광고 촬영 표현", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  const ig = (desc) => isLeak({ channel: "instagram", title: "", desc });
+  assert.equal(ig("2027 Hyundai Palisade XRT spotted undisguised during commercial shoot"), true);
+  assert.equal(ig("Genesis GV90 spy shots"), true);
+  assert.equal(ig("BMW X5 prototype spotted"), false);
+  assert.equal(ig("Hyundai Tucson owners meetup"), false);
+  assert.equal(isLeak({ channel: "bobae", title: "그랜저 광고 촬영장에서 찍힌 신형" }), true);
+  const { parseAccounts } = await import("../src/collectors/instagram.js");
+  assert.deepEqual(parseAccounts("@Abc.def https://www.instagram.com/xyz_1/ foo bad!name"), ["abc.def", "xyz_1", "foo"]);
+});

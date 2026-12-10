@@ -50,14 +50,14 @@ export async function collectInstagram({ settings, secrets, log }) {
   const ig = settings.instagram || {};
   if (!ig.on || !secrets.igToken || !secrets.igUserId) return [];
   const tags = parseHashtags(ig.hashtags);
-  if (!tags.length) return [];
+  if (!tags.length && !parseAccounts(ig.watchAccounts).length) return [];
   const token = await refreshIfNeeded(secrets, log);
   const st = await getState("instagram");
   st.ids ||= {};
   st.seen ||= {};
   if (st.pauseUntil > Date.now()) { log.push(`인스타그램: 한도 때문에 잠시 쉬는 중 (${Math.ceil((st.pauseUntil - Date.now()) / 60000)}분)`); return []; }
   const perTick = Math.max(1, Math.min(10, Number(ig.perTick) || 4));
-  let i = (st.i || 0) % tags.length;
+  let i = tags.length ? (st.i || 0) % tags.length : 0;
   const out = [];
   let done = 0;
   for (let n = 0; n < Math.min(perTick, tags.length); n++) {
@@ -90,7 +90,47 @@ export async function collectInstagram({ settings, secrets, log }) {
     }
   }
   st.i = i;
+  // 유출 감시 계정: 신차 스파이샷·광고 촬영 유출을 자주 올리는 계정(해외 포함)의 최근 게시물을 5분마다 직접 확인
+  //  (비즈니스·크리에이터 계정만 볼 수 있음 · 해시태그 한도와 별개 · 시간당 200회 안에서 5분마다 최대 8곳)
+  const accs = parseAccounts(ig.watchAccounts);
+  let accDone = 0, accNew = 0;
+  if (accs.length && !(st.pauseUntil > Date.now())) {
+    st.seenA ||= {};
+    let wi = (st.wi || 0) % accs.length;
+    for (let n = 0; n < Math.min(8, accs.length); n++) {
+      const u = accs[wi];
+      wi = (wi + 1) % accs.length;
+      try {
+        const r = await graph(secrets.igUserId, { fields: `business_discovery.username(${u}){username,media.limit(12){id,caption,permalink,timestamp,media_type,like_count,comments_count}}`, access_token: token });
+        accDone++;
+        const first = !st.seenA[u];
+        const seen = new Set(st.seenA[u] || []);
+        const media = r.business_discovery?.media?.data || [];
+        for (const m of media) {
+          if (!m.permalink || seen.has(m.id)) continue;
+          const d = new Date(m.timestamp);
+          if (first && !(Date.now() - d < 6 * 3600e3)) continue; // 처음 추가한 계정은 옛 글로 알림이 쏟아지지 않게 최근 6시간 것만
+          const cap = String(m.caption || "").replace(/\s+/g, " ").trim();
+          out.push({
+            channel: "instagram", title: (cap.split(/(?<=[.!?…])\s|#/)[0] || cap).slice(0, 100) || `@${u} 게시물`, desc: cap.slice(0, 400),
+            url: m.permalink, source: `@${u}`, sourceId: `@${u}`, postedAt: isNaN(d) ? null : d, via: "instagram", query: `@${u}`, leakWatch: true,
+            comments: m.comments_count ?? null, likes: m.like_count ?? null,
+          });
+          accNew++;
+        }
+        st.seenA[u] = media.map((m) => m.id).slice(0, 40);
+      } catch (e) {
+        log.push(`인스타그램 @${u}: ${e.message}`.slice(0, 160));
+        if (e.code === 4 || e.code === 17 || e.code === 32 || /limit/i.test(e.message)) { st.pauseUntil = Date.now() + 60 * 60e3; break; }
+        if (e.code === 190) break;
+      }
+    }
+    st.wi = wi;
+  }
   await setState("instagram", st);
-  log.push(`인스타그램: 해시태그 ${done}개 확인 (전체 ${tags.length}개 중), 새 게시물 ${out.length}건`);
+  log.push(`인스타그램: 해시태그 ${done}개 확인 (전체 ${tags.length}개 중)${accs.length ? `, 유출 감시 계정 ${accDone}곳 확인 (전체 ${accs.length}곳)` : ""}, 새 게시물 ${out.length}건${accNew ? ` (감시 계정 ${accNew}건)` : ""}`);
   return out;
 }
+
+// 유출 감시 계정: @아이디 · 프로필 주소 · 띄어쓰기/줄바꿈 구분 모두 받음
+export const parseAccounts = (text) => [...new Set(String(text || "").split(/[\s,]+/).map((t) => t.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@/, "").toLowerCase()).filter((t) => /^[a-z0-9._]{1,30}$/.test(t)))].slice(0, 40);

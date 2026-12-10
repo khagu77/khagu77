@@ -300,7 +300,7 @@ export const DEFAULT_SETTINGS = {
     // 제목에 이 단어가 있으면 카톡 알림을 보내지 않음 (글은 목록에 그대로 저장)
     excludeTitle: "가입인사 + 가입 인사 + 가입했습니다 + 가입 했습니다 + 등업 + 등업신청 + 등업 신청 + 출석체크 + 출석 체크 + 자기소개 + 첫인사 + 첫 인사 + 인사드립니다 + 인사 드립니다",
   },
-  instagram: { on: true, hashtags: DEFAULT_HASHTAGS, perTick: 4 },
+  instagram: { on: true, hashtags: DEFAULT_HASHTAGS, perTick: 4, watchAccounts: "" },
   ai: {
     geminiModel: "gemini-flash-latest",
     claudeModel: "claude-opus-5-5",

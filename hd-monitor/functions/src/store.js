@@ -39,6 +39,7 @@ export function buildPost(item, cls, now) {
     site: item.site || siteOf(item),
     via: item.via || "",
     query: item.query || "",
+    ...(item.leakWatch ? { leakWatch: true } : {}), // 인스타 유출 감시 계정 글 (다시 분류할 때도 꼭 받을 글로)
     ...cls,
     dupOf: null,
     dupCount: 0,

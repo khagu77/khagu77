@@ -530,6 +530,9 @@ export async function render(root, store, { arg }) {
         <div class="frow"><input class="input" id="metaAppId" style="flex:1" placeholder="Meta 앱 ID"><input class="input" id="metaAppSecret" style="flex:1" placeholder="앱 시크릿 코드"><input class="input" id="metaConfigId" style="flex:1" placeholder="(있으면) 로그인 구성 ID" value="${esc(store.settings.metaConfigId || "")}"><button class="btn" id="igConnect">📷 Instagram 연결</button></div>
         <label class="toggle-row" style="margin-top:12px"><span class="switch"><input type="checkbox" id="igOn" ${draft.instagram?.on !== false ? "checked" : ""}><span></span></span>인스타그램 수집 (5분마다 해시태그 ${draft.instagram?.perTick ?? 4}개씩 돌아가며)</label>
         <label class="field" style="margin-top:8px">해시태그 (띄어쓰기로 구분 · <b>7일에 서로 다른 해시태그 30개까지</b> — 자주 바꾸면 한도에 걸림)<textarea class="input" id="igTags" rows="3">${esc(draft.instagram?.hashtags || "")}</textarea></label>
+        <label class="field" style="margin-top:10px">🕵️ 유출 감시 계정 (신차 스파이샷·광고 촬영 유출을 자주 올리는 계정 · 해외 포함 · <b>@아이디 또는 프로필 주소</b>, 띄어쓰기·줄바꿈으로 구분 · 최대 40곳)
+          <textarea class="input" id="igWatch" rows="3" placeholder="@account1 @account2">${esc(draft.instagram?.watchAccounts || "")}</textarea>
+          <small class="hint">5분마다 최대 8곳씩 돌아가며 최근 게시물을 직접 확인해요 (해시태그 30개 한도와 별개). 현대차·제네시스 얘기(영문 차명 포함)면 성향과 관계없이 바로 카톡. <b>비즈니스·크리에이터 계정만</b> 볼 수 있어요 (개인 계정은 수집 기록에 오류로 표시).</small></label>
       </div>
       <div class="card" style="margin-top:14px"><h3>🧩 크롬 수집 도우미 (네이버 검색·뽐뿌) <span class="sub" id="extSt"></span></h3>
         <p class="hint">네이버 검색과 뽐뿌는 서버 접속을 막아서, 담당자 PC의 크롬이 5분마다 사람이 보는 속도로 읽어 이 시스템으로 보냅니다. <b>이미 설치했다면 새로 내려받아 폴더를 덮어쓰고 chrome://extensions 에서 새로고침(↻)</b> 해 주세요 (버전 1.1.0). 크롬이 켜져 있는 PC 한 대 이상에 설치해 두세요 (여러 대여도 같은 글은 한 번만 저장).</p>
@@ -561,6 +564,7 @@ export async function render(root, store, { arg }) {
     };
     v.querySelector("#igOn").onchange = (e) => { draft.instagram = { ...(draft.instagram || {}), on: e.target.checked }; mark("instagram"); };
     v.querySelector("#igTags").oninput = (e) => { draft.instagram = { ...(draft.instagram || {}), hashtags: e.target.value }; mark("instagram"); };
+    v.querySelector("#igWatch").oninput = (e) => { draft.instagram = { ...(draft.instagram || {}), watchAccounts: e.target.value }; mark("instagram"); };
     v.querySelector("#mkToken").onclick = (e) => busy(e.currentTarget, async () => {
       if (v.querySelector("#extSt").textContent === "토큰 있음" && !(await confirmBox("새 토큰을 만들면 이미 설치한 수집 도우미에도 새 토큰을 다시 넣어야 합니다. 만들까요?"))) return;
       try { const r = await store.be.makeIngestToken(); v.querySelector("#tokenOut").value = r.token; v.querySelector("#extSt").textContent = "토큰 있음"; toast("토큰을 만들었습니다. 복사해서 수집 도우미에 넣어 주세요"); } catch (err) { toast(err.message, "err"); }
