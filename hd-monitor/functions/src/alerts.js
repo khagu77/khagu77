@@ -6,6 +6,7 @@ import { kakaoSend, kakaoSendCard } from "./kakao.js";
 import { findSimilar } from "./similarity.js";
 import { kstParts } from "./util.js";
 import { modelsIn, sourceModel, HMG_ANY } from "./classify.js";
+import { leakText } from "./leak.js";
 
 // 사이트 주소는 여기 하나로 고정(관리자가 어느 주소로 접속해 저장했는지와 상관없이)
 export const SITE_URL = "https://im.linesquare.kr";
@@ -115,15 +116,12 @@ export function causeTags(t, kind) {
 const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong", "🔥": "fire", "🛑🚗": "stall" };
 // 신차 유출 의심 글 (자동차 커뮤니티·동호회): 성향·'사고만' 거르기와 관계없이 바로 카톡
 //  '유출·스파이샷·위장막·테스트카'는 그대로 · '공개·포착·실물·사진' 같은 말은 '신형·풀체인지·페이스리프트' 같은 신차 말과 함께일 때만
-const LEAK_STRONG = /유출|스파이\s*샷|위장\s*막|위장\s*테스트|테스트\s*(카|차량)|광고\s*촬영|촬영\s*(장|현장)|미공개|몰래\s*찍|\bleak(ed|s)?\b|\bspy\s*(shot|shots|photo|photos|pic|pics)?\b|\bspied\b|\bspotted\b|camouflag|\bcamo\b|prototype|undisguised|\bmule\b|(commercial|ad|tvc|film(ing)?|photo)\s*shoot/i;
-const LEAK_NEW = /신형|차세대|풀\s*체인지|페이스\s*리프트|부분\s*변경|페리|신차|\bF\/?L\b/i;
-const LEAK_SHOW = /공개|포착|실물|사진|이미지|떴|등장|모습|찍/;
 //  인스타그램은 글 제목이 따로 없어 본문(캡션)까지 보고 · 현대차·제네시스 언급이 있을 때만 · 유출 감시 계정 글은 꼭 받을 글로 따로 처리
 export const isLeak = (p) => {
   const t = p.channel === "instagram" ? `${p.title || ""} ${p.desc || ""}` : String(p.title || "");
   if (!["bobae", "clien", "ppomppu", "cafe", "instagram"].includes(p.channel)) return false;
   if (p.channel === "instagram" && !HMG_ANY.test(t)) return false;
-  return LEAK_STRONG.test(t) || (LEAK_NEW.test(t) && LEAK_SHOW.test(t));
+  return leakText(t);
 };
 // 날짜 아래 덧붙이는 줄: [차종 : 쏘나타] · [원인 : 음주 사고] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
 const GENERIC_CAR = /^(차량|차|자동차|승용차|화물차|트럭|버스|SUV|승합차|전기차|택시|\d+\s*대)$/;

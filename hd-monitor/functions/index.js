@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { ingestFromExtension, extensionConfig } from "./src/external.js";
 import { igConnect } from "./src/collectors/instagram.js";
 import { getAuth } from "firebase-admin/auth";
-import { db, FieldValue, getSettings, getSecrets, SECRETS_REF, SETTINGS_REF } from "./src/db.js";
+import { db, FieldValue, getSettings, getSecrets, SECRETS_REF, SETTINGS_REF, getState } from "./src/db.js";
 import { DEFAULT_SETTINGS } from "./src/defaults.js";
 import { runCollection } from "./src/collect.js";
 import { cleanupOldGarbage } from "./src/cleanup.js";
@@ -195,7 +195,9 @@ function secretsInfo(s) {
 }
 export const secretsStatus = onCall(wrap(async (req) => {
   await requireUser(req, "admin");
-  return secretsInfo(await getSecrets());
+  const ig = await getState("instagram").catch(() => ({}));
+  const auto = Object.entries(ig.auto || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([u, a]) => ({ u, at: a.at || 0, hit: a.hit || 0 }));
+  return { ...secretsInfo(await getSecrets()), igAuto: auto, igCand: Object.values(ig.cand || {}).length };
 }));
 
 // 설정 되돌리기 (항목별)

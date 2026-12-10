@@ -532,7 +532,8 @@ export async function render(root, store, { arg }) {
         <label class="field" style="margin-top:8px">해시태그 (띄어쓰기로 구분 · <b>7일에 서로 다른 해시태그 30개까지</b> — 자주 바꾸면 한도에 걸림)<textarea class="input" id="igTags" rows="3">${esc(draft.instagram?.hashtags || "")}</textarea></label>
         <label class="field" style="margin-top:10px">🕵️ 유출 감시 계정 (신차 스파이샷·광고 촬영 유출을 자주 올리는 계정 · 해외 포함 · <b>@아이디 또는 프로필 주소</b>, 띄어쓰기·줄바꿈으로 구분 · 최대 40곳)
           <textarea class="input" id="igWatch" rows="3" placeholder="@account1 @account2">${esc(draft.instagram?.watchAccounts || "")}</textarea>
-          <small class="hint">5분마다 최대 8곳씩 돌아가며 최근 게시물을 직접 확인해요 (해시태그 30개 한도와 별개). 현대차·제네시스 얘기(영문 차명 포함)면 성향과 관계없이 바로 카톡. <b>비즈니스·크리에이터 계정만</b> 볼 수 있어요 (개인 계정은 수집 기록에 오류로 표시).</small></label>
+          <small class="hint"><b>비워 두어도 돼요</b> — 시스템이 현대차 유출 글에 나온 @출처를 모아, 자동차 계정인지 확인한 뒤 스스로 감시 목록에 넣고 120일 동안 현대차 글이 없으면 뺍니다. 여기에는 꼭 넣고 싶은 계정만 적으세요 (직접 넣은 계정은 현대차 얘기면 모두 알림, 스스로 찾은 계정은 현대차 + 유출 표현일 때만 알림).<br>5분마다 최대 8곳씩 돌아가며 최근 게시물을 직접 확인해요 (해시태그 30개 한도와 별개). 현대차·제네시스 얘기(영문 차명 포함)면 성향과 관계없이 바로 카톡. <b>비즈니스·크리에이터 계정만</b> 볼 수 있어요 (개인 계정은 수집 기록에 오류로 표시).</small></label>
+        <div class="hint" id="igAuto" style="margin-top:8px"></div>
       </div>
       <div class="card" style="margin-top:14px"><h3>🧩 크롬 수집 도우미 (네이버 검색·뽐뿌) <span class="sub" id="extSt"></span></h3>
         <p class="hint">네이버 검색과 뽐뿌는 서버 접속을 막아서, 담당자 PC의 크롬이 5분마다 사람이 보는 속도로 읽어 이 시스템으로 보냅니다. <b>이미 설치했다면 새로 내려받아 폴더를 덮어쓰고 chrome://extensions 에서 새로고침(↻)</b> 해 주세요 (버전 1.1.0). 크롬이 켜져 있는 PC 한 대 이상에 설치해 두세요 (여러 대여도 같은 글은 한 번만 저장).</p>
@@ -550,6 +551,8 @@ export async function render(root, store, { arg }) {
       v.querySelector("#extSt").textContent = s.ingestToken ? "토큰 있음" : "토큰 없음";
       fetch("/download/extension-version.json", { cache: "no-store" }).then((r) => r.json()).then((j) => { const e = v.querySelector("#extVer"); if (e && j.version) e.textContent = `(최신 ${j.version} · 크롬 퍼즐 아이콘 → 수집 도우미 창 맨 아래에서 지금 버전 확인)`; }).catch(() => {});
       v.querySelector("#igSt").textContent = s.instagram ? `연결됨 · @${s.instagram.username} (${s.instagram.page})${s.instagram.expiresAt ? ` · 로그인 유효 ${new Date(s.instagram.expiresAt).toLocaleDateString("ko-KR")}까지(자동 연장)` : ""}` : s.metaAppId ? "앱 키 있음 · 연결 전" : "연결 전";
+      const ia = v.querySelector("#igAuto");
+      if (ia && s.instagram) ia.innerHTML = `🤖 <b>스스로 찾은 감시 계정 ${(s.igAuto || []).length}곳</b>${(s.igAuto || []).length ? ": " + s.igAuto.map((a) => `<a href="https://www.instagram.com/${encodeURIComponent(a.u)}/" target="_blank" rel="noopener">@${esc(a.u)}</a>`).join(" · ") : " (찾는 중 — 5분마다 후보를 하나씩 확인해요)"}${s.igCand ? ` · 확인 대기 후보 ${s.igCand}곳` : ""}`;
       v.querySelector("#ks").innerHTML = [item(s.naverKeys, `네이버 ${s.naverKeys}개`), item(s.youtubeKeys, `유튜브 ${s.youtubeKeys}개`), item(s.geminiKey, "Gemini"), item(s.geminiPaidKey, "Gemini 유료"), item(s.claudeKey, "Claude"), item(s.kakaoRestKey, "카카오 REST"), item(s.kakaoSecret, "카카오 시크릿")].join("");
     };
     v.querySelector("#igConnect").onclick = () => {

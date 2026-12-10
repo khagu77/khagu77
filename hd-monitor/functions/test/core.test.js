@@ -938,3 +938,15 @@ test("인스타 유출: 영문 캡션·광고 촬영 표현", async () => {
   const { parseAccounts } = await import("../src/collectors/instagram.js");
   assert.deepEqual(parseAccounts("@Abc.def https://www.instagram.com/xyz_1/ foo bad!name"), ["abc.def", "xyz_1", "foo"]);
 });
+
+test("인스타 유출 감시 계정 스스로 찾기: @출처 모으기·계정 판정", async () => {
+  const { harvest, mentionsIn, judgeAccount } = await import("../src/collectors/instagram.js");
+  assert.deepEqual(mentionsIn("Hyundai Palisade spied 📸: @CarSpy.Pro. via @kindelauto, mail a@b.com"), ["carspy.pro", "kindelauto"]);
+  const st = { auto: { kindelauto: { at: 1 } }, bad: {} };
+  harvest(st, "Hyundai spy shot 📸 @carspy.pro @hyundaiusa @me @kindelauto", 3, "me");
+  assert.deepEqual(Object.keys(st.cand), ["carspy.pro"]); // 공식·내 계정·이미 감시 중은 제외
+  assert.equal(st.cand["carspy.pro"].n, 3);
+  const m = (c) => ({ caption: c });
+  assert.equal(judgeAccount([m("BMW M3 spy shot"), m("Kia EV9 spotted"), m("Toyota prototype"), m("Hyundai Ioniq 9 camo"), m("lunch")]), true);
+  assert.equal(judgeAccount([m("lunch"), m("travel"), m("Hyundai store"), m("cats")]), false);
+});
