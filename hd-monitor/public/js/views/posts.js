@@ -218,6 +218,7 @@ export async function render(root, store, { arg, qs }) {
     issueOnly: qs.get("issue") === "1",
     withGarbage: qs.get("garbage") === "1",
     commented: qs.get("commented") === "1",
+    aiOnly: qs.get("ai") === "1",
     src: qs.get("src") || "",
     club: (qs.get("club") || "").toLowerCase(), // 대시보드 '동호회 이슈 순위'에서 누름: 카페 주소 ID
     // 대시보드 '많이 걸린 키워드'에서 누른 키워드: 그 키워드로 '걸린' 글만 (제목·카페 이름 글자 검색이 아님)
@@ -274,6 +275,7 @@ export async function render(root, store, { arg, qs }) {
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="issueOnly" ${st.issueOnly ? "checked" : ""}><span></span></span>이슈 글만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="alertedOnly" ${st.alertedOnly ? "checked" : ""}><span></span></span>💬 카톡 발송만</label>
         <label class="toggle-row" title="댓글 수가 1개 이상인 글 (언론은 네이버 뉴스 댓글 · 수집 도우미 1.4.0부터)"><span class="switch"><input type="checkbox" id="commented" ${st.commented ? "checked" : ""}><span></span></span>💬 댓글 달린 글만</label>
+        <label class="toggle-row" title="AI(Gemini·Claude)가 성향을 분석한 글만 (규칙·직접 지정한 글은 빼고)"><span class="switch"><input type="checkbox" id="aiOnly" ${st.aiOnly ? "checked" : ""}><span></span></span>🤖 AI 분석만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="star"><span></span></span>중요만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="showHidden"><span></span></span>숨긴 글</label>
       </div>
@@ -409,6 +411,7 @@ export async function render(root, store, { arg, qs }) {
   $q("#issueOnly").onchange = (e) => { st.issueOnly = e.target.checked; reload(); }; // 서버에서 거르므로 다시 불러옴
   $q("#withGarbage")?.addEventListener("change", (e) => { st.withGarbage = e.target.checked; reload(); });
   $q("#commented").onchange = (e) => { st.commented = e.target.checked; apply(); ensureEnough(); };
+  $q("#aiOnly").onchange = (e) => { st.aiOnly = e.target.checked; apply(); ensureEnough(); };
 
   let totalCount = null;
   // gen: 기간·정렬을 바꿀 때마다 1씩 올림 → 그 전에 출발한 불러오기 결과는 버림 (겹치면 회색 줄이 남거나 화면이 멈추던 문제)
@@ -499,6 +502,7 @@ export async function render(root, store, { arg, qs }) {
       if (!st.showHidden && p.hidden) return false;
       if (st.star && !p.star) return false;
       if (st.commented && !(p.comments > 0)) return false;
+      if (st.aiOnly && !["gemini", "claude"].includes(p.sentimentBy)) return false;
       if (st.issueOnly && !(p.isIssue || p.must)) return false;
       if (st.shorts === "no" && isShorts(p)) return false;
       if (st.shorts === "only" && !isShorts(p)) return false;
