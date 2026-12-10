@@ -282,7 +282,14 @@ export async function render(root, store, { arg, qs }) {
     </div>
     <div id="banner"></div>
     <div class="card" style="padding:0;overflow:hidden">
-      <div class="list-head"><input type="checkbox" class="cbx" id="selAll" title="보이는 글 모두 선택"><span class="count" id="count">불러오는 중…</span><span class="hint" id="loaded" style="margin-left:auto"></span></div>
+      <div class="list-head"><input type="checkbox" class="cbx" id="selAll" title="보이는 글 모두 선택"><span class="count" id="count">불러오는 중…</span><span class="hint" id="loaded" style="margin-left:12px"></span>${(cat.channels || []).some((c) => c === "cafe" || c === "*") ? `<span class="cg-wrap"><button type="button" class="cg-btn" id="cgBtn" aria-expanded="false">차종 표기 방식 <i>ⓘ</i></button>
+        <div class="cg-pop" id="cgPop" hidden role="dialog" aria-label="차종 표기 방식">
+          <div class="cg-h">🚗 차종 표기 방식 <small>관심 동호회 글 · 동호회 이름 위</small></div>
+          <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#4d8dff"><i class="sc-k sc-c">C</i>투싼</span></span><div><b>내용으로 파악된 차종</b><p>제목·본문에 나온 차종 · <em>수집 즉시</em> 표시</p></div></div>
+          <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#8a6bff"><i class="sc-k sc-n">N</i>싼타페</span></span><div><b>닉네임상 확인 보유 차량</b><p>내용에 차종이 없을 때만 작성자 닉네임에서 · 예) <code>싼타페MX5_수원</code> → 싼타페<br>크롬 수집 도우미가 닉네임을 읽은 뒤 <em>몇 분 늦게</em> 붙음 (새로고침)</p></div></div>
+          <div class="cg-row"><span class="cg-ex"><span class="cg-empty">공란</span></span><div><b>확인 불가</b><p>내용에도 닉네임에도 차종이 없으면 억지로 넣지 않고 비워 둠</p></div></div>
+          <div class="cg-foot"><span><b>우선순위</b> 내용 ＞ 닉네임 <small>(서로 달라도 내용)</small></span><span><b>색</b> 배지 = 대시보드 지역 분포의 차종 색 · <i class="sc-k sc-c">C</i> 파랑 · <i class="sc-k sc-n">N</i> 주황 고정</span><span><b>대시보드 차종 통계</b>는 닉네임 대신 내용 → 동호회 이름으로 셈</span></div>
+        </div></span>` : ""}</div>
       <div class="posts" id="list"></div>
       <div class="loadmore" id="more"></div>
     </div>
@@ -411,6 +418,18 @@ export async function render(root, store, { arg, qs }) {
   $q("#issueOnly").onchange = (e) => { st.issueOnly = e.target.checked; reload(); }; // 서버에서 거르므로 다시 불러옴
   $q("#withGarbage")?.addEventListener("change", (e) => { st.withGarbage = e.target.checked; reload(); });
   $q("#commented").onchange = (e) => { st.commented = e.target.checked; apply(); ensureEnough(); };
+  // 차종 표기 방식 안내 (마우스를 올리거나 눌러서 · 밖을 누르거나 Esc로 닫힘)
+  { const btn = $q("#cgBtn"), pop = $q("#cgPop");
+    if (btn && pop) {
+      let pin = false, t = 0;
+      const show = (v) => { clearTimeout(t); pop.hidden = !v; btn.setAttribute("aria-expanded", String(v)); };
+      const wrap = btn.parentElement;
+      wrap.onmouseenter = () => show(true);
+      wrap.onmouseleave = () => { if (!pin) t = setTimeout(() => show(false), 150); };
+      btn.onclick = (e) => { e.stopPropagation(); pin = !pin || pop.hidden; show(pin); };
+      document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) { pin = false; show(false); } });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") { pin = false; show(false); } });
+    } }
   $q("#aiOnly").onchange = (e) => { st.aiOnly = e.target.checked; apply(); ensureEnough(); };
 
   let totalCount = null;
