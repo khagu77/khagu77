@@ -196,7 +196,7 @@ function carChip(p) {
   if (!m && p.author) { m = nickModel(p.author); k = "N"; why = "닉네임상 확인 보유 차량"; }
   if (!m) return "";
   const f = carImg(m);
-  return `<span class="src-car" style="--c:${mxColor(m)}" title="${why}"><i class="sc-k">${k}</i>${f ? `<img src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : ""}${esc(m)}</span>`;
+  return `<span class="src-car" style="--c:${mxColor(m)}" title="${why}"><i class="sc-k sc-${k.toLowerCase()}">${k}</i>${f ? `<img src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : ""}${esc(m)}</span>`;
 }
 export async function render(root, store, { arg, qs }) {
   // 이슈로 옮긴 글이 들어갈 메뉴: 그 글의 채널만 담는 카테고리 → 채널을 담는 카테고리 → 전체

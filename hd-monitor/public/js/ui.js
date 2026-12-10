@@ -246,7 +246,8 @@ export function isStrongSug(e) {
 
 // 차종 사진 (대시보드 차종 TOP·지역 분포 · 게시물 목록 차종 배지)
 export const CAR_FILE = { 그랜저: "grandeur", 쏘나타: "sonata", 아반떼: "avante", 싼타페: "santafe", 팰리세이드: "palisade", 투싼: "tucson", 코나: "kona", "코나 EV": "kona-ev", 베뉴: "venue", 캐스퍼: "casper", "캐스퍼 EV": "casper-ev", "캐스퍼 일렉트릭": "casper-ev", 스타리아: "staria", "스타리아 EV": "staria-ev", 포터: "porter", "포터 EV": "porter-ev", 카운티: "county", 쏠라티: "solati", 넥쏘: "nexo", 아이오닉5: "ioniq5", 아이오닉6: "ioniq6", 아이오닉9: "ioniq9", "아이오닉5 N": "ioniq5n", "아이오닉6 N": "ioniq6n",
-  G70: "g70", G80: "g80", "G80 EV": "g80-ev", G90: "g90", EQ900: "g90", GV60: "gv60", GV70: "gv70", "GV70 EV": "gv70-ev", GV80: "gv80", GV90: "gv90" };
+  G70: "g70", G80: "g80", "G80 EV": "g80-ev", G90: "g90", EQ900: "g90", GV60: "gv60", GV70: "gv70", "GV70 EV": "gv70-ev", GV80: "gv80", GV90: "gv90",
+  마이티: "mighty", 파비스: "pavise", 뉴파워트럭: "powertruck", 엑시언트: "xcient", 유니버스: "universe", 에어로시티: "aerocity", 일렉시티: "eleccity", ST1: "st1" };
 export const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "")] || null;
 // 차종 색: 대시보드 '관심 동호회 이슈 글 지역 분포'의 차종 색(수량 순위)을 기억해 두고 게시물 목록에서도 같은 색으로
 let MX_COL = (() => { try { return JSON.parse(localStorage.getItem("mxCol") || "{}"); } catch { return {}; } })();
