@@ -2274,3 +2274,22 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .le-tbl .le-op { grid-area: op; } .le-tbl .le-del { grid-area: del; }
   .le-tbl .fl-act { width: auto !important; text-align: right; }
 }
+/* 모바일 설정 목록 카드: 더 작고 촘촘하게 */
+@media (max-width: 720px) {
+  .le-tbl { letter-spacing: -0.03em; }
+  .le-tbl tr { gap: 4px 6px; padding: 7px 0; grid-template-columns: 18px max-content minmax(0, 1fr) auto auto; }
+  .le-tbl .le-n { font-size: 10.5px; }
+  .le-tbl .le-name .input { height: 28px; font-size: 12.5px; padding: 0 8px; border-radius: 7px; letter-spacing: -0.03em; }
+  .le-tbl .le-id { gap: 6px; }
+  .le-tbl .le-id::before { font-size: 10px; }
+  .le-tbl .le-id .input { height: 24px; font-size: 10.5px; padding: 0 7px; border-radius: 6px; letter-spacing: -0.02em; }
+  .le-tbl :is(.le-f, .le-f2) { font-size: 10.5px; gap: 4px; margin-right: 10px; }
+  .le-tbl .switch { width: 28px; height: 16px; }
+  .le-tbl .switch span::after { left: 2px; top: 2px; width: 12px; height: 12px; }
+  .le-tbl .switch input:checked + span::after { transform: translateX(12px); }
+  .le-tbl .fl-open { padding: 2px 4px 2px 3px; border-radius: 7px; gap: 2px; }
+  .le-tbl .fl-open .ch-ico { width: 18px !important; height: 18px !important; font-size: 8px !important; border-radius: 5px !important; }
+  .le-tbl .fl-open .fl-arr { font-size: 10px; }
+  .le-tbl .fl-del { width: 26px; height: 26px; border-radius: 7px; }
+  .le-tbl .fl-del .fl-bin { font-size: 12px; }
+}
