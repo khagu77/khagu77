@@ -2377,3 +2377,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 관심 동호회·유튜브 TOP: 이름 옆 아주 작은 바로가기 주소 */
 .rank .r .name .r-ext { margin-left: 5px; font-size: 10px; font-weight: 500; color: var(--text-3); letter-spacing: -0.02em; cursor: pointer; }
 .rank .r .name .r-ext:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
+/* 모바일 설정: 엑셀 버튼이 있는 제목은 '51곳 · 엑셀'을 제목 오른쪽 한 줄에 */
+@media (max-width: 720px) {
+  .set-view .card h3:has(.xls-dl) { flex-wrap: nowrap; align-items: center; }
+  .set-view .card h3:has(.xls-dl) > .sub { flex: 0 0 auto; margin-left: auto !important; text-align: right; }
+  .set-view .card h3 .xls-dl { flex: none; width: 30px; height: 30px; margin-left: 8px; }
+  .set-view .card h3 .xls-dl svg, .set-view .card h3 .xls-dl img { width: 18px; height: 18px; }
+}
