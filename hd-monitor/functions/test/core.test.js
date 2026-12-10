@@ -961,3 +961,12 @@ test("인스타 유출: 중동(아랍어)·유럽 표현", async () => {
   assert.equal(ig("Hyundai Bayon foto spia"), true);
   assert.equal(ig("تسريب صور تويوتا لاندكروزر"), false);
 });
+
+test("코드명: MX5 PE·RS4 PE 부분변경", async () => {
+  const { asModel } = await import("../src/classify.js");
+  const { isLeak } = await import("../src/alerts.js");
+  assert.equal(asModel("MX5 PE"), "싼타페");
+  assert.equal(asModel("RS4PE"), "G90");
+  assert.equal(isLeak({ channel: "bobae", title: "RS4 PE 실물 포착" }), true);
+  assert.equal(isLeak({ channel: "cafe", title: "더 뉴 싼타페 실물 사진 떴네요" }), true);
+});
