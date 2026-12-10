@@ -1955,7 +1955,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%); }
 .badge.b-sent::before { font-size: 11px; line-height: 1; text-shadow: none; align-self: stretch; display: flex; align-items: center; padding: 0 3px 0 5px; margin-right: 6px; background: rgba(0, 0, 0, .26); }
 .badge.b-sent.b-neg { background: var(--neg); }
-.badge.b-sent.b-neg::before { content: "😠"; }
+.badge.b-sent.b-neg::before { content: "😡"; }
 .badge.b-sent.b-abuse { background: var(--abuse); }
 .badge.b-sent.b-abuse::before { content: "🤬"; }
 .badge.b-sent.b-neu { background: var(--neu); }

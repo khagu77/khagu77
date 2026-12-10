@@ -134,8 +134,8 @@ function aiCarText(p) {
   return ws.length && ws.some((w) => t.includes(w)) ? c.slice(0, 26) : "";
 }
 const SENT_KO = { neg: "부정", abuse: "단순비난", neu: "중립", pos: "긍정" };
-const SENT_EM = { neg: "😠", abuse: "🤬", neu: "😐", pos: "😊" };
-// 동호회·자동차 커뮤니티 카톡(사고 글 아닐 때): 차종 옆 원인 자리에 성향 → [🛞 : 차종] · [😠 : 부정]
+const SENT_EM = { neg: "😡", abuse: "🤬", neu: "😐", pos: "😊" };
+// 동호회·자동차 커뮤니티 카톡(사고 글 아닐 때): 차종 옆 원인 자리에 성향 → [🛞 : 차종] · [😡 : 부정]
 const SENT_CH = ["cafe", "bobae", "clien", "ppomppu"];
 // 현대차 전반·회사·브랜드를 가리키는 말 (제목에서 먼저 나온 것 · 없으면 요약)
 const BRAND_RE = /흉기차|현기차|현대자동차그룹|현대차그룹|현대자동차|현대차|현대모비스|현대글로비스|제네시스|정의선|블루핸즈|현기|현차|hyundai|genesis/gi;
@@ -211,7 +211,7 @@ export function infoLines(p, maxModels = 3) {
   else { const own = causeTags(t, kind); tags = own.length ? own : [...new Set(p._tags || [])]; }
   tags = tags.slice(0, 2);
   // [🛞 : 차종] · [⚠️ : 원인] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
-  // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [🛞 : 차종] · [⚠️ : 원인] · [😠 : 부정]
+  // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [🛞 : 차종] · [⚠️ : 원인] · [😡 : 부정]
   const sx = SENT_CH.includes(p.channel) && SENT_KO[p.sentiment] ? [`[${SENT_EM[p.sentiment]} : ${SENT_KO[p.sentiment]}]`] : [];
   if (kind === "fire") return [`[${head}]`, `[⚠️ : ${tags.length ? tags.join(" · ") : "⁉️원인 불상"}]`, ...sx];
   if (kind === "stall") return [`[${head}]`, `[⚠️ : 🛑 주행 중 시동꺼짐${tags.length ? ` · ${tags.join(" · ")}` : ""}]`, ...sx];
