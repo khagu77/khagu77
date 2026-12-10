@@ -2255,3 +2255,22 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   #custom input[type="datetime-local"]::-webkit-date-and-time-value { line-height: 30px; min-height: 30px; }
   #custom input[type="datetime-local"]::-webkit-datetime-edit { padding: 0; line-height: 30px; }
 }
+/* 모바일 설정: 관심 동호회·관심 유튜브·수집 전용 유튜브 목록 — 표 대신 한 곳씩 카드로 */
+@media (max-width: 720px) {
+  .le-wrap { overflow-x: visible !important; }
+  .le-tbl, .le-tbl tbody { display: block; }
+  .le-tbl thead { display: none; }
+  .le-tbl tr { display: grid; grid-template-columns: 22px max-content minmax(0, 1fr) auto auto; grid-template-areas: "n name name op del" ". id id id id" ". f f f f"; gap: 6px 8px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .le-tbl.le-2 tr { grid-template-areas: "n name name op del" ". id id id id" ". f f2 f2 f2"; }
+  .le-tbl td { display: block; padding: 0; border: 0; min-width: 0; }
+  .le-tbl .le-n { grid-area: n; align-self: center; font-size: 12px; text-align: center; }
+  .le-tbl .le-name { grid-area: name; } .le-tbl .fl-del { min-width: 0; width: 34px; height: 34px; padding: 0; font-size: 0; } .le-tbl .fl-del .fl-bin { font-size: 15px; } .le-tbl .fl-open { padding: 4px 6px 4px 4px; } .le-tbl .le-name .input { font-weight: 700; font-size: 14px; height: 34px; }
+  .le-tbl .le-id { grid-area: id; display: flex; align-items: center; gap: 8px; }
+  .le-tbl .le-id::before { content: attr(data-l); flex: none; font-size: 11px; color: var(--text-3); }
+  .le-tbl .le-id .input { height: 30px; font-size: 12px; color: var(--text-2); }
+  .le-tbl .le-f { grid-area: f; } .le-tbl .le-f2 { grid-area: f2; }
+  .le-tbl :is(.le-f, .le-f2) { display: flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+  .le-tbl :is(.le-f, .le-f2)::before { content: attr(data-l); order: 2; }
+  .le-tbl .le-op { grid-area: op; } .le-tbl .le-del { grid-area: del; }
+  .le-tbl .fl-act { width: auto !important; text-align: right; }
+}
