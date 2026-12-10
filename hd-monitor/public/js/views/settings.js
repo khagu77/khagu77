@@ -301,14 +301,14 @@ export async function render(root, store, { arg }) {
     const draw2 = () => {
       const cats = draft.categories;
       v.innerHTML = `<div class="card"><h3>카테고리 <span class="sub">사이드바 순서대로 · 하위 카테고리는 상위를 고르세요</span></h3>
-        <div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>이름</th><th>상위</th><th>채널</th><th>조건</th><th>관심 목록만</th><th></th></tr></thead><tbody>
-        ${cats.map((c, i) => `<tr data-i="${i}"><td style="white-space:nowrap"><button class="btn sm ghost" data-up>▲</button><button class="btn sm ghost" data-down>▼</button></td>
-          <td><input class="input" data-f="name" value="${esc(c.name)}" ${c.id === "all" ? "" : ""}></td>
-          <td><select class="input" data-f="parent"><option value="">(없음)</option>${cats.filter((x) => x.id !== c.id && !x.parent).map((x) => `<option value="${esc(x.id)}" ${c.parent === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></td>
-          <td><div class="chips">${["*", ...CH_ORDER].map((ch) => `<button class="chip ${c.channels.includes(ch) ? "on" : ""}" data-ch="${ch}" style="height:26px;padding:0 9px">${ch === "*" ? "모두" : CH[ch].name}</button>`).join("")}</div></td>
-          <td><select class="input" data-f="filter"><option value="all" ${c.filter === "all" ? "selected" : ""}>모든 글</option><option value="issue" ${c.filter === "issue" ? "selected" : ""}>이슈 글</option><option value="garbage" ${c.filter === "garbage" ? "selected" : ""}>가비지</option></select></td>
-          <td><select class="input" data-f="fav"><option value="">아니오</option><option value="cafe" ${c.fav === "cafe" ? "selected" : ""}>관심 동호회</option><option value="youtube" ${c.fav === "youtube" ? "selected" : ""}>관심 유튜브</option></select></td>
-          <td>${c.id === "all" ? "" : `<button class="btn sm ghost danger" data-del>✕</button>`}</td></tr>`).join("")}
+        <div class="le-wrap" style="overflow-x:auto"><table class="tbl ct-tbl"><thead><tr><th></th><th>이름</th><th>상위</th><th>채널</th><th>조건</th><th>관심 목록만</th><th></th></tr></thead><tbody>
+        ${cats.map((c, i) => `<tr data-i="${i}"><td class="ct-mv" style="white-space:nowrap"><button class="btn sm ghost" data-up>▲</button><button class="btn sm ghost" data-down>▼</button></td>
+          <td class="ct-name"><input class="input" data-f="name" value="${esc(c.name)}" placeholder="이름"></td>
+          <td class="ct-par" data-l="상위"><select class="input" data-f="parent"><option value="">(없음)</option>${cats.filter((x) => x.id !== c.id && !x.parent).map((x) => `<option value="${esc(x.id)}" ${c.parent === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></td>
+          <td class="ct-ch" data-l="채널"><div class="chips">${["*", ...CH_ORDER].map((ch) => `<button class="chip ${c.channels.includes(ch) ? "on" : ""}" data-ch="${ch}" style="height:26px;padding:0 9px">${ch === "*" ? "모두" : CH[ch].name}</button>`).join("")}</div></td>
+          <td class="ct-fl" data-l="조건"><select class="input" data-f="filter"><option value="all" ${c.filter === "all" ? "selected" : ""}>모든 글</option><option value="issue" ${c.filter === "issue" ? "selected" : ""}>이슈 글</option><option value="garbage" ${c.filter === "garbage" ? "selected" : ""}>가비지</option></select></td>
+          <td class="ct-fav" data-l="관심 목록만"><select class="input" data-f="fav"><option value="">아니오</option><option value="cafe" ${c.fav === "cafe" ? "selected" : ""}>관심 동호회</option><option value="youtube" ${c.fav === "youtube" ? "selected" : ""}>관심 유튜브</option></select></td>
+          <td class="ct-del">${c.id === "all" ? "" : `<button class="btn sm ghost danger" data-del title="삭제 (저장해야 반영)">✕</button>`}</td></tr>`).join("")}
         </tbody></table></div><div style="margin-top:12px"><button class="btn" id="addC">＋ 카테고리 추가</button> <button class="btn ghost" id="resetC">기본값으로</button></div></div>`;
       v.querySelector("#addC").onclick = () => { draft.categories.splice(draft.categories.length - 1, 0, { id: `c${uid()}`, name: "새 카테고리", parent: null, channels: ["*"], filter: "issue", fav: null }); mark("categories"); draw2(); };
       v.querySelector("#resetC").onclick = async () => { if (await confirmBox("카테고리를 기본값으로 되돌릴까요?")) { await store.be.resetSettings("categories"); draft.categories = structuredClone((await store.be.getSettings()).categories); draw2(); } };
