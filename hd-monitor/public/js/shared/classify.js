@@ -287,8 +287,24 @@ const MODEL_NAMES = ["그랜저", "쏘나타", "아반떼", "싼타페", "팰리
   "G70", "G80", "G90", "GV60", "GV70", "GV80", "GV90", "EQ900"];
 const MODEL_SET = new Set([...MODEL_NAMES, "캐스퍼 EV", "코나 EV", "포터 EV", "스타리아 EV"].map((x) => x.replace(/\s+/g, "").toUpperCase()));
 // EV(전동화) 모델이 따로 있는 차종: 제목·설명에 'EV·일렉트릭·Electric·전기차·전동화'가 차 이름 바로 뒤에 붙으면 '○○ EV'
-const EV_BASE = ["스타리아", "캐스퍼", "코나", "포터", "G80", "GV70"];
+const EV_BASE = ["스타리아", "캐스퍼", "코나", "포터", "G80", "GV70", "카운티"];
+// 상용차 파생 모델 (현대차 사이트 트럭·버스 분류 그대로): 수소전기트럭·수소전기버스·이층버스·타운·모바일 오피스
+function cvOf(p, m) {
+  const t = String(`${p.title || ""} ${p.desc || ""}`).replace(/\s+/g, "");
+  if (m === "엑시언트" && /엑시언트(fcev|수소)|수소(전기)?트럭/i.test(t)) return "엑시언트 수소전기트럭";
+  if (m === "일렉시티") {
+    if (/일렉시티타운/.test(t)) return "일렉시티 타운";
+    if (/일렉시티(이층|2층|더블데커)|이층버스|2층버스/.test(t)) return "일렉시티 이층버스";
+    if (/일렉시티(fcev|수소)|수소(전기)?버스/i.test(t)) return "일렉시티 수소전기버스";
+  }
+  if (m === "유니버스") {
+    if (/유니버스모바일오피스|모바일오피스/.test(t)) return "유니버스 모바일 오피스";
+    if (/유니버스(fcev|수소)|수소(전기)?버스/i.test(t)) return "유니버스 수소전기버스";
+  }
+  return m;
+}
 function evOf(p, m) {
+  m = cvOf(p, m);
   if (/ EV$/.test(m) || !EV_BASE.includes(m)) return m;
   const t = String(`${p.source || ""} ${p.title || ""} ${p.desc || ""}`).toLowerCase().replace(/\s+/g, "");
   const k = m.toLowerCase();

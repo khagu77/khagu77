@@ -1000,3 +1000,11 @@ test("닉네임으로 보유 차량", async () => {
   assert.equal(nickModel("TIGER_kim"), null);
   assert.equal(nickModel("행복한하루"), null);
 });
+
+test("상용차 파생 모델", async () => {
+  const { modelOf } = await import("../src/classify.js");
+  assert.equal(modelOf({ title: "엑시언트 수소전기트럭 화재", targets: ["엑시언트"] }), "엑시언트 수소전기트럭");
+  assert.equal(modelOf({ title: "일렉시티 이층버스 고장", targets: ["일렉시티"] }), "일렉시티 이층버스");
+  assert.equal(modelOf({ title: "카운티 일렉트릭 충전 문제", targets: ["카운티"] }), "카운티 EV");
+  assert.equal(modelOf({ title: "유니버스 엔진 경고등", targets: ["유니버스"] }), "유니버스");
+});
