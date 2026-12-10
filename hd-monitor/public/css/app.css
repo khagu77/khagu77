@@ -2394,3 +2394,21 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .topbar .gsearch::before { font-size: 16px; left: 11px; line-height: 1; transform: translateY(-72%); }
   .topbar .gsearch input { padding-left: 32px; }
 }
+/* 검색 조건 카드: 모바일에선 접어 두고 눌러서 펼침 (끝에서 느려지는 부드러운 열고 닫기) · PC에선 늘 펼침 */
+.f-toggle { display: none; }
+.f-body > .f-in { display: flex; flex-direction: column; gap: 12px; }
+.card.filters > .f-body { display: block; }
+@media (max-width: 720px) {
+  .card.filters { gap: 0 !important; padding: 0 !important; overflow: hidden; }
+  .f-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .f-toggle .f-t { flex: none; font-size: 13px; font-weight: 800; letter-spacing: -0.02em; }
+  .f-toggle .f-sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-3); letter-spacing: -0.02em; }
+  .f-toggle .f-car { flex: none; font-style: normal; font-size: 12px; color: var(--text-3); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+  .card.filters.f-open .f-toggle .f-car { transform: rotate(180deg); }
+  .card.filters > .f-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .55s cubic-bezier(.22, 1, .36, 1); }
+  .card.filters.f-open > .f-body { grid-template-rows: 1fr; }
+  .card.filters > .f-body > .f-in { min-height: 0; overflow: hidden; gap: 10px; padding: 0 12px; opacity: 0; transition: opacity .35s ease-out, padding .55s cubic-bezier(.22, 1, .36, 1); }
+  .card.filters.f-open > .f-body > .f-in { opacity: 1; padding: 2px 12px 12px; }
+  .card.filters .f-in > .frow:first-child { border-top: 1px dashed var(--line); padding-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .card.filters > .f-body, .card.filters > .f-body > .f-in, .f-toggle .f-car { transition: none !important; } }

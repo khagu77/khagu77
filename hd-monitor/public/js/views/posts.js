@@ -246,7 +246,9 @@ export async function render(root, store, { arg, qs }) {
       <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.club ? ` <span class="grad">· ${esc(cafeTitle(st.club))}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
       <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll">${XLS_ICON} 보이는 목록 엑셀</button></div>
     </div>
-    <div class="card filters">
+    <div class="card filters" id="fCard">
+      <button type="button" class="f-toggle" id="fToggle" aria-expanded="false"><span class="f-t">🔎 검색 옵션 보기</span><span class="f-sum" id="fSum"></span><i class="f-car">▾</i></button>
+      <div class="f-body"><div class="f-in">
       <div class="frow"><span class="lbl">기간</span>
         <div class="seg" id="period">${[...PERIODS.slice(0, 2), ...(ytOnly ? [["y11", "어제 11시~오늘 11시"]] : []), ...PERIODS.slice(2)].map(([v, l]) => `<button data-v="${v}" class="${st.period === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <span id="custom" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="datetime-local" class="input" id="from" step="60"> ~ <input type="datetime-local" class="input" id="to" step="60"><button class="btn sm" id="applyRange">조회</button><span class="hourq" id="hourq" title="고른 기간(오늘·24시간·3일·7일·30일)을 그 시각 기준으로 맞춤 · 예) 7일 + 오전 10시 → 7일 전 10:00 ~ 오늘 10:00">${[9, 10, 11, 12].map((hh) => `<button type="button" class="btn xs" data-h="${hh}">${hh === 12 ? "정오 12시" : `오전 ${hh}시`}</button>`).join("")}</span></span>
@@ -279,6 +281,7 @@ export async function render(root, store, { arg, qs }) {
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="star"><span></span></span>중요만</label>
         <label class="toggle-row"><span class="switch"><input type="checkbox" id="showHidden"><span></span></span>숨긴 글</label>
       </div>
+      </div></div>
     </div>
     <div id="banner"></div>
     <div class="card" style="padding:0;overflow:hidden">
@@ -419,6 +422,26 @@ export async function render(root, store, { arg, qs }) {
   $q("#withGarbage")?.addEventListener("change", (e) => { st.withGarbage = e.target.checked; reload(); });
   $q("#commented").onchange = (e) => { st.commented = e.target.checked; apply(); ensureEnough(); };
   // 차종 표기 방식 안내 (마우스를 올리거나 눌러서 · 밖을 누르거나 Esc로 닫힘)
+  // 모바일: 검색 조건은 접어 두고 '🔎 검색 조건'을 누르면 부드럽게 펼침 · 접힌 상태에선 지금 조건을 한 줄로 요약
+  {
+    const card = $q("#fCard"), tg = $q("#fToggle"), sum = $q("#fSum");
+    const summary = () => {
+      const on = (sel) => card.querySelector(sel)?.textContent.trim() || "";
+      const bits = [on("#period button.on"), on("#sort button.on").replace(/^💬\s*/, "")];
+      const sents = [...card.querySelectorAll("#sents .chip.on:not([data-all])")].map((b) => b.textContent.trim());
+      if (sents.length) bits.push(sents.join("·"));
+      const q = [...card.querySelectorAll("#qsteps input")].map((i) => i.value.trim()).filter(Boolean);
+      if (q.length) bits.push(`"${q.join(" › ")}"`);
+      const n = [...card.querySelectorAll(".toggle-row input:checked")].length + (card.querySelector("#grp")?.value ? 1 : 0);
+      if (n) bits.push(`켜진 조건 ${n}`);
+      sum.textContent = bits.filter(Boolean).join(" · ");
+    };
+    tg.onclick = () => { const o = card.classList.toggle("f-open"); tg.setAttribute("aria-expanded", o); };
+    card.addEventListener("click", () => setTimeout(summary, 0));
+    card.addEventListener("change", summary);
+    card.addEventListener("input", summary);
+    requestAnimationFrame(summary);
+  }
   { const btn = $q("#cgBtn"), pop = $q("#cgPop");
     if (btn && pop) {
       let pin = false, t = 0;
