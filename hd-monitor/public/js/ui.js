@@ -85,8 +85,11 @@ export const sourceName = (p) => {
 };
 export const srcPill = (p) => {
   if (!PILL_CH.has(p.channel)) return "";
-  const name = String(sourceName(p) || CH[p.channel]?.name || "").replace(/\s*(국산차|자동차당|자동차포럼|자유게시판|새로운소식|모두의공원)$/, "") || CH[p.channel]?.name;
-  return `<span class="src-pill ch-${esc(p.channel)}" title="${esc(p.source || (p.channel === "cafe" ? `카페 주소 ID: ${p.sourceId || ""} (이름 확인 중)` : ""))}">${esc(name)}</span>`;
+  // 동호회 뱃지: 설정 › 관심 동호회에 넣은 이름(짧게 정리된 이름)을 먼저 — 카페 원래 이름은 길어서 마우스를 올리면 보임
+  const club = p.channel === "cafe" ? String((p.sourceId && !String(p.sourceId).startsWith("#") ? p.sourceId : "") || clubFromUrl(p.url)).toLowerCase() : "";
+  const fav = club ? realName(cafeNames.get(club), club) : "";
+  const name = String(fav || sourceName(p) || CH[p.channel]?.name || "").replace(/\s*(국산차|자동차당|자동차포럼|자유게시판|새로운소식|모두의공원)$/, "") || CH[p.channel]?.name;
+  return `<span class="src-pill ch-${esc(p.channel)}" title="${esc(p.source || sourceName(p) || (p.channel === "cafe" ? `카페 주소 ID: ${p.sourceId || ""} (이름 확인 중)` : ""))}">${esc(name)}</span>`;
 };
 // 숏츠: 저장할 때 표시했거나 주소에 /shorts/ 가 있으면
 export const isShorts = (p) => p.channel === "youtube" && (p.short === true || /\/shorts\//.test(String(p.url || "")));
