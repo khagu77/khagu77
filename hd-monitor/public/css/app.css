@@ -2253,3 +2253,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .post .ptext > .tl { align-self: center; line-height: 22px; height: 22px; }
   .post .ptext > .tl .title { line-height: 22px; vertical-align: top; }
 }
+/* 아이폰: 날짜 글자가 칸 위로 붙던 것 — 높이와 줄 높이를 맞춰 세로 가운데 */
+@media (max-width: 720px) {
+  #custom { align-items: center; }
+  #custom input[type="datetime-local"] { height: 30px; line-height: 30px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; justify-content: center; }
+  #custom input[type="datetime-local"]::-webkit-date-and-time-value { line-height: 30px; min-height: 30px; }
+  #custom input[type="datetime-local"]::-webkit-datetime-edit { padding: 0; line-height: 30px; }
+}
