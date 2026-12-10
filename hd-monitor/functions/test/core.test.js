@@ -998,6 +998,9 @@ test("닉네임으로 보유 차량", async () => {
   assert.equal(nickModel("대구팰리"), "팰리세이드");
   assert.equal(nickModel("GN7 하브 아빠"), "그랜저");
   assert.equal(nickModel("TIGER_kim"), null);
+  assert.equal(nickModel("경기CS싼타 Fe"), "싼타페");
+  assert.equal(nickModel("Santa Fe 아빠"), "싼타페");
+  assert.equal(nickModel("FE넥쏘"), "넥쏘");
   assert.equal(nickModel("행복한하루"), null);
 });
 

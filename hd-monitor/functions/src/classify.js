@@ -333,13 +333,16 @@ function otherBrandIn(p) {
 //  영문 코드명(IG·DM·GN7 …)은 앞뒤에 다른 영문자가 없을 때만 (TIGER 속 IG 같은 오인 방지) · 가장 긴 이름부터
 let NICK_KEYS = null;
 export function nickModel(nick) {
-  const t = String(nick || "").toUpperCase().replace(/\s+/g, "");
+  // '싼타 Fe'·'산타FE'·'Santa Fe' 처럼 띄어 쓰거나 영문을 섞은 싼타페
+  const t = String(nick || "").toUpperCase().replace(/(싼|산)타\s*(FE|페)|SANTA\s*-?\s*FE/g, "싼타페").replace(/\s+/g, "");
   if (!t) return null;
   NICK_KEYS ||= [...new Set([...MODEL_NAMES, ...Object.keys(MODEL_ALIAS), "아이오닉5", "아이오닉6", "아이오닉9"])].map((k) => k.replace(/\s+/g, "").toUpperCase()).sort((a, b) => b.length - a.length);
   for (const k of NICK_KEYS) {
     const i = t.indexOf(k);
     if (i < 0) continue;
     if (/^[A-Z0-9]+$/.test(k) && (/[A-Z]/.test(t[i - 1] || "") || /[A-Z]/.test(t[i + k.length] || ""))) continue;
+    // 숫자 없는 영문 두세 글자 코드명(FE·IG·DM·HR 등)은 닉네임에선 다른 뜻이 많아 안 씀 (예: '경기CS싼타 Fe'의 FE → 넥쏘 오인)
+    if (/^[A-Z]+$/.test(k) && k.length <= 3) continue;
     const m = asModel(k);
     if (m) return m;
   }
