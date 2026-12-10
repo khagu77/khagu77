@@ -141,6 +141,7 @@ TL: 투싼, 투산 (3세대, 2015~2018)
 LM: 투싼, 투산 (2세대, 2009~2015)
 JM: 투싼, 투산 (1세대, 2004~2009)
 # 현대 싼타페
+MX5 PE: 더 뉴 싼타페, 싼타페 페이스리프트, 싼타페 부분변경 (5세대 F/L, 2026-12-09 디자인 공개, 출시·출고 전)
 MX5: 싼타페, 산타페, 싼페 (5세대, 2023~현재)
 TM PE: 싼타페, 산타페, 싼페 (4세대 F/L, 2020~2023)
 TM: 싼타페, 산타페, 싼페 (4세대, 2018~2020)
@@ -224,7 +225,7 @@ DH: G80 (초기 G80, 2016~2020)
 HI: EQ900 (초기 모델, 2015~2018)
 # 제네시스 G90
 RS4 LWB 계열: G90 (롱휠베이스, 2021~현재)
-RS4 PE: G90 페이스리프트, 더 뉴 G90 (4세대 F/L, 출시 예정)
+RS4 PE: 더 뉴 G90, G90 페이스리프트, G90 부분변경 (4세대 F/L, 2026-12-10 디자인 공개, 출시·출고 전)
 RS4: G90 (4세대, 2021~현재)
 HI PE: G90 (초기 G90, 2018~2021)
 # 제네시스 GV60
@@ -394,7 +395,7 @@ const MODELS = [
 ];
 
 // 예전 버전에서 저장한 설정에 새 기본값을 보태 준다
-const SETTINGS_VERSION = 22;
+const SETTINGS_VERSION = 23;
 function migrateSettings(s) {
   if ((s.settingsVersion || 1) < 2 && typeof s.keywords === "string") {
     const add = "출고 대기, 출고대기, 출고 기다, 검수 업체, 검수업체, 검수 대행, 검수대행, 광고, 홍보, 오일교환, 오일 교환".split(", ");
@@ -415,6 +416,15 @@ function migrateSettings(s) {
         return missing.length ? `${line}, ${missing.join(", ")}` : line;
       });
     }
+  }
+  if ((s.settingsVersion || 1) < 23 && typeof s.carCodes === "string") {
+    // 부분변경 코드 (담당자 지정 2026-12-10): 더 뉴 싼타페 = MX5 PE (12/09 디자인 공개), 더 뉴 G90 = RS4 PE (12/10 디자인 공개). 아직 출시·출고 전
+    const mx = "MX5 PE: 더 뉴 싼타페, 싼타페 페이스리프트, 싼타페 부분변경 (5세대 F/L, 2026-12-09 디자인 공개, 출시·출고 전)";
+    const rs = "RS4 PE: 더 뉴 G90, G90 페이스리프트, G90 부분변경 (4세대 F/L, 2026-12-10 디자인 공개, 출시·출고 전)";
+    if (/^MX5 PE:.*$/m.test(s.carCodes)) s.carCodes = s.carCodes.replace(/^MX5 PE:.*$/m, mx);
+    else s.carCodes = /^MX5:/m.test(s.carCodes) ? s.carCodes.replace(/^MX5:/m, `${mx}\nMX5:`) : `${s.carCodes.replace(/\s+$/, "")}\n${mx}`;
+    if (/^RS4 PE:.*$/m.test(s.carCodes)) s.carCodes = s.carCodes.replace(/^RS4 PE:.*$/m, rs);
+    else s.carCodes = /^RS4:/m.test(s.carCodes) ? s.carCodes.replace(/^RS4:/m, `${rs}\nRS4:`) : `${s.carCodes.replace(/\s+$/, "")}\n${rs}`;
   }
   if ((s.settingsVersion || 1) < 22 && typeof s.terms === "string" && !/오토\s*와이퍼\s*>/.test(s.terms)) {
     // 용어 통일: 오토 와이퍼 → 오토 모드 와이퍼 (담당자 수정 2026-12-08, 12/07 PPT)

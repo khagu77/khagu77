@@ -122,7 +122,7 @@
     }
     const outH = outY + pad;
     const out = canvasOf(right - left, outH);
-    const ctx = out.getContext("2d");
+    const ctx = out.getContext("2d", { willReadFrequently: true }); // 본문 단 여백 자르기에서 점을 다시 읽음 (크롬 속도 경고 방지)
     ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
     ctx.fillRect(0, 0, out.width, out.height);
     for (const p of pieces) ctx.drawImage(src, left, p.a, right - left, p.b - p.a, 0, p.y, right - left, p.b - p.a);

@@ -408,7 +408,8 @@ function parseCarCodes(text) {
       .split(",")
       .map((s) => s.trim())
       .filter((s) => s.length >= 2);
-    out.push({ code: m[1].trim(), names });
+    // 코드표 규칙: '계열', 'LWB 계열' 같은 말은 빼고 코드만 (예: RS4 LWB 계열 → RS4, QZ 계열 → QZ)
+    out.push({ code: m[1].trim().replace(/\s*(LWB\s*)?계열$/, ""), names });
   }
   return out;
 }

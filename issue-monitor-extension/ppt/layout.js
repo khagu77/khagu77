@@ -142,7 +142,16 @@
   }
 
   // 캔버스 y0~y1 줄에서 배경과 다른 점이 있는 가장 오른쪽 x + 여백 (px)
+  // 같은 그림·같은 줄은 한 번만 읽고 기억 (미리보기를 다시 그릴 때마다 다시 읽지 않게)
+  const inkCache = new WeakMap();
   function inkWidthOf(canvas, y0, y1) {
+    let m = inkCache.get(canvas);
+    if (!m) inkCache.set(canvas, (m = new Map()));
+    const key = `${y0}:${y1}:${canvas.width}x${canvas.height}`;
+    if (!m.has(key)) m.set(key, readInkWidth(canvas, y0, y1));
+    return m.get(key);
+  }
+  function readInkWidth(canvas, y0, y1) {
     try {
       const ctx = canvas.getContext("2d");
       const W = canvas.width;
