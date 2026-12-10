@@ -976,3 +976,11 @@ test("동호회 가입인사·출석체크·등업 신청은 이슈 아님", asy
   for (const t of ["안녕하세요~", "반갑습니다! 신입입니다", "가입인사드려요", "가입 인사 드립니다 ^^", "출첵!", "출석체크 합니다", "등업 신청합니다", "등업신청드려요", "안녕하세요 반갑습니다 ㅎㅎ"]) assert.equal(cafeRoutine(t), true, t);
   for (const t of ["안녕하세요 급발진 문의드립니다", "싼타페 시동꺼짐 증상", "반갑습니다 엔진 경고등이 떴어요"]) assert.equal(cafeRoutine(t), false, t);
 });
+
+test("관심 동호회·관심 유튜브에서 이슈 제외(favOut) → 채널 전체 카테고리로만", async () => {
+  const { categoriesFor } = await import("../src/classify.js");
+  const { DEFAULT_CATEGORIES } = await import("../src/defaults.js");
+  assert.deepEqual(categoriesFor({ channel: "cafe", fav: true, isIssue: true }, DEFAULT_CATEGORIES), ["all", "cafe", "cafe_fav"]);
+  assert.deepEqual(categoriesFor({ channel: "cafe", fav: true, isIssue: true, favOut: true }, DEFAULT_CATEGORIES), ["all", "cafe"]);
+  assert.deepEqual(categoriesFor({ channel: "youtube", fav: true, isIssue: true, favOut: true }, DEFAULT_CATEGORIES), ["all", "youtube"]);
+});

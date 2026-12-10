@@ -42,8 +42,8 @@ export function categoriesFor(p, categories) {
     if (!chOk) continue;
     if (c.filter === "issue" && !(p.isIssue || p.must)) continue;
     if (c.filter === "garbage" && (p.isIssue || p.must)) continue;
-    if (c.fav === "cafe" && !(p.channel === "cafe" && p.fav)) continue;
-    if (c.fav === "youtube" && !(p.channel === "youtube" && p.fav)) continue;
+    if (c.fav === "cafe" && !(p.channel === "cafe" && p.fav && !p.favOut)) continue;
+    if (c.fav === "youtube" && !(p.channel === "youtube" && p.fav && !p.favOut)) continue;
     out.push(c.id);
   }
   return out;

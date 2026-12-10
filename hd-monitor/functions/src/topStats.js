@@ -79,7 +79,7 @@ export async function syncTopFlags(onlyIds = null) {
     for (const x of cur) {
       if (!posts.has(x.id)) { next.push(x); continue; }
       const p = posts.get(x.id);
-      if (!p || p.manualGarbage || p.excluded || p.sameOf || (p.channel === "youtube" && !p.fav)) { changed++; continue; }
+      if (!p || p.manualGarbage || p.excluded || p.sameOf || (p.channel === "youtube" && (!p.fav || p.favOut))) { changed++; continue; }
       const iss = !!(p.isIssue || p.must);
       if (x.issue !== iss) changed++;
       next.push({ ...x, issue: iss });

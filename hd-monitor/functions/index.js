@@ -326,6 +326,8 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
   const undo = !!req.data?.undo;
   // toIssue: 가비지에서 제외 → 담당자가 이슈로 지정 (다시 분류해도 이슈로 남음)
   const toIssue = req.data?.mode === "issue";
+  // unfav: 관심 동호회·관심 유튜브에서 '이슈 제외' → 관심 카테고리에서만 빠지고 동호회(네이버 전체)·유튜브(전체)로 (카톡 알림도 끔 · 다시 분류해도 유지)
+  const unFav = req.data?.mode === "unfav";
   if (!ids.length) throw new HttpsError("invalid-argument", "게시물을 고르세요");
   const ctx = buildContext(await getSettings());
   const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
@@ -337,7 +339,10 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
     if (!s.exists) continue;
     const p = s.data();
     let next;
-    if (toIssue) {
+    if (unFav) {
+      if (p.favOut === !undo) continue;
+      next = { favOut: !undo, ...(undo ? {} : { alert: false, must: false }) };
+    } else if (toIssue) {
       if ((p.isIssue || p.must) && !p.manualGarbage) continue;
       next = { isIssue: true, manualIssue: true, manualGarbage: false };
     } else if (!undo) {
@@ -362,15 +367,15 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
   // 조회수·댓글수 TOP 의 이슈 표시도 맞춤
   if (n) { try { await (await import("./src/topStats.js")).syncTopFlags(ids); } catch (e) { console.error("syncTopFlags", e); } }
   // 자동 고도화: 담당자가 올리고 내린 글을 학습 자료로 모음
-  if (n && !undo) { try { const { tallyManual } = await import("./src/autotune.js"); await tallyManual(snaps.filter((x) => x.exists).map((x) => x.data()), toIssue ? "up" : "down"); } catch (e) { console.error("tallyManual", e); } }
+  if (n && !undo && !unFav) { try { const { tallyManual } = await import("./src/autotune.js"); await tallyManual(snaps.filter((x) => x.exists).map((x) => x.data()), toIssue ? "up" : "down"); } catch (e) { console.error("tallyManual", e); } }
   // 카톡 알림이 간 글을 가비지로 내림 = 안 알려도 될 글 (카톡 알림 스스로 고도화)
-  if (n && !undo && !toIssue) { try { const { tallyAlert } = await import("./src/autotune.js"); await tallyAlert(snaps.filter((x) => x.exists && x.data().alerted && !x.data().manualGarbage).map((x) => x.data()), "down"); } catch (e) { console.error("tallyAlert", e); } }
+  if (n && !undo && !toIssue && !unFav) { try { const { tallyAlert } = await import("./src/autotune.js"); await tallyAlert(snaps.filter((x) => x.exists && x.data().alerted && !x.data().manualGarbage).map((x) => x.data()), "down"); } catch (e) { console.error("tallyAlert", e); } }
   // 실시간 피드의 '이슈' 표시도
   const live = db.doc("status/live");
   await db.runTransaction(async (tx) => {
     const s = await tx.get(live);
     const items = s.exists ? s.data().items || [] : [];
-    if (items.some((x) => ids.includes(x.id))) tx.update(live, { items: items.map((x) => (ids.includes(x.id) ? { ...x, isIssue: undo || toIssue } : x)) });
+    if (!unFav && items.some((x) => ids.includes(x.id))) tx.update(live, { items: items.map((x) => (ids.includes(x.id) ? { ...x, isIssue: undo || toIssue } : x)) });
   });
   return { moved: n };
 }));

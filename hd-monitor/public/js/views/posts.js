@@ -729,6 +729,25 @@ export async function render(root, store, { arg, qs }) {
     try {
       if (b.dataset.a === "xls") return exportExcel(selected(), cat.name, store);
       if (b.dataset.a === "clear") { sel.clear(); apply(); return; }
+      if (b.dataset.a === "garbage" && cat.fav) {
+        // 관심 동호회·관심 유튜브: 관심 카테고리에서만 빼서 동호회(네이버 전체)·유튜브(전체)로 (카톡도 끔 · 다시 분류해도 유지)
+        const to = chanCat(selected()[0]);
+        const toName = (store.settings.categories || []).find((c) => c.id === to)?.name || "채널 전체";
+        const ok = await modal("이슈 제외", `<p>고른 글 <b>${ids.length}건</b>을 <b>${esc(cat.name)}</b>에서 빼서 <b>${esc(toName)}</b>로 옮깁니다.<br><span class='hint'>관심 목록·카톡 알림에서 빠지고, 다시 분류해도 관심 목록으로 돌아오지 않습니다.</span></p>`, { ok: "이슈 제외", danger: true });
+        if (!ok) return;
+        await busy(b, async () => {
+          const r = await store.be.moveToGarbage(ids, false, "unfav");
+          const anim = suckInto(ids, () => to, "magic");
+          toast(`${r.moved}건을 ${toName}로 옮겼습니다`);
+          const changes = [];
+          for (const p of selected()) { const before = { ...p }; Object.assign(p, { favOut: true, alert: false, cats: (p.cats || []).filter((c) => c !== cat.id) }); changes.push({ before, after: { ...p } }); }
+          store.emit({ type: "moved", changes });
+          const gs = new Set(ids);
+          anim.then(() => { all = all.filter((p) => !gs.has(p.id)); if (totalCount != null) totalCount = Math.max(0, totalCount - changes.length); apply(); });
+          sel.clear();
+        });
+        return;
+      }
       if (b.dataset.a === "garbage") {
         const allG = selected().every((p) => p.manualGarbage);
         const exV = cat.filter === "issue" || st.issueOnly || !!cat.fav;

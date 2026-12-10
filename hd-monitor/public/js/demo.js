@@ -140,7 +140,8 @@ export function createDemoBackend() {
     updatePost: async (id, patch) => { Object.assign(posts.find((p) => p.id === id) || {}, patch); },
     async previewPostUrl(url) { await delay(600); return /ppomppu/.test(url) ? { ok: false, reason: "사이트가 서버 접속을 막음" } : { ok: true, title: "(예시) 자동으로 읽은 제목", postedAt: new Date(Date.now() - 3600e3).toISOString(), desc: "자동으로 읽은 요약" }; },
     async addPostManual(d) { await delay(500); return { created: 1, channel: /ppomppu/.test(d.url) ? "ppomppu" : "news", isIssue: false, cats: ["all", "garbage"] }; },
-    async moveToGarbage(ids, undo = false) {
+    async moveToGarbage(ids, undo = false, mode = "") {
+      if (mode === "unfav") { for (const id of ids) { const p = posts.find((x) => x.id === id); if (p) Object.assign(p, { favOut: true, alert: false, cats: (p.cats || []).filter((c) => !/_fav$/.test(c)) }); } return { moved: ids.length }; }
       for (const id of ids) { const p = posts.find((x) => x.id === id); if (p) Object.assign(p, { isIssue: undo, must: false, manualGarbage: !undo, cats: undo ? p.cats : ["all", "garbage"] }); }
       return { moved: ids.length };
     },
