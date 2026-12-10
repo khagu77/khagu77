@@ -581,7 +581,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; 
   .donut-wrap svg { display: block; width: 100%; height: 100%; max-width: none; margin: 0; }
   .dlegend { min-width: 0; gap: 6px; }
   .dlegend .r { font-size: 12px; gap: 5px; }
-  .dlegend .r .badge { padding: 2px 6px; font-size: 11px; }
+  .dlegend .r .badge:not(.b-sent) { padding: 2px 6px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -2196,7 +2196,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .post > .more { grid-area: more; }
   .post .title { font-size: 14px; }
   .post .meta { gap: 4px; margin-top: 5px; }
-  .post .meta .badge { font-size: 10.5px; padding: 1px 6px; }
+  .post .meta .badge:not(.b-sent) { font-size: 10.5px; padding: 1px 6px; }
   .post .src-pill { font-size: 10.5px; }
 }
 /* 모바일: 읽기 편하게 — 글자 키우고 줄 간격 넉넉히 · 유튜브는 썸네일을 폭 가득 */
@@ -2208,7 +2208,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .post .src-pill { font-size: 11px; vertical-align: 1px; }
   .post .desc { font-size: 13px; line-height: 1.5; margin-top: 4px; -webkit-line-clamp: 2; color: var(--text-3); }
   .post .meta { gap: 5px; margin-top: 8px; }
-  .post .meta .badge { font-size: 11px; padding: 2px 7px; }
+  .post .meta .badge:not(.b-sent) { font-size: 11px; padding: 2px 7px; }
+  .post .meta .badge.b-sent { font-size: 11px; }
   .post > .src { font-size: 12px; }
   .post > .tm { font-size: 11.5px; }
   .post .pbody { gap: 10px; }
@@ -2348,7 +2349,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   /* 시험해 보기 */
   .set-view .tester .frow { flex-wrap: nowrap; gap: 6px; }
   .set-view .tester #tch { flex: 0 0 92px; }
-  .set-view .tester .res .badge { font-size: 10.5px; padding: 1px 6px; }
+  .set-view .tester .res .badge:not(.b-sent) { font-size: 10.5px; padding: 1px 6px; }
   /* 자동 고도화 스위치: 2칸 */
   .set-view .flags { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 8px !important; }
   .set-view .flags > .btn { justify-self: start; }
@@ -2356,7 +2357,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .set-view .kwlog .kl-row { padding: 7px 9px; border-radius: 8px; }
   .set-view .kwlog .kl-top { gap: 5px; }
   .set-view .kwlog .kl-top b { font-size: 12.5px; }
-  .set-view .kwlog .kl-top .badge { font-size: 10px; padding: 1px 6px; }
+  .set-view .kwlog .kl-top .badge:not(.b-sent) { font-size: 10px; padding: 1px 6px; }
   .set-view .kwlog .kl-sm { font-size: 10.5px; }
   .set-view .kl-hot { font-size: 12px; }
   /* 키워드 그룹 카드 */
@@ -2384,10 +2385,3 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .set-view .card h3 .xls-dl { flex: none; width: 30px; height: 30px; margin-left: 8px; }
   .set-view .card h3 .xls-dl svg, .set-view .card h3 .xls-dl img { width: 18px; height: 18px; }
 }
-/* 성향 뱃지 새 디자인: 둥근 알약 · 옅은 색 바탕 + 같은 색 테두리 · 얼굴 아이콘은 글자 앞에 그대로 (다른 뱃지와 높이·모양 맞춤) */
-.badge.b-sent { --c: var(--neu); clip-path: none; border-radius: 99px; padding: 0 8px 0 4px; gap: 3px; font-weight: 700; text-shadow: none;
-  color: color-mix(in srgb, var(--c) 62%, #fff); background: color-mix(in srgb, var(--c) 17%, transparent) !important; border: 1px solid color-mix(in srgb, var(--c) 48%, transparent); }
-.badge.b-sent::before { background: none; margin: 0; padding: 0; font-size: 11.5px; align-self: center; }
-.badge.b-sent.b-neg { --c: var(--neg); } .badge.b-sent.b-abuse { --c: var(--abuse); } .badge.b-sent.b-neu { --c: var(--neu); } .badge.b-sent.b-pos { --c: var(--pos); }
-:root[data-theme="light"] .badge.b-sent { color: color-mix(in srgb, var(--c) 85%, #000); background: color-mix(in srgb, var(--c) 12%, #fff) !important; }
-.dlegend .r .badge.b-sent { padding: 0 7px 0 3px; }
