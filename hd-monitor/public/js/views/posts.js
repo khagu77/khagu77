@@ -279,8 +279,8 @@ export async function render(root, store, { arg, qs }) {
       ${store.isEditor() ? `<button class="btn sm" data-a="ai">🤖 AI 성향 재분석</button>
       <select class="input" data-a="sent" style="height:30px"><option value="">성향 지정…</option>${SENT_ORDER.map((s) => `<option value="${s}">${SENT[s].name}</option>`).join("")}</select>
       <button class="btn sm" data-a="star">⭐ 중요</button><button class="btn sm" data-a="hide">🙈 숨김/해제</button>
-      <button class="btn sm" data-a="garbage" title="이슈 목록·통계·카톡에서 뺌 — 전체 게시물에는 남음 (다시 분류해도 이슈로 돌아오지 않음)">🚫 이슈 제외</button>
-      <button class="btn sm" data-a="toissue" title="가비지 글을 이슈로 옮김 — 채널 카테고리(예: 인스타그램)로 이동 · 다시 분류해도 이슈로 남음">✅ 가비지에서 제외</button>` : ""}
+      <button class="btn sm" data-a="garbage" title="이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)">🗑 가비지로 이동</button>
+      <button class="btn sm" data-a="toissue" title="이슈 등록 — 가비지 글을 이슈 글로 옮김 · 채널 카테고리(예: 인스타그램)로 이동 · 다시 분류해도 이슈로 남음">✅ 가비지에서 제외 (이슈 등록)</button>` : ""}
       <button class="btn sm ghost" data-a="clear">선택 해제</button></div>`;
   const $q = (s) => root.querySelector(s);
   const bulk = $q("#bulk");
@@ -713,13 +713,9 @@ export async function render(root, store, { arg, qs }) {
   function updateBulk() {
     bulk.classList.toggle("on", sel.size > 0);
     bulk.querySelector("#bn").textContent = `${sel.size}개 선택`;
-    // '이슈 제외'는 이슈 글로 걸러 볼 때(이슈 카테고리 · '이슈 글만')와 관심 동호회·관심 유튜브에서 · '가비지에서 제외'는 이슈만 보는 곳이 아닐 때
-    const issueView = cat.filter === "issue" || st.issueOnly;
-    //  다른 카테고리에서는 같은 버튼이 '🗑 가비지로 이동'으로 (하는 일은 같음)
+    // 관심 동호회·관심 유튜브에서만 '🚫 이슈 제외'(동호회 네이버 전체·유튜브 전체로 이동) · 그 밖은 원래대로 '🗑 가비지로 이동'
     const gb = bulk.querySelector('[data-a="garbage"]');
-    if (gb) { const ex = issueView || !!cat.fav; gb.textContent = ex ? "🚫 이슈 제외" : "🗑 가비지로 이동"; gb.title = ex ? "이슈 목록·통계·카톡에서 뺌 — 전체 게시물에는 남음 (다시 분류해도 이슈로 돌아오지 않음)" : "이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)"; }
-    bulk.querySelector('[data-a="toissue"]')?.toggleAttribute("hidden", issueView);
-    $q("#selAll").checked = shown > 0 && view.slice(0, shown).every((p) => sel.has(p.id));
+    if (gb) { gb.textContent = cat.fav ? "🚫 이슈 제외" : "🗑 가비지로 이동"; gb.title = cat.fav ? "관심 목록에서 빼서 채널 전체 카테고리로 옮김 (카톡 끔 · 다시 분류해도 유지)" : "이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)"; }
   }
   const selected = () => all.filter((p) => sel.has(p.id));
   bulk.addEventListener("click", async (e) => {
@@ -750,13 +746,12 @@ export async function render(root, store, { arg, qs }) {
       }
       if (b.dataset.a === "garbage") {
         const allG = selected().every((p) => p.manualGarbage);
-        const exV = cat.filter === "issue" || st.issueOnly || !!cat.fav;
-        const ok = await modal(allG ? "가비지에서 되돌리기" : exV ? "이슈 제외" : "가비지로 이동", `<p>고른 글 <b>${ids.length}건</b>을 ${allG ? "원래 분류로 되돌립니다." : "<b>이슈에서 뺍니다</b> (전체 게시물에는 남아요).<br><span class='hint'>이슈 카테고리 목록·통계·카톡에서 빠지고, 다시 분류해도 이슈로 돌아오지 않습니다.</span>"}</p>`, { ok: allG ? "되돌리기" : exV ? "이슈 제외" : "가비지로 이동", danger: !allG });
+        const ok = await modal(allG ? "가비지에서 되돌리기" : "가비지로 이동", `<p>고른 글 <b>${ids.length}건</b>을 ${allG ? "원래 분류로 되돌립니다." : "<b>가비지</b>로 옮깁니다.<br><span class='hint'>이슈 카테고리 목록·통계에서 빠지고 '가비지'에서 볼 수 있습니다. 다시 분류해도 가비지로 남습니다.</span>"}</p>`, { ok: allG ? "되돌리기" : "가비지로 이동", danger: !allG });
         if (!ok) return;
         await busy(b, async () => {
           const r = await store.be.moveToGarbage(ids, allG);
           const anim = suckInto(ids, (id) => (allG ? chanCat(all.find((p) => p.id === id)) : "garbage"), allG ? "magic" : "trash");
-          toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : exV ? "이슈에서 뺐습니다" : "가비지로 옮겼습니다"}`);
+          toast(`${r.moved}건을 ${allG ? "되돌렸습니다" : "가비지로 옮겼습니다"}`);
           const changes = [];
           for (const p of selected()) { const before = { ...p }; Object.assign(p, allG ? { manualGarbage: false, isIssue: true } : { manualGarbage: true, manualIssue: false, isIssue: false, must: false, alert: false }); changes.push({ before, after: { ...p } }); }
           store.emit({ type: "moved", changes });
@@ -769,7 +764,7 @@ export async function render(root, store, { arg, qs }) {
       if (b.dataset.a === "toissue") {
         const g = selected().filter((p) => !(p.isIssue || p.must) || p.manualGarbage);
         if (!g.length) return toast("고른 글은 이미 이슈 글입니다");
-        const ok = await modal("가비지에서 제외", `<p>고른 글 중 가비지 <b>${g.length}건</b>을 <b>이슈 글</b>로 옮깁니다.<br><span class='hint'>각 채널 카테고리(예: 인스타그램 · 동호회 · 언론)와 대시보드 이슈 통계에 들어가고, 다시 분류해도 이슈로 남습니다.</span></p>`, { ok: "이슈로 옮기기" });
+        const ok = await modal("가비지에서 제외 (이슈 등록)", `<p>고른 글 중 가비지 <b>${g.length}건</b>을 <b>이슈 글</b>로 옮깁니다.<br><span class='hint'>각 채널 카테고리(예: 인스타그램 · 동호회 · 언론)와 대시보드 이슈 통계에 들어가고, 다시 분류해도 이슈로 남습니다.</span></p>`, { ok: "이슈로 옮기기" });
         if (!ok) return;
         await busy(b, async () => {
           const r = await store.be.moveToGarbage(g.map((p) => p.id), false, "issue");
