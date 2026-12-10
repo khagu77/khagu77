@@ -393,8 +393,8 @@ export async function render(root, store, { arg }) {
   function boards(v) {
     const drawB = () => {
       v.innerHTML = `<div class="card"><h3>🚗 자동차 커뮤니티 게시판 <span class="sub">보배드림 · 클리앙 · 뽐뿌 게시판 목록 주소 · 5분마다 1~2쪽 확인</span></h3>
-        <table class="tbl"><thead><tr><th>이름</th><th>게시판 목록 주소</th><th></th></tr></thead><tbody>
-        ${draft.boards.map((b, i) => `<tr data-i="${i}"><td style="width:220px"><input class="input" data-f="name" value="${esc(b.name)}"></td><td><input class="input" data-f="url" value="${esc(b.url)}"></td><td><button class="btn sm ghost danger" data-del>✕</button></td></tr>`).join("")}
+        <table class="tbl le-tbl le-bd"><thead><tr><th>이름</th><th>게시판 목록 주소</th><th></th></tr></thead><tbody>
+        ${draft.boards.map((b, i) => `<tr data-i="${i}"><td class="le-name" style="width:220px"><input class="input" data-f="name" value="${esc(b.name)}" placeholder="이름"></td><td class="le-id" data-l="주소"><input class="input" data-f="url" value="${esc(b.url)}" placeholder="게시판 목록 주소"></td><td class="le-del"><button class="btn sm ghost danger" data-del title="이 줄 삭제 (저장해야 반영)">✕</button></td></tr>`).join("")}
         </tbody></table><button class="btn" id="addB" style="margin-top:10px">＋ 게시판 추가</button>
         <p class="hint">제목에 현대차 관련어나 이슈 키워드가 있는 글만 저장합니다. 지원: bobaedream.co.kr/list?code=… · clien.net/service/board/… · ppomppu.co.kr/zboard/zboard.php?id=…</p></div>`;
       v.querySelector("#addB").onclick = () => { draft.boards.push({ name: "", url: "" }); mark("boards"); drawB(); };

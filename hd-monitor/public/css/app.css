@@ -2257,7 +2257,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 }
 /* 모바일 설정: 관심 동호회·관심 유튜브·수집 전용 유튜브 목록 — 표 대신 한 곳씩 카드로 */
 @media (max-width: 720px) {
-  .le-wrap { overflow-x: visible !important; }
+  .le-wrap { overflow: visible !important; max-height: none !important; }
   .le-tbl, .le-tbl tbody { display: block; }
   .le-tbl thead { display: none; }
   .le-tbl tr { display: grid; grid-template-columns: 22px max-content minmax(0, 1fr) auto auto; grid-template-areas: "n name name op del" ". id id id id" ". f f f f"; gap: 6px 8px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--line); }
@@ -2292,4 +2292,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .le-tbl .fl-open .fl-arr { font-size: 10px; }
   .le-tbl .fl-del { width: 26px; height: 26px; border-radius: 7px; }
   .le-tbl .fl-del .fl-bin { font-size: 12px; }
+}
+/* 모바일 설정: 커뮤니티 게시판 목록도 카드로 */
+@media (max-width: 720px) {
+  .le-tbl.le-bd tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name del" "id id"; }
+  .le-tbl.le-bd .le-name { width: auto !important; }
+  .le-tbl.le-bd .le-del .btn { width: 26px; height: 26px; padding: 0; justify-content: center; font-size: 11px; border-radius: 7px; }
 }
