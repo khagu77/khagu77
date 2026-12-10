@@ -2385,3 +2385,12 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .set-view .card h3 .xls-dl { flex: none; width: 30px; height: 30px; margin-left: 8px; }
   .set-view .card h3 .xls-dl svg, .set-view .card h3 .xls-dl img { width: 18px; height: 18px; }
 }
+/* 모바일 상단: 메뉴 버튼 · 검색창 · 사용자 동그라미를 같은 높이(32px)로 */
+@media (max-width: 900px), (max-width: 1100px) and (pointer: coarse) {
+  .topbar .menu-btn { height: 32px; width: 32px; padding: 0; justify-content: center; }
+  .topbar .gsearch, .topbar .gsearch input { height: 32px; }
+  .topbar .gsearch input { font-size: 12.5px; border-radius: 10px; }
+  .topbar .avatar { width: 32px; height: 32px; font-size: 13px; flex: none; }
+  .topbar .gsearch::before { font-size: 16px; left: 11px; line-height: 1; transform: translateY(-72%); }
+  .topbar .gsearch input { padding-left: 32px; }
+}
