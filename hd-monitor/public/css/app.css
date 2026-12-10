@@ -2069,3 +2069,4 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .os-guide > .cr-help.blk-on { animation: blkCard 1.6s ease-in-out infinite; border-color: #ffd60a; }
 @keyframes blkCard { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 214, 10, .5), 0 0 0 0 rgba(255, 214, 10, 0); } 50% { box-shadow: 0 0 0 2px #ffd60a, 0 0 26px 4px rgba(255, 214, 10, .45); } }
 @media (prefers-reduced-motion: reduce) { .blk-word, .os-guide > .cr-help.blk-on { animation: none; } }
+.bulkbar [hidden] { display: none !important; }
