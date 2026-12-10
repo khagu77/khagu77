@@ -189,6 +189,8 @@ export function segmented(container, onChange) {
     onChange?.(b.dataset.v);
   });
   requestAnimationFrame(move);
+  // 글꼴이 늦게 들어오거나 화면 폭이 바뀌어 버튼 크기가 달라지면 표시줄도 다시 맞춤
+  if (typeof ResizeObserver === "function") new ResizeObserver(move).observe(container);
   return move;
 }
 

@@ -2141,3 +2141,84 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .cg-btn { font-size: 11px; }
 .cg-pop { letter-spacing: -0.03em; line-height: 1.4; }
 .cg-pop .cg-row p { line-height: 1.38; }
+
+/* ── 모바일 게시물 목록 정리 (≤720px) ───────────────── */
+@media (max-width: 720px) {
+  /* 검색 조건 카드: 줄마다 이름표 → 내용 · 버튼은 칸을 꽉 채워 반듯하게 */
+  .card.filters { gap: 10px; padding: 12px; }
+  .card.filters .frow { gap: 6px; }
+  .card.filters .frow + .frow { margin-top: 0; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .card.filters .frow > .lbl { flex: 0 0 100%; min-width: 0; font-size: 11px; line-height: 1; }
+  .card.filters .seg { display: flex; width: 100%; }
+  .card.filters .seg button { flex: 1 1 0; padding: 4px 4px; text-align: center; }
+  .card.filters #sort { margin-left: 0 !important; }
+  .card.filters .sh-mask:has(> .seg) { flex: 1 1 100%; width: 100%; margin-left: 0 !important; }
+  #custom { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px !important; width: 100%; }
+  #custom .input { width: 100%; min-width: 0; }
+  #custom #applyRange { grid-column: 1 / -1; order: 3; width: 100%; height: 28px; }
+  #custom .hourq { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; }
+  #custom .hourq .btn { width: 100%; justify-content: center; }
+  .card.filters #sents { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .card.filters #sents .chip { flex: 1 0 auto; justify-content: center; }
+  .card.filters #grp { margin-left: 0 !important; width: 100%; }
+  .card.filters .qline { gap: 6px; }
+  .card.filters .qline > .lbl { flex: 0 0 100%; line-height: 1; min-width: 0 !important; }
+  .card.filters .favq { padding-left: 0; }
+  .card.filters .qhelp { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 7px 9px; }
+  .card.filters .qhelp > b { grid-column: 1 / -1; }
+  .card.filters .qhelp span { white-space: normal; min-width: 0; }
+  .card.filters .qhelp em { display: none; }
+  /* 켜고 끄는 조건: 두 칸 바둑판 */
+  .card.filters .frow:has(> .toggle-row) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .card.filters .frow:has(> .toggle-row) > :is(.qline, .qhelp, .seg, .chip) { grid-column: 1 / -1; }
+  .card.filters .frow > .toggle-row { width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; padding: 4px 8px 4px 4px; }
+
+  /* 목록 머리: 한 줄 — 건수 · 불러온 글 · 차종 표기 방식 */
+  .list-head { flex-wrap: wrap; gap: 6px 8px; padding: 9px 12px; font-size: 12px; }
+  .list-head .count { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  .list-head .count .basis { white-space: nowrap; font-size: 11px; padding: 2px 8px; }
+  .list-head #loaded { margin-left: 0 !important; font-size: 11px; order: 5; flex: 1 1 auto; }
+  .list-head .cg-wrap { order: 6; position: static; margin-left: auto; width: auto; transform: none; }
+  .cg-pop { right: 8px; left: 8px; width: auto; max-width: none; }
+  .cg-pop::before { right: 46px; }
+
+  /* 게시물 한 줄: 왼쪽에 체크·채널 아이콘을 세로로, 오른쪽은 글 · 아래 한 줄에 출처와 시각 */
+  .post { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "cb body body" "ic body body" ". src tm" "more more more"; column-gap: 10px; row-gap: 4px; align-items: start; padding: 12px 12px 10px; }
+  .post > .cbx { grid-area: cb; margin: 2px 0 0; }
+  .post > .ch-ico { grid-area: ic; width: 22px !important; height: 22px !important; font-size: 10px !important; border-radius: 6px !important; }
+  .post > .pbody { grid-area: body; }
+  .post > .src { grid-area: src; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 2px 0 0 !important; font-size: 11.5px; color: var(--text-3); }
+  .post > .src small { display: none; }
+  .post .src .src-car { margin: 0; flex: none; }
+  .post > .tm { grid-area: tm; display: block !important; margin: 2px 0 0 !important; text-align: right !important; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .post > .tm small { display: none; }
+  .post > .tm small.tm-kk { display: block; font-size: 10.5px; }
+  .post > .more { grid-area: more; }
+  .post .title { font-size: 14px; }
+  .post .meta { gap: 4px; margin-top: 5px; }
+  .post .meta .badge { font-size: 10.5px; padding: 1px 6px; }
+  .post .src-pill { font-size: 10.5px; }
+}
+/* 모바일: 읽기 편하게 — 글자 키우고 줄 간격 넉넉히 · 유튜브는 썸네일을 폭 가득 */
+@media (max-width: 720px) {
+  .card.filters .sh-wrap:has(.seg) { display: block; width: 100%; flex: 1 1 100%; }
+  .post { padding: 14px 14px 12px 12px; row-gap: 6px; }
+  .post + .post { border-top: 0; }
+  .post .title { font-size: 15px; line-height: 1.5; letter-spacing: -0.01em; }
+  .post .src-pill { font-size: 11px; vertical-align: 1px; }
+  .post .desc { font-size: 13px; line-height: 1.5; margin-top: 4px; -webkit-line-clamp: 2; color: var(--text-3); }
+  .post .meta { gap: 5px; margin-top: 8px; }
+  .post .meta .badge { font-size: 11px; padding: 2px 7px; }
+  .post > .src { font-size: 12px; }
+  .post > .tm { font-size: 11.5px; }
+  .post .pbody { gap: 10px; }
+  .post .thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 10px; }
+  .list-head .count b { font-size: 16px; }
+}
+@media (max-width: 720px) {
+  .post { grid-template-rows: 24px 1fr auto auto; }
+  .post > .ch-ico { align-self: start; margin-top: 4px; }
+  .card.filters .frow:has(> .toggle-row) > :is(.sh-wrap, .sh-mask) { grid-column: 1 / -1; }
+  .card.filters #shortsSeg { width: 100%; }
+  .card.filters #shortsSeg button { flex: 1 1 0; }
+}
