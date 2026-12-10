@@ -672,12 +672,11 @@ export async function render(root, store) {
     const catOf = { news: "news", cafe: "cafe", blog: "blog", post: "blog", youtube: "youtube", bobae: "community", clien: "community", ppomppu: "community", instagram: "instagram" };
     favN = Math.min(10, Math.max(7, Object.values(A.chIssue).filter((v) => v > 0).length));
     rank($q("#chs"), Object.entries(A.chIssue).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "ko")), (k) => CH[k]?.name || k, (k) => `#/posts/all?ch=${k}&issue=1&${pq()}`, (k) => chIcon(k, true));
-    const cafeName = Object.fromEntries((store.settings.favCafes || []).map((c) => [c.id.toLowerCase(), c.name]));
     const ytName = Object.fromEntries((store.settings.favYoutube || []).map((c) => [c.id, c.name]));
     // 관심 동호회·유튜브 TOP: 통계 → (비어 있으면) 게시물에서 직접 센 값 → 마지막으로 본 순위를 유지하다가 바뀌면 갱신
     // 기준 설명: 선택한 기간에 수집된 관심 동호회·채널 게시물 수, 많은 순 7곳
     root.querySelectorAll(".fav-sub").forEach((e) => (e.textContent = `${PL()} 수집된 글 수 · 많은 순`));
-    favTop("favCafe", "cafe_fav", A.favCafe, (k) => cafeName[k.toLowerCase()] || k, rank, null, true); // 목록과 같은 기준: 이슈 글 · 작성일
+    favTop("favCafe", "cafe_fav", A.favCafe, (k) => cafeTitle(k), rank, null, true); // 목록과 같은 기준: 이슈 글 · 작성일
     $q("#favCafe").parentElement.querySelector(".fav-sub").textContent = `${PL()} 이슈 글 수(작성일) · 많은 순`;
     drawTop("views", first); drawTop("comments", first);
     favTop("favYt", "youtube_fav", A.favYt, (k) => ytName[k] || k, rank, A.favYtShort || {}, true);
