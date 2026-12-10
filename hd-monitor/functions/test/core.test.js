@@ -970,3 +970,9 @@ test("코드명: MX5 PE·RS4 PE 부분변경", async () => {
   assert.equal(isLeak({ channel: "bobae", title: "RS4 PE 실물 포착" }), true);
   assert.equal(isLeak({ channel: "cafe", title: "더 뉴 싼타페 실물 사진 떴네요" }), true);
 });
+
+test("동호회 가입인사·출석체크·등업 신청은 이슈 아님", async () => {
+  const { cafeRoutine } = await import("../src/classify.js");
+  for (const t of ["안녕하세요~", "반갑습니다! 신입입니다", "가입인사드려요", "가입 인사 드립니다 ^^", "출첵!", "출석체크 합니다", "등업 신청합니다", "등업신청드려요", "안녕하세요 반갑습니다 ㅎㅎ"]) assert.equal(cafeRoutine(t), true, t);
+  for (const t of ["안녕하세요 급발진 문의드립니다", "싼타페 시동꺼짐 증상", "반갑습니다 엔진 경고등이 떴어요"]) assert.equal(cafeRoutine(t), false, t);
+});

@@ -199,6 +199,9 @@ export function classify(item, ctx) {
   // 증시·주식 단순 정보 글 (주가·관련주·특징주·시황·오늘의 시장 …)은 이슈로 보지 않음
   // 예외: 제목에 리콜·화재·결함 같은 품질 이슈어가 있거나, '현대차 주가 하락'처럼 현대차·제네시스 주가가 떨어졌다는 내용
   if (isIssue && !must && STOCK_RE.test(item.title || "") && !REAL_ISSUE_RE.test(item.title || "") && !HMC_DROP_RE.test(item.title || "")) isIssue = false;
+  // 동호회 일상 글(가입인사·출석체크·등업 신청·인사만 있는 제목)은 이슈가 아님 — 제목에 사고·결함 같은 품질 이슈어가 있으면 그대로
+  const routine = item.channel === "cafe" && !must && cafeRoutine(item.title) && !REAL_ISSUE_RE.test(item.title || "");
+  if (routine) { isIssue = false; alert = false; }
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
   //  단, 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐 그룹에 걸림)는 '도주'·'정부' 같은 일반 제외어로 빠지지 않게 —
   //  제외어 자체에 사고 말이 들어 있는 것(예: '화재*소화 장비' — 소화 장비 신제품 기사)만 적용 (대구 음주 역주행 '도주' 기사가 모두 빠지던 문제)
@@ -227,6 +230,10 @@ export function classify(item, ctx) {
   return out;
 }
 
+// 동호회 일상 글 제목: 가입인사·출석체크·등업 신청·자기소개, 또는 인사말만 있는 제목 ('안녕하세요~', '반갑습니다 신입입니다')
+const CAFE_ROUTINE = /가입\s*인사|가입\s*(했|하였)(습니다|어요|네요)|가입\s*(신고|합니다|드려요|드립니다)|등업|출석\s*(체크|부|합니다|해요|완료|도장|인증)|출첵|첫\s*인사|인사\s*(드립니다|드려요|올립니다|올려요)|자기\s*소개|신입\s*(회원\s*)?(인사|입니다|이에요)/;
+const GREET_ONLY = /^[\s!~.^ㅎㅋ♡❤,:)(\-]*((안녕하세요|안녕하십니까|안녕하셔요|반갑습니다|반가워요|처음\s*뵙겠습니다|잘\s*부탁\s*(드립니다|드려요|해요)|좋은\s*(아침|하루)\s*(입니다|되세요)?|하이)[\s!~.^ㅎㅋ♡❤,:)(\-]*)+$/;
+export const cafeRoutine = (title) => { const t = String(title || "").trim(); return CAFE_ROUTINE.test(t) || GREET_ONLY.test(t); };
 // 차량 안전 이슈 종류 (대시보드 '차량 안전 이슈 추이' 통계·목록 거르기에 같이 씀)
 export function safeKinds(p) {
   const t = `${(p.kw || []).join(" ")} ${p.title || ""}`;
