@@ -2088,3 +2088,17 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .frow > .toggle-row .switch input:checked + span::after { transform: translateX(13px); }
 .frow > .toggle-row .nv-n { transform: scale(.85); }
 #shortsSeg { padding: 2px; } #shortsSeg button { font-size: 12px; padding: 3px 12px; min-height: 0; height: auto; }
+/* 게시물 목록 거르기 카드 전체를 작게 (기간·정렬·성향·검색·검색 방법) */
+.card.filters { padding-top: 12px; padding-bottom: 12px; }
+.card.filters .frow { gap: 8px; }
+.card.filters .frow + .frow { margin-top: -2px; }
+.card.filters .seg { padding: 2px; border-radius: 10px; }
+.card.filters .seg button { font-size: 12px; padding: 3px 11px; border-radius: 8px; }
+.card.filters .chip { height: 24px; padding: 0 10px; font-size: 12px; gap: 4px; }
+.card.filters .input, .card.filters select.input { height: 28px; font-size: 12px; padding: 0 9px; border-radius: 8px; }
+.card.filters .qstep .input { padding-left: 38px; }
+.card.filters .btn { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.card.filters .btn.sm { height: 24px; padding: 0 8px; font-size: 11px; }
+.card.filters .qhelp { font-size: 11px; padding: 5px 10px; gap: 4px 12px; }
+.card.filters .qhelp kbd { min-width: 16px; padding: 0 5px; font-size: 11px; }
+.card.filters .hourq .btn.xs, .card.filters .btn.xs { height: 24px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 7px; }
