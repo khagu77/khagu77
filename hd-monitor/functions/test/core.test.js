@@ -14,6 +14,9 @@ test("키워드 문법: + , OR / * AND / #숫자 무시", () => {
   assert.deepEqual(r.map((x) => x.raw), ["그랜저", "팰리세이드*끼임", "차량 화재"]);
   assert.deepEqual(matchRules(norm("팰리세이드 2열 시트 끼임 사고"), r), ["팰리세이드*끼임"]);
   assert.deepEqual(matchRules(norm("차량화재 발생"), r), ["차량 화재"]);
+  assert.deepEqual(matchRules(norm("디사미 고장났어요"), parseRules("사이드미러")), ["사이드미러"]);
+  assert.deepEqual(matchRules(norm("프렁크 물 샘"), parseRules("트렁크*물")), ["트렁크*물"]);
+  assert.deepEqual(matchRules(norm("디지털 사이드 미러 먹통"), parseRules("디사미")), ["디사미"]);
 });
 
 test("유사도: 언론 머리말 차이는 80% 이상", () => {
