@@ -139,7 +139,7 @@ async function startShell() {
     </aside>
     <div class="main">
       <header class="topbar">
-        <button class="btn sm menu-btn" id="menuBtn">☰</button>
+        <button class="btn sm menu-btn" id="menuBtn" aria-label="메뉴"><i class="hb"></i></button>
         <form class="gsearch" id="gsearch"><input name="q" placeholder="전체 게시물 검색 (쉼표로 여러 개 = 하나라도 · -제외어)" autocomplete="off"/><kbd>/</kbd></form>
         <div class="kk" id="kk" title="카톡 알림 (나에게 보내기는 휴대폰 알림이 없어 여기서 바로 보여 줌)"></div>
         <div class="top-right">
