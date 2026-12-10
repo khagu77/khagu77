@@ -154,7 +154,7 @@ export const parseAccounts = (text) => [...new Set(String(text || "").split(/[\s
 //  ① 현대차 글(해시태그·감시 계정)의 캡션에 나온 @출처를 모음 (유출 표현과 함께면 가중치 3, 자동차 얘기면 1)
 //  ② 점수 3 이상 후보를 5분마다 1곳씩 실제로 열어 봄 → 최근 12개 중 자동차 글 4개 이상 + 현대차 글 1개 이상이면 감시 목록에 추가
 //  ③ 120일 동안 현대차 글이 없으면 뺌 · 볼 수 없는 계정(개인 계정)·자동차 계정이 아니면 30일 동안 다시 안 봄
-export const CARISH = /\bcars?\b|automotive|\bauto\b|vehicle|\bsuv\b|sedan|hatchback|pickup|\bev\b|spy|prototype|spotted|camo|facelift|render|motor|자동차|신차|차량|위장|테스트\s*카|스파이|hyundai|genesis|\bkia\b|기아|현대|제네시스|bmw|mercedes|toyota|tesla|porsche|audi|volkswagen|honda/i;
+export const CARISH = /\bcars?\b|automotive|\bauto\b|vehicle|\bsuv\b|sedan|hatchback|pickup|\bev\b|spy|prototype|spotted|camo|facelift|render|motor|자동차|신차|차량|위장|테스트\s*카|스파이|hyundai|genesis|\bkia\b|기아|현대|제네시스|bmw|mercedes|toyota|tesla|porsche|audi|volkswagen|honda|سيارة|سيارات|هيونداي|كيا|جينيسيس|voiture|coche|macchina|fahrzeug|erlk[öo]nig|prototyp/i;
 const OFFICIAL = /^(hyundai|genesis|kia|hmg)[a-z0-9._]*$/; // 공식 계정은 유출이 아니라서 제외
 // 처음 살펴볼 후보 (확인을 거쳐 비즈니스·자동차 계정일 때만 실제로 추가됨)
 const SEED = ["kindelauto", "thekoreancarblog", "carscoops", "motor1com", "autospies", "carspyshots", "walkoautomotive", "kcarblog"];

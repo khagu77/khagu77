@@ -950,3 +950,14 @@ test("인스타 유출 감시 계정 스스로 찾기: @출처 모으기·계정
   assert.equal(judgeAccount([m("BMW M3 spy shot"), m("Kia EV9 spotted"), m("Toyota prototype"), m("Hyundai Ioniq 9 camo"), m("lunch")]), true);
   assert.equal(judgeAccount([m("lunch"), m("travel"), m("Hyundai store"), m("cats")]), false);
 });
+
+test("인스타 유출: 중동(아랍어)·유럽 표현", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  const ig = (desc) => isLeak({ channel: "instagram", title: "", desc });
+  assert.equal(ig("تسريب صور هيونداي باليسيد الجديدة"), true);
+  assert.equal(ig("جينيسيس GV90 بتمويه خلال الاختبار"), true);
+  assert.equal(ig("هيونداي توسان لأول مرة بالجيل الجديد"), true);
+  assert.equal(ig("Hyundai Ioniq 3 Erlkönig erwischt"), true);
+  assert.equal(ig("Hyundai Bayon foto spia"), true);
+  assert.equal(ig("تسريب صور تويوتا لاندكروزر"), false);
+});

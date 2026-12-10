@@ -270,7 +270,7 @@ function ioniqOf(p, m) {
 }
 // 증시·주식 단순 정보 글 판별 (제목)
 // 현대차·제네시스 언급 (한글·영문 차명 · 해시태그 포함)
-export const HMG_ANY = /현대|제네시스|hyundai|genesis|\bhmg\b|ioniq|아이오닉|palisade|팰리세이드|santa\s*-?\s*fe|싼타페|tucson|투싼|sonata|쏘나타|elantra|avante|아반떼|grandeur|그랜저|azera|kona|코나|casper|캐스퍼|staria|스타리아|nexo|넥쏘|venue|베뉴|creta|alcazar|\bi10\b|\bi20\b|\bi30\b|bayon|inster|insteroid|\bgv60\b|\bgv70\b|\bgv80\b|\bgv90\b|\bg70\b|\bg80\b|\bg90\b|magma|마그마|포터|porter|xcient|엑시언트/i;
+export const HMG_ANY = /현대|제네시스|hyundai|genesis|\bhmg\b|ioniq|아이오닉|palisade|팰리세이드|santa\s*-?\s*fe|싼타페|tucson|투싼|sonata|쏘나타|elantra|avante|아반떼|grandeur|그랜저|azera|kona|코나|casper|캐스퍼|staria|스타리아|nexo|넥쏘|venue|베뉴|creta|alcazar|\bi10\b|\bi20\b|\bi30\b|bayon|inster|insteroid|\bgv60\b|\bgv70\b|\bgv80\b|\bgv90\b|\bg70\b|\bg80\b|\bg90\b|magma|마그마|포터|porter|xcient|엑시언트|هيونداي|هونداي|هيونداى|جينيسيس|جنسيس|باليسيد|سانتافي|سانتا\s*في|توسان|سوناتا|النترا|إلنترا|أزيرا|ازيرا|كونا|ستاريا|كريتا|أيونيك|ايونيك/i;
 const STOCK_RE = /주가|증시|코스피|코스닥|나스닥|관련주|수혜주|테마주|특징주|대장주|시황|목표가|종목|상한가|하한가|급등주|주식|증권|매수|매도|순매수|순매도|시가총액|투자의견|장마감|개장|모닝브리핑|경제\s*뉴스|주요\s*뉴스|뉴스\s*브리핑|적립식|오늘의\s*(증시|시장)|시장\s*(지표|동향|요약|브리핑|정리)|마감\s*시황|장\s*마감/;
 const REAL_ISSUE_RE = /리콜|무상수리|결함|화재|불나|불이|급발진|돌진|누유|누수|고장|시동꺼짐|사망|부상|사고/;
 const HMC_DROP_RE = /(현대차|현대자동차|제네시스|현대\s*모비스|현대오토에버).{0,40}(하락|급락|폭락|약세|추락|떨어|빠졌|빠진|곤두박질|하한가|반납|신저가|부진|악재)/;
