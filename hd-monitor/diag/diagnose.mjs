@@ -1,8 +1,9 @@
-// 설정 변경(사용자 승인) — 인스타 감시 계정에 @jobless_kim 추가 + 볼 수 있는 계정인지 확인 (토큰 값은 출력 안 함)
+// 설정 변경(사용자 승인, 볼 수 있을 때만) — 인스타 감시 계정에 @jobless_kim 추가 + 볼 수 있는 계정인지 확인 (토큰 값은 출력 안 함)
 import { initializeApp } from "firebase-admin/app"; initializeApp();
 const { SETTINGS_REF, getSecrets, getSettings } = await import("./src/db.js");
 const { parseAccounts } = await import("./src/collectors/instagram.js");
 const sec = await getSecrets();
+for (const t of ["hyundai", "hyundai_kr", "instagram"]) { const x = await (await fetch(`https://graph.facebook.com/${sec.igUserId}?${new URLSearchParams({ fields: `business_discovery.username(${t}){username,media_count}`, access_token: sec.igToken })}`)).json(); console.log(" R test", t, x.error ? `${x.error.code} ${String(x.error.message).slice(0, 80)}` : x.business_discovery?.media_count); }
 const u = "jobless_kim";
 const r = await fetch(`https://graph.facebook.com/${sec.igUserId}?${new URLSearchParams({ fields: `business_discovery.username(${u}){username,followers_count,media_count,media.limit(5){caption,timestamp}}`, access_token: sec.igToken })}`);
 const j = await r.json();
