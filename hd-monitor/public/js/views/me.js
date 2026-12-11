@@ -184,8 +184,15 @@ export async function render(root, store) {
   });
   $q("#test")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { try { const r = await store.be.kakaoTest(); toast(r?.fallback ? `카드 모양이 안 돼 글자로 보냈습니다: ${r.fallback}` : `카카오톡을 확인해 보세요 📨${r?.cards ? ` (알림 카드 예시 ${r.cards}건 포함)` : ""}`, r?.fallback ? "err" : undefined, 6000); } catch (err) { toast(err.message, "err", 6000); } }));
   drawPush(root.querySelector("#pushBox"), store);
-  if (isStandalone()) $q("#insRow")?.remove();
-  else {
+  if (isStandalone()) {
+    // 앱(바로가기)으로 열었을 때: 칸은 그대로 두고 '이미 앱으로 열려 있어요' 표시 · 다른 기기용 '만드는 법'은 남김
+    const row = $q("#insRow");
+    row?.classList.add("is-app");
+    const sm = row?.querySelector("small");
+    if (sm) sm.textContent = "이 기기에는 바로가기가 있어요 · 다른 기기는 '만드는 법'을 보고 한 번씩";
+    $q("#mkShort")?.replaceWith(Object.assign(document.createElement("span"), { className: "ig-open me-open", innerHTML: "<i>✅</i><b>이미 앱으로 열려 있어요</b>" }));
+  }
+  {
     $q("#mkShort")?.addEventListener("click", () => makeShortcut());
     $q("#howShort")?.addEventListener("click", async () => { const { modal } = await import("../ui.js"); const box = modal("📲 바로가기 만드는 법", guideHtml(), { ok: "닫기", cancel: "", wide: true }); requestAnimationFrame(() => bindGuide(document.querySelector(".modal-back:last-child") || document)); await box; });
   }
