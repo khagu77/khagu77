@@ -1079,9 +1079,10 @@ a.safe-col:hover i { filter: brightness(1.15); }
 /* 카톡 말풍선 안 파란 현대차 심볼 (말풍선 몸통 가운데) */
 .kk-ico { position: relative; flex: none; display: block; width: 20px; height: 20px; }
 .kk-ico svg { display: block; }
-/* 그림이 가장자리까지 꽉 차 있어 작게 줄이면 양끝이 깎임 → 칸을 넉넉히 두고 그림은 90%로 (여백 확보) */
-.kk-ico .kk-h { position: absolute; left: 50%; top: 45.8%; width: 13px; height: 7.5px; transform: translate(-50%, -50%); background: #0b3d91;
-  -webkit-mask: url(../img/hyundai-emblem-white.png) center / 90% auto no-repeat; mask: url(../img/hyundai-emblem-white.png) center / 90% auto no-repeat; }
+/* 심볼 칸을 말풍선 전체(20px)로 두고 그림 위치를 px로 정함 → 반올림 어긋남 · 양끝 깎임 없음
+   말풍선 타원 가운데 = 가로 10px · 세로 9.17px(24 중 11) · 심볼 12×6.16px → 왼쪽 4px · 위 6px (브라우저가 소수점 위치를 반올림해 밀려서 정수로) */
+.kk-ico .kk-h { position: absolute; inset: 0; background: #0b3d91;
+  -webkit-mask: url(../img/hyundai-emblem-white.png) 4px 6px / 12px auto no-repeat; mask: url(../img/hyundai-emblem-white.png) 4px 6px / 12px auto no-repeat; }
 .kk-tag .kk-n { background: #FEE500; color: #191919; border-radius: 99px; font-size: 11px; padding: 1px 7px; font-weight: 900; }
 .kk-track { flex: 1; min-width: 0; overflow: hidden; height: 100%; display: flex; align-items: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .kk-roll { display: inline-flex; align-items: center; gap: 28px; white-space: nowrap; padding-left: 18px; animation: kkRoll var(--kk-dur, 40s) linear infinite; }
