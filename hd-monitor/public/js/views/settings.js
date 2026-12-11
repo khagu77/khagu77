@@ -562,7 +562,7 @@ export async function render(root, store, { arg }) {
       // 비즈니스용 Facebook 로그인은 '구성 ID'(config_id)로, 없으면 권한 목록(scope)으로
       const cfg = (v.querySelector("#metaConfigId").value || store.settings.metaConfigId || "").trim();
       if (cfg && cfg !== store.settings.metaConfigId) store.be.saveSettings({ metaConfigId: cfg }).catch(() => {});
-      const p = { client_id: appId, redirect_uri: `${origin}/instagram.html`, response_type: "code" };
+      const p = { client_id: appId, redirect_uri: `${origin}/instagram.html`, response_type: "code", auth_type: "rerequest" }; // rerequest: 전에 허용 안 한 권한도 다시 물어봄
       if (cfg) p.config_id = cfg; else p.scope = "instagram_basic,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management"; // instagram_manage_insights: 다른 계정 글 보기(감시 계정)용
       location.href = `https://www.facebook.com/dialog/oauth?${new URLSearchParams(p)}`;
     };
