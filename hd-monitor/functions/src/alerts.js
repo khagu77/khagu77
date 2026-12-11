@@ -415,12 +415,43 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
       } catch {}
     }
   }
+  // 구글 뉴스 글은 주소만으로 원문·작성일을 알 수 없고, 몇 년 전 기사를 오늘 날짜로 내보낼 때가 있음 (예: 2022년 FPN 양천 돌진 기사가 오늘 날짜로)
+  // → 네이버 뉴스 검색에서 제목이 똑같은 기사를 찾아 원문을 열고 작성일 확인: 3일 넘은 기사면 '옛 기사 재노출'로 보고 보내지 않음
+  //   찾은 원문 주소는 아래 본문·사진 읽기에 씀 · 못 찾으면 그대로 둠 (최대 6건 · 동시에)
+  {
+    const chk = picked.filter((p) => p.via === "gnews" && p.channel === "news").slice(0, 6);
+    if (chk.length) {
+      const [{ parseSearchPage }, { previewUrl }, { UA }] = await Promise.all([import("./collectors/naverweb.js"), import("./preview.js"), import("./util.js")]);
+      const tkey = (t) => norm(t).replace(/[^0-9a-z가-힣]/g, "");
+      const res = await Promise.all(chk.map(async (p) => {
+        try {
+          const title = String(p.title).replace(/\s+-\s+[^-]+$/, "").slice(0, 100);
+          const r = await fetch(`https://search.naver.com/search.naver?${new URLSearchParams({ where: "news", query: title, sort: "0" })}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
+          if (!r.ok) return null;
+          const row = parseSearchPage(await r.text(), "news").find((x) => tkey(x.title) === tkey(title));
+          const orig = row && (row.extUrl || row.url);
+          if (!orig) return null;
+          const pv = await previewUrl(orig);
+          return { p, orig, at: pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0 };
+        } catch { return null; }
+      }));
+      for (const x of res) {
+        if (!x) continue;
+        if (x.at && now - x.at > 3 * 86400e3) {
+          const day = new Date(x.at + 9 * 3600e3).toISOString().slice(0, 10);
+          picked.splice(picked.indexOf(x.p), 1);
+          log.push(`알림: 옛 기사 재노출로 보고 뺌 (원문 작성일 ${day}) · ${String(x.p.title).slice(0, 30)}`);
+          missAcc(x.p, `옛 기사 재노출: 원문 작성일 ${day}`);
+        } else x.p._orig = x.orig;
+      }
+    }
+  }
   // 보낼 사고 기사는 원문을 한 번 읽어 둠: 본문(차종·연식·원인·인명 피해) + 대표 사진(AI 확인용) — 최대 8건
   {
     const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && /^https?:/.test(p.url || "")).slice(0, 8);
     if (need.length) {
       const { fetchArticle } = await import("./alertAi.js");
-      const got = await Promise.all(need.map((p) => fetchArticle(p.url)));
+      const got = await Promise.all(need.map((p) => fetchArticle(p._orig || p.url)));
       need.forEach((p, i) => { p._img = got[i].img; if (got[i].text) p._body = got[i].text; });
       log.push(`알림: 사고 기사 본문 읽음 ${got.filter((g) => g.text).length}/${need.length}건`);
     }
