@@ -2548,3 +2548,25 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (max-width: 1100px) { .me-push .push-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .me-push .cr-side { grid-template-columns: minmax(0, 1fr); } }
 .me-push .cr-side.blk-on { animation: blkCard 1.6s ease-in-out infinite; border-color: #ffd60a; }
+/* 카톡 칸 미리보기 상자를 바닥까지 늘려 왼쪽 바로가기 상자와 끝선 맞춤 · 샘플 살짝 키움 */
+@media (min-width: 1101px) {
+  .me-view .me-kkcard { display: flex; flex-direction: column; }
+  .me-view .me-kkprev { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .me-view .me-kkprev .kprev-row { flex: 1; align-items: center; }
+  .me-view .me-ins-pic { flex: 1 1 auto; aspect-ratio: auto; min-height: 150px; max-width: none; background-size: cover; background-position: center 30%; }
+}
+@media (min-width: 1101px) {
+  .me-view .me-ins { display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(150px, 1fr); align-items: center; }
+  .me-view .me-ins > span { grid-column: 2 / -1; }
+  .me-view .me-ins #howShort { grid-column: 1 / 3; }
+  .me-view .me-ins .me-ins-pic { grid-column: 1 / -1; align-self: stretch; justify-self: stretch; width: auto; height: auto; margin: 0; }
+}
+@media (min-width: 1101px) {
+  .me-view .kprev-wrap { grid-template-columns: repeat(3, minmax(0, 144px)); }
+  .me-view .kprev { max-width: 144px; }
+  .me-view .kp-legend { font-size: 12px; } .me-view .kp-legend ul { font-size: 11.5px; gap: 4px; }
+}
+@media (min-width: 1101px) {
+  .me-view .kprev-row .kprev-wrap { flex: 0 1 auto; min-width: 0; }
+  .me-view .kp-legend { flex: none; white-space: nowrap; }
+}

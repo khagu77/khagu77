@@ -25,7 +25,7 @@ export async function render(root, store) {
       </div>
         <div class="ins-row me-ins" id="insRow"><img src="/img/app-192.png?v=5" alt=""><span><b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 브라우저 탭 없이 앱처럼 바로 열려요 · 기기마다 한 번씩</small></span><button class="btn ghost sm" id="howShort">만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button><div class="me-ins-pic" role="img" aria-label="노트북 바탕화면과 휴대폰 홈 화면에 바로가기 아이콘이 생긴 모습 (예시 그림)"></div></div>
       </div>
-      <div class="card span-7" style="--i:1"><h3>💬 카카오톡 알림</h3>
+      <div class="card span-7 me-kkcard" style="--i:1"><h3>💬 카카오톡 알림</h3>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
           <div style="width:64px;height:64px;border-radius:18px;background:#fee500;display:grid;place-items:center;font-size:32px;box-shadow:0 10px 30px rgba(254,229,0,.25);animation:float 3s ease-in-out infinite" title="카카오톡"><svg viewBox="0 0 64 64" width="50" height="50" aria-hidden="true"><path fill="#3c1e1e" d="M32 12C18.7 12 8 20.5 8 31c0 6.8 4.5 12.7 11.2 16.1l-2.3 8.4c-.2.7.6 1.3 1.2.9l9.9-6.6c1.3.2 2.6.2 4 .2 13.3 0 24-8.5 24-19S45.3 12 32 12z"/><text x="32" y="35.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="12.5" letter-spacing=".4" fill="#fee500">TALK</text></svg></div>
           <div style="flex:1;min-width:200px"><b>${me.kakaoConnected ? "카카오톡이 연결되어 있어요" : "카카오톡을 연결해 주세요"}</b>
@@ -38,7 +38,7 @@ export async function render(root, store) {
         <div class="field" style="margin-bottom:8px">받을 채널</div>
         <div class="chips" id="chs">${CH_ORDER.map((c) => `<button class="chip ${chans.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${favOnly[c] ? `관심 ${CH[c].name}` : CH[c].name}</button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${favOnly.cafe || favOnly.youtube ? `동호회·유튜브는 <b>관심 동호회·관심 유튜브</b>에서 나온 글만 보냅니다 (네이버 전체·유튜브 전체 검색으로 찾은 글은 목록에서만 확인).` : ""}</p>
-        <div class="card" style="margin-top:16px;background:var(--panel-2);box-shadow:none"><div class="hint" style="margin-bottom:8px">이런 모양으로 옵니다</div>
+        <div class="card me-kkprev" style="margin-top:16px;background:var(--panel-2);box-shadow:none"><div class="hint" style="margin-bottom:8px">이런 모양으로 옵니다</div>
           <div class="kprev-row">
           <div class="kprev-wrap">
             <div class="kprev"><div class="kp-band" style="background-image:url(/img/kakao/news.jpg)"></div>
