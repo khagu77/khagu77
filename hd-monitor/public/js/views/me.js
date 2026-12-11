@@ -66,8 +66,24 @@ export async function render(root, store) {
           </div></div>
       </div>
       <div class="card span-12 me-push" style="--i:2"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
+        <div class="push-top"><div class="push-main">
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
-        <div id="pushBox" class="push-box"></div>
+        <div id="pushBox" class="push-box"></div></div>
+          <div class="og-col cr-help cr-side">
+            <div class="cr-txt"><b>'알림이 차단되어 있어요'가 뜰 때</b> <small>윈도우·맥 크롬 같음</small><br>주소창 맨 왼쪽 <b>⚙ 아이콘</b>을 누르면 오른쪽 같은 창이 떠요. <b>알림</b>을 켜고 페이지를 <b>새로고침</b>한 뒤 '이 기기에서 알림 받기'를 다시 누르세요. 컴퓨터 설정에서 알림을 허용해도 이건 따로 켜야 해요.</div>
+            <div class="cr-mock" role="img" aria-label="크롬 사이트 설정 창 예시: 알림 켜기">
+              <div class="cr-bar"><i class="cr-ic">⚙</i><span>${location.hostname}/…</span></div>
+              <div class="cr-pop">
+                <div class="cr-h">${location.hostname}<span>✕</span></div>
+                <div class="cr-r cr-sub">🔒 이 연결은 안전합니다<span>›</span></div>
+                <div class="cr-r cr-hl">🔔 알림<i class="cr-tg on"></i></div>
+                <div class="cr-r">🔊 소리<i class="cr-tg on"></i></div>
+                <div class="cr-r cr-sub">⚙ 사이트 설정<span>↗</span></div>
+              </div>
+              <i class="cr-mk k1">1</i><i class="cr-mk k2">2</i>
+            </div>
+          </div>
+        </div>
         <div class="og-title"><span>🛠</span>알림이 오지 않을 때 · 설정 방법 안내</div>
         <div class="os-guide">
           <div class="og-col og-win">
@@ -90,20 +106,6 @@ export async function render(root, store) {
               <li>크롬 창은 닫아도 되지만 <kbd>⌘</kbd>+<kbd>Q</kbd>로 <b>완전히 끄면</b> 알림이 오지 않음</li>
               <li>왼쪽 아이콘은 항상 크롬 · 우리 아이콘은 알림 오른쪽 <b>›</b>를 눌러 펼치면 보임</li>
             </ol>
-          </div>
-          <div class="og-col cr-help">
-            <div class="cr-txt"><b>'알림이 차단되어 있어요'가 뜰 때</b> <small>윈도우·맥 크롬 같음</small><br>주소창 맨 왼쪽 <b>⚙ 아이콘</b>을 누르면 오른쪽 같은 창이 떠요. <b>알림</b>을 켜고 페이지를 <b>새로고침</b>한 뒤 '이 기기에서 알림 받기'를 다시 누르세요. 컴퓨터 설정에서 알림을 허용해도 이건 따로 켜야 해요.</div>
-            <div class="cr-mock" role="img" aria-label="크롬 사이트 설정 창 예시: 알림 켜기">
-              <div class="cr-bar"><i class="cr-ic">⚙</i><span>${location.hostname}/…</span></div>
-              <div class="cr-pop">
-                <div class="cr-h">${location.hostname}<span>✕</span></div>
-                <div class="cr-r cr-sub">🔒 이 연결은 안전합니다<span>›</span></div>
-                <div class="cr-r cr-hl">🔔 알림<i class="cr-tg on"></i></div>
-                <div class="cr-r">🔊 소리<i class="cr-tg on"></i></div>
-                <div class="cr-r cr-sub">⚙ 사이트 설정<span>↗</span></div>
-              </div>
-              <i class="cr-mk k1">1</i><i class="cr-mk k2">2</i>
-            </div>
           </div>
         </div>
         <div class="og-title"><span>📱</span>휴대폰 알림 설정 · 화면 보고 따라하기</div>

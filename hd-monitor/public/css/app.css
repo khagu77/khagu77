@@ -2483,7 +2483,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .me-view .kprev .kp-btn { margin: 0 7px 7px; padding: 5px; font-size: 10.5px; }
 @media (min-width: 1100px) {
   .me-push > .hint, .me-push > #pushBox, .me-push > .ins-row { max-width: 900px; }
-  .me-push .os-guide:not(.og-phones) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .me-push .os-guide:not(.og-phones) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .me-push .os-guide.og-phones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .me-push .og-shot { grid-template-columns: 140px minmax(0, 1fr); }
   .me-push .os-guide > .cr-help { grid-column: auto; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -2537,3 +2537,14 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .me-view .kp-legend ul { margin-left: 8px; white-space: nowrap; }
 .me-view .kp-legend { gap: 5px; }
 .me-view .me-ins-pic { background-position: center 22%; }
+/* 예시 그림: 잘리지 않게 그림 비율 그대로 */
+.me-view .me-ins-pic { aspect-ratio: 64 / 30; min-height: 0; background-size: contain; background-position: center; }
+.me-view .me-ins-pic { max-width: 560px; margin: 0 auto; }
+/* 폰 잠금화면 알림: 차단 안내를 오른쪽 빈 곳에 */
+.me-push .push-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 20px; align-items: start; }
+.me-push .push-main { min-width: 0; }
+.me-push .cr-side { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; align-items: center; }
+.me-push .cr-side .cr-txt { font-size: 12.5px; line-height: 1.6; }
+@media (max-width: 1100px) { .me-push .push-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .me-push .cr-side { grid-template-columns: minmax(0, 1fr); } }
+.me-push .cr-side.blk-on { animation: blkCard 1.6s ease-in-out infinite; border-color: #ffd60a; }
