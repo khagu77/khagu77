@@ -2425,10 +2425,33 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 
 /* 내 알림·정보: 왼쪽 열 = 내 정보 + 카카오톡 알림 (오른쪽 긴 '폰 잠금화면 알림' 높이에 카톡 카드가 늘어나 아래가 비던 문제) */
 .me-col { display: flex; flex-direction: column; gap: 14px; align-self: start; min-width: 0; }
-.me-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.me-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.me-info label.field, .me-mail label.field { min-width: 0; }
+.me-info .input, .me-mail .input { width: 100%; min-width: 0; box-sizing: border-box; }
 .me-info .me-save, .me-info #pw { grid-column: 1 / -1; }
-.me-mail { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
+.me-mail { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
 .me-mail .hint { grid-column: 1 / -1; margin: -4px 0 0; }
+
+/* 내 알림·정보 (모바일): 설정 화면처럼 작고 촘촘하게 */
 @media (max-width: 720px) {
-  .me-info, .me-mail { grid-template-columns: 1fr; }
+  .me-view .me-info { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .me-view .me-mail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 10px; }
+  .me-view .me-mail #chMail { grid-column: 1 / -1; }
+  .me-view .me-col { gap: 10px; }
+  .me-view label.field { gap: 4px; font-size: 11.5px; letter-spacing: -0.02em; }
+  .me-view .card b, .me-view .card p, .me-view .card .hint { letter-spacing: -0.02em; }
+  .me-view .card .hint { line-height: 1.5; }
+  .me-view .chips { gap: 5px; }
+  .me-view .chip { height: 24px; padding: 0 8px; font-size: 11.5px; gap: 4px; letter-spacing: -0.02em; }
+  .me-view .chip img, .me-view .chip .ch-ico { width: 15px; height: 15px; }
+  .me-view .field[style] { font-size: 11.5px; }
+  .me-view .card > div[style*="gap:16px"] { gap: 10px !important; margin-bottom: 12px !important; }
+  .me-view .card > div[style*="gap:16px"] > div[style*="width:64px"] { width: 44px !important; height: 44px !important; border-radius: 13px !important; }
+  .me-view .card > div[style*="gap:16px"] > div[style*="width:64px"] svg { width: 26px; height: 26px; }
+  .me-view .card > div[style*="gap:16px"] b { font-size: 13px; }
+  .me-view .toggle-row[style] { margin-bottom: 10px !important; }
+  .me-view .page-head h1 { font-size: 22px; }
+  .me-view .page-head p { font-size: 12px; }
+  .me-view .ins-row { padding: 9px 10px; gap: 8px; font-size: 12px; }
+  .me-view .og-title { font-size: 12.5px; }
 }

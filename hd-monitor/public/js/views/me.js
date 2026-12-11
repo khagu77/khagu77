@@ -7,6 +7,7 @@ export async function render(root, store) {
   const chans = new Set(me.alertChannels?.length ? me.alertChannels : CH_ORDER);
   const kakaoId = store.settings.kakaoClientId;
   const favOnly = { cafe: true, youtube: true, ...(store.settings.alert?.favOnly || {}) };
+  root.classList.add("set-view", "me-view"); // 설정 화면과 같은 작고 촘촘한 버튼·입력칸·스위치
   root.innerHTML = `
     <div class="page-head"><div><h1>내 알림 · 정보</h1><p>${esc(me.email)} · ${ROLE[me.role] || ""}</p></div></div>
     <div class="dash-grid stagger">
