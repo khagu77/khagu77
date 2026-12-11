@@ -4,6 +4,8 @@ const { SETTINGS_REF, getSecrets, getSettings } = await import("./src/db.js");
 const { parseAccounts } = await import("./src/collectors/instagram.js");
 const sec = await getSecrets();
 console.log(" R 연결", sec.igUsername, "| 만료", sec.igTokenExp ? new Date(sec.igTokenExp).toISOString().slice(0, 10) : "-");
+const pm = await (await fetch(`https://graph.facebook.com/me/permissions?${new URLSearchParams({ access_token: sec.igToken })}`)).json();
+console.log(" R 권한", (pm.data || []).map((x) => `${x.permission}:${x.status}`).join(", "), pm.error ? pm.error.message : "");
 const u = "jobless_kim";
 const j = await (await fetch(`https://graph.facebook.com/${sec.igUserId}?${new URLSearchParams({ fields: `business_discovery.username(${u}){username,followers_count,media_count,media.limit(5){caption,timestamp}}`, access_token: sec.igToken })}`)).json();
 if (j.error) { console.log(" R 확인 실패", j.error.code, String(j.error.message).slice(0, 160)); process.exit(0); }
