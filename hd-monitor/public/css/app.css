@@ -178,7 +178,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--panel); outline: none; transition: border-color .2s, box-shadow .3s var(--ease), background .2s;
 }
 .gsearch input:focus { border-color: var(--brand); box-shadow: var(--glow); }
-.gsearch::before { content: "⌕"; position: absolute; left: 14px; top: 50%; transform: translateY(-52%); font-size: 20px; color: var(--text-3); }
+.gsearch::before { content: ""; position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); background: var(--text-3); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 20 20'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 20 20'/%3E%3C/svg%3E") center / contain no-repeat; }
 .gsearch kbd { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-3); border: 1px solid var(--line-2); padding: 1px 6px; border-radius: 6px; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .avatar {
@@ -2392,7 +2394,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .topbar .gsearch, .topbar .gsearch input { height: 32px; }
   .topbar .gsearch input { font-size: 12.5px; border-radius: 10px; }
   .topbar .avatar { width: 32px; height: 32px; font-size: 13px; flex: none; }
-  .topbar .gsearch::before { font-size: 16px; left: 11px; line-height: 1; transform: translateY(-72%); }
+  .topbar .gsearch::before { width: 16px; height: 16px; left: 11px; transform: translateY(-50%); }
   .topbar .gsearch input { padding-left: 32px; }
 }
 /* 검색 조건 카드: 모바일에선 접어 두고 눌러서 펼침 (끝에서 느려지는 부드러운 열고 닫기) · PC에선 늘 펼침 */
