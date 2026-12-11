@@ -624,7 +624,7 @@ function avatarChar(name) {
 
 
 // ── 상단 카톡 알림 띠: 최근 카톡 발송 내용이 전광판처럼 흐름 · 새로 발송되면 번쩍 + '방금 발송' + '카-톡' 소리 ──
-const KK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
+const KK_ICON = '<span class="kk-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg><i class="kk-h"></i></span>'; // 말풍선 안에 파란 현대차 심볼
 let kkSeen = null, kkLast = null, kkNewTimer = null, kkAgoTimer = null, kkWav = null;
 const kkMs = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : +new Date(t) || 0);
 const kkAgo = (ms) => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };

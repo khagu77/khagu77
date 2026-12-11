@@ -1076,6 +1076,11 @@ a.safe-col:hover i { filter: brightness(1.15); }
   background: #FEE500; color: #191919; box-shadow: 0 4px 18px rgba(254, 229, 0, .22), inset 0 0 0 1px rgba(0, 0, 0, .06); position: relative; }
 .kk-tag { flex: none; display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px 0 12px; background: #191919; color: #FEE500; font-weight: 800; font-size: 13px; letter-spacing: -.02em; }
 .kk-tag svg { width: 20px; height: 20px; }
+/* 카톡 말풍선 안 파란 현대차 심볼 (말풍선 몸통 가운데) */
+.kk-ico { position: relative; flex: none; display: block; width: 20px; height: 20px; }
+.kk-ico svg { display: block; }
+.kk-ico .kk-h { position: absolute; left: 50%; top: 45.8%; width: 11.5px; height: 6px; transform: translate(-50%, -50%); background: #0b3d91;
+  -webkit-mask: url(../img/hyundai-emblem-white.png) center / contain no-repeat; mask: url(../img/hyundai-emblem-white.png) center / contain no-repeat; }
 .kk-tag .kk-n { background: #FEE500; color: #191919; border-radius: 99px; font-size: 11px; padding: 1px 7px; font-weight: 900; }
 .kk-track { flex: 1; min-width: 0; overflow: hidden; height: 100%; display: flex; align-items: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .kk-roll { display: inline-flex; align-items: center; gap: 28px; white-space: nowrap; padding-left: 18px; animation: kkRoll var(--kk-dur, 40s) linear infinite; }
