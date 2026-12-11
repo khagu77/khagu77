@@ -76,10 +76,16 @@ const NEWCAR = j([
 // 비교 차종 (기아·타사) — 기본은 모으지 않음
 const COMPARE = j(["K8", "K3", "K5", "K9", "EV6", "스포티지", "쏘렌토", "테슬라", "중국*전기차"]);
 
+// 공장·작업장 안전사고 (현대차 단어 가까이) — 예: '현대차 울산4공장 생산설비 협착 사고…작업자 의식불명'
+//  '산재'는 '곳곳에 산재'처럼 흔히 쓰여 '산재*사고'처럼 묶어서
+export const WORK_SAFETY_GROUP = { id: "work_safety", name: "공장·작업장 안전사고 (현대차 단어 가까이)", role: "issue", collect: false, issue: true, alert: true, requireTarget: true, nearTarget: 40,
+  rules: j(["협착", "끼임", "끼여", "끼인", "끼어*숨", "산재*사고", "산재*사망", "산업재해", "산업 재해", "중대재해", "중대 재해", "작업자*사고", "작업자*사망", "작업자*의식", "작업자*부상", "근로자*사고", "근로자*사망", "근로자*의식", "노동자*사고", "노동자*사망", "노동자*의식", "공장*사고", "공장*사망", "공장*의식불명", "공장*화재", "생산설비*사고", "생산라인*사고", "추락*작업"]) };
+
 export const DEFAULT_KEYWORD_GROUPS = [
   { id: "target", name: "현대차 관련 기본어", role: "target", collect: true, issue: false, alert: false, requireTarget: false, rules: TARGET },
   { id: "accident", name: "일반 차량 사고·화재", role: "issue", collect: true, issue: true, alert: true, requireTarget: false, rules: ACCIDENT },
   { id: "quality", name: "품질·안전", role: "issue", collect: false, issue: true, alert: true, requireTarget: true, rules: QUALITY },
+  WORK_SAFETY_GROUP,
   { id: "lx3", name: "LX3 전동 시트", role: "issue", collect: false, issue: true, alert: true, requireTarget: true, rules: LX3 },
   { id: "service", name: "서비스·멤버십·정책", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, rules: SERVICE,
     except: "주가 + 주식 + 증시 + 이벤트 + 할인 + 견적 + 매물 + 만원 + 시세 + 경매 + 무사고 + 구매 가능 + 판매 + 매입 + 중고차 수출" },

@@ -1085,3 +1085,13 @@ test("보안·유출 의심 글은 카톡 카드 맨 위 그림이 보안·유�
   assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/leak\.jpg/);
   assert.match(alertCard({ ...p, title: "그랜저 시승 후기" }, "https://x/go").content.image_url, /kakao\/bobae\.jpg/);
 });
+
+test("공장·작업장 안전사고 (협착·끼여·끼인 등)", () => {
+  const g = (title, channel = "news", desc = "") => classify({ channel, title, desc }, ctx).kwGroups || [];
+  assert.ok(g("[단독] 현대차 울산4공장 생산설비 협착 사고…작업자 의식불명").includes("work_safety"));
+  assert.ok(g("현대차 울산공장서 50대 관리자 기계에 끼여 의식불명").includes("work_safety"));
+  assert.ok(g("현대차 울산공장서 기계에 가슴 끼인 50대 관리자 의식불명").includes("work_safety"));
+  assert.ok(g("현대차 울산4공장 사고", "instagram", "현대자동차 울산공장에서 작업자가 생산 설비에 협착되는 사고가 발생했다").includes("work_safety"));
+  assert.ok(!g("대동맥판 협착증: 계단 오를 때 숨차면", "cafe").includes("work_safety"));
+  assert.ok(!g("현대차 울산 EV공장 준공 30년 만의 신공장").includes("work_safety"));
+});
