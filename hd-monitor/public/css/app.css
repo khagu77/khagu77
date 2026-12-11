@@ -2455,3 +2455,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .me-view .ins-row { padding: 9px 10px; gap: 8px; font-size: 12px; }
   .me-view .og-title { font-size: 12.5px; }
 }
+/* 내 알림·정보 '받을 채널' 칩: 작게 · 한 줄 (좁은 화면은 옆으로 밀어 보기) */
+.me-view #chs { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
+.me-view #chs::-webkit-scrollbar { display: none; }
+.me-view #chs .chip { flex: none; height: 24px; padding: 0 7px 0 4px; font-size: 11px; gap: 3px; letter-spacing: -0.04em; }
+.me-view #chs .chip > .ch-ico { width: 16px !important; height: 16px !important; min-width: 16px; font-size: 9px !important; border-radius: 5px !important; }
