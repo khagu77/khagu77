@@ -1063,3 +1063,11 @@ test("줄임말 아5·아6·아9 = 아이오닉5·6·9 (아5분 같은 말은 �
   assert.equal(C.textModel("아6 문 안 열림"), "아이오닉6");
   assert.deepEqual(C.modelsIn({ title: "아5 충전 오류", desc: "", targets: [] }), ["아이오닉5"]);
 });
+
+test("돌진 사고인데 급발진 주장이면 카드 그림도 급발진 주장", () => {
+  const p = { channel: "news", title: "서울 약수역 인근서 승용차 인도 돌진… 보행자 2명 사망·1명 부상", source: "조선비즈", url: "https://x/1", postedAt: new Date() };
+  if (issueEmoji(p) !== "💥🚘") return; // 제목 분류가 바뀌면 건너뜀
+  assert.match(alertCard({ ...p, _aiRead: true, _aiClaim: true }, "https://x/go").content.image_url, /sudden\.jpg/);
+  assert.match(alertCard({ ...p, _aiRead: true, _aiClaim: true }, "https://x/go").content.title, /🚙💨💨/);
+  assert.match(alertCard({ ...p, _aiRead: true, _aiClaim: false }, "https://x/go").content.image_url, /crash2\.jpg/);
+});

@@ -233,17 +233,21 @@ export function infoLines(p, maxModels = 3) {
   // 역주행: 원인(음주·고령·졸음 등) · 급발진 주장이 있으면 맨 앞에
   if (kind === "wrong") { const cl = p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(t) || !!p._claim; const w = [...(cl ? ["🫵🏻 급발진 주장💥"] : []), ...tags]; return [`[${head}]`, `[⚠️ : ${w.length ? w.join(" · ") : "⁉️원인 불상"}]`, ...sx]; }
   // 급발진 주장: AI가 전문을 읽고 판정했으면 그 판정 · 못 했으면 규칙
-  const claim = p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(t) || !!p._claim;
+  const claim = claimOf(p);
   const parts = [...(claim ? ["🫵🏻 급발진 주장💥"] : tags.length ? [] : ["🤷🏽 급발진 주장 여부 미상"]), ...tags];
   return [`[${head}]`, `[⚠️ : ${parts.join(" · ")}]`, ...sx];
 }
 
 // 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [날짜 : …] / 게시물 보기
+// 급발진 주장인가: AI가 전문을 읽고 판정했으면 그 판정 · 못 했으면 규칙(제목·요약의 '급발진' 또는 같은 사고 기사의 단서)
+const claimOf = (p) => p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(causeText(p)) || !!p._claim;
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 그 밖 = 채널 색 띠
-  const kind = KIND[issueEmoji(p)];
+  // 돌진 사고인데 급발진 주장이면 맨 위 그림·제목 그림도 '급발진 주장'으로 (아래 ⚠️ 칸과 같게)
+  const kind0 = KIND[issueEmoji(p)];
+  const kind = kind0 === "crash" && claimOf(p) ? "sudden" : kind0;
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
     : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
@@ -263,7 +267,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
-    content: { title: `${headEm(p)}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 200), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
+    content: { title: `${kind !== kind0 ? headEm(p).replace("💥🚘", "🚙💨💨") : headEm(p)}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 200), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
     item_content: { profile_text: top.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
     buttons: [{ title: "게시물 보기", link: l }],
   };
