@@ -6,6 +6,7 @@ const sec = await getSecrets();
 console.log(" R 연결", sec.igUsername, "| 만료", sec.igTokenExp ? new Date(sec.igTokenExp).toISOString().slice(0, 10) : "-");
 const pm = await (await fetch(`https://graph.facebook.com/me/permissions?${new URLSearchParams({ access_token: sec.igToken })}`)).json();
 console.log(" R 권한", (pm.data || []).map((x) => `${x.permission}:${x.status}`).join(", "), pm.error ? pm.error.message : "");
+const st0 = (await SETTINGS_REF().get()).data() || {}; console.log(" R 구성ID", st0.metaConfigId ? "있음" : "없음", "| sec", sec.metaConfigId ? "있음" : "없음");
 const u = "jobless_kim";
 const j = await (await fetch(`https://graph.facebook.com/${sec.igUserId}?${new URLSearchParams({ fields: `business_discovery.username(${u}){username,followers_count,media_count,media.limit(5){caption,timestamp}}`, access_token: sec.igToken })}`)).json();
 if (j.error) { console.log(" R 확인 실패", j.error.code, String(j.error.message).slice(0, 160)); process.exit(0); }
