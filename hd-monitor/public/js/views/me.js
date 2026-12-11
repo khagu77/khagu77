@@ -67,7 +67,7 @@ export async function render(root, store) {
       </div>
       <div class="card span-12 me-push" style="--i:2"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <div class="push-top"><div class="push-main">
-        <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
+        <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다.<br>알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div></div>
           <div class="og-col cr-help cr-side">
             <div class="cr-txt"><b>'알림이 차단되어 있어요'가 뜰 때</b> <small>윈도우·맥 크롬 같음</small><br>주소창 맨 왼쪽 <b>⚙ 아이콘</b>을 누르면 오른쪽 같은 창이 떠요. <b>알림</b>을 켜고 페이지를 <b>새로고침</b>한 뒤 '이 기기에서 알림 받기'를 다시 누르세요. 컴퓨터 설정에서 알림을 허용해도 이건 따로 켜야 해요.</div>
