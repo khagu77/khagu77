@@ -2615,3 +2615,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .me-view .me-ins { grid-template-rows: auto auto minmax(150px, 1fr); }
   .me-view .me-ins .me-ins-pic { aspect-ratio: auto; align-self: stretch; }
 }
+/* 차단 안내: 왼쪽 높이에 늘어나지 않고 위 끝선만 맞춰 내용 높이만큼 */
+@media (min-width: 1101px) {
+  .me-push .push-top { align-items: start; }
+  .me-push .cr-side { align-self: start; margin-top: 2px; padding: 8px 12px; }
+  .me-push .cr-side .cr-mock { zoom: .74; }
+}
