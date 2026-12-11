@@ -1071,3 +1071,9 @@ test("돌진 사고인데 급발진 주장이면 카드 그림도 급발진 주�
   assert.match(alertCard({ ...p, _aiRead: true, _aiClaim: true }, "https://x/go").content.title, /🚙💨💨/);
   assert.match(alertCard({ ...p, _aiRead: true, _aiClaim: false }, "https://x/go").content.image_url, /crash2\.jpg/);
 });
+
+test("보안·유출 의심 글은 카톡 카드 맨 위 그림이 보안·유출", () => {
+  const p = { channel: "bobae", title: "그랜저 광고 촬영장에서 찍힌 신형", source: "보배드림", url: "https://x/2", postedAt: new Date() };
+  assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/leak\.jpg/);
+  assert.match(alertCard({ ...p, title: "그랜저 시승 후기" }, "https://x/go").content.image_url, /kakao\/bobae\.jpg/);
+});
