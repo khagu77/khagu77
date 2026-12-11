@@ -250,7 +250,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const kind = kind0 === "crash" && claimOf(p) ? "sudden" : kind0;
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
-    : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=1` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
+    : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
