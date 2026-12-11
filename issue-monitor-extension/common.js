@@ -415,11 +415,21 @@ function parseCarCodes(text) {
 }
 
 // 글에 나온 차종명 중 가장 긴(구체적인) 것을 고른다 (예: "아이오닉5" 가 "아이오닉" 보다 우선). 같은 이름이면 표에서 위(최신 세대)
+// 단종된 1세대 아이오닉(AE·AE EV, 2016~2022)은 글에 분명히 그 차라고 나올 때만 (담당자 지적 2026-12-11: 아이오닉5 게시판·출고 3개월 글을 AE 로 씀, AE 이슈는 거의 안 다룸)
+const AE_EXPLICIT_RE = /아이오닉\s*(하이브리드|플러그인|일렉트릭|HEV|PHEV|hybrid)|구형\s*아이오닉|1세대\s*아이오닉|아이오닉\s*1세대|(^|[^A-Z])AE(\s*EV)?([^A-Z]|$)/i;
+function isRetiredAe(code) {
+  return /^AE( EV)?$/.test(String(code || "").trim());
+}
+function aeAllowed(text) {
+  return AE_EXPLICIT_RE.test(String(text || ""));
+}
 function guessCarCode(text, carCodes) {
-  const t = String(text || "").replace(/\s+/g, "");
+  const raw = String(text || "");
+  const t = raw.replace(/\s+/g, "");
   let best = "";
   let bestLen = 0;
   const variantOk = (code) => {
+    if (isRetiredAe(code) && !aeAllowed(raw)) return false;
     if (/ (EV|FC|FCEV)$/.test(code)) return /EV|일렉트릭|전기|수소|FCEV/i.test(t);
     // 고성능 N 만 (N라인·N-line 은 일반 모델이라 N 아님, 담당자 지적 2026-11-26)
     if (/ N$/.test(code)) return /[^A-Za-z]N(?![A-Za-z])|고성능/.test(` ${t}`.replace(/N[-_]?(라인|line)/gi, ""));

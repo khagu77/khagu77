@@ -2797,8 +2797,33 @@ function boardCarCode(menu, carHint, yearText) {
     const ok = hints.filter((h) => (state.codeYears[h] || 0) <= y).sort((a, b) => (state.codeYears[b] || 0) - (state.codeYears[a] || 0));
     if (ok.length) return ok[0];
   }
+  // 연식은 없지만 최근 출고 글(출고 N개월·최근 출고·신차 등)이면 가장 늦게 나온 세대 (담당자 지적 2026-12-11: 아이오닉5 게시판 출고 3개월 글 → NE PE)
+  const cy = state.codeYears || codeStartYears(state.settings.carCodes);
+  if (!y && hints.length > 1 && RECENT_DELIVERY_RE.test(String(yearText || "").replace(/\s+/g, " "))) {
+    const plain = hints.filter((h) => !/ N$/.test(h)); // 고성능 N 은 글에 N 이 있을 때만 (위 guess 단계에서 처리)
+    const newest = plain.slice().sort((a, b) => (cy[b] || 0) - (cy[a] || 0))[0];
+    if (newest && cy[newest]) return newest;
+  }
   return hints[0] || titleCarCodes(String(menu || ""), codes).find((c) => c.split(" ")[0] === base) || base;
 }
+// 최근 출고 글: 출고 2년 안(N일·N주·N개월·1~2년), 최근·갓 출고, 신차, 인수 N일/N주 (담당자 지적 2026-12-11)
+const RECENT_DELIVERY_RE = /(출고|인수|받은\s*지|탄\s*지)\s*(된\s*지\s*)?(\d{1,3}\s*(일|주|개월|달)|한\s*(달|주)|[12]\s*년)|(최근|갓|막|얼마\s*전)\s*(출고|인수)|신차/;
+// AI 가 단종 AE(1세대 아이오닉)라고 했는데 글에 분명한 말(아이오닉 하이브리드·플러그인·일렉트릭 구형 등)이 없으면 버리고
+// 게시판 이름(아이오닉5 → NE/NE PE) → 그래도 모르면 작성자 글 추적으로 다시 정함 (담당자 지적 2026-12-11: allfm01/2191186·2190992)
+function fixRetiredAe(src, items, judged) {
+  for (const it of items) {
+    const j = judged.get(it.key);
+    if (!j || !j.relevant || !isRetiredAe(j.car_code)) continue;
+    if (aeAllowed(`${it.title}\n${it.body || ""}`)) continue;
+    const board = it.menu ? boardCarCode(it.menu, it.carHint, `${it.title}\n${it.body || ""}\n${it.comments || ""}`) : "";
+    const guess = guessCarCode(`${it.title}\n${it.body || ""}`, state.carCodeList || parseCarCodes(state.settings.carCodes));
+    const code = board && !isRetiredAe(board) ? board : guess && !isRetiredAe(guess) ? guess : "";
+    log(`${src.name}: 「${it.title}」 AI 가 단종 차종 ${j.car_code}(1세대 아이오닉)로 판정 → 근거가 없어 ${code ? `${code} 로 바꿈${board ? ` (게시판 '${it.menu}')` : ""}` : "작성자 글로 다시 확인"}`);
+    j.car_code = code;
+    j.car_uncertain = !code;
+  }
+}
+
 function applyBoardCars(src, items, judged) {
   for (const it of items) {
     const j = judged.get(it.key);
@@ -3050,6 +3075,7 @@ async function processSource(src, posts, readBody, ctx) {
     } catch (e) {
       log(`${src.name} AI 판정 실패(${e.message}) → 키워드로 대신 판정`, "err");
     }
+    fixRetiredAe(src, items, judged);
     // 게시판 이름(예: '아이오닉5 정비')으로 먼저 정하고, 그래도 모르면 작성자의 다른 글로 추적 (담당자 지정 2026-11-14)
     applyBoardCars(src, items, judged);
     if (src.kind === "cafe") await refineUncertainCars(src, items, judged, ctx);
