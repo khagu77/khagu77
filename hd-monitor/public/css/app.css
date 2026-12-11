@@ -2532,7 +2532,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (max-width: 900px) { .me-view .kprev-row { flex-direction: column; } .me-view .kp-legend ul { flex-direction: row; flex-wrap: wrap; gap: 3px 10px; } }
 /* 바로가기 상자: 남는 높이를 채우고 아래에 예시 그림 */
 .me-view .me-ins { flex: 1 1 auto; align-content: flex-start; margin-top: 4px; }
-.me-view .me-ins-pic { flex: 1 1 100%; min-height: 120px; border-radius: 10px; background: #2a2018 url(/img/shortcut-scene.jpg) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.me-view .me-ins-pic { flex: 1 1 100%; min-height: 120px; border-radius: 10px; background: #2a2018 url(/img/shortcut-scene.jpg?v=3) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
 @media (max-width: 720px) { .me-view .me-ins-pic { aspect-ratio: 64 / 30; min-height: 0; } }
 .me-view .kp-legend ul { margin-left: 8px; white-space: nowrap; }
 .me-view .kp-legend { gap: 5px; }
@@ -2608,4 +2608,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (min-width: 1101px) {
   .me-push .cr-side { grid-template-columns: minmax(0, 1fr) 210px; }
   .me-push .cr-side .cr-mock { zoom: .8; width: 262px; max-width: none; }
+}
+/* 예시 그림: 가로로 넓게 다시 그린 그림 → 상자 크기에 맞춰 채워도 내용물은 안 잘림 */
+.me-view .me-ins-pic, .me-view .me-ins .me-ins-pic { background-size: cover !important; background-position: center !important; }
+@media (min-width: 1101px) {
+  .me-view .me-ins { grid-template-rows: auto auto minmax(150px, 1fr); }
+  .me-view .me-ins .me-ins-pic { aspect-ratio: auto; align-self: stretch; }
 }
