@@ -70,7 +70,7 @@ export async function render(root, store) {
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다.<br>알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div></div>
           <div class="og-col cr-help cr-side">
-            <div class="cr-txt"><b>'알림이 차단되어 있어요'가 뜰 때</b> <small>윈도우·맥 크롬 같음</small><br>주소창 맨 왼쪽 <b>⚙ 아이콘</b>을 누르면 오른쪽 같은 창이 떠요. <b>알림</b>을 켜고 페이지를 <b>새로고침</b>한 뒤 '이 기기에서 알림 받기'를 다시 누르세요. 컴퓨터 설정에서 알림을 허용해도 이건 따로 켜야 해요.</div>
+            <div class="cr-txt"><div class="cr-head"><span class="cr-bell">📢</span><b>'알림이 차단되어 있어요'가 뜰 때</b> <small>윈도우·맥 크롬 같음</small></div>주소창 맨 왼쪽 <b>⚙ 아이콘</b>을 누르면 오른쪽 같은 창이 떠요. <b>알림</b>을 켜고 페이지를 <b>새로고침</b>한 뒤 '이 기기에서 알림 받기'를 다시 누르세요. 컴퓨터 설정에서 알림을 허용해도 이건 따로 켜야 해요.</div>
             <div class="cr-mock" role="img" aria-label="크롬 사이트 설정 창 예시: 알림 켜기">
               <div class="cr-bar"><i class="cr-ic">⚙</i><span>${location.hostname}/…</span></div>
               <div class="cr-pop">
