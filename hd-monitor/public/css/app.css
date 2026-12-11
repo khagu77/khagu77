@@ -2471,3 +2471,69 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .me-view #test, .me-view #unlink, .me-view #connect { flex: 1 1 0; justify-content: center; }
   .me-view #unlink { border: 1px solid var(--line-2); }
 }
+
+/* 내 알림·정보: 1행 = 내 정보 · 카카오톡 알림 / 2행 = 폰 잠금화면 알림 가로로 넓게 */
+.me-view .dash-grid > .card.span-5, .me-view .dash-grid > .card.span-7 { min-width: 0; }
+.me-view .kprev-wrap { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding: 10px; }
+.me-view .kprev { max-width: 190px; border-radius: 10px; }
+.me-view .kprev .kp-prof { padding: 5px 8px; font-size: 10px; gap: 5px; }
+.me-view .kprev .kp-prof img { width: 14px; height: 14px; border-radius: 5px; }
+.me-view .kprev .kp-t { padding: 6px 8px 0; font-size: 11px; }
+.me-view .kprev .kp-d { padding: 2px 8px 7px; font-size: 9.5px; }
+.me-view .kprev .kp-btn { margin: 0 7px 7px; padding: 5px; font-size: 10.5px; }
+@media (min-width: 1100px) {
+  .me-push > .hint, .me-push > #pushBox, .me-push > .ins-row { max-width: 900px; }
+  .me-push .os-guide:not(.og-phones) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .me-push .os-guide.og-phones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .me-push .og-shot { grid-template-columns: 140px minmax(0, 1fr); }
+  .me-push .os-guide > .cr-help { grid-column: auto; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .me-push .cr-help .cr-mock { max-width: 260px; }
+}
+@media (max-width: 560px) { .me-view .kprev-wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.me-view .me-ins { margin: 16px 0 0; }
+.me-view .me-ins > span { flex: 1; min-width: 0; }
+/* 알림 샘플 3종: 더 작게 (내 정보 칸과 높이 맞춤) */
+@media (min-width: 561px) {
+  .me-view .kprev-wrap { grid-template-columns: repeat(3, minmax(0, 136px)); width: fit-content; max-width: 100%; gap: 8px; padding: 9px; }
+  .me-view .kprev { max-width: 136px; }
+  .me-view .kprev .kp-t { font-size: 10.5px; line-height: 1.35; }
+  .me-view .kprev .kp-btn { padding: 4px; font-size: 10px; }
+}
+/* 내 정보 칸: 바로가기 줄을 맨 아래로 · 앱 아이콘 넣어 꾸밈 */
+.me-view .me-infocard { display: flex; flex-direction: column; }
+.me-view .me-ins { margin: auto 0 0; padding: 12px 14px; gap: 12px; border-radius: 14px; background: linear-gradient(120deg, rgba(40, 110, 230, .16), transparent 60%), var(--panel-2); }
+.me-view .me-infocard .me-info { margin-bottom: 18px; }
+.me-view .me-ins img { width: 46px; height: 46px; border-radius: 11px; flex: none; }
+.me-view .me-ins > span { line-height: 1.4; gap: 1px; }
+.me-view .me-ins b { font-size: 14px; letter-spacing: -.03em; }
+.me-view .me-ins small { font-size: 11.5px; letter-spacing: -.03em; }
+.me-view .me-ins .btn { flex: none; }
+@media (max-width: 720px) {
+  .me-view .me-ins { flex-wrap: wrap; padding: 10px 11px; gap: 10px; }
+  .me-view .me-ins img { width: 40px; height: 40px; border-radius: 10px; }
+  .me-view .me-ins > span { flex: 1 1 160px; }
+  .me-view .me-ins b { font-size: 13px; }
+  .me-view .me-ins small { font-size: 11px; }
+  .me-view .me-ins .btn { flex: 1 1 0; justify-content: center; }
+}
+/* 바로가기 줄: 아이콘+글은 윗줄, 버튼 두 개는 아랫줄 반반 */
+.me-view .me-ins { flex-wrap: wrap; }
+.me-view .me-ins > span { flex: 1 1 calc(100% - 60px); }
+.me-view .me-ins .btn { flex: 1 1 0 !important; justify-content: center; min-width: 0; }
+.me-view .me-ins #howShort { border: 1px solid var(--line-2); }
+.me-view .me-ins small { word-break: keep-all; }
+/* 알림 샘플 옆 '맨 위 그림' 설명 */
+.me-view .kprev-row { display: flex; gap: 14px; align-items: stretch; }
+.me-view .kprev-row .kprev-wrap { flex: none; }
+.me-view .kp-legend { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--text-2); letter-spacing: -.03em; padding: 4px 0; }
+.me-view .kp-legend > b { font-size: 12px; color: var(--text); margin-bottom: 2px; }
+.me-view .kp-legend i { font-style: normal; display: inline-block; min-width: 42px; margin-right: 6px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line-2); font-size: 10.5px; color: var(--text-3); text-align: center; }
+.me-view .kp-legend ul { list-style: none; margin: -2px 0 0 48px; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-3); }
+@media (max-width: 900px) { .me-view .kprev-row { flex-direction: column; } .me-view .kp-legend ul { flex-direction: row; flex-wrap: wrap; gap: 3px 10px; } }
+/* 바로가기 상자: 남는 높이를 채우고 아래에 예시 그림 */
+.me-view .me-ins { flex: 1 1 auto; align-content: flex-start; margin-top: 4px; }
+.me-view .me-ins-pic { flex: 1 1 100%; min-height: 120px; border-radius: 10px; background: #2a2018 url(/img/shortcut-scene.jpg) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+@media (max-width: 720px) { .me-view .me-ins-pic { aspect-ratio: 64 / 30; min-height: 0; } }
+.me-view .kp-legend ul { margin-left: 8px; white-space: nowrap; }
+.me-view .kp-legend { gap: 5px; }
+.me-view .me-ins-pic { background-position: center 22%; }

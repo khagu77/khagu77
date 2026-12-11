@@ -11,8 +11,7 @@ export async function render(root, store) {
   root.innerHTML = `
     <div class="page-head"><div><h1>내 알림 · 정보</h1><p>${esc(me.email)} · ${ROLE[me.role] || ""}</p></div></div>
     <div class="dash-grid stagger">
-      <div class="span-7 me-col">
-      <div class="card" style="--i:0"><h3>👤 내 정보</h3><div class="me-info">
+      <div class="card span-5 me-infocard" style="--i:0"><h3>👤 내 정보</h3><div class="me-info">
         <label class="field">이름<input class="input" id="name" value="${esc(me.name || "")}"></label>
         <label class="field">부서<input class="input" id="dept" value="${esc(me.dept || "")}"></label>
         <button class="btn me-save" id="saveMe">저장</button>
@@ -23,8 +22,10 @@ export async function render(root, store) {
           <p class="hint">새 이메일로 확인 메일이 갑니다. 메일 속 링크를 누르면 바뀌고, 그다음부터 새 이메일로 로그인합니다.</p>
         </div>
         <button class="btn ghost" id="pw">🔑 비밀번호 재설정 메일 받기</button>
-      </div></div>
-      <div class="card" style="--i:1"><h3>💬 카카오톡 알림</h3>
+      </div>
+        <div class="ins-row me-ins" id="insRow"><img src="/img/app-192.png?v=5" alt=""><span><b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 브라우저 탭 없이 앱처럼 바로 열려요 · 기기마다 한 번씩</small></span><button class="btn ghost sm" id="howShort">만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button><div class="me-ins-pic" role="img" aria-label="노트북 바탕화면과 휴대폰 홈 화면에 바로가기 아이콘이 생긴 모습 (예시 그림)"></div></div>
+      </div>
+      <div class="card span-7" style="--i:1"><h3>💬 카카오톡 알림</h3>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
           <div style="width:64px;height:64px;border-radius:18px;background:#fee500;display:grid;place-items:center;font-size:32px;box-shadow:0 10px 30px rgba(254,229,0,.25);animation:float 3s ease-in-out infinite" title="카카오톡"><svg viewBox="0 0 64 64" width="50" height="50" aria-hidden="true"><path fill="#3c1e1e" d="M32 12C18.7 12 8 20.5 8 31c0 6.8 4.5 12.7 11.2 16.1l-2.3 8.4c-.2.7.6 1.3 1.2.9l9.9-6.6c1.3.2 2.6.2 4 .2 13.3 0 24-8.5 24-19S45.3 12 32 12z"/><text x="32" y="35.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="12.5" letter-spacing=".4" fill="#fee500">TALK</text></svg></div>
           <div style="flex:1;min-width:200px"><b>${me.kakaoConnected ? "카카오톡이 연결되어 있어요" : "카카오톡을 연결해 주세요"}</b>
@@ -38,6 +39,7 @@ export async function render(root, store) {
         <div class="chips" id="chs">${CH_ORDER.map((c) => `<button class="chip ${chans.has(c) ? "on" : ""}" data-v="${c}">${chIcon(c, true)} ${favOnly[c] ? `관심 ${CH[c].name}` : CH[c].name}</button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${favOnly.cafe || favOnly.youtube ? `동호회·유튜브는 <b>관심 동호회·관심 유튜브</b>에서 나온 글만 보냅니다 (네이버 전체·유튜브 전체 검색으로 찾은 글은 목록에서만 확인).` : ""}</p>
         <div class="card" style="margin-top:16px;background:var(--panel-2);box-shadow:none"><div class="hint" style="margin-bottom:8px">이런 모양으로 옵니다</div>
+          <div class="kprev-row">
           <div class="kprev-wrap">
             <div class="kprev"><div class="kp-band" style="background-image:url(/img/kakao/news.jpg)"></div>
               <div class="kp-prof"><img src="/img/ch-news.png" alt="">언론 · 연합뉴스</div>
@@ -55,13 +57,17 @@ export async function render(root, store) {
               <div class="kp-d">[ 날짜 : 2026/11/29 02:33 ]</div>
               <div class="kp-btn">게시물 보기</div></div>
           </div>
-          <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·역주행 ⛔🚗·급발진 🚙💨💨·주행 중 시동꺼짐 🛑🚗 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
+          <div class="kp-legend"><b>맨 위 그림</b>
+            <div><i>유튜브</i>영상 썸네일</div>
+            <div><i>사고</i>사고 색 띠</div>
+            <ul><li>🔥 화재</li><li>💥🚘 돌진</li><li>⛔🚗 역주행</li><li>🚙💨💨 급발진</li><li>🛑🚗 주행 중 시동꺼짐</li></ul>
+            <div><i>그 밖</i>채널 색 띠</div>
+          </div>
+          </div></div>
       </div>
-      </div>
-      <div class="card span-5" style="--i:2"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
+      <div class="card span-12 me-push" style="--i:2"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div>
-        <div class="ins-row" id="insRow"><span>📲 <b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 앱처럼 바로 열기</small></span><button class="btn ghost sm" id="howShort">만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button></div>
         <div class="og-title"><span>🛠</span>알림이 오지 않을 때 · 설정 방법 안내</div>
         <div class="os-guide">
           <div class="og-col og-win">
