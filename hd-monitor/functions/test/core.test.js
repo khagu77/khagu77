@@ -928,6 +928,14 @@ test("신차 유출 의심 글 판정 (커뮤니티·동호회만)", async () =>
   assert.equal(c("신형 g90 공개", "news"), false);
   assert.equal(c("그랜저 고속도로 사고 사진"), false);
   assert.equal(c("싼타페 페이스리프트 실물 봤네요", "cafe"), true);
+  // 가격표·브로셔·내부 기밀 문건 유출도
+  assert.equal(c("그랜저 페이스리프트 가격표 떴네요"), true);
+  assert.equal(c("신형 팰리세이드 브로셔 입수"), true);
+  assert.equal(c("현대차 내부 문건 보니 내년 신차 계획"), true);
+  assert.equal(c("기밀 자료라던데 아이오닉 신형"), true);
+  assert.equal(c("신형 투싼 가격표 공식 발표"), false);
+  assert.equal(c("신형 투싼 계약했는데 가격표 보니"), false);
+  assert.equal(c("투싼 가격표 보고 고민중"), false);
 });
 
 test("인스타 유출: 영문 캡션·광고 촬영 표현", async () => {
