@@ -122,6 +122,7 @@ export function createDemoBackend() {
     signUp: async () => { signed = true; authCb?.({ uid: "u1", email: "admin@example.com" }); },
     signOut: async () => { signed = false; authCb?.(null); },
     resetPw: async () => {},
+    changeEmail: async () => {},
     currentEmail: () => "admin@example.com",
     me: async () => ({ uid: "u1", ...users[0] }),
     getSettings: async () => settings,

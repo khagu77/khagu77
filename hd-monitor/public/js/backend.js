@@ -42,6 +42,12 @@ export async function createBackend() {
     signUp: async (email, pw) => A.createUserWithEmailAndPassword(auth, email, pw),
     signOut: () => A.signOut(auth),
     resetPw: (email) => A.sendPasswordResetEmail(auth, email),
+    // 이메일 변경: 현재 비밀번호로 다시 확인한 뒤 새 이메일로 확인 메일 (링크를 누르면 로그인 이메일이 바뀜)
+    changeEmail: async (email, pw) => {
+      const u = auth.currentUser;
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pw));
+      await A.verifyBeforeUpdateEmail(u, email);
+    },
     currentEmail: () => auth.currentUser?.email,
     me: (extra) => call("me", extra || {}),
 

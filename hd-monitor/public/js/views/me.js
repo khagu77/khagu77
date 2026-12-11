@@ -10,7 +10,20 @@ export async function render(root, store) {
   root.innerHTML = `
     <div class="page-head"><div><h1>내 알림 · 정보</h1><p>${esc(me.email)} · ${ROLE[me.role] || ""}</p></div></div>
     <div class="dash-grid stagger">
-      <div class="card span-7" style="--i:0"><h3>💬 카카오톡 알림</h3>
+      <div class="span-7 me-col">
+      <div class="card" style="--i:0"><h3>👤 내 정보</h3><div class="me-info">
+        <label class="field">이름<input class="input" id="name" value="${esc(me.name || "")}"></label>
+        <label class="field">부서<input class="input" id="dept" value="${esc(me.dept || "")}"></label>
+        <button class="btn me-save" id="saveMe">저장</button>
+        <div class="me-mail">
+          <label class="field">이메일 (로그인 아이디)<input class="input" id="newMail" type="email" autocomplete="email" value="${esc(me.email || "")}"></label>
+          <label class="field">현재 비밀번호<input class="input" id="curPw" type="password" autocomplete="current-password" placeholder="이메일을 바꿀 때만"></label>
+          <button class="btn ghost" id="chMail">✉️ 이메일 변경</button>
+          <p class="hint">새 이메일로 확인 메일이 갑니다. 메일 속 링크를 누르면 바뀌고, 그다음부터 새 이메일로 로그인합니다.</p>
+        </div>
+        <button class="btn ghost" id="pw">🔑 비밀번호 재설정 메일 받기</button>
+      </div></div>
+      <div class="card" style="--i:1"><h3>💬 카카오톡 알림</h3>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
           <div style="width:64px;height:64px;border-radius:18px;background:#fee500;display:grid;place-items:center;font-size:32px;box-shadow:0 10px 30px rgba(254,229,0,.25);animation:float 3s ease-in-out infinite" title="카카오톡"><svg viewBox="0 0 64 64" width="50" height="50" aria-hidden="true"><path fill="#3c1e1e" d="M32 12C18.7 12 8 20.5 8 31c0 6.8 4.5 12.7 11.2 16.1l-2.3 8.4c-.2.7.6 1.3 1.2.9l9.9-6.6c1.3.2 2.6.2 4 .2 13.3 0 24-8.5 24-19S45.3 12 32 12z"/><text x="32" y="35.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="12.5" letter-spacing=".4" fill="#fee500">TALK</text></svg></div>
           <div style="flex:1;min-width:200px"><b>${me.kakaoConnected ? "카카오톡이 연결되어 있어요" : "카카오톡을 연결해 주세요"}</b>
@@ -43,7 +56,8 @@ export async function render(root, store) {
           </div>
           <p class="hint" style="margin-top:8px">맨 위 그림: 유튜브 = 영상 썸네일 · 화재 🔥·돌진 💥🚘·역주행 ⛔🚗·급발진 🚙💨💨·주행 중 시동꺼짐 🛑🚗 = 사고 색 띠 · 그 밖 = 채널 색 띠</p></div>
       </div>
-      <div class="card span-5" style="--i:1"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
+      </div>
+      <div class="card span-5" style="--i:2"><h3>📱 폰 잠금화면 알림 (이 기기)</h3>
         <p class="hint" style="margin:0 0 12px">카톡 '나에게 보내기'는 휴대폰 알림이 오지 않아서, 같은 알림을 <b>이 기기</b>로도 보냅니다. 폰이 잠겨 있어도 잠금화면에 뜨고 기본 알림음이 울립니다. 알림을 누르면 게시물이 열립니다. (위 '알림 받기'·'받을 채널' 설정을 그대로 따름)</p>
         <div id="pushBox" class="push-box"></div>
         <div class="ins-row" id="insRow"><span>📲 <b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 앱처럼 바로 열기</small></span><button class="btn ghost sm" id="howShort">만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button></div>
@@ -127,12 +141,6 @@ export async function render(root, store) {
         </div>
         <p class="hint og-foot">설정 후 위 <b>🔔 시험 알림 보내기</b>로 확인해 보세요. 그래도 안 오면 이 화면을 캡처해 관리자에게 보내 주세요.</p>
       </div>
-      <div class="card span-5" style="--i:2"><h3>👤 내 정보</h3><div style="display:flex;flex-direction:column;gap:12px">
-        <label class="field">이름<input class="input" id="name" value="${esc(me.name || "")}"></label>
-        <label class="field">부서<input class="input" id="dept" value="${esc(me.dept || "")}"></label>
-        <button class="btn" id="saveMe">저장</button>
-        <button class="btn ghost" id="pw">🔑 비밀번호 재설정 메일 받기</button>
-      </div></div>
     </div>`;
   const $q = (s) => root.querySelector(s);
   const save = async (patch, msg = "저장했습니다") => { try { await store.be.updateMe(patch); Object.assign(me, patch); toast(msg); } catch (e) { toast(e.message, "err"); } };
@@ -150,6 +158,16 @@ export async function render(root, store) {
     el.addEventListener("click", (e) => { e.preventDefault(); zoomShot(el); });
   });
   $q("#saveMe").onclick = () => save({ name: $q("#name").value.trim(), dept: $q("#dept").value.trim() });
+  // 이메일 변경: 현재 비밀번호로 본인 확인 → 새 이메일로 확인 메일 (링크를 눌러야 바뀜)
+  $q("#chMail").onclick = (e) => busy(e.currentTarget, async () => {
+    const mail = $q("#newMail").value.trim(), pw = $q("#curPw").value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return toast("이메일 주소를 확인해 주세요", "err");
+    if (mail.toLowerCase() === String(me.email || "").toLowerCase()) return toast("지금 이메일과 같습니다", "err");
+    if (!pw) return toast("현재 비밀번호를 넣어 주세요", "err");
+    const KO = { "auth/wrong-password": "비밀번호가 맞지 않습니다", "auth/invalid-credential": "비밀번호가 맞지 않습니다", "auth/email-already-in-use": "이미 쓰고 있는 이메일입니다", "auth/invalid-email": "이메일 주소를 확인해 주세요", "auth/too-many-requests": "시도가 너무 많습니다. 잠시 뒤 다시 해 주세요" };
+    try { await store.be.changeEmail(mail, pw); $q("#curPw").value = ""; toast(`${mail} 로 확인 메일을 보냈습니다. 메일 속 링크를 누르면 바뀝니다`, "ok", 7000); }
+    catch (err) { toast(KO[err.code] || err.message, "err", 5000); }
+  });
   $q("#pw").onclick = () => store.be.resetPw(me.email).then(() => toast("비밀번호 재설정 메일을 보냈습니다")).catch((e) => toast(e.message, "err"));
   $q("#connect")?.addEventListener("click", () => {
     const redirect = `${location.origin}/kakao.html`;

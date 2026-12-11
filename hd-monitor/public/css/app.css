@@ -2422,3 +2422,13 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .card.filters .f-in > .frow:first-child { border-top: 1px dashed var(--line); padding-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .card.filters > .f-body, .card.filters > .f-body > .f-in, .f-toggle .f-car { transition: none !important; } }
+
+/* 내 알림·정보: 왼쪽 열 = 내 정보 + 카카오톡 알림 (오른쪽 긴 '폰 잠금화면 알림' 높이에 카톡 카드가 늘어나 아래가 비던 문제) */
+.me-col { display: flex; flex-direction: column; gap: 14px; align-self: start; min-width: 0; }
+.me-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.me-info .me-save, .me-info #pw { grid-column: 1 / -1; }
+.me-mail { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
+.me-mail .hint { grid-column: 1 / -1; margin: -4px 0 0; }
+@media (max-width: 720px) {
+  .me-info, .me-mail { grid-template-columns: 1fr; }
+}

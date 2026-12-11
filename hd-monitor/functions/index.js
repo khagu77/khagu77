@@ -130,7 +130,11 @@ export const me = onCall(wrap(async (req) => {
     });
     snap = await ref.get();
   }
-  await ref.set({ lastLoginAt: FieldValue.serverTimestamp() }, { merge: true });
+  // 로그인 이메일을 바꿨으면(확인 메일 링크를 누른 뒤) 프로필 이메일도 맞춤
+  const tokMail = req.auth.token.email || "";
+  const mailFix = tokMail && snap.data().email !== tokMail ? { email: tokMail } : {};
+  await ref.set({ lastLoginAt: FieldValue.serverTimestamp(), ...mailFix }, { merge: true });
+  if (mailFix.email) snap = await ref.get();
   if (snap.data().status === "active") await getSettings(); // 설정 문서가 없으면 기본값으로 생성
   return { uid: req.auth.uid, ...snap.data(), createdAt: null, lastLoginAt: null };
 }));
