@@ -237,6 +237,7 @@ export async function render(root, store, { arg, qs }) {
   let done = false;
   let loading = false;
   let view = [];
+  let allSel = false; // '전체 선택' 체크: 기간 안 전체 글(아직 안 불러온 글 포함)을 고른 상태
   let shown = 0;
   const sel = new Set();
   let newestMs = 0;
@@ -244,7 +245,7 @@ export async function render(root, store, { arg, qs }) {
   root.innerHTML = `
     <div class="page-head">
       <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.club ? ` <span class="grad">· ${esc(cafeTitle(st.club))}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
-      <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll">${XLS_ICON} 보이는 목록 엑셀</button></div>
+      <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll" title="기간 안 전체 글 (화면 필터·검색 그대로)">${XLS_ICON} 전체 엑셀</button></div>
     </div>
     <div class="card filters" id="fCard">
       <button type="button" class="f-toggle" id="fToggle" aria-expanded="false"><span class="f-t">🔎 검색 옵션 보기</span><span class="f-sum" id="fSum"></span><i class="f-car">▾</i></button>
@@ -285,7 +286,7 @@ export async function render(root, store, { arg, qs }) {
     </div>
     <div id="banner"></div>
     <div class="card" style="padding:0;overflow:hidden">
-      <div class="list-head"><input type="checkbox" class="cbx" id="selAll" title="보이는 글 모두 선택"><span class="count" id="count">불러오는 중…</span><span class="hint" id="loaded" style="margin-left:12px"></span>${(cat.channels || []).some((c) => c === "cafe" || c === "*") ? `<span class="cg-wrap"><button type="button" class="cg-btn" id="cgBtn" aria-expanded="false">차종 표기 방식 <i>ⓘ</i></button>
+      <div class="list-head"><input type="checkbox" class="cbx" id="selAll" title="기간 안 전체 글 선택 (엑셀은 안 불러온 글까지 모두)"><span class="count" id="count">불러오는 중…</span><span class="hint" id="loaded" style="margin-left:12px"></span>${(cat.channels || []).some((c) => c === "cafe" || c === "*") ? `<span class="cg-wrap"><button type="button" class="cg-btn" id="cgBtn" aria-expanded="false">차종 표기 방식 <i>ⓘ</i></button>
         <div class="cg-pop" id="cgPop" hidden role="dialog" aria-label="차종 표기 방식">
           <div class="cg-h">🚗 차종 표기 방식 <small>관심 동호회 글 · 동호회 이름 위</small></div>
           <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#4d8dff"><i class="sc-k sc-c">C</i>투싼</span></span><div><b>내용으로 파악된 차종</b><p>제목·본문에 나온 차종 · <em>수집 즉시</em> 표시</p></div></div>
@@ -464,13 +465,13 @@ export async function render(root, store, { arg, qs }) {
     totalCount = null;
     const [cf, ct] = rangeOf(st.period, st.from, st.to);
     store.be.countPosts?.({ cat: cat.id, from: cf, to: ct, sort: st.sort, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue(), scope: gScope() }).then((n) => { if (g === gen) { totalCount = n; apply(); } }).catch(() => {});
-    all = []; cursor = null; done = false; sel.clear(); newestMs = 0; drawn = []; shown = 0; searching = false; pending = null; loading = false;
+    all = []; cursor = null; done = false; sel.clear(); allSel = false; { const sa = $q("#selAll"); if (sa) sa.checked = false; } newestMs = 0; drawn = []; shown = 0; searching = false; pending = null; loading = false;
     $q("#banner").innerHTML = "";
     $q("#list").innerHTML = Array.from({ length: 8 }, () => `<div class="post"><span></span><div class="skeleton" style="width:30px;height:30px"></div><div><div class="skeleton" style="height:14px;width:70%"></div><div class="skeleton" style="height:10px;width:40%;margin-top:8px"></div></div><div class="skeleton" style="height:12px"></div><div class="skeleton" style="height:12px"></div></div>`).join("");
     await fetchMore();
     if (g === gen) ensureEnough();
   }
-  async function fetchMore() {
+  async function fetchMore(pageSize = 300) {
     if (pending) return pending; // 이미 불러오는 중이면 그걸 기다림 (헛돌지 않음)
     if (done) return;
     const g = gen;
@@ -479,7 +480,7 @@ export async function render(root, store, { arg, qs }) {
     pending = (async () => {
       try {
         const [from, to] = rangeOf(st.period, st.from, st.to);
-        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize: 300, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue(), scope: gScope() });
+        const r = await store.be.listPosts({ cat: cat.id, from, to, sort: st.sort, pageSize, cursor, sents: st.sent.size ? [...st.sent] : null, region: st.region || null, issue: srvIssue(), scope: gScope() });
         if (g !== gen) return; // 그사이 기간이 바뀜 → 버림
         all.push(...r.items);
         cursor = r.cursor; done = r.done || !r.items.length;
@@ -570,6 +571,7 @@ export async function render(root, store, { arg, qs }) {
       const c = $q(`[data-qc="${i}"]`);
       if (c) c.textContent = q.trim() ? `${fmtNum(view.length)}건` : "";
     });
+    if (allSel) { view.forEach((p) => sel.add(p.id)); updateBulk(); }
     // keep: 새로 불러온 글만 반영 — 앞부분이 그대로면 다시 그리지 않고 모자란 만큼만 효과 없이 이어 붙임
     const same = keep && drawn.length && view.length >= drawn.length && drawn.every((id, i) => view[i]?.id === id);
     if (same) {
@@ -729,6 +731,7 @@ export async function render(root, store, { arg, qs }) {
     const id = row.dataset.id;
     if (e.target.matches(".cbx")) {
       e.target.checked ? sel.add(id) : sel.delete(id);
+      allSel = false; { const sa = $q("#selAll"); if (sa) sa.checked = false; }
       row.classList.toggle("sel", e.target.checked);
       return updateBulk();
     }
@@ -764,13 +767,15 @@ export async function render(root, store, { arg, qs }) {
   });
 
   $q("#selAll").onchange = (e) => {
-    view.slice(0, shown).forEach((p) => (e.target.checked ? sel.add(p.id) : sel.delete(p.id)));
+    allSel = e.target.checked;
+    (e.target.checked ? view : view.slice(0, shown)).forEach((p) => (e.target.checked ? sel.add(p.id) : sel.delete(p.id)));
+    if (!e.target.checked) sel.clear();
     root.querySelectorAll(".post").forEach((r) => { r.classList.toggle("sel", sel.has(r.dataset.id)); r.querySelector(".cbx").checked = sel.has(r.dataset.id); });
     updateBulk();
   };
   function updateBulk() {
     bulk.classList.toggle("on", sel.size > 0);
-    bulk.querySelector("#bn").textContent = `${sel.size}개 선택`;
+    bulk.querySelector("#bn").textContent = allSel && !done ? `${fmtNum(sel.size)}개 선택 · 엑셀은 전체 ${fmtNum(totalCount ?? sel.size)}건` : `${fmtNum(sel.size)}개 선택`;
     // '가비지에서 제외 (이슈 등록)'은 가비지 카테고리에서만 · '가비지로 이동(이슈 제외)'은 가비지 밖에서만
     bulk.querySelector('[data-a="toissue"]')?.toggleAttribute("hidden", cat.id !== "garbage");
     bulk.querySelector('[data-a="garbage"]')?.toggleAttribute("hidden", cat.id === "garbage");
@@ -781,8 +786,8 @@ export async function render(root, store, { arg, qs }) {
     if (!b) return;
     const ids = [...sel];
     try {
-      if (b.dataset.a === "xls") return exportExcel(selected(), cat.name, store);
-      if (b.dataset.a === "clear") { sel.clear(); apply(); return; }
+      if (b.dataset.a === "xls") return allSel ? exportAll() : exportExcel(selected(), cat.name, store);
+      if (b.dataset.a === "clear") { sel.clear(); allSel = false; const sa = $q("#selAll"); if (sa) sa.checked = false; apply(); return; }
       if (b.dataset.a === "garbage") {
         const allG = selected().every((p) => p.manualGarbage);
         const ok = await modal(allG ? "가비지에서 되돌리기" : "가비지로 이동", `<p>고른 글 <b>${ids.length}건</b>을 ${allG ? "원래 분류로 되돌립니다." : "<b>가비지</b>로 옮깁니다.<br><span class='hint'>이슈 카테고리 목록·통계에서 빠지고 '가비지'에서 볼 수 있습니다. 다시 분류해도 가비지로 남습니다.</span>"}</p>`, { ok: allG ? "되돌리기" : "가비지로 이동", danger: !allG });
@@ -888,10 +893,45 @@ export async function render(root, store, { arg, qs }) {
       else { toast(`추가했습니다 · ${CH[r.channel]?.name || r.channel} · ${r.isIssue ? "이슈" : "가비지(이슈 키워드 없음)"}`); reload(); }
     } catch (err) { toast(err.message, "err", 6000); }
   });
-  $q("#xlsAll").onclick = () => {
+  $q("#xlsAll").onclick = () => exportAll();
+  // 기간 안 전체 글을 끝까지 불러온 뒤(화면 필터·검색 그대로 적용) 엑셀로 — 스크롤로 다 띄울 필요 없음
+  let exporting = false;
+  async function exportAll() {
+    if (exporting) return;
+    if (!done) {
+      const left = totalCount != null ? Math.max(0, totalCount - all.length) : null;
+      const est = left != null ? Math.max(1, Math.round(left / 1000 * 0.7 / 60)) : null;
+      const ok = await modal("엑셀 · 기간 안 전체 글", `<p>아직 안 불러온 글${left != null ? ` <b>${fmtNum(left)}건</b>` : ""}까지 모두 불러온 뒤 내려받습니다.${est != null && left > 20000 ? `<br><span class="hint">글이 많아 ${est}분쯤 걸릴 수 있어요 · 그동안 이 탭을 열어 두세요</span>` : ""}</p>`, { ok: "모두 불러와 내려받기" });
+      if (!ok) return;
+      exporting = true;
+      const g = gen;
+      const box = document.createElement("div");
+      box.className = "xls-prog";
+      box.innerHTML = `<b>엑셀 준비 중</b><span class="xp-t">불러오는 중…</span><i class="xp-bar"><i></i></i><button class="btn sm" type="button">중단</button>`;
+      document.body.append(box);
+      let stop = false;
+      box.querySelector("button").onclick = () => { stop = true; };
+      const upd = () => {
+        const tot = totalCount || all.length;
+        box.querySelector(".xp-t").textContent = `불러온 글 ${fmtNum(all.length)} / ${fmtNum(tot)}건`;
+        box.querySelector(".xp-bar i").style.width = `${Math.min(100, (all.length / Math.max(1, tot)) * 100)}%`;
+      };
+      upd();
+      try {
+        while (!done && !stop && g === gen) {
+          const before = all.length;
+          await fetchMore(1000);
+          upd();
+          if (all.length === before) break;
+        }
+      } finally { box.remove(); exporting = false; }
+      if (stop) return toast("엑셀 내려받기를 멈췄습니다", "info");
+      if (g !== gen) return toast("기간·조건이 바뀌어 멈췄습니다", "err");
+    }
+    apply({ keep: true });
     if (!view.length) return toast("내려받을 글이 없습니다", "err");
     exportExcel(view, cat.name, store);
-  };
+  }
 
   // 새 글 알림 띠
   const matchCat = (it) => (cat.channels.includes("*") || cat.channels.includes(it.channel)) && (cat.filter !== "issue" || it.isIssue) && (cat.filter !== "garbage" || !it.isIssue);

@@ -121,15 +121,24 @@ export async function exportExcel(posts, catName, store) {
   wb.creator = "온라인 이슈 모니터링";
   const ws = wb.addWorksheet("게시물", { views: [{ state: "frozen", ySplit: 1 }] });
   ws.columns = cols.map((f) => ({ header: f.t, key: f.k, width: f.w }));
-  posts.forEach((p, i) => {
+  // 글이 아주 많으면(수만 건) 칸마다 서식을 넣지 않고 열 서식으로 — 브라우저가 멈추지 않게
+  const big = posts.length > 20000;
+  if (big) {
+    toast(`엑셀 ${posts.length.toLocaleString()}건 만드는 중… (조금 걸려요)`, "info", 8000);
+    ws.columns.forEach((c, ci) => { c.font = cols[ci].link ? { ...font, color: { argb: "FF1F5FBF" }, underline: true } : font; c.alignment = { vertical: "middle" }; });
+  }
+  for (let i = 0; i < posts.length; i++) {
+    const p = posts[i];
+    if (big && i && i % 5000 === 0) await new Promise((r) => setTimeout(r)); // 화면이 굳지 않게 잠깐씩 숨 돌림
     const r = ws.addRow(cols.map((f) => f.v(p, i, ctx)));
+    if (big) { cols.forEach((f, ci) => { if (f.link) { const c = r.getCell(ci + 1); if (c.value) c.value = { text: String(c.value), hyperlink: String(c.value) }; } }); continue; }
     cols.forEach((f, ci) => {
       const c = r.getCell(ci + 1);
       c.font = font;
       c.alignment = { vertical: "middle", wrapText: f.k === "title" || f.k === "desc" || f.k === "reason" };
       if (f.link && c.value) { c.value = { text: String(c.value), hyperlink: String(c.value) }; c.font = { ...font, color: { argb: "FF1F5FBF" }, underline: true }; }
     });
-  });
+  }
   const head = ws.getRow(1);
   head.height = 22;
   head.eachCell((c) => {

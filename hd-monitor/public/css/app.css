@@ -2650,3 +2650,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .me-view .kprev-wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); width: auto; }
   .me-view .kprev-wrap .kprev:nth-child(3) { display: none; }
 }
+/* 전체 엑셀: 불러오는 진행 상자 */
+.xls-prog { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; gap: 6px 12px; align-items: center; width: min(440px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); font-size: 13px; }
+.xls-prog b { color: var(--text); }
+.xls-prog .xp-t { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.xls-prog .btn { grid-row: 1 / 3; grid-column: 3; }
+.xls-prog .xp-bar { grid-column: 1 / 3; display: block; height: 6px; border-radius: 99px; background: rgba(127, 150, 220, .15); overflow: hidden; }
+.xls-prog .xp-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #1f9d55, #3ddc84); transition: width .4s ease; }
