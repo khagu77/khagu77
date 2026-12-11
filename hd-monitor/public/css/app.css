@@ -2443,7 +2443,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .me-view .card .hint { line-height: 1.5; }
   .me-view .chips { gap: 5px; }
   .me-view .chip { height: 24px; padding: 0 8px; font-size: 11.5px; gap: 4px; letter-spacing: -0.02em; }
-  .me-view .chip img, .me-view .chip .ch-ico { width: 15px; height: 15px; }
   .me-view .field[style] { font-size: 11.5px; }
   .me-view .card > div[style*="gap:16px"] { gap: 10px !important; margin-bottom: 12px !important; }
   .me-view .card > div[style*="gap:16px"] > div[style*="width:64px"] { width: 44px !important; height: 44px !important; border-radius: 13px !important; }
@@ -2460,3 +2459,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .me-view #chs::-webkit-scrollbar { display: none; }
 .me-view #chs .chip { flex: none; height: 24px; padding: 0 7px 0 4px; font-size: 11px; gap: 3px; letter-spacing: -0.04em; }
 .me-view #chs .chip > .ch-ico { width: 16px !important; height: 16px !important; min-width: 16px; font-size: 9px !important; border-radius: 5px !important; }
+@media (max-width: 720px) {
+  /* 폰: 받을 채널 4개씩 두 줄 (옆으로 밀지 않게) */
+  .me-view #chs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; overflow: visible; }
+  .me-view #chs .chip { min-width: 0; justify-content: center; padding: 0 3px; font-size: 10.5px; gap: 3px; white-space: nowrap; overflow: hidden; letter-spacing: -0.05em; }
+  .me-view #chs .chip > .ch-ico { flex: none; }
+}
