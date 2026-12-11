@@ -2592,3 +2592,20 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .cr-help .cr-head b { color: #ffd60a; font-size: 13.5px; font-weight: 800; letter-spacing: -.03em; }
 .cr-help .cr-head small { margin-left: 0 !important; }
 .cr-help .cr-bell { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: rgba(255, 214, 10, .16); font-size: 13px; }
+/* 예시 그림은 항상 원래 비율(안 잘림) · 오른쪽 샘플 상자가 높이를 따라옴 */
+@media (min-width: 1101px) {
+  .me-view .me-ins { grid-template-rows: auto auto 1fr; }
+  .me-view .me-ins .me-ins-pic { aspect-ratio: 64 / 30; min-height: 0; height: auto; align-self: end; background-size: 100% 100%; background-position: center; }
+}
+/* 차단 안내(오른쪽): 왼쪽 내용과 위·아래 끝선 맞춰 낮게 */
+@media (min-width: 1101px) {
+  .me-push .push-top { align-items: stretch; }
+  .me-push .cr-side { padding: 10px 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .me-push .cr-side .cr-mock { zoom: .72; }
+  .me-push .cr-side .cr-head { margin-bottom: 6px; }
+  .me-push .cr-side .cr-txt { line-height: 1.55; }
+}
+@media (min-width: 1101px) {
+  .me-push .cr-side { grid-template-columns: minmax(0, 1fr) 210px; }
+  .me-push .cr-side .cr-mock { zoom: .8; width: 262px; max-width: none; }
+}
