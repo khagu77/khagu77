@@ -2465,3 +2465,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .me-view #chs .chip { min-width: 0; justify-content: center; padding: 0 3px; font-size: 10.5px; gap: 3px; white-space: nowrap; overflow: hidden; letter-spacing: -0.05em; }
   .me-view #chs .chip > .ch-ico { flex: none; }
 }
+@media (max-width: 720px) {
+  /* 카카오톡 알림: 테스트 발송 · 연결 끊기를 아래 한 줄에 반반으로 (연결 끊기가 어중간하게 떠 있던 문제) */
+  .me-view .kk-act { flex: 1 1 100%; }
+  .me-view #test, .me-view #unlink, .me-view #connect { flex: 1 1 0; justify-content: center; }
+  .me-view #unlink { border: 1px solid var(--line-2); }
+}
