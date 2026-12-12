@@ -15,7 +15,7 @@ for (const [i, p] of rows.entries()) {
     const ats = ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20).map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || "") })).filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12)).map((x) => x.at);
     if (!ats.length) { none++; continue; }
     found++;
-    const at = Math.min(...ats), sent = p.alertedAt.toMillis();
+    const at = Math.max(...ats), sent = p.alertedAt.toMillis();
     if (sent - at > 3 * 86400e3) { old++; console.log(" R 옛 기사", new Date(at).toISOString().slice(0, 10), "| 보낸 날", new Date(sent).toISOString().slice(0, 10), "|", String(p.source).slice(0, 10), "|", String(p.title).slice(0, 40)); }
   } catch { none++; }
 }

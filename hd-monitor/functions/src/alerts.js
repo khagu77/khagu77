@@ -404,7 +404,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   }
   // ── 구글 뉴스 글 실제 작성일 확인 (모든 종류) ──
   //  구글 뉴스 최신(when:1d) 목록은 몇 년 전 기사도 오늘 날짜로 내보낼 때가 있음 (예: 2020년 JTBC '관악터널 화재'가 오늘 15:03으로)
-  //  같은 제목을 따옴표로 정확히 검색하면 그 기사의 원래 날짜가 나옴 → 3일 넘은 기사면 보내지 않고, 글 날짜도 원래 날짜로 고침
+  //  같은 제목을 따옴표로 정확히 검색하면 그 기사의 원래 날짜가 나옴 → 같은 제목이 모두 3일 넘은 기사면 보내지 않고, 글 날짜도 원래 날짜로 고침
   //  같은 제목 최근 날짜가 확인되면 _gDateOk (아래 '단독 사고 기사' 확인을 건너뜀) · 최대 12건 동시에
   {
     const chk = picked.filter((p) => p.via === "gnews" && !p.must).slice(0, 12);
@@ -418,7 +418,8 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         const ats = ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20)
           .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || "") }))
           .filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12)).map((x) => x.at);
-        return ats.length ? { p, at: Math.min(...ats) } : null;
+        // 같은 틀 제목(예: '[속보] ○○고속도로 승용차 화재사고 처리중')은 날마다 새 사고일 수 있어, 같은 제목이 모두 옛 날짜일 때만 옛 기사로 봄
+        return ats.length ? { p, at: Math.max(...ats) } : null;
       } catch { return null; }
     }));
     const fix = [];
