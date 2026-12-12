@@ -134,10 +134,14 @@ const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong"
 export const isWorkSafety = (p) => (p.kwGroups || []).includes("work_safety");
 // 노사 갈등 글(노조·파업·쟁의): '노사 갈등' 띠
 export const isLabor = (p) => (p.kwGroups || []).includes("labor");
+// 다른 브랜드·차종 (현대차·제네시스 외) — i30 같은 현대 두 자리 i 모델은 안 걸리게 i3~i9 한 자리만
+const OTHER_CAR = /bmw|비엠|벤츠|benz|메르세데스|마이바흐|아우디|audi|테슬라|tesla|볼보|volvo|포르쉐|porsche|폭스바겐|렉서스|lexus|토요타|도요타|toyota|혼다|honda|기아|kia|쉐보레|chevrolet|르노|renault|kgm|쌍용|랜드로버|레인지로버|재규어|링컨|캐딜락|포드|지프|미니\s*쿠퍼|byd|폴스타|(?<![a-z0-9])(i[3-9]|ix[1-3]?|x[1-7]|m[2-8]|q[3-8]|e-?tron|eqs|eqe|ev[3-9]|k[3589])(?![0-9])|[1-8]\s*시리즈|[escg]\s*클래스|모델\s*[3syx](?![a-z0-9])|쏘렌토|스포티지|카니발|셀토스|니로|타스만|토레스|트랙스|그랑\s*콜레오스|아르카나/i;
 export const isLeak = (p) => {
   const t = p.channel === "instagram" ? `${p.title || ""} ${p.desc || ""}` : String(p.title || "");
   if (!["bobae", "clien", "ppomppu", "cafe", "instagram"].includes(p.channel)) return false;
   if (p.channel === "instagram" && !HMG_ANY.test(t)) return false;
+  // 다른 브랜드 차 이야기(예: 'I7 페리 실물영접' = BMW i7)는 현대차·제네시스 말이 없으면 유출 아님
+  if (OTHER_CAR.test(t) && !HMG_ANY.test(t)) return false;
   return leakText(t);
 };
 // 날짜 아래 덧붙이는 줄: [차종 : 쏘나타] · [원인 : 음주 사고] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만

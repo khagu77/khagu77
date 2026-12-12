@@ -1165,3 +1165,13 @@ test("유출: 해시태그 #신차는 신차 말로 안 봄 (이미 나온 차 �
   assert.equal(leakTextT("신형 GV90 실물 포착 #제네시스"), true);
   setRevealed({});
 });
+
+test("유출: 다른 브랜드 차 실물·페리 글은 유출 아님 (예: BMW i7)", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  setRevealed({}, false);
+  assert.equal(isLeak({ channel: "cafe", title: "I7 페리 실물영접 ㄷㄷ" }), false);
+  assert.equal(isLeak({ channel: "cafe", title: "쏘렌토 페리 실물 포착" }), false);
+  assert.equal(isLeak({ channel: "cafe", title: "i30 페리 실물 포착" }), true);
+  assert.equal(isLeak({ channel: "cafe", title: "팰리세이드 페리 실물 포착 (옆에 쏘렌토)" }), true);
+  setRevealed({});
+});
