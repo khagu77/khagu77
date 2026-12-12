@@ -56,17 +56,22 @@ export async function fetchArticle(url) {
     return { img: await imgFrom(html, r.url), text: bodyText(html) };
   } catch { return { img: null, text: "" }; }
 }
+// 사진을 못 받은 이유 (주소별 · 사고 알림 차종 판별 기록용)
+export const imgFail = new Map();
+const failNote = (k, why) => { if (k) { imgFail.set(k, why); if (imgFail.size > 200) imgFail.delete(imgFail.keys().next().value); } return null; };
 export async function ogImage(url) {
   try {
     const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(6000) });
-    if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return null;
-    return await imgFrom((await r.text()).slice(0, 400000), r.url);
-  } catch { return null; }
+    if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return failNote(url, `기사 페이지 ${r.status} ${r.headers.get("content-type") || ""}`.slice(0, 60));
+    const v = await imgFrom((await r.text()).slice(0, 400000), r.url);
+    if (!v) failNote(url, imgFail.get("_last") || "대표 사진 없음");
+    return v;
+  } catch (e) { return failNote(url, `기사 페이지 오류 ${String(e.message).slice(0, 40)}`); }
 }
 async function imgFrom(html, base) {
   try {
     const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-    if (!m) return null;
+    if (!m) return failNote("_last", "og:image 없음");
     return await fetchImg(new URL(m[1].replace(/&#x3[dD];|&#61;/g, "=").replace(/&amp;|&#x26;|&#38;/g, "&"), base).href);
   } catch { return null; }
 }
@@ -75,11 +80,11 @@ export async function fetchImg(src) {
   try {
     const im = await fetch(src, { redirect: "follow", signal: AbortSignal.timeout(6000) });
     const type = (im.headers.get("content-type") || "").split(";")[0].trim();
-    if (!im.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null;
+    if (!im.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return failNote("_last", `사진 ${im.status} ${type}`.slice(0, 60));
     const buf = Buffer.from(await im.arrayBuffer());
-    if (buf.length < 3000 || buf.length > 2.5e6) return null;
+    if (buf.length < 3000 || buf.length > 2.5e6) return failNote("_last", `사진 크기 ${buf.length}`);
     return { mime_type: type, data: buf.toString("base64") };
-  } catch { return null; }
+  } catch (e) { return failNote("_last", `사진 오류 ${String(e.message).slice(0, 40)}`); }
 }
 
 

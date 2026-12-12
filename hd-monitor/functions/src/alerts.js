@@ -503,15 +503,17 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 사고 알림은 보내기 전에 AI로 한 번 더: 진짜 차량 사고가 아니면 빼고 · 사진으로 차종 추정 (AI가 안 되면 규칙대로 다 보냄)
   const acc = picked.filter((p) => KIND[issueEmoji(p)]);
   if (acc.length) {
-    const { alertCheck, photoVerify, photoCands, ogImage, fetchImg } = await import("./alertAi.js");
+    const { alertCheck, photoVerify, photoCands, ogImage, fetchImg, imgFail } = await import("./alertAi.js");
     const res = await alertCheck(acc, (p) => KIND[issueEmoji(p)], ctx.settings, secrets, log);
     if (res) {
       const drop = [];
       let checks = 0;
       const learned = [];
+      const pc = new Map(); // 사진 차종 판별 기록 (글에 photoCheck로 남김 · 미상 원인 확인용)
       for (const p of acc) {
         const r = res.get(p.id);
         if (!r) continue;
+        pc.set(p.id, { photo: !!r.img, ...(r.img ? {} : { why: imgFail.get(p.url) || "" }), aiModel: r.model || "", conf: r.conf || 0, evidence: r.evidence || [], at: new Date() });
         // 꼭 받을 글(인싸케이 등 필수 수집 채널)은 AI가 사고가 아니라고 해도 빼지 않고 일반 카드로 보냄
         //  (설명·해시태그의 '#급발진' 때문에 사고 후보가 됐다가 '사고 아님'으로 빠져 알림이 안 가던 문제)
         if (!r.real && p.must) { p._notAcc = true; log.push(`알림: 꼭 받을 글은 사고 아님이어도 일반 알림으로 · ${String(p.title).slice(0, 24)}`); continue; }
@@ -524,22 +526,25 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         if (r.harm) p._aiHarm = r.harm;
         if (typeof r.claim === "boolean") p._aiClaim = r.claim;
         // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
-        if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || aiCarText(p)) continue;
+        if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || aiCarText(p)) { pc.get(p.id).skip = "글에 차종 있음"; continue; }
         // 같은 사고를 앞서 사진으로 확인한 차종이 있으면 그대로
-        if (p._crashPhoto) { p._photoModel = p._crashPhoto; continue; }
-        if (checks >= 3) continue;
+        if (p._crashPhoto) { p._photoModel = p._crashPhoto; pc.get(p.id).skip = `같은 사고 앞 기사 ${p._crashPhoto}`; continue; }
+        if (checks >= 3) { pc.get(p.id).skip = "한 번에 3건 넘음"; continue; }
         // 이 기사 사진 + 같은 사고 다른 기사 사진(최대 2장)을 공식 기준 사진과 대조 — 영상 기사처럼 대표 사진에 차가 안 보일 때 보완
         const rel = (await Promise.all((p._relUrls || []).slice(-2).map((u) => ogImage(u)))).filter(Boolean);
         const imgs = [r.img, ...rel].filter(Boolean);
         // 기사 대표 사진을 못 받았으면 수집할 때 저장한 미리보기 사진으로라도
-        if (!imgs.length && p.thumb) { const t = await fetchImg(p.thumb); if (t) imgs.push(t); }
+        if (!imgs.length && p.thumb) { const t = await fetchImg(p.thumb); if (t) { imgs.push(t); pc.get(p.id).thumb = true; } else pc.get(p.id).thumbWhy = imgFail.get("_last") || ""; }
+        pc.get(p.id).imgs = imgs.length;
         if (!imgs.length) continue;
         checks++;
         const text = `${p.title || ""} ${p.desc || ""}`;
         const cands = r.cands?.length ? r.cands : await photoCands(imgs, text, ctx.settings, secrets, log);
         const v = cands?.length ? await photoVerify(imgs, cands, text, ctx.settings, secrets, log) : null;
+        Object.assign(pc.get(p.id), { cands: cands || [], verify: v ? { model: v.model || "", raw: JSON.stringify(v.raw || {}).slice(0, 600) } : null });
         if (v?.model) { p._photoModel = v.model; learned.push({ w: [...crashWords(p.title)].slice(0, 12), k: KIND[issueEmoji(p)], pm: v.model, at: Date.now() }); }
       }
+      if (pc.size) { const b = db.batch(); for (const [id, v] of pc) b.update(db.doc(`posts/${id}`), { photoCheck: v }); await b.commit().catch(() => {}); }
       const read = acc.filter((p) => p._aiCar || p._aiCause || p._aiHarm);
       if (read.length) log.push(`알림 AI 판독: ${read.slice(0, 4).map((p) => `${String(p.title).slice(0, 14)}→${[p._aiCar, p._aiCause, p._aiHarm].filter(Boolean).join("/")}`).join(" · ")}`.slice(0, 300));
       // 사진으로 찾은 차종은 같은 사고의 다음 기사에도 쓰게 기억
