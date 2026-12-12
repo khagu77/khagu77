@@ -16,7 +16,7 @@ const ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 
 3) 결품: 입고했는데 부품 재고 부족·부품 수급 문제로 정비가 지연되는 불만. (고장으로 입고했더라도 불만의 무게가 부품 결품·정비 지연에 있으면 결품)`;
 
 // 기본 프롬프트(아래 규칙)를 마지막으로 고친 때 - '명령 프롬프트' 화면에 표시
-const PROMPT_BUILT_AT = "2026-12-11 (v1.10.145)";
+const PROMPT_BUILT_AT = "2026-12-12 (v1.10.146)";
 
 // '명령 프롬프트' 화면에서 사용자가 추가한 지시사항 (모든 AI 단계에 붙고, 기본 규칙보다 우선)
 function customInstructions(settings) {
@@ -79,6 +79,7 @@ ${ISSUE_DEFINITION}
   주요 내용은 "신차 이미지 유출"처럼 뭉뚱그리지 말고 무엇이 어떻게 유출됐는지 구체적으로 쓰고 "… 유출 관련 내용 공유"로 맺는다 (담당자 지정 2026-11-03).
   예: "광고 촬영 이미지 유출 관련 내용 공유", "광고 촬영 중 외관 디자인 유출 관련 내용 공유", "실내 사진 유출 관련 내용 공유", "카탈로그 이미지 유출 관련 내용 공유", "공식 렌더링 이미지 유출 관련 내용 공유".
   차종 코드는 그 신차의 코드로 (부분변경이면 " PE", 예: G90 페이스리프트 → RS4 PE). 위장막 시험주행·테스트카 포착 사진(스파이샷)과 가상 예상도는 false.
+- 작성자 닉네임에 차명이 들어 있는 경우가 많습니다 (예: "가자l아이오닉6l서울" → 아이오닉6, "팰리l부산" → 팰리세이드). 제목·본문에 차명이 없거나 "아이오닉"처럼 애매하면 닉네임의 차명으로 정합니다 (담당자 지적 2026-12-12). 본문의 양식 칸(예: "* 전기차 종류, 지역 : 아이오닉6, 서울")에 적힌 차종도 반드시 봅니다.
 - AE·AE EV(1세대 아이오닉, 2016~2022 단종)는 거의 다루지 않는 차입니다 (담당자 지적 2026-12-11). 글에 "아이오닉 하이브리드", "아이오닉 플러그인", "아이오닉 일렉트릭(구형)", "1세대 아이오닉"처럼 분명히 그 차라고 나올 때만 AE 를 씁니다.
   그냥 "아이오닉"이라고만 쓴 글은 게시판 이름(예: 아이오닉5 → NE·NE PE, 아이오닉6 → CE·CE PE)·카페·연식·출고 시기로 정하고, 모르면 car_uncertain=true. 출고 몇 개월·신차·최근 출고 글은 절대 AE 가 아닙니다.
 - XRT 는 별도 차종이 아니라 그 차종 안의 오프로드 스타일 모델입니다 (담당자 지정 2026-12-10): "투싼 XRT" = NX5, "팰리세이드 XRT" = LX3, "싼타페 XRT"(더 뉴 싼타페) = MX5 PE. 차종 코드에 XRT 를 붙이지 않고, 제원도 그 차종 기준(예: 2.5T, 1.6T, HEV)으로 씁니다. 글에 연식이 있으면 연식 기준 세대를 우선합니다.
@@ -348,7 +349,7 @@ ${this.settings.carCodes}${customInstructions(this.settings)}`;
       const text = batch
         .map((it, j) => {
           const body = it.body.length > BODY_CHARS ? `${it.body.slice(0, BODY_CHARS)}\n(이하 생략)` : it.body;
-          return `<post id="${j + 1}">\n출처: ${it.source}\n카페 기본 차종: ${it.carHint || "(없음)"}${it.menu ? `\n게시판: ${it.menu}` : ""}${it.needCar ? "\n차종 필수: 예" : ""}\n제목: ${it.title}\n본문:\n${body || "(본문 없음)"}${it.comments ? `\n댓글(일부):\n${it.comments}` : ""}\n</post>`;
+          return `<post id="${j + 1}">\n출처: ${it.source}\n카페 기본 차종: ${it.carHint || "(없음)"}${it.menu ? `\n게시판: ${it.menu}` : ""}${it.writer && it.writer.nick ? `\n작성자 닉네임: ${it.writer.nick}` : ""}${it.needCar ? "\n차종 필수: 예" : ""}\n제목: ${it.title}\n본문:\n${body || "(본문 없음)"}${it.comments ? `\n댓글(일부):\n${it.comments}` : ""}\n</post>`;
         })
         .join("\n\n");
       const result = await this.callJson(system, text, CLASSIFY_SCHEMA);

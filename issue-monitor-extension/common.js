@@ -416,7 +416,8 @@ function parseCarCodes(text) {
 
 // 글에 나온 차종명 중 가장 긴(구체적인) 것을 고른다 (예: "아이오닉5" 가 "아이오닉" 보다 우선). 같은 이름이면 표에서 위(최신 세대)
 // 단종된 1세대 아이오닉(AE·AE EV, 2016~2022)은 글에 분명히 그 차라고 나올 때만 (담당자 지적 2026-12-11: 아이오닉5 게시판·출고 3개월 글을 AE 로 씀, AE 이슈는 거의 안 다룸)
-const AE_EXPLICIT_RE = /아이오닉\s*(하이브리드|플러그인|일렉트릭|HEV|PHEV|hybrid)|구형\s*아이오닉|1세대\s*아이오닉|아이오닉\s*1세대|(^|[^A-Z])AE(\s*EV)?([^A-Z]|$)/i;
+// (대소문자 구분: 영어 낱말 속 소문자 'ae' 를 AE 로 보지 않게 — 2026-12-12)
+const AE_EXPLICIT_RE = /아이오닉\s*(하이브리드|플러그인|일렉트릭|HEV|PHEV|[Hh]ybrid)|구형\s*아이오닉|1세대\s*아이오닉|아이오닉\s*1세대|(^|[^A-Za-z])AE(\s*EV)?([^A-Za-z]|$)/;
 function isRetiredAe(code) {
   return /^AE( EV)?$/.test(String(code || "").trim());
 }

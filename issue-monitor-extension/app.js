@@ -2815,10 +2815,15 @@ function fixRetiredAe(src, items, judged) {
     const j = judged.get(it.key);
     if (!j || !j.relevant || !isRetiredAe(j.car_code)) continue;
     if (aeAllowed(`${it.title}\n${it.body || ""}`)) continue;
-    const board = it.menu ? boardCarCode(it.menu, it.carHint, `${it.title}\n${it.body || ""}\n${it.comments || ""}`) : "";
-    const guess = guessCarCode(`${it.title}\n${it.body || ""}`, state.carCodeList || parseCarCodes(state.settings.carCodes));
-    const code = board && !isRetiredAe(board) ? board : guess && !isRetiredAe(guess) ? guess : "";
-    log(`${src.name}: 「${it.title}」 AI 가 단종 차종 ${j.car_code}(1세대 아이오닉)로 판정 → 근거가 없어 ${code ? `${code} 로 바꿈${board ? ` (게시판 '${it.menu}')` : ""}` : "작성자 글로 다시 확인"}`);
+    const codes = state.carCodeList || parseCarCodes(state.settings.carCodes);
+    // 순서: 제목·본문에 나온 차 → 작성자 닉네임(예: 가자l아이오닉6l서울, 담당자 지적 2026-12-12 allfm01/2191308) → 게시판 이름 → 작성자 글 추적
+    const ok = (c) => (c && !isRetiredAe(c) ? c : "");
+    const guess = ok(guessCarCode(`${it.title}\n${it.body || ""}`, codes));
+    const nick = it.writer && it.writer.nick ? ok(guessCarCode(it.writer.nick, codes)) : "";
+    const board = !guess && !nick && it.menu ? ok(boardCarCode(it.menu, it.carHint, `${it.title}\n${it.body || ""}\n${it.comments || ""}`)) : "";
+    const code = guess || nick || board;
+    const why = guess ? "글에 나온 차명" : nick ? `작성자 닉네임 '${it.writer.nick}'` : board ? `게시판 '${it.menu}'` : "";
+    log(`${src.name}: 「${it.title}」 AI 가 단종 차종 ${j.car_code}(1세대 아이오닉)로 판정 → 근거가 없어 ${code ? `${code} 로 바꿈 (${why})` : "작성자 글로 다시 확인"}`);
     j.car_code = code;
     j.car_uncertain = !code;
   }
