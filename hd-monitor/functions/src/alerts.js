@@ -402,6 +402,38 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     picked.push(p);
   }
+  // ── 구글 뉴스 글 실제 작성일 확인 (모든 종류) ──
+  //  구글 뉴스 최신(when:1d) 목록은 몇 년 전 기사도 오늘 날짜로 내보낼 때가 있음 (예: 2020년 JTBC '관악터널 화재'가 오늘 15:03으로)
+  //  같은 제목을 따옴표로 정확히 검색하면 그 기사의 원래 날짜가 나옴 → 3일 넘은 기사면 보내지 않고, 글 날짜도 원래 날짜로 고침
+  //  같은 제목 최근 날짜가 확인되면 _gDateOk (아래 '단독 사고 기사' 확인을 건너뜀) · 최대 12건 동시에
+  {
+    const chk = picked.filter((p) => p.via === "gnews" && !p.must).slice(0, 12);
+    const tkey = (t) => norm(String(t).replace(/\s+-\s+[^-]+$/, "")).replace(/[^0-9a-z가-힣]/g, "");
+    const res = await Promise.all(chk.map(async (p) => {
+      try {
+        const title = String(p.title).replace(/\s+-\s+[^-]+$/, "").replace(/["“”]/g, " ").trim().slice(0, 100);
+        const r = await fetch(`https://news.google.com/rss/search?${new URLSearchParams({ q: `"${title}"`, hl: "ko", gl: "KR", ceid: "KR:ko" })}`, { signal: AbortSignal.timeout(6000) });
+        if (!r.ok) return null;
+        const k = tkey(title);
+        const ats = ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20)
+          .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || "") }))
+          .filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12)).map((x) => x.at);
+        return ats.length ? { p, at: Math.min(...ats) } : null;
+      } catch { return null; }
+    }));
+    const fix = [];
+    for (const x of res) {
+      if (!x) continue;
+      if (now - x.at > 3 * 86400e3) {
+        const day = new Date(x.at + 9 * 3600e3).toISOString().slice(0, 10);
+        picked.splice(picked.indexOf(x.p), 1);
+        log.push(`알림: 옛 기사 재노출로 보고 뺌 (구글 뉴스 원래 날짜 ${day}) · ${String(x.p.title).slice(0, 30)}`);
+        missAcc(x.p, `옛 기사 재노출: 원래 날짜 ${day}`);
+        fix.push(x);
+      } else x.p._gDateOk = true;
+    }
+    if (fix.length) { const b = db.batch(); for (const { p, at } of fix) b.update(db.doc(`posts/${p.id}`), { postedAt: new Date(at), time: new Date(at), oldRepost: true }); await b.commit().catch(() => {}); }
+  }
   // 구글 뉴스가 몇 년 전 기사를 오늘 날짜로 다시 내보낼 때가 있음(예: 2013년 기사가 오늘 날짜로) → 같은 제목으로 구글 뉴스를 한 번 더 찾아
   // 최근 3일 안 같은 사고 기사는 없고 30일 넘은 같은 사고 기사만 2건 이상이면 '옛 기사 재노출'로 보고 보내지 않음 (최대 4건)
   {
@@ -435,7 +467,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   //     진짜 새 사고는 보통 다른 언론·경로로도 함께 들어오고, 그 글로 알림이 감
   {
     const prior = (st.crashes || []).filter((x) => x.at > now - 24 * 3600e3 && !/news\.google\./.test(x.u || ""));
-    for (const p of picked.filter((q) => q.via === "gnews" && q.channel === "news" && KIND[issueEmoji(q)] && !q.must)) {
+    for (const p of picked.filter((q) => q.via === "gnews" && q.channel === "news" && KIND[issueEmoji(q)] && !q.must && !q._gDateOk)) {
       const mine = crashWords(p.title);
       const corro = p._gFresh > 0 || created.some((q) => q !== p && q.via !== "gnews" && sameCrash(mine, crashWords(q.title))) || prior.some((x) => sameCrash(mine, new Set(x.w)));
       if (corro) continue;
