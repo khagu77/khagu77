@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
 import { parseRss } from "../src/collectors/youtube.js";
 import { normalizeItem, pressName } from "../src/collectors/naver.js";
+import { kindSeg } from "../src/alerts.js";
 import { formatAlert, causeTags, infoLines, vehType, aiCauseOk, issueEmoji, alertCard } from "../src/alerts.js";
 
 test("키워드 문법: + , OR / * AND / #숫자 무시", () => {
@@ -1197,4 +1198,9 @@ test("유출: 기아 차종(모닝·레이·EV·PV5 등) 글은 유출 아님 ·
   for (const t of ["신형 모닝 실물 포착", "레이 EV 페이스리프트 실물", "PV5 신형 실물 포착", "EV4 페리 실물 포착", "모하비 풀체인지 위장막", "K8 페리 실물 포착", "스팅어 후속 신형 포착"]) assert.equal(isLeak({ channel: "cafe", title: t }), false, t);
   assert.equal(isLeak({ channel: "cafe", title: "신형 디스플레이 실물 포착 ㄷㄷ" }), true);
   setRevealed({});
+});
+
+test("사건사고 모음 제목: 알림 종류 사건 부분만", () => {
+  assert.equal(kindSeg("[오늘(12일)의 사건·사고] 부천서 대형트럭에 치여 80대 사망.. 공주 국도 역주행 차량 택시와 충돌", "wrong"), "공주 국도 역주행 차량 택시와 충돌");
+  assert.equal(kindSeg("공주 국도서 역주행 승용차와 택시 정면충돌", "wrong"), "공주 국도서 역주행 승용차와 택시 정면충돌");
 });

@@ -63,6 +63,14 @@ const CRASH_COMMON = new Set(["돌진", "사고", "차량", "경상", "부상", 
 const crashWords = (t) => new Set((String(t).match(/[가-힣A-Za-z0-9]{2,}/g) || []).map((w) => w.replace(/(에서|으로|로|에|서|의|가|이|을|를|은|는)$/, "")).filter((w) => w.length >= 2 && !CRASH_COMMON.has(w) && !/^\d+(톤|대|명|시|분|일|km|m)?$/.test(w)));
 // '대기실'과 '외부대기실'처럼 한쪽이 다른 쪽을 품어도 같은 낱말로 셈
 const sameCrash = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x)) && ++n >= 2) return true; return false; };
+// 사건사고 모음 제목('[오늘(12일)의 사건·사고] 부천서 대형트럭에 치여 80대 사망.. 공주 국도 역주행 차량…')에서 알림 종류 사건 부분만
+const KIND_RE = { fire: /화재|불(?:길|이|타|났)|전소|폭발/, wrong: /역주행/, crash: /돌진|충돌|추돌|들이받|덮쳐/, sudden: /급발진/, stall: /시동\s*꺼|동력\s*상실/ };
+export const kindSeg = (title, kind) => {
+  const t = String(title || "").replace(/^\s*\[[^\]]*\]\s*/, "");
+  const segs = t.split(/\s*(?:\.{2,}|…|·{2,}|\s\/\s|;|\s\|\s)\s*/).map((s) => s.trim()).filter((s) => s.length >= 6);
+  if (segs.length < 2 || !KIND_RE[kind]) return String(title || "");
+  return segs.find((s) => KIND_RE[kind].test(s)) || String(title || "");
+};
 export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
 // 겹치는 낱말 수 — 차종을 빌릴 때는 더 깐깐하게 봄
 const crashOverlap = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x))) n++; return n; };
@@ -550,7 +558,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   for (const p of picked) {
     const kind = KIND[issueEmoji(p)];
     if (!kind) continue;
-    const mine = crashWords(p.title);
+    const mine = crashWords(kindSeg(p.title, kind));
     const same = crashes.filter((x) => (x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire"));
     const bm = _borrowModel(mine, same);
     if (bm && !p._crashModel) p._crashModel = bm;
@@ -563,6 +571,21 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     }
   }
   await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300) });
+  // 원문 본문을 못 읽은 사고 기사(구글 뉴스 등): 같은 사고를 다룬 다른 기사(네이버 뉴스 등) 본문으로 차종·원인을 읽음 (최대 4건)
+  {
+    const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && !p._body && (p._relUrls || []).some((u) => !/news\.google\./.test(u))).slice(0, 4);
+    if (need.length) {
+      const { fetchArticle } = await import("./alertAi.js");
+      await Promise.all(need.map(async (p) => {
+        for (const u of (p._relUrls || []).filter((u) => !/news\.google\./.test(u)).slice(-2).reverse()) {
+          const a = await fetchArticle(u);
+          if (a.text) { p._body = a.text; p._bodyRel = u; if (!p._img && a.img) p._img = a.img; break; }
+        }
+      }));
+      const n = need.filter((p) => p._bodyRel).length;
+      if (n) log.push(`알림: 원문을 못 읽은 사고 기사 ${n}건은 같은 사고 다른 기사 본문으로 읽음`);
+    }
+  }
   // 해외 사고(제목에 해외 지명)는 현대차·제네시스가 분명할 때만 — AI가 안 될 때도 이 규칙은 지킴
   for (const p of [...picked]) {
     if (!KIND[issueEmoji(p)] || !FOREIGN.test(p.title || "")) continue;
