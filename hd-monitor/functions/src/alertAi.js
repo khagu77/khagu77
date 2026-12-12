@@ -67,7 +67,12 @@ async function imgFrom(html, base) {
   try {
     const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
     if (!m) return null;
-    const src = new URL(m[1].replace(/&#x3[dD];|&#61;/g, "=").replace(/&amp;|&#x26;|&#38;/g, "&"), base).href;
+    return await fetchImg(new URL(m[1].replace(/&#x3[dD];|&#61;/g, "=").replace(/&amp;|&#x26;|&#38;/g, "&"), base).href);
+  } catch { return null; }
+}
+// 사진 한 장 받기 (평범한 요청 · 실패하면 null)
+export async function fetchImg(src) {
+  try {
     const im = await fetch(src, { redirect: "follow", signal: AbortSignal.timeout(6000) });
     const type = (im.headers.get("content-type") || "").split(";")[0].trim();
     if (!im.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null;

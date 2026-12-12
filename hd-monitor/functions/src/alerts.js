@@ -503,7 +503,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 사고 알림은 보내기 전에 AI로 한 번 더: 진짜 차량 사고가 아니면 빼고 · 사진으로 차종 추정 (AI가 안 되면 규칙대로 다 보냄)
   const acc = picked.filter((p) => KIND[issueEmoji(p)]);
   if (acc.length) {
-    const { alertCheck, photoVerify, photoCands, ogImage } = await import("./alertAi.js");
+    const { alertCheck, photoVerify, photoCands, ogImage, fetchImg } = await import("./alertAi.js");
     const res = await alertCheck(acc, (p) => KIND[issueEmoji(p)], ctx.settings, secrets, log);
     if (res) {
       const drop = [];
@@ -531,6 +531,8 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         // 이 기사 사진 + 같은 사고 다른 기사 사진(최대 2장)을 공식 기준 사진과 대조 — 영상 기사처럼 대표 사진에 차가 안 보일 때 보완
         const rel = (await Promise.all((p._relUrls || []).slice(-2).map((u) => ogImage(u)))).filter(Boolean);
         const imgs = [r.img, ...rel].filter(Boolean);
+        // 기사 대표 사진을 못 받았으면 수집할 때 저장한 미리보기 사진으로라도
+        if (!imgs.length && p.thumb) { const t = await fetchImg(p.thumb); if (t) imgs.push(t); }
         if (!imgs.length) continue;
         checks++;
         const text = `${p.title || ""} ${p.desc || ""}`;
