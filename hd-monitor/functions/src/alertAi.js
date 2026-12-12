@@ -306,9 +306,11 @@ export async function finalReview(items, settings, secrets, log = []) {
   st.used = (st.used || 0) + 1;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   try {
-    const model = ai.reviewModel || "gemini-flash-latest";
-    const r = await gfetch(model, { contents: [{ role: "user", parts: [{ text: REVIEW_PROMPT(items, today) }] }], generationConfig: { responseMimeType: "application/json",
-      responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, v: { type: "STRING", enum: ["send", "plain", "drop"] }, reason: { type: "STRING" }, fix: { type: "STRING" } }, required: ["id", "v", "reason"] } } } }, secrets, settings, 60000);
+    const body = { contents: [{ role: "user", parts: [{ text: REVIEW_PROMPT(items, today) }] }], generationConfig: { responseMimeType: "application/json",
+      responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, v: { type: "STRING", enum: ["send", "plain", "drop"] }, reason: { type: "STRING" }, fix: { type: "STRING" } }, required: ["id", "v", "reason"] } } } };
+    // 서버가 붐비면(503·500) 가벼운 모델로 한 번 더
+    let r = await gfetch(ai.reviewModel || "gemini-flash-latest", body, secrets, settings, 60000);
+    if (!r.ok && r.status >= 500) { log.push(`최종 검수: 모델 붐빔(${r.status}) → 가벼운 모델로`); r = await gfetch("gemini-flash-lite-latest", body, secrets, settings, 45000); }
     await setState("ai_review", st);
     if (r.paid) log.push("최종 검수: 무료 한도 초과 → 유료 키");
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
