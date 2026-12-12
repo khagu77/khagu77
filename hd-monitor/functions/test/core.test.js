@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseRules, compileGroups, collectQueries, norm, matchRules } from "../src/keywords.js";
 import { similarity } from "../src/similarity.js";
-import { setRevealed } from "../src/leak.js";
+import { setRevealed, leakText as leakTextT } from "../src/leak.js";
 import { buildContext, classify } from "../src/classify.js";
 import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
@@ -1157,4 +1157,11 @@ test("공식 공개 차 자동 기록: 기사 제목 속 차종", async () => {
   const { revealedModels } = await import("../src/leak.js");
   assert.deepEqual(revealedModels("현대차, '더 뉴 싼타페' 디자인 최초 공개"), ["싼타페"]);
   assert.deepEqual(revealedModels("GV80 쿠페와 G80"), ["G80", "GV80"]);
+});
+
+test("유출: 해시태그 #신차는 신차 말로 안 봄 (이미 나온 차 소개 글)", () => {
+  setRevealed({}, false);
+  assert.equal(leakTextT("GV90 실물 보면 문부터 놀람 🚙 기둥이 없음. 앞뒤 문이 양쪽으로 쫙 열림 #GV90 #제네시스 #신차 #자동차상식"), false);
+  assert.equal(leakTextT("신형 GV90 실물 포착 #제네시스"), true);
+  setRevealed({});
 });
