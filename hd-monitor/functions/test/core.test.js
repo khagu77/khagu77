@@ -1107,6 +1107,8 @@ test("산재(work_safety) 글 카톡 카드는 '산재 사고 발생' 띠", () =
   assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/worksafe\.jpg/);
   const q = { channel: "news", title: "부산서 달리던 승용차 엔진룸 화재", source: "채널A", isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
   assert.doesNotMatch(alertCard(q, "https://x/go").content.image_url, /worksafe/);
+  // 차량 사고 글이 '공장' 말 때문에 산재 묶음에도 걸려도 차량 사고 띠가 먼저
+  assert.doesNotMatch(alertCard({ ...q, kwGroups: ["work_safety"] }, "https://x/go").content.image_url, /worksafe/);
 });
 
 test("노사 갈등(labor): 파업·쟁의 글 분류 · 카톡 카드 '노사 갈등' 띠", () => {

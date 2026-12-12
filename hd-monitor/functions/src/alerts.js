@@ -248,15 +248,15 @@ const claimOf = (p) => p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
-  // 맨 위 그림: 유튜브 = 영상 썸네일 · 산재(공장·작업장 안전사고) = 산재 사고 띠 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 보안·유출 의심 글 = 보안·유출 띠 · 그 밖 = 채널 색 띠
+  // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글(차량) 먼저 · 산재·임직원 사건사고 = 산재 띠 · 노사 갈등 = 노사 띠 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 보안·유출 의심 글 = 보안·유출 띠 · 그 밖 = 채널 색 띠
   // 돌진 사고인데 급발진 주장이면 맨 위 그림·제목 그림도 '급발진 주장'으로 (아래 ⚠️ 칸과 같게)
   const kind0 = KIND[issueEmoji(p)];
   const kind = kind0 === "crash" && claimOf(p) ? "sudden" : kind0;
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
+    : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}`
     : isWorkSafety(p) ? `${site}/img/kakao/worksafe.jpg?v=1`
-    : isLabor(p) ? `${site}/img/kakao/labor.jpg?v=1`
-    : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
+    : isLabor(p) ? `${site}/img/kakao/labor.jpg?v=1` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
