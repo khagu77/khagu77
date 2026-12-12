@@ -130,6 +130,8 @@ const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong"
 // 신차 유출 의심 글 (자동차 커뮤니티·동호회): 성향·'사고만' 거르기와 관계없이 바로 카톡
 //  '유출·스파이샷·위장막·테스트카'는 그대로 · '공개·포착·실물·사진' 같은 말은 '신형·풀체인지·페이스리프트' 같은 신차 말과 함께일 때만
 //  인스타그램은 글 제목이 따로 없어 본문(캡션)까지 보고 · 현대차·제네시스 언급이 있을 때만 · 유출 감시 계정 글은 꼭 받을 글로 따로 처리
+// 공장·작업장 안전사고(산재) 글: '산재 사고 발생' 띠 (예: 울산공장 협착 사고)
+export const isWorkSafety = (p) => (p.kwGroups || []).includes("work_safety");
 export const isLeak = (p) => {
   const t = p.channel === "instagram" ? `${p.title || ""} ${p.desc || ""}` : String(p.title || "");
   if (!["bobae", "clien", "ppomppu", "cafe", "instagram"].includes(p.channel)) return false;
@@ -244,12 +246,13 @@ const claimOf = (p) => p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
-  // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 보안·유출 의심 글 = 보안·유출 띠 · 그 밖 = 채널 색 띠
+  // 맨 위 그림: 유튜브 = 영상 썸네일 · 산재(공장·작업장 안전사고) = 산재 사고 띠 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 보안·유출 의심 글 = 보안·유출 띠 · 그 밖 = 채널 색 띠
   // 돌진 사고인데 급발진 주장이면 맨 위 그림·제목 그림도 '급발진 주장'으로 (아래 ⚠️ 칸과 같게)
   const kind0 = KIND[issueEmoji(p)];
   const kind = kind0 === "crash" && claimOf(p) ? "sudden" : kind0;
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
+    : isWorkSafety(p) ? `${site}/img/kakao/worksafe.jpg?v=1`
     : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
@@ -324,7 +327,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 품질 때문에 실제로 사건·사고가 난 글도 사고로 봄 (시트 끼임·부상·충돌·브레이크 고장·연기·폭발 등) — 단순 불만(누유·소음·불친절)은 빠짐
   //  '사고'는 '차 사고 싶다·사고 왔어요(샀다)'와 헷갈려 제목에서만, 뒤에 싶·팔·왔 등이 붙으면 뺌
   const INCIDENT = /시동\s*꺼|화재|불났|불이\s*나|불길|전소|급발진|돌진|역주행|끼임|끼었|끼여|끼이|부상|다쳤|다침|다친|골절|화상|감전|응급실|병원\s*(이송|행|갔|실려)|구급차|충돌|추돌|전복|폭발|터졌|연기\s*(가|나|가\s*나|발생|피어)|갇혔|갇힘|브레이크\s*(고장|밀림|안\s*(들|먹|잡))|제동\s*(불량|안\s*됨|안\s*돼|이\s*안)|핸들\s*(잠김|잠겼|먹통)|조향\s*(불능|안\s*됨)|에어백\s*(미전개|안\s*터)|날\s*뻔|죽을\s*뻔/;
-  const isAcc = (p) => !!KIND[issueEmoji(p)] || (p.kwGroups || []).includes("lx3") || isDeath(p)
+  const isAcc = (p) => !!KIND[issueEmoji(p)] || (p.kwGroups || []).includes("lx3") || isWorkSafety(p) || isDeath(p)
     || INCIDENT.test(`${p.title || ""} ${p.desc || ""}`) || /사고(?!\s*(싶|파|팔|왔|와서|와요|옴|샀))/.test(p.title || "");
   // 날씨·재해 종합 기사 (낙뢰·폭우·강풍 '피해 속출'): 요약에 차 한 대 탔다·차 사고 한 줄이 섞여도 현대차 이슈가 아님
   //  → 제목에 차량·현대차 말이 없으면 알림 안 함 (제목에 '차량 화재'·'아반떼' 등이 있으면 그대로)

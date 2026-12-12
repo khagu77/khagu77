@@ -1095,3 +1095,10 @@ test("공장·작업장 안전사고 (협착·끼여·끼인 등)", () => {
   assert.ok(!g("대동맥판 협착증: 계단 오를 때 숨차면", "cafe").includes("work_safety"));
   assert.ok(!g("현대차 울산 EV공장 준공 30년 만의 신공장").includes("work_safety"));
 });
+
+test("산재(work_safety) 글 카톡 카드는 '산재 사고 발생' 띠", () => {
+  const p = { channel: "news", title: "현대차 울산공장서 작업자 설비에 끼여 숨져", source: "연합뉴스", kwGroups: ["work_safety"], isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
+  assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/worksafe\.jpg/);
+  const q = { channel: "news", title: "부산서 달리던 승용차 엔진룸 화재", source: "채널A", isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
+  assert.doesNotMatch(alertCard(q, "https://x/go").content.image_url, /worksafe/);
+});
