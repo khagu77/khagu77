@@ -419,7 +419,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
           .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || "") }))
           .filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12)).map((x) => x.at);
         // 같은 틀 제목(예: '[속보] ○○고속도로 승용차 화재사고 처리중')은 날마다 새 사고일 수 있어, 같은 제목이 모두 옛 날짜일 때만 옛 기사로 봄
-        return ats.length ? { p, at: Math.max(...ats) } : null;
+        return ats.length ? { p, at: Math.max(...ats), first: Math.min(...ats) } : null;
       } catch { return null; }
     }));
     const fix = [];
@@ -431,7 +431,8 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         log.push(`알림: 옛 기사 재노출로 보고 뺌 (구글 뉴스 원래 날짜 ${day}) · ${String(x.p.title).slice(0, 30)}`);
         missAcc(x.p, `옛 기사 재노출: 원래 날짜 ${day}`);
         fix.push(x);
-      } else x.p._gDateOk = true;
+      } else if (now - x.first <= 3 * 86400e3) x.p._gDateOk = true; // 같은 제목이 모두 최근 → 날짜 확인됨
+      // 옛 날짜·최근 날짜가 섞여 있으면(옛 기사 재노출 또는 같은 틀 제목) 판단 보류 → 사고 기사는 아래 '같은 사고 다른 보도' 확인으로
     }
     if (fix.length) { const b = db.batch(); for (const { p, at } of fix) b.update(db.doc(`posts/${p.id}`), { postedAt: new Date(at), time: new Date(at), oldRepost: true }); await b.commit().catch(() => {}); }
   }
