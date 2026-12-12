@@ -1,13 +1,9 @@
-// 점검(읽기 전용 · 무료 Gemini 호출만) — 다 탄 GV80 화재 기사 사진으로 새 차종 도감·지시문 판별 확인
+// 점검(읽기 전용) — 네이버 뉴스 기사 사진을 왜 못 읽는지 (응답 코드 · 글에 저장된 다른 주소·사진)
 import { initializeApp } from "firebase-admin/app"; initializeApp();
-const { getSettings, getSecrets } = await import("./src/db.js");
-const { fetchArticle, photoCands, photoVerify } = await import("./src/alertAi.js");
-const settings = await getSettings(true), secrets = await getSecrets();
-const a = await fetchArticle("https://n.news.naver.com/mnews/article/661/0000087929");
-console.log(" R 사진", !!a.img, "| 본문", a.text.slice(0, 80));
-const text = "달리던 SUV서 갑자기 연기...순식간에 불길 휩싸여 '전소'";
-const log = [];
-const cands = a.img ? await photoCands([a.img], text, settings, secrets, log) : [];
-console.log(" R 후보", JSON.stringify(cands), log.join(" / "));
-const v = cands.length ? await photoVerify([a.img], cands, text, settings, secrets, log) : null;
-console.log(" R 대조", v?.model, JSON.stringify(v?.raw || {}).slice(0, 500), log.join(" / "));
+const { db } = await import("./src/db.js");
+const p = (await db.doc("posts/52c91f5e5ea5fc36b95d").get()).data() || {};
+console.log(" R 글 필드", Object.keys(p).join(","));
+console.log(" R", JSON.stringify({ url: p.url, origUrl: p.origUrl, img: p.img || p.thumb || p.image, via: p.via, source: p.source, relUrls: p._relUrls }).slice(0, 500));
+for (const u of [p.url, p.origUrl].filter(Boolean)) {
+  try { const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(7000) }); const h = await r.text(); console.log(" R fetch", r.status, r.headers.get("content-type"), h.length, (h.match(/og:image[^>]+/) || [""])[0].slice(0, 160)); } catch (e) { console.log(" R fetch 실패", e.message); }
+}
