@@ -1094,6 +1094,12 @@ test("공장·작업장 안전사고 (협착·끼여·끼인 등)", () => {
   assert.ok(g("현대차 울산4공장 사고", "instagram", "현대자동차 울산공장에서 작업자가 생산 설비에 협착되는 사고가 발생했다").includes("work_safety"));
   assert.ok(!g("대동맥판 협착증: 계단 오를 때 숨차면", "cafe").includes("work_safety"));
   assert.ok(!g("현대차 울산 EV공장 준공 30년 만의 신공장").includes("work_safety"));
+  assert.ok(g("현대차 아산공장 근로자 숨진 채 발견").includes("work_safety"));
+  assert.ok(g("현대차 연구원 극단적 선택…직장 내 괴롭힘 의혹").includes("work_safety"));
+  assert.ok(g("현대자동차 직원 자살 사건 경찰 조사").includes("work_safety"));
+  assert.ok(g("현대차 직원, 술자리서 동료 폭행 입건").includes("work_safety"));
+  assert.ok(!g("현대차 아반떼 몰던 20대 숨져…빗길 사고").includes("work_safety"));
+  assert.ok(!g("현대차 직원 친절 서비스 후기", "cafe").includes("work_safety"));
 });
 
 test("산재(work_safety) 글 카톡 카드는 '산재 사고 발생' 띠", () => {
@@ -1101,4 +1107,15 @@ test("산재(work_safety) 글 카톡 카드는 '산재 사고 발생' 띠", () =
   assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/worksafe\.jpg/);
   const q = { channel: "news", title: "부산서 달리던 승용차 엔진룸 화재", source: "채널A", isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
   assert.doesNotMatch(alertCard(q, "https://x/go").content.image_url, /worksafe/);
+});
+
+test("노사 갈등(labor): 파업·쟁의 글 분류 · 카톡 카드 '노사 갈등' 띠", () => {
+  const g = (title, channel = "news") => classify({ channel, title }, ctx).kwGroups || [];
+  assert.ok(g("현대차 노조, 임단협 결렬 선언…쟁의행위 찬반투표").includes("labor"));
+  assert.ok(g("현대자동차 노조 부분파업 돌입…울산공장 생산 차질").includes("labor"));
+  assert.ok(g("현대차 노조 특근 거부").includes("labor"));
+  assert.ok(!g("철도노조 총파업 예고…KTX 운행 차질").includes("labor"));
+  assert.ok(!g("현대차 노사, 7년 연속 무파업 타결").includes("labor"));
+  const p = { channel: "news", title: "현대차 노조 부분파업 돌입", source: "연합뉴스", kwGroups: ["labor"], isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
+  assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/labor\.jpg/);
 });

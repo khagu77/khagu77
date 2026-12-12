@@ -60,7 +60,7 @@ export async function render(root, store) {
           <div class="kp-legend"><b>맨 위 그림</b>
             <div><i>유튜브</i>영상 썸네일</div>
             <div><i>사고</i>사고 색 띠</div>
-            <ul><li>🔥 화재</li><li>💥🚘 돌진</li><li>⛔🚗 역주행</li><li>🚙💨💨 급발진</li><li>🛑🚗 주행 중 시동꺼짐</li><li>⛑️ 산재 사고</li></ul>
+            <ul><li>🔥 화재</li><li>💥🚘 돌진</li><li>⛔🚗 역주행</li><li>🚙💨💨 급발진</li><li>🛑🚗 주행 중 시동꺼짐</li><li>⛑️ 산재·임직원 사건사고</li><li>✊ 노사 갈등</li></ul>
             <div><i>그 밖</i>채널 색 띠</div>
           </div>
           </div></div>

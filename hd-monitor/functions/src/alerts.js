@@ -132,6 +132,8 @@ const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong"
 //  인스타그램은 글 제목이 따로 없어 본문(캡션)까지 보고 · 현대차·제네시스 언급이 있을 때만 · 유출 감시 계정 글은 꼭 받을 글로 따로 처리
 // 공장·작업장 안전사고(산재) 글: '산재 사고 발생' 띠 (예: 울산공장 협착 사고)
 export const isWorkSafety = (p) => (p.kwGroups || []).includes("work_safety");
+// 노사 갈등 글(노조·파업·쟁의): '노사 갈등' 띠
+export const isLabor = (p) => (p.kwGroups || []).includes("labor");
 export const isLeak = (p) => {
   const t = p.channel === "instagram" ? `${p.title || ""} ${p.desc || ""}` : String(p.title || "");
   if (!["bobae", "clien", "ppomppu", "cafe", "instagram"].includes(p.channel)) return false;
@@ -253,6 +255,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
     : isWorkSafety(p) ? `${site}/img/kakao/worksafe.jpg?v=1`
+    : isLabor(p) ? `${site}/img/kakao/labor.jpg?v=1`
     : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" ? 12 : 11}` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
