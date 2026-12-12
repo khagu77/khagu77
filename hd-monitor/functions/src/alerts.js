@@ -418,13 +418,18 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         const gid = (u) => (String(u || "").match(/\/articles\/([\w-]+)/) || [])[1] || "";
         const me = gid(p.url);
         const hits = ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20)
-          .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || ""), id: gid((it.match(/<link>([^<]*)/) || [])[1]) }))
+          .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || ""), id: gid((it.match(/<link>([^<]*)/) || [])[1]), src: ((it.match(/<source[^>]*>([^<]*)/) || [])[1] || "").trim() }))
           .filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12));
         if (!hits.length) return null;
         const ats = hits.map((x) => x.at);
         // 같은 기사(구글 뉴스 기사 주소가 같음)가 원래 날짜로 검색되면 그 날짜가 진짜 작성일 → 바로 판단 (같은 틀 제목의 다른 사고와 헷갈리지 않음)
         const same = hits.filter((x) => me && x.id === me).map((x) => x.at);
         if (same.length) return { p, at: Math.min(...same), first: Math.min(...same) };
+        // 같은 언론사의 똑같은 제목 기사가 30일 넘게 전에 이미 있으면 새 주소로 다시 올린 옛 기사 (예: 2022년 FPN '양천구 차량 돌진 사고 현장서 2명 구조'가 오늘 새 주소로)
+        //  단 '[리콜]'·'[속보]'처럼 대괄호로 시작하는 틀 제목은 매번 새 소식일 수 있어 제외
+        const src = String(p.source || "").replace(/\s+/g, "");
+        const oldSame = !/^\s*[\[【]/.test(title) && src && hits.filter((x) => x.src.replace(/\s+/g, "") === src && tkey(x.t).startsWith(k) && now - x.at > 30 * 86400e3).map((x) => x.at);
+        if (oldSame && oldSame.length) return { p, at: Math.min(...oldSame), first: Math.min(...oldSame), repost: true };
         // 같은 틀 제목(예: '[속보] ○○고속도로 승용차 화재사고 처리중')은 날마다 새 사고일 수 있어, 같은 제목이 모두 옛 날짜일 때만 옛 기사로 봄
         return { p, at: Math.max(...ats), first: Math.min(...ats) };
       } catch { return null; }
