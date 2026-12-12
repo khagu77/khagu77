@@ -1,9 +1,13 @@
-// 점검(읽기 전용) — '달리던 SUV서 갑자기 연기' 화재 알림: 사진 차종 판별 기록
+// 점검(읽기 전용 · 무료 Gemini 호출만) — 다 탄 GV80 화재 기사 사진으로 새 차종 도감·지시문 판별 확인
 import { initializeApp } from "firebase-admin/app"; initializeApp();
-const { db } = await import("./src/db.js");
-const runs = (await db.doc("state/runs").get()).data()?.items || [];
-for (const r of runs) { const l = (r.log || []).filter((x) => /사진|차종|SUV서|알림 AI/.test(x)); if (l.length) console.log(" R", r.at?.toDate?.().toISOString?.().slice(11, 16) || r.at, l.join(" | ").slice(0, 600)); }
-const st = await db.doc("settings/main").get(); console.log(" R photoVerify", st.data()?.ai?.photoVerify, st.data()?.ai?.photoModel);
-const since = new Date(Date.now() - 8 * 3600e3);
-const q = await db.collection("posts").where("collectedAt", ">=", since).get();
-for (const d of q.docs) { const p = d.data(); if (/SUV서 갑자기 연기/.test(p.title || "")) console.log(" R post", d.id, p.url, JSON.stringify(p.aiAlert || {}).slice(0, 300), p.alertModel || "", p.photoModel || ""); }
+const { getSettings, getSecrets } = await import("./src/db.js");
+const { fetchArticle, photoCands, photoVerify } = await import("./src/alertAi.js");
+const settings = await getSettings(true), secrets = await getSecrets();
+const a = await fetchArticle("https://n.news.naver.com/mnews/article/661/0000087929");
+console.log(" R 사진", !!a.img, "| 본문", a.text.slice(0, 80));
+const text = "달리던 SUV서 갑자기 연기...순식간에 불길 휩싸여 '전소'";
+const log = [];
+const cands = a.img ? await photoCands([a.img], text, settings, secrets, log) : [];
+console.log(" R 후보", JSON.stringify(cands), log.join(" / "));
+const v = cands.length ? await photoVerify([a.img], cands, text, settings, secrets, log) : null;
+console.log(" R 대조", v?.model, JSON.stringify(v?.raw || {}).slice(0, 500), log.join(" / "));
