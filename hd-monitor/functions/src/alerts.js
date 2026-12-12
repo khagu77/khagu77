@@ -302,7 +302,7 @@ const NO_DEATH = /(사망자|사상자|인명\s*피해)(는|가)?\s*(없|발생�
 // 본문에 '인명 피해는 없었다'면 같은 사고 다른 기사에서 빌려 온 '사망'도 무시
 const NO_HARM = /(인명\s*피해|사상자|사망자|다친\s*사람|부상자)(는|은|가)?\s*(없|발생하지)/;
 // AI가 본문을 읽고 '부상'·'없음'이라 하면 같은 사고에서 빌려 온 사망은 버림 · '사망'이면 사망 (제목에 사망 말이 있으면 제목 우선)
-export const isDeath = (p) => (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && !(p._body && NO_HARM.test(p._body) && !DEATH.test(p.title || "")) && !((p._aiHarm === "부상" || p._aiHarm === "없음") && !DEATH.test(p.title || "")) && (p._death || p._aiHarm === "사망" || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
+export const isDeath = (p) => p._multi ? p._aiHarm === "사망" : (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && !(p._body && NO_HARM.test(p._body) && !DEATH.test(p.title || "")) && !((p._aiHarm === "부상" || p._aiHarm === "없음") && !DEATH.test(p.title || "")) && (p._death || p._aiHarm === "사망" || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
 const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
 // 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 주행 중 시동꺼짐 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
@@ -415,11 +415,18 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         const r = await fetch(`https://news.google.com/rss/search?${new URLSearchParams({ q: `"${title}"`, hl: "ko", gl: "KR", ceid: "KR:ko" })}`, { signal: AbortSignal.timeout(6000) });
         if (!r.ok) return null;
         const k = tkey(title);
-        const ats = ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20)
-          .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || "") }))
-          .filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12)).map((x) => x.at);
+        const gid = (u) => (String(u || "").match(/\/articles\/([\w-]+)/) || [])[1] || "";
+        const me = gid(p.url);
+        const hits = ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 20)
+          .map((it) => ({ t: ((it.match(/<title>([^<]*)/) || [])[1] || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), at: Date.parse((it.match(/<pubDate>([^<]*)/) || [])[1] || ""), id: gid((it.match(/<link>([^<]*)/) || [])[1]) }))
+          .filter((x) => x.at && k.length >= 8 && (tkey(x.t) === k || tkey(x.t).startsWith(k) || k.startsWith(tkey(x.t)) && tkey(x.t).length >= 12));
+        if (!hits.length) return null;
+        const ats = hits.map((x) => x.at);
+        // 같은 기사(구글 뉴스 기사 주소가 같음)가 원래 날짜로 검색되면 그 날짜가 진짜 작성일 → 바로 판단 (같은 틀 제목의 다른 사고와 헷갈리지 않음)
+        const same = hits.filter((x) => me && x.id === me).map((x) => x.at);
+        if (same.length) return { p, at: Math.min(...same), first: Math.min(...same) };
         // 같은 틀 제목(예: '[속보] ○○고속도로 승용차 화재사고 처리중')은 날마다 새 사고일 수 있어, 같은 제목이 모두 옛 날짜일 때만 옛 기사로 봄
-        return ats.length ? { p, at: Math.max(...ats), first: Math.min(...ats) } : null;
+        return { p, at: Math.max(...ats), first: Math.min(...ats) };
       } catch { return null; }
     }));
     const fix = [];
@@ -577,8 +584,11 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         if (r.cause) p._aiCause = r.cause;
         if (r.body && r.body !== "불명") p._aiBody = r.body;
         if (r.harm) p._aiHarm = r.harm;
+        // 사건사고 모음 기사(제목은 다른 사건 · 알림 종류 사건은 본문에): 차종·원인·인명 피해는 AI가 읽은 그 사건 기준 · 사진은 다른 사건일 수 있어 사진 차종 판별 안 함
+        if (r.multi) { p._multi = true; if (!r.body || r.body === "불명") delete p._aiBody; }
         if (typeof r.claim === "boolean") p._aiClaim = r.claim;
         // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
+        if (p._multi) { pc.get(p.id).skip = "사건사고 모음 기사"; continue; }
         if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || aiCarText(p)) { pc.get(p.id).skip = "글에 차종 있음"; continue; }
         // 같은 사고를 앞서 사진으로 확인한 차종이 있으면 그대로
         if (p._crashPhoto) { p._photoModel = p._crashPhoto; pc.get(p.id).skip = `같은 사고 앞 기사 ${p._crashPhoto}`; continue; }

@@ -10,7 +10,8 @@ const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 const KIND_KO = { fire: "차량 화재", crash: "돌진 사고", wrong: "역주행 사고", sudden: "급발진 주장 사고", stall: "주행 중 시동꺼짐(동력 상실)" };
 
 const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모니터링 담당자입니다. 아래 기사들은 키워드 규칙으로 고른 '사고 알림' 후보입니다. 각 글에 대해 다음 항목을 따로따로 판단하세요.
-주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요. body가 있으면 기사 원문 본문이니 차종·연식·인명 피해·원인은 body를 가장 믿으세요.
+주의: desc(설명)는 검색 결과 요약이라 다른 기사의 문장이 섞여 있을 수 있습니다. 사건 판단은 반드시 title(제목)이 말하는 사건 기준으로 하세요.
+예외 — 사건사고 모음 기사: body에 서로 다른 사건 여러 개(예: '++++'로 나뉜 부천 보행자 사고 · 제주 차량 화재 · 부산 선박 화재)가 한 꼭지로 실려 있고, 제목은 그중 한 사건인데 kind(예: "차량 화재")에 맞는 사건이 body에 따로 있으면 multi=true로 하고, vehicle·foreign·hyundai·body·model·cands·car·cause·claim·harm을 모두 'kind에 맞는 그 사건' 기준으로만 채우세요 (제목 사건의 차량·사망을 섞지 마세요). 사진은 다른 사건 사진일 수 있으니 이때 model·cands는 글에 적힌 차종으로만. body가 있으면 기사 원문 본문이니 차종·연식·인명 피해·원인은 body를 가장 믿으세요.
 
 - vehicle: 제목의 사건이 '자동차(승용차·SUV·트럭·버스·택시 등) 자체에 불이 남', '차가 돌진·역주행·충돌함', '급발진 주장 사고', '주행 중 시동꺼짐·동력 상실(로 인한 사고 포함)' 중 하나인가. 시동 꺼짐 '기능'(ISG·오토스탑) 소개, 방전·겨울철 시동 팁은 false. 차 안 물건(부탄가스·라이터·보조배터리)이 터져 차에 불이 난 것도 true.
   false 예: 건물·주택·식당·공장 가스폭발이나 화재, 산불·폭풍 같은 재해, 낙뢰·폭우·강풍 '피해 속출' 같은 날씨·재해 종합 기사(창고·건물 화재로 차 한 대가 같이 탔다는 줄이 섞여 있어도 false), 버스 운행·민원·정책, 캠페인·교육·보험·통계·주가, 영화·게임, 지명·이름이 차종과 같을 뿐인 글(미국 '○○ 카운티').
@@ -29,6 +30,7 @@ const PROMPT = (items, photo) => `당신은 현대자동차 온라인 이슈 모
   · 공식 원인이 '조사 중'이어도 불·사고가 시작된 곳이나 처음 본 상황이 적혀 있으면 그것을 요약 (예: "왼쪽 앞바퀴에서 연기와 불꽃이 발생한 것을 발견" → "앞바퀴 연기·불꽃 발생", "엔진룸에서 연기가 나" → "엔진룸 연기 발생", "가속페달을 밟았다고 진술" → "가속페달 밟음 진술"). 그런 내용도 전혀 없을 때만 "".
   · 그 밖의 예: "페달 오조작 추정", "졸음운전", "운전자 건강 이상". "음주·약물 상태는 아니었다"처럼 아니라고 한 것은 원인이 아닙니다.
   · 기사에 실제로 적힌 말로만 요약하세요. 라이터·부탄가스·보조배터리·음주처럼 기사에 없는 물건·행위를 넣지 말고, 다른 기사·일반 상식으로 짐작하지 마세요. 한 기사에 여러 사건(예: 건물 화재와 별개의 교통사고)이 묶여 있으면 차량 사고의 원인만, 서로 다른 사건을 이어 붙이지 마세요.
+- multi: 위 '사건사고 모음 기사' 예외에 해당하는가 (제목 사건과 kind 사건이 서로 다른 사건이면 true · 같은 사건이면 false).
 - claim: 운전자·가족 등이 '급발진'을 주장하는가 (기사 전문 기준 · 기자가 가능성만 언급하거나 급발진이 아니라고 확인됐으면 false).
 - harm: 이 기사 기준 인명 피해. "사망"(숨지거나 사망자 발생), "부상"(다쳤지만 사망 없음), "없음"(인명 피해 없다고 적힘), "불명"(안 나옴) 중 하나.
 - conf: model 확신 정도 0~1 (사진이 흐리거나 가려졌거나, 자료사진·소방차만 보이면 0.5 이하 · 다 탄 차라도 결정적 특징이 2가지 이상 분명하면 낮추지 않음). 불에 다 탄 차도 도장·유리·플라스틱만 없어질 뿐 차체 뼈대·실루엣·펜더의 램프 자리(예: 제네시스 두 줄 사이드 리피터 홈)·휠 모양은 남습니다. 그런 특징이 분명히 보이면 탔다는 이유만으로 판단을 포기하지 마세요.
@@ -134,7 +136,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
         contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, cands: { type: "ARRAY", items: { type: "STRING" } }, conf: { type: "NUMBER" }, car: { type: "STRING" }, cause: { type: "STRING" }, claim: { type: "BOOLEAN" }, harm: { type: "STRING", enum: ["사망", "부상", "없음", "불명"] } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
+          responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, vehicle: { type: "BOOLEAN" }, foreign: { type: "BOOLEAN" }, hyundai: { type: "BOOLEAN" }, reason: { type: "STRING" }, body: { type: "STRING" }, evidence: { type: "ARRAY", items: { type: "STRING" } }, model: { type: "STRING" }, cands: { type: "ARRAY", items: { type: "STRING" } }, conf: { type: "NUMBER" }, car: { type: "STRING" }, cause: { type: "STRING" }, claim: { type: "BOOLEAN" }, multi: { type: "BOOLEAN" }, harm: { type: "STRING", enum: ["사망", "부상", "없음", "불명"] } }, required: ["id", "vehicle", "foreign", "hyundai", "reason"] } },
         },
       }, secrets, settings, 75000, freeBlocked);
     const j = r.j;
@@ -146,7 +148,7 @@ export async function alertCheck(posts, kindOf, settings, secrets, log = []) {
     }
     const arr = JSON.parse(j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
     const out = new Map();
-    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)], img: imgs[list.findIndex((p) => p.id === x.id)] || null, car: String(x.car || "").trim().slice(0, 30), cause: String(x.cause || "").trim().slice(0, 24), harm: ["사망", "부상", "없음"].includes(x.harm) ? x.harm : "", claim: typeof x.claim === "boolean" ? x.claim : null, cands: Array.isArray(x.cands) ? x.cands.map((c) => asModel(String(c))).filter(Boolean).map((c) => c.replace(/\s*EV$/, " EV")).slice(0, 3) : [] });
+    for (const x of arr) if (list.some((p) => p.id === x.id)) out.set(x.id, { real: x.vehicle !== false && !(x.foreign === true && x.hyundai !== true && !photoModel({ model: x.model, conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}` })), vehicle: x.vehicle, foreign: x.foreign, hyundai: x.hyundai, reason: String(x.reason || "").slice(0, 60), model: String(x.model || "").trim(), conf: Number(x.conf) || 0, body: String(x.body || ""), evidence: Array.isArray(x.evidence) ? x.evidence.slice(0, 5).map(String) : [], text: `${list.find((p) => p.id === x.id)?.title || ""} ${list.find((p) => p.id === x.id)?.desc || ""}`, photo: !!imgs[list.findIndex((p) => p.id === x.id)], img: imgs[list.findIndex((p) => p.id === x.id)] || null, car: String(x.car || "").trim().slice(0, 30), cause: String(x.cause || "").trim().slice(0, 24), harm: ["사망", "부상", "없음"].includes(x.harm) ? x.harm : "", claim: typeof x.claim === "boolean" ? x.claim : null, multi: x.multi === true, cands: Array.isArray(x.cands) ? x.cands.map((c) => asModel(String(c))).filter(Boolean).map((c) => c.replace(/\s*EV$/, " EV")).slice(0, 3) : [] });
     st.lastErr = null;
     await setState("ai_alert", st);
     return out;
