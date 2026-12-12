@@ -20,6 +20,7 @@ export const revealedModels = (t) => Object.keys(MODELS).filter((m) => MODELS[m]
 // 직접 적어 둔 공개 차 (at부터 150일) · 기사로 자동 기록되는 것은 status/revealed
 const REVEALED_SEED = { 싼타페: { at: "2026-12-01", kind: "pe" }, 그랜저: { at: "2026-12-01", kind: "pe" }, G90: { at: "2026-12-01", kind: "pe" } };
 let REVEALED = { ...REVEALED_SEED };
+export const revealedNow = (now = Date.now()) => Object.keys(REVEALED).filter((m) => { const r = REVEALED[m]; return now - Date.parse(r.at) < 150 * 864e5 && now >= Date.parse(r.at); });
 export const setRevealed = (m, seed = true) => { REVEALED = { ...(seed ? REVEALED_SEED : {}), ...(m || {}) }; };
 const LEAK_ALWAYS = /기밀|대외\s*비|내부\s*(문건|문서|자료)|사내\s*(문건|문서|자료)/;
 const NEXT_GEN = /풀\s*체인지|완전\s*변경|차세대|다음\s*세대/;

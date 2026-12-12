@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { getState, setState } from "./db.js";
 import { asModel } from "./classify.js";
 import { BODY, LINEUP, bookText } from "./carBook.js";
+import { revealedNow } from "./leak.js";
 
 const ptDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const KIND_KO = { fire: "차량 화재", crash: "돌진 사고", wrong: "역주행 사고", sudden: "급발진 주장 사고", stall: "주행 중 시동꺼짐(동력 상실)" };
@@ -277,7 +278,11 @@ ${bookText()}` }];
 // 카톡 카드가 다 정해진 뒤, 카드 내용(종류·차종/원인 줄)과 원문을 같이 보고 한 번 더 확인
 //  send: 그대로 · plain: 카드 종류만 틀림 → 일반 카드로 · drop: 분명히 보내면 안 됨 (옛 기사·현대차 무관·광고 등)
 //  애매하면 send (중요한 알림을 빠뜨리지 않게) · AI를 못 쓰면 null(모두 그대로 보냄)
-const REVIEW_PROMPT = (items, today) => `당신은 현대자동차 온라인 이슈 모니터링 알림의 최종 검수자입니다. 오늘은 ${today}(한국 시간)입니다.
+const REVIEW_PROMPT = (items, today, revealed) => `당신은 현대자동차 온라인 이슈 모니터링 알림의 최종 검수자입니다. 오늘은 ${today}(한국 시간)입니다.
+[최신 정보 — 당신이 알고 있는 것보다 이것을 믿으세요]
+· 이미 출시되어 판매 중인 현대차·제네시스 차종: ${LINEUP}. 이 차들의 현재 모델 실물·주행 모습·사진·시승·후기는 유출이 아닙니다 (예: GV90은 이미 출시된 차).
+· 최근 디자인이 공식 공개된 부분변경(페이스리프트): ${revealed.join(", ") || "없음"}. 이 차들의 페이스리프트 실물·주행 모습도 유출이 아닙니다.
+· 기아(K3·K5·K8·쏘렌토·스포티지·카니발·EV 시리즈·리오 등), BMW·벤츠 등은 현대차·제네시스가 아닙니다. 해시태그(#현대자동차)만 붙은 다른 브랜드 글은 현대차 무관입니다.
 아래 글들은 담당자들에게 카카오톡 알림으로 곧 나갈 카드입니다. card는 카드 종류, line은 카드에 적힐 차종·원인 줄, posted는 시스템이 아는 게시 시각입니다.
 각 글의 title·desc·body(있으면 원문 본문)를 꼼꼼히 끝까지 읽고 다음을 확인하세요.
 
@@ -306,7 +311,7 @@ export async function finalReview(items, settings, secrets, log = []) {
   st.used = (st.used || 0) + 1;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   try {
-    const body = { contents: [{ role: "user", parts: [{ text: REVIEW_PROMPT(items, today) }] }], generationConfig: { responseMimeType: "application/json",
+    const body = { contents: [{ role: "user", parts: [{ text: REVIEW_PROMPT(items, today, revealedNow()) }] }], generationConfig: { responseMimeType: "application/json",
       responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, v: { type: "STRING", enum: ["send", "plain", "drop"] }, reason: { type: "STRING" }, fix: { type: "STRING" } }, required: ["id", "v", "reason"] } } } };
     // 서버가 붐비면(503·500) 가벼운 모델로 한 번 더
     let r = await gfetch(ai.reviewModel || "gemini-flash-latest", body, secrets, settings, 60000);

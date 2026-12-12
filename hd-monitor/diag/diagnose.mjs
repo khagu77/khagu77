@@ -1,4 +1,4 @@
-// 점검(Gemini 무료 호출만 · 글 데이터 안 바꿈) — 최종 검수 판정 시험: 오늘 잘못 나간 알림 + 정상 알림
+// 점검(Gemini 무료 호출만 · 글 데이터 안 바꿈) — 최종 검수 판정 시험(최신 차종 정보 추가): 오늘 잘못 나간 알림 + 정상 알림
 import { initializeApp } from "firebase-admin/app"; initializeApp();
 const { db, getSettings, getSecrets } = await import("./src/db.js");
 const { infoLines } = await import("./src/alerts.js");
