@@ -2,7 +2,7 @@
 import { initializeApp } from "firebase-admin/app"; initializeApp();
 const { db } = await import("./src/db.js");
 const { previewUrl } = await import("./src/preview.js");
-const q = await db.collection("posts").where("collectedAt", ">=", new Date(Date.now() - 14 * 86400e3)).where("alerted", "==", true).get();
+const q = await db.collection("posts").where("alertedAt", ">=", new Date(Date.now() - 14 * 86400e3)).get();
 const rows = q.docs.map((d) => ({ id: d.id, ...d.data() }));
 const by = {};
 for (const p of rows) { const k = `${p.channel}/${p.via || "-"}`; by[k] = by[k] || { n: 0, nodate: 0 }; by[k].n++; if (!p.postedAt) by[k].nodate++; }
