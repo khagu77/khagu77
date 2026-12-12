@@ -199,14 +199,16 @@ export function aiCauseOk(cause, text) {
   return !CAUSE_FACTS.some((re) => re.test(c) && !re.test(t));
 }
 export function infoLines(p, maxModels = 3) {
-  let ms = modelsIn(p, maxModels);
+  // 사건사고 모음 기사: 제목·요약·본문의 차종은 다른 사건 것일 수 있어 AI가 읽은 그 사건 차량 · 같은 사고 다른 기사 차종 · 사진 추정만
+  const multi = !!p._multi;
+  let ms = multi ? [] : modelsIn(p, maxModels);
   // 글에 차종이 없어도 차종이 분명한 동호회(카페 이름에 차종 하나)면 그 차종 (예: 그랜저리더스클럽 → 그랜저)
-  if (!ms.length && p.channel === "cafe") { const m = sourceModel(p, true); if (m) ms = [m]; }
+  if (!multi && !ms.length && p.channel === "cafe") { const m = sourceModel(p, true); if (m) ms = [m]; }
   // 글·동호회 이름으로 못 찾으면 알림 AI가 기사 사진(휠·전조등·후미등·실루엣)으로 본 차종
   // 본문에 현대차·제네시스 차종 이름이 나오면 (제목·요약엔 없어도)
-  if (!ms.length && p._body && /현대|제네시스|hyundai|genesis/i.test(p._body)) { const m = sourceModel({ source: p._body, title: "" }, true); if (m) ms = [m]; } // 차종이 하나만 나올 때만
+  if (!multi && !ms.length && p._body && /현대|제네시스|hyundai|genesis/i.test(p._body)) { const m = sourceModel({ source: p._body, title: "" }, true); if (m) ms = [m]; } // 차종이 하나만 나올 때만
   // 자동차 커뮤니티·동호회 글: 제목·본문에 현대차 차종 이름이 그대로 적혀 있으면 (기본어에 없는 유니버스·마이티 같은 상용차도)
-  if (!ms.length && ["bobae", "clien", "ppomppu", "cafe"].includes(p.channel)) { const m = textModel(`${p.title || ""} ${p.desc || ""} ${p._body || ""}`); if (m) ms = [m]; }
+  if (!multi && !ms.length && ["bobae", "clien", "ppomppu", "cafe"].includes(p.channel)) { const m = textModel(`${p.title || ""} ${p.desc || ""} ${p._body || ""}`); if (m) ms = [m]; }
   // AI가 이 기사에서 읽은 차량 표기 (기사 글자에 실제로 있는 말일 때만 · '차량'·'승용차'처럼 뭉뚱그린 말이면 사진 추정이 낫음)
   const aiCar = aiCarText(p);
   if (!ms.length && aiCar) ms = [aiCar];
@@ -214,7 +216,7 @@ export function infoLines(p, maxModels = 3) {
   if (!ms.length && p._photoModel) ms = [`${p._photoModel}(사진 추정)`];
   // 차종 이름이 없으면 '2022년식 전기차'처럼 연식+차 종류가 나올 때 → '22년식 전기차'
   // '2001년식 현대 카고 4.5톤 화물차'처럼 사이에 제조사·이름·톤수가 끼어도 → '01년식 현대 카고 4.5톤 화물차'
-  const yr = ms.length ? null : crashText(p).match(/(?:19|20)?(\d{2})\s*년\s*식\s*((?:[가-힣A-Za-z0-9.]{1,8}\s*){0,3}?)(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
+  const yr = ms.length || multi ? null : crashText(p).match(/(?:19|20)?(\d{2})\s*년\s*식\s*((?:[가-힣A-Za-z0-9.]{1,8}\s*){0,3}?)(전기\s*차|전기\s*SUV|하이브리드\s*차?|SUV|승용차|화물차|트럭|버스|승합차|차량|차)/);
   const yrTxt = yr ? `${yr[1]}년식 ${`${yr[2] || ""}${yr[3]}`.replace(/\s+/g, " ").trim()}`.slice(0, 26) : "";
   let head = `🛞 : ${ms.length ? ms.join(", ") : yrTxt || vehType(p)}`;
   const kind = KIND[issueEmoji(p)];
@@ -590,19 +592,38 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         if (r.body && r.body !== "불명") p._aiBody = r.body;
         if (r.harm) p._aiHarm = r.harm;
         // 사건사고 모음 기사(제목은 다른 사건 · 알림 종류 사건은 본문에): 차종·원인·인명 피해는 AI가 읽은 그 사건 기준 · 사진은 다른 사건일 수 있어 사진 차종 판별 안 함
-        if (r.multi) { p._multi = true; if (!r.body || r.body === "불명") delete p._aiBody; }
+        if (r.multi) {
+          p._multi = true; if (!r.body || r.body === "불명") delete p._aiBody;
+          // 제목 낱말로 붙인 '같은 사고' 정보(차종·원인·급발진·사진 차종·관련 기사)는 제목 사건 것이라 버리고, AI가 읽은 그 사건 요약(event)으로 같은 사고 기사를 다시 찾음
+          for (const f of ["_crashModel", "_tags", "_claim", "_crashPhoto", "_death", "_relUrls"]) delete p[f];
+          const ew = crashWords(r.event || "");
+          if (ew.size >= 2) {
+            const kind = KIND[issueEmoji(p)];
+            const same = crashes.filter((x) => ((x.k || "crash") === kind || (x.k !== "fire" && kind !== "fire")) && x.u !== p.url);
+            const bm = _borrowModel(ew, same);
+            if (bm) p._crashModel = bm;
+            for (const x of same) if (sameCrash(ew, new Set(x.w))) {
+              p._tags = [...new Set([...(p._tags || []), ...(x.tg || [])])];
+              if (x.cl) p._claim = true;
+              if (x.pm && !p._crashPhoto) p._crashPhoto = x.pm;
+              if (x.u) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
+            }
+            pc.get(p.id).event = r.event;
+          }
+        }
         if (typeof r.claim === "boolean") p._aiClaim = r.claim;
         // 글·카페에 차종이 없을 때만: 기사 사진을 후보 차종 공식 기준 사진(차체·휠)과 대조 (한 번에 최대 3건)
-        if (p._multi) { pc.get(p.id).skip = "사건사고 모음 기사"; continue; }
-        if (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || aiCarText(p)) { pc.get(p.id).skip = "글에 차종 있음"; continue; }
+        // 사건사고 모음 기사: 제목·요약의 차종은 다른 사건 것일 수 있어 안 보고, 같은 사고 다른 기사에서 찾은 차종·사진만 씀
+        if (p._multi ? (p._crashModel || aiCarText(p)) : (modelsIn(p, 1).length || sourceModel(p, true) || p._crashModel || aiCarText(p))) { pc.get(p.id).skip = "글에 차종 있음"; continue; }
         // 같은 사고를 앞서 사진으로 확인한 차종이 있으면 그대로
         if (p._crashPhoto) { p._photoModel = p._crashPhoto; pc.get(p.id).skip = `같은 사고 앞 기사 ${p._crashPhoto}`; continue; }
         if (checks >= 3) { pc.get(p.id).skip = "한 번에 3건 넘음"; continue; }
         // 이 기사 사진 + 같은 사고 다른 기사 사진(최대 2장)을 공식 기준 사진과 대조 — 영상 기사처럼 대표 사진에 차가 안 보일 때 보완
         const rel = (await Promise.all((p._relUrls || []).slice(-2).map((u) => ogImage(u)))).filter(Boolean);
-        const imgs = [r.img, ...rel].filter(Boolean);
+        // 모음 기사의 대표 사진은 다른 사건 사진일 수 있어 같은 사고 다른 기사 사진만
+        const imgs = [p._multi ? null : r.img, ...rel].filter(Boolean);
         // 기사 대표 사진을 못 받았으면 수집할 때 저장한 미리보기 사진으로라도
-        if (!imgs.length && p.thumb) { const t = await fetchImg(p.thumb); if (t) { imgs.push(t); pc.get(p.id).thumb = true; } else pc.get(p.id).thumbWhy = imgFail.get("_last") || ""; }
+        if (!imgs.length && p.thumb && !p._multi) { const t = await fetchImg(p.thumb); if (t) { imgs.push(t); pc.get(p.id).thumb = true; } else pc.get(p.id).thumbWhy = imgFail.get("_last") || ""; }
         pc.get(p.id).imgs = imgs.length;
         if (!imgs.length) continue;
         checks++;
@@ -610,7 +631,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         const cands = r.cands?.length ? r.cands : await photoCands(imgs, text, ctx.settings, secrets, log);
         const v = cands?.length ? await photoVerify(imgs, cands, text, ctx.settings, secrets, log) : null;
         Object.assign(pc.get(p.id), { cands: cands || [], verify: v ? { model: v.model || "", raw: JSON.stringify(v.raw || {}).slice(0, 600) } : null });
-        if (v?.model) { p._photoModel = v.model; learned.push({ w: [...crashWords(p.title)].slice(0, 12), k: KIND[issueEmoji(p)], pm: v.model, at: Date.now() }); }
+        if (v?.model) { p._photoModel = v.model; learned.push({ w: [...crashWords(p._multi && pc.get(p.id).event ? pc.get(p.id).event : p.title)].slice(0, 12), k: KIND[issueEmoji(p)], pm: v.model, at: Date.now() }); }
       }
       if (pc.size) { const b = db.batch(); for (const [id, v] of pc) b.update(db.doc(`posts/${id}`), { photoCheck: v }); await b.commit().catch(() => {}); }
       const read = acc.filter((p) => p._aiCar || p._aiCause || p._aiHarm);

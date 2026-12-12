@@ -1175,3 +1175,10 @@ test("유출: 다른 브랜드 차 실물·페리 글은 유출 아님 (예: BMW
   assert.equal(isLeak({ channel: "cafe", title: "팰리세이드 페리 실물 포착 (옆에 쏘렌토)" }), true);
   setRevealed({});
 });
+
+test("사건사고 모음 기사: 화재 카드는 화재 사건 차량만 (제목 사건 차종·사망 안 섞음)", () => {
+  const p = { channel: "news", title: "'우회전하려다' 그만…덤프트럭에 치인 80대 참변", desc: "제주에선 달리던 차에서 불", kw: ["화재"], kwGroups: ["accident"], _multi: true, _aiRead: true, _aiCar: "SUV", _aiBody: "SUV", _aiHarm: "없음", _crashModel: "GV80" };
+  const line = infoLines(p).join(" ");
+  assert.ok(/GV80/.test(line), line);
+  assert.ok(!/트럭/.test(line), line);
+});
