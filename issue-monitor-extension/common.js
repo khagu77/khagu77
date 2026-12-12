@@ -370,6 +370,9 @@ function titleCarCodes(title, carCodes) {
   const t = raw.replace(/\s+/g, "");
   const found = new Map(); // 기본 코드 → 가장 긴 이름의 코드
   for (const { code, names } of carCodes) {
+    // 단종 AE(1세대 아이오닉)는 그냥 '아이오닉'으로는 잡지 않음 (담당자 지적 2026-12-13 allfm01/2191308: 제목 "아이오닉 자동주차…" 때문에
+    // 마지막 이중 확인에서 바르게 고친 CE PE 를 다시 AE 로 바꿈). '아이오닉 하이브리드'·'1세대 아이오닉' 등 분명할 때만
+    if (isRetiredAe(code) && !aeAllowed(raw)) continue;
     // 고성능 N 코드(NE N, CN7 N 등)는 글에 "아이오닉5 N"·"아반떼N"처럼 차명 바로 뒤에 N 이 있을 때만 (담당자 재지적 2026-11-14: "아이오닉5" 글이 NE N 으로 잡힘)
     // 단 "아이오닉5 N라인 / N-line" 은 고성능 N 이 아니라 일반 모델(NE·NE PE) (담당자 지적 2026-11-26: cafeclip/1326653 N라인을 NE N 으로 씀)
     if (/ N$/.test(code) && !names.some((n) => {
