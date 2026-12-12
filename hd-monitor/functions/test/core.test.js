@@ -1097,6 +1097,8 @@ test("공장·작업장 안전사고 (협착·끼여·끼인 등)", () => {
   assert.ok(g("현대차 아산공장 근로자 숨진 채 발견").includes("work_safety"));
   assert.ok(g("현대차 연구원 극단적 선택…직장 내 괴롭힘 의혹").includes("work_safety"));
   assert.ok(g("현대자동차 직원 자살 사건 경찰 조사").includes("work_safety"));
+  assert.ok(g("현대차 남양연구소 직원 극단적 선택").includes("work_safety"));
+  assert.ok(g("현대차 연구원 스스로 목숨 끊어").includes("work_safety"));
   assert.ok(g("현대차 직원, 술자리서 동료 폭행 입건").includes("work_safety"));
   assert.ok(!g("현대차 아반떼 몰던 20대 숨져…빗길 사고").includes("work_safety"));
   assert.ok(!g("현대차 직원 친절 서비스 후기", "cafe").includes("work_safety"));
@@ -1108,7 +1110,7 @@ test("산재(work_safety) 글 카톡 카드는 '산재 사고 발생' 띠", () =
   const q = { channel: "news", title: "부산서 달리던 승용차 엔진룸 화재", source: "채널A", isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
   assert.doesNotMatch(alertCard(q, "https://x/go").content.image_url, /worksafe/);
   // 차량 사고 글이 '공장' 말 때문에 산재 묶음에도 걸려도 차량 사고 띠가 먼저
-  assert.doesNotMatch(alertCard({ ...q, kwGroups: ["work_safety"] }, "https://x/go").content.image_url, /worksafe/);
+  assert.match(alertCard({ ...q, kw: ["화재"], kwGroups: ["accident", "work_safety"] }, "https://x/go").content.image_url, /kakao\/fire\.jpg/);
 });
 
 test("노사 갈등(labor): 파업·쟁의 글 분류 · 카톡 카드 '노사 갈등' 띠", () => {
