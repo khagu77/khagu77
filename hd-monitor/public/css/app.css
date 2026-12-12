@@ -1044,7 +1044,9 @@ a.safe-col:hover i { filter: brightness(1.15); }
 .region-list.rank { gap: 7px; }
 .region-more { font-size: 11.5px; line-height: 1.5; margin-top: 2px; }
 .rh-prev { stroke: var(--text-3); stroke-opacity: .28; stroke-width: 7; stroke-linecap: round; pointer-events: none; }
-.rh-legend text { font-size: 9px; fill: var(--text-3); }
+/* 비교 기간 범례: 그래프 아래 가운데 (모바일에서 왼쪽 구석에 크게 붙던 것 고침) */
+.rh-leg { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--text-3); }
+.rh-leg i { width: 14px; height: 5px; border-radius: 3px; background: var(--text-3); opacity: .35; }
 .basis-wrap { margin: -6px 0 12px; }
 .basis-wrap > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; user-select: none; font-size: 12px; font-weight: 700; color: var(--text-3); padding: 4px 11px; border-radius: 99px; border: 1px solid var(--line); transition: color .2s, border-color .2s; }
 .basis-wrap > summary::-webkit-details-marker { display: none; }

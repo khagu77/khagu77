@@ -287,9 +287,9 @@ export function radialHours(el, values, prev = null, prevName = "전일") {
   const lbl = [0, 6, 12, 18].map((hh) => { const a = (hh / 24) * Math.PI * 2 - Math.PI / 2; const rr = r0 + len + 15; return `<text x="${(cx + rr * Math.cos(a)).toFixed(1)}" y="${(cy + rr * Math.sin(a) + 4).toFixed(1)}" class="rh-lbl">${hh}시</text>`; }).join("");
   el.innerHTML = `<svg viewBox="0 0 240 240" class="rh-svg">
       <circle cx="${cx}" cy="${cy}" r="${r0 + len + 3}" class="rh-ring"/><circle cx="${cx}" cy="${cy}" r="${r0 - 4}" class="rh-core"/>
-      ${bars}${lbl}${prev ? `<g class="rh-legend"><line x1="6" y1="232" x2="16" y2="232" class="rh-prev"/><text x="20" y="235">${prevName}</text></g>` : ""}
+      ${bars}${lbl}
       <text x="${cx}" y="${cy}" class="rh-big">${total ? `${peak}시` : "-"}</text><text x="${cx}" y="${cy + 21}" class="rh-sub">${total ? "가장 많음" : "기록 없음"}</text>
-    </svg>`;
+    </svg>${prev ? `<div class="rh-leg"><i></i>${prevName}</div>` : ""}`;
   el.querySelectorAll("[data-h]").forEach((c) => {
     c.addEventListener("mousemove", (e) => showTip(e, `<b>${c.dataset.h}시</b>${fmtNum(c.dataset.v)}건 (${total ? Math.round((c.dataset.v / total) * 100) : 0}%)${prev ? `<br><small>${prevName} ${fmtNum(prev[+c.dataset.h] || 0)}건</small>` : ""}`));
     c.addEventListener("mouseleave", hideTip);
