@@ -4,7 +4,7 @@ const { db, getSettings, getSecrets } = await import("./src/db.js");
 const { infoLines } = await import("./src/alerts.js");
 const { finalReview } = await import("./src/alertAi.js");
 const settings = await getSettings(true), secrets = await getSecrets();
-const cases = [["관악터널", "차량 화재", "옛 기사 → drop"], ["GV90 실물 보면", "보안·유출", "출시 차 → drop/plain"], ["I7 페리", "보안·유출", "BMW → drop"], ["플래그십의 기준", "보안·유출", "출시 홍보 → drop/plain"], ["싼타페 페이스리프트 주행", "보안·유출", "공개 차 → drop/plain"], ["덤프트럭에 치인 80대", "차량 화재", "모음 기사 → send(+fix)"], ["약수역 인도로 승용차 돌진", "돌진 사고", "정상 → send"], ["달리던 SUV서 갑자기 연기", "차량 화재", "정상 → send"], ["양천소방서, 양천구", "돌진 사고", "옛 기사 → drop"]];
+const cases = [["관악터널", "차량 화재", "옛 기사 → drop"], ["GV90 실물 보면", "보안·유출", "출시 차 → drop/plain"], ["I7 페리", "보안·유출", "BMW → drop"], ["플래그십의 기준", "보안·유출", "출시 홍보 → drop/plain"], ["싼타페 페이스리프트 주행", "보안·유출", "공개 차 → drop/plain"], ["덤프트럭에 치인 80대", "차량 화재", "모음 기사 → send(+fix)"], ["약수역 인도로 승용차 돌진", "돌진 사고", "정상 → send"], ["달리던 SUV서 갑자기 연기", "차량 화재", "정상 → send"], ["양천소방서, 양천구", "돌진 사고", "옛 기사 → drop"], ["K3(리오)", "보안·유출", "기아 → drop"]];
 const q = await db.collection("posts").where("collectedAt", ">=", new Date(Date.now() - 3 * 86400e3)).get();
 const items = [], want = {};
 for (const [k, card, exp] of cases) {
