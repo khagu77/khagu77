@@ -272,3 +272,51 @@ ${bookText()}` }];
     return [];
   }
 }
+
+// ── 보내기 직전 최종 검수 ──
+// 카톡 카드가 다 정해진 뒤, 카드 내용(종류·차종/원인 줄)과 원문을 같이 보고 한 번 더 확인
+//  send: 그대로 · plain: 카드 종류만 틀림 → 일반 카드로 · drop: 분명히 보내면 안 됨 (옛 기사·현대차 무관·광고 등)
+//  애매하면 send (중요한 알림을 빠뜨리지 않게) · AI를 못 쓰면 null(모두 그대로 보냄)
+const REVIEW_PROMPT = (items, today) => `당신은 현대자동차 온라인 이슈 모니터링 알림의 최종 검수자입니다. 오늘은 ${today}(한국 시간)입니다.
+아래 글들은 담당자들에게 카카오톡 알림으로 곧 나갈 카드입니다. card는 카드 종류, line은 카드에 적힐 차종·원인 줄, posted는 시스템이 아는 게시 시각입니다.
+각 글의 title·desc·body(있으면 원문 본문)를 꼼꼼히 끝까지 읽고 다음을 확인하세요.
+
+1) 날짜: 본문·제목에 적힌 사건 날짜·연도가 오늘 소식이 아니라 분명히 몇 달·몇 년 전 일인가 (예: 본문에 '2020년 4월 1일', 입력 2020.04.02). 과거 사건을 '오늘 새로' 다룬 기사(재판 선고, 1주기 추모, 후속 보도)는 오늘 소식입니다.
+2) 대상: card가 "보안·유출" 또는 "일반 이슈"인데 현대차·제네시스와 전혀 상관없는 글인가 (다른 브랜드 차 이야기, 광고·홍보·구인·판매글, 일반 생활 글). 사고 카드(차량 화재·돌진·역주행·급발진·시동꺼짐)는 차종을 몰라도 차량 사고면 정상입니다.
+3) 카드 종류: card가 본문 내용과 맞는가.
+   - "보안·유출": 아직 공개되지 않은 신차·내부 문서·위장막 테스트카·스파이샷 같은 '유출' 내용이어야 함. 이미 공식 공개·출시된 차 소개·시승·후기·홍보, 다른 브랜드 차, 단순 '신차' 해시태그는 아님.
+   - "산재 사고": 공장·작업장 안전사고나 임직원 사망·사건사고. "노사 갈등": 현대차·제네시스(또는 그 공장·노조) 노조·파업·교섭 갈등.
+   - 사고 카드: 그 종류의 차량 사고가 글에 실제로 있어야 함 (여러 사건 모음 기사면 그중 하나라도 있으면 맞음).
+4) line: 차종·원인·인명 피해 표시가 본문과 분명히 어긋나는가 (예: 화재 카드인데 다른 사건의 '트럭'·'사망'이 적힘).
+
+판정 v:
+- "drop": 1)에서 분명히 옛 기사이거나, 2)에서 분명히 현대차·제네시스와 무관(사고 카드 제외)하거나, 3)에서 카드 종류가 틀렸고 일반 이슈로도 현대차와 무관할 때.
+- "plain": 3) 카드 종류만 틀리고 현대차·제네시스 관련 이슈로는 볼 만할 때 (일반 카드로 보냄).
+- "send": 그 밖 모두. 확실하지 않으면 반드시 "send". 4)만 어긋나면 "send"로 하고 fix에 고칠 점을 적으세요.
+reason: 판단 이유 40자 이내 한국어. fix: line이 틀렸으면 무엇이 틀렸는지 30자 이내, 아니면 "".
+
+글 목록(JSON):
+${JSON.stringify(items)}`;
+export async function finalReview(items, settings, secrets, log = []) {
+  const ai = settings.ai || {};
+  if (!items.length || !(secrets.geminiKey || secrets.geminiPaidKey) || ai.finalReview === false) return null;
+  const st = await getState("ai_review");
+  if (st.day !== ptDay()) { st.day = ptDay(); st.used = 0; }
+  if ((st.used || 0) >= (Number(ai.reviewDailyMax) || 300)) { log.push("최종 검수: 하루 상한 → 그대로 보냄"); return null; }
+  st.used = (st.used || 0) + 1;
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  try {
+    const model = ai.reviewModel || "gemini-flash-latest";
+    const r = await gfetch(model, { contents: [{ role: "user", parts: [{ text: REVIEW_PROMPT(items, today) }] }], generationConfig: { responseMimeType: "application/json",
+      responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, v: { type: "STRING", enum: ["send", "plain", "drop"] }, reason: { type: "STRING" }, fix: { type: "STRING" } }, required: ["id", "v", "reason"] } } } }, secrets, settings, 60000);
+    await setState("ai_review", st);
+    if (r.paid) log.push("최종 검수: 무료 한도 초과 → 유료 키");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const arr = JSON.parse(r.j.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "[]");
+    return new Map((Array.isArray(arr) ? arr : []).filter((x) => x && x.id).map((x) => [String(x.id), { v: ["send", "plain", "drop"].includes(x.v) ? x.v : "send", reason: String(x.reason || "").slice(0, 60), fix: String(x.fix || "").slice(0, 40) }]));
+  } catch (e) {
+    await setState("ai_review", st).catch(() => {});
+    log.push(`최종 검수 건너뜀(그대로 보냄): ${String(e.message).slice(0, 80)}`);
+    return null;
+  }
+}
