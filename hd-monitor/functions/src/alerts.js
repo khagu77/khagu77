@@ -405,7 +405,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 구글 뉴스가 몇 년 전 기사를 오늘 날짜로 다시 내보낼 때가 있음(예: 2013년 기사가 오늘 날짜로) → 같은 제목으로 구글 뉴스를 한 번 더 찾아
   // 최근 3일 안 같은 사고 기사는 없고 30일 넘은 같은 사고 기사만 2건 이상이면 '옛 기사 재노출'로 보고 보내지 않음 (최대 4건)
   {
-    const chk = picked.filter((p) => p.via === "gnews" && KIND[issueEmoji(p)]).slice(0, 4);
+    const chk = picked.filter((p) => p.via === "gnews" && KIND[issueEmoji(p)]).slice(0, 8);
     for (const p of chk) {
       try {
         const title = String(p.title).replace(/\s+-\s+[^-]+$/, "").slice(0, 80);
@@ -426,7 +426,22 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
           log.push(`알림: 옛 기사 재노출로 보고 뺌 (같은 사건 ${oldDay} 기사 ${old}건) · ${String(p.title).slice(0, 30)}`);
           missAcc(p, `옛 기사 재노출: 같은 사건 ${oldDay} 보도`);
         }
+        p._gFresh = fresh;
       } catch {}
+    }
+  }
+  // 구글 뉴스 단독 사고 기사: 구글 뉴스는 원문 주소·작성일을 알려 주지 않아 몇 년 전 기사(예: 2020년 JTBC 관악터널 화재)가 오늘 날짜로 들어옴
+  //  → 같은 사고를 다룬 다른 기사(네이버 등 다른 경로로 이번·최근 24시간에 들어온 글 · 구글 뉴스 최근 3일 다른 제목 기사)가 하나도 없으면 보내지 않음
+  //     진짜 새 사고는 보통 다른 언론·경로로도 함께 들어오고, 그 글로 알림이 감
+  {
+    const prior = (st.crashes || []).filter((x) => x.at > now - 24 * 3600e3 && !/news\.google\./.test(x.u || ""));
+    for (const p of picked.filter((q) => q.via === "gnews" && q.channel === "news" && KIND[issueEmoji(q)] && !q.must)) {
+      const mine = crashWords(p.title);
+      const corro = p._gFresh > 0 || created.some((q) => q !== p && q.via !== "gnews" && sameCrash(mine, crashWords(q.title))) || prior.some((x) => sameCrash(mine, new Set(x.w)));
+      if (corro) continue;
+      picked.splice(picked.indexOf(p), 1);
+      log.push(`알림: 구글 뉴스 단독 사고 기사(다른 보도 없음 · 옛 기사 재노출 의심)라 뺌 · ${String(p.title).slice(0, 30)}`);
+      missAcc(p, "구글 뉴스 단독: 같은 사고 다른 보도 없음");
     }
   }
   // 구글 뉴스 글은 주소만으로 원문·작성일을 알 수 없고, 몇 년 전 기사를 오늘 날짜로 내보낼 때가 있음 (예: 2022년 FPN 양천 돌진 기사가 오늘 날짜로)
