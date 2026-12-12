@@ -1,7 +1,10 @@
-// 점검(읽기 전용) — Google 뉴스 RSS 링크를 열면 원문 주소·날짜를 알 수 있는지
-const u = "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5MVXkyaDdFRnpGUmpRN0wtQ1NpcmIyYWY3d1JGSElMNDdRaTlwU09EN1l0T0pMcm5RdVZTXzVqWTZYR3ItRjZCdy1sUWhiQUE3RVdvMQ?oc=5";
-try { const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(8000) }); const h = await r.text();
-  console.log(" R", r.status, r.url.slice(0, 120), h.length);
-  console.log(" R jtbc 주소", (h.match(/https?:\/\/[^"' ]*jtbc[^"' ]*/) || [""])[0].slice(0, 160));
-  console.log(" R 날짜", (h.match(/20\d\d[-.]\d\d[-.]\d\d[T ][\d:]+/g) || []).slice(0, 5).join(" , "));
-} catch (e) { console.log(" R 실패", e.message); }
+// 점검(읽기 전용) — 카카오(다음) 웹 검색 API로 기사 제목을 찾으면 원문 날짜가 나오는지
+import { initializeApp } from "firebase-admin/app"; initializeApp();
+const { getSecrets } = await import("./src/db.js");
+const sec = await getSecrets();
+for (const q of ["서울 관악터널 주행 중 차량서 화재", "달리던 SUV서 갑자기 연기...순식간에 불길 휩싸여 '전소'"]) {
+  const r = await fetch(`https://dapi.kakao.com/v2/search/web?${new URLSearchParams({ query: q, size: "10" })}`, { headers: { Authorization: `KakaoAK ${sec.kakaoRestKey}` } });
+  const j = await r.json().catch(() => ({}));
+  console.log(" R", r.status, q.slice(0, 20), "| 결과", (j.documents || []).length);
+  for (const d of (j.documents || []).slice(0, 6)) console.log(" R   ", d.datetime?.slice(0, 10), "|", d.url.slice(0, 70), "|", d.title.replace(/<[^>]+>/g, "").slice(0, 40));
+}
