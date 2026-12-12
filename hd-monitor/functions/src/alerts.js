@@ -24,8 +24,8 @@ export function alertWhen(p) {
 
 // 사고 종류 아이콘 (제목 앞): 급발진 🚙💨💨 · 돌진 💥🚘 · 역주행 ⛔🚗 · 화재 🔥
 export function issueEmoji(p) {
-  // 알림 AI가 '사고 아님'으로 본 꼭 받을 글(관심 채널 영상 등): 사고 카드 대신 일반 카드로
-  if (p._notAcc) return "";
+  // 알림 AI가 '사고 아님'으로 본 꼭 받을 글(관심 채널 영상 등) · 최종 검수에서 카드 종류가 틀렸다고 본 글: 사고 카드 대신 일반 카드로
+  if (p._notAcc || p._plain) return "";
   const g = p.kwGroups || [];
   const t = `${p.title || ""} ${(p.kw || []).join(" ")}`;
   if (g.includes("acc_sudden") || /급발진/.test(t)) return "🚙💨💨";
@@ -127,21 +127,25 @@ export function causeTags(t, kind) {
   return [...new Set(out)];
 }
 const KIND = { "🚙💨💨": "sudden", "💥🚘": "crash", "⛔🚗": "wrong", "🔥": "fire", "🛑🚗": "stall" };
+const KIND_LABEL = { sudden: "급발진 주장 사고", crash: "돌진 사고", wrong: "역주행 사고", fire: "차량 화재", stall: "주행 중 시동꺼짐" };
 // 신차 유출 의심 글 (자동차 커뮤니티·동호회): 성향·'사고만' 거르기와 관계없이 바로 카톡
 //  '유출·스파이샷·위장막·테스트카'는 그대로 · '공개·포착·실물·사진' 같은 말은 '신형·풀체인지·페이스리프트' 같은 신차 말과 함께일 때만
 //  인스타그램은 글 제목이 따로 없어 본문(캡션)까지 보고 · 현대차·제네시스 언급이 있을 때만 · 유출 감시 계정 글은 꼭 받을 글로 따로 처리
 // 공장·작업장 안전사고(산재) 글: '산재 사고 발생' 띠 (예: 울산공장 협착 사고)
-export const isWorkSafety = (p) => (p.kwGroups || []).includes("work_safety");
+export const isWorkSafety = (p) => !p._plain && (p.kwGroups || []).includes("work_safety");
 // 노사 갈등 글(노조·파업·쟁의): '노사 갈등' 띠
-export const isLabor = (p) => (p.kwGroups || []).includes("labor");
+export const isLabor = (p) => !p._plain && (p.kwGroups || []).includes("labor");
 // 다른 브랜드·차종 (현대차·제네시스 외) — i30 같은 현대 두 자리 i 모델은 안 걸리게 i3~i9 한 자리만
-const OTHER_CAR = /bmw|비엠|벤츠|benz|메르세데스|마이바흐|아우디|audi|테슬라|tesla|볼보|volvo|포르쉐|porsche|폭스바겐|렉서스|lexus|토요타|도요타|toyota|혼다|honda|기아|kia|쉐보레|chevrolet|르노|renault|kgm|쌍용|랜드로버|레인지로버|재규어|링컨|캐딜락|포드|지프|미니\s*쿠퍼|byd|폴스타|(?<![a-z0-9])(i[3-9]|ix[1-3]?|x[1-7]|m[2-8]|q[3-8]|e-?tron|eqs|eqe|ev[3-9]|k[3589])(?![0-9])|[1-8]\s*시리즈|[escg]\s*클래스|모델\s*[3syx](?![a-z0-9])|쏘렌토|스포티지|카니발|셀토스|니로|타스만|토레스|트랙스|그랑\s*콜레오스|아르카나/i;
+const OTHER_CAR = /bmw|비엠|벤츠|benz|메르세데스|마이바흐|아우디|audi|테슬라|tesla|볼보|volvo|포르쉐|porsche|폭스바겐|렉서스|lexus|토요타|도요타|toyota|혼다|honda|기아|kia|쉐보레|chevrolet|르노|renault|kgm|쌍용|랜드로버|레인지로버|재규어|링컨|캐딜락|포드|지프|미니\s*쿠퍼|byd|폴스타|(?<![a-z0-9])(i[3-9]|ix[1-3]?|x[1-7]|m[2-8]|q[3-8]|e-?tron|eqs|eqe|ev[3-9]|k[3589])(?![0-9])|[1-8]\s*시리즈|[escg]\s*클래스|모델\s*[3syx](?![a-z0-9])|쏘렌토|스포티지|카니발|셀토스|니로|(?<![가-힣])리오|스팅어|모하비|봉고|(?<![가-힣])모닝(?![가-힣])|(?<![가-힣])레이(?![가-힣])|(?<![a-z0-9])pv[1-9](?![0-9])|타스만|토레스|트랙스|그랑\s*콜레오스|아르카나/i;
 export const isLeak = (p) => {
+  if (p._plain) return false;
   const t = p.channel === "instagram" ? `${p.title || ""} ${p.desc || ""}` : String(p.title || "");
   if (!["bobae", "clien", "ppomppu", "cafe", "instagram"].includes(p.channel)) return false;
   if (p.channel === "instagram" && !HMG_ANY.test(t)) return false;
   // 다른 브랜드 차 이야기(예: 'I7 페리 실물영접' = BMW i7)는 현대차·제네시스 말이 없으면 유출 아님
-  if (OTHER_CAR.test(t) && !HMG_ANY.test(t)) return false;
+  //  해시태그(#현대자동차 등)는 아무 글에나 붙어서 현대차 말로 안 셈 (예: 'K3(리오) 페이스리프트 양산형 실물 포착 #현대자동차' = 기아)
+  const body = t.replace(/#[^\s#]+/g, " ");
+  if (OTHER_CAR.test(body) && !HMG_ANY.test(body)) return false;
   return leakText(t);
 };
 // 날짜 아래 덧붙이는 줄: [차종 : 쏘나타] · [원인 : 음주 사고] — 돌진·급발진은 급발진 주장 여부도, 화재는 원인이 보일 때만
@@ -644,6 +648,34 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         for (const { p, r } of drop) b.update(db.doc(`posts/${p.id}`), { aiAlert: { ok: false, reason: r.reason, at: new Date() } });
         await b.commit().catch(() => {});
         log.push(`알림 AI: 사고 아님 ${drop.length}건 뺌 (${drop.map(({ p, r }) => `${String(p.title).slice(0, 20)}: ${r.reason}`).join(" / ")})`.slice(0, 300));
+      }
+    }
+  }
+  await saveAccMiss();
+  if (!picked.length) return;
+  // ── 보내기 직전 최종 검수: 카드 종류·차종/원인 줄·원문을 AI가 한 번 더 확인 (옛 기사 · 현대차 무관 · 카드 종류 틀림) ──
+  //  drop은 안 보냄 · plain은 일반 카드로 (원래 일반 알림 대상이 아니면 안 보냄) · 꼭 받을 글은 빼지 않음 · AI를 못 쓰면 그대로
+  {
+    const label = (p) => { const k = KIND[issueEmoji(p)]; return k ? KIND_LABEL[k] : isWorkSafety(p) ? "산재 사고" : isLabor(p) ? "노사 갈등" : isLeak(p) ? "보안·유출" : "일반 이슈"; };
+    const items = picked.slice(0, 20).map((p) => ({ id: p.id, card: label(p), channel: CHANNELS[p.channel]?.name || p.channel, source: String(p.source || "").slice(0, 30), posted: alertWhen(p), title: String(p.title || "").slice(0, 200), desc: String(p.desc || "").slice(0, 500), ...(p._body ? { body: String(p._body).slice(0, 3000) } : {}), line: infoLines(p).join(" · ").slice(0, 120) }));
+    const { finalReview } = await import("./alertAi.js");
+    const rv = await finalReview(items, ctx.settings, secrets, log);
+    if (rv) {
+      const drops = [], b = db.batch();
+      for (const p of [...picked]) {
+        const x = rv.get(p.id);
+        if (!x) continue;
+        b.update(db.doc(`posts/${p.id}`), { review: { v: x.v, reason: x.reason, ...(x.fix ? { fix: x.fix } : {}), card: label(p), at: new Date() } });
+        let v = x.v;
+        if (v === "drop" && p.must) v = "plain";
+        if (v === "plain" && !(p.alert || p.must || p.isIssue)) v = "drop"; // 유출 의심 등 카드 종류 때문에만 고른 글
+        if (v === "plain") { log.push(`최종 검수: 일반 카드로 · ${String(p.title).slice(0, 24)} (${x.reason})`); p._plain = true; }
+        if (v === "drop") { picked.splice(picked.indexOf(p), 1); drops.push({ id: p.id, t: String(p.title).slice(0, 34), card: label(p), why: x.reason, at: now }); missAcc(p, `최종 검수: ${x.reason}`); }
+      }
+      await b.commit().catch(() => {});
+      if (drops.length) {
+        log.push(`최종 검수: ${drops.length}건 뺌 (${drops.map((d) => `${d.t.slice(0, 18)}: ${d.why}`).join(" / ")})`.slice(0, 300));
+        const s0 = await getState("review_drops"); await setState("review_drops", { items: [...(s0.items || []), ...drops].slice(-80) });
       }
     }
   }

@@ -1182,3 +1182,19 @@ test("사건사고 모음 기사: 화재 카드는 화재 사건 차량만 (제�
   assert.ok(/GV80/.test(line), line);
   assert.ok(!/트럭/.test(line), line);
 });
+
+test("유출: 해시태그 #현대자동차가 붙어도 본문이 기아 차(K3·리오)면 유출 아님", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  setRevealed({}, false);
+  assert.equal(isLeak({ channel: "instagram", title: "K3(리오) 페이스리프트 양산형 실물 포착!", desc: "K3(리오) 페이스리프트 양산형 실물 포착! #현대자동차 #기아" }), false);
+  assert.equal(isLeak({ channel: "instagram", title: "아반떼 페이스리프트 양산형 실물 포착!", desc: "#현대자동차" }), true);
+  setRevealed({});
+});
+
+test("유출: 기아 차종(모닝·레이·EV·PV5 등) 글은 유출 아님 · '디스플레이'·'굿모닝'은 기아로 안 봄", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  setRevealed({}, false);
+  for (const t of ["신형 모닝 실물 포착", "레이 EV 페이스리프트 실물", "PV5 신형 실물 포착", "EV4 페리 실물 포착", "모하비 풀체인지 위장막", "K8 페리 실물 포착", "스팅어 후속 신형 포착"]) assert.equal(isLeak({ channel: "cafe", title: t }), false, t);
+  assert.equal(isLeak({ channel: "cafe", title: "신형 디스플레이 실물 포착 ㄷㄷ" }), true);
+  setRevealed({});
+});

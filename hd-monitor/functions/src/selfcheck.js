@@ -268,13 +268,21 @@ export async function runSelfCheck({ force = false } = {}) {
     else push("must", "ok", "꼭 받을 글 카톡 모두 나감");
   } catch (e) { push("must", "warn", `점검 오류: ${String(e.message).slice(0, 120)}`); }
 
+  // 6-1b) 보내기 직전 최종 검수에서 뺀 알림 (최근 24시간) — 잘못 뺀 게 없는지 담당자가 볼 수 있게 목록으로
+  try {
+    const rd = await getState("review_drops");
+    const items = (rd.items || []).filter((x) => now - x.at < 24 * 3600e3);
+    if (items.length) push("review", "ok", `최종 검수에서 뺀 알림 ${items.length}건: ${items.slice(-4).map((x) => `[${x.card}] ${x.t} (${x.why})`).join(" / ")}`);
+    else push("review", "ok", "최종 검수에서 뺀 알림 없음 (24시간)");
+  } catch (e) { push("review", "warn", `최종 검수 점검 오류: ${String(e.message).slice(0, 120)}`); }
+
   // 6-2) 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐) 카톡 누락 감시 + 자동 재발송 (최근 24시간)
   //   같은 사고 묶음·비슷한 제목·해외·사고 자체 제외어·AI '사고 아님'은 정상 판단으로 봄
   //   그 밖(늦게 잡힘·제외 규칙 등)으로 빠진 기사는 12시간 안이면 한 번 다시 보냄 · 다시 보내도 안 나가면 '확인 필요'
   try {
     const am = await getState("acc_missed");
     const items = (am.items || []).filter((x) => now - x.at < 24 * 3600e3);
-    const ok = (x) => /^(같은 사고|비슷한 제목|해외 사고|카톡 제외어|AI 사고 아님|옛 기사 재노출)/.test(x.why || "");
+    const ok = (x) => /^(같은 사고|비슷한 제목|해외 사고|카톡 제외어|AI 사고 아님|옛 기사 재노출|최종 검수|구글 뉴스 단독)/.test(x.why || "");
     const todo = items.filter((x) => !ok(x) && !x.re && now - x.at < 12 * 3600e3);
     let resent = [];
     if (todo.length) {
