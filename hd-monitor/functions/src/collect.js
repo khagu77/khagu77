@@ -25,6 +25,7 @@ export async function runCollection({ force = false, parts = null } = {}) {
   const tick = Math.floor(started / 300000);
   const want = (p) => !parts || parts.includes(p);
 
+  await (await import("./revealed.js")).loadRevealed(); // 이미 공식 공개된 차 (유출 판단에서 뺌)
   const jobs = [];
   // 네이버: 검색 API 키가 있으면 API, 없으면 검색 결과 화면을 직접 읽음
   // 네이버가 Google 서버의 검색을 막아(403) 기본은 크롬 수집 도우미가 담당
@@ -72,6 +73,7 @@ export async function runCollection({ force = false, parts = null } = {}) {
   let created = [];
   try {
     created = await ingest(items, ctx, log);
+    await (await import("./revealed.js")).updateRevealed(created, log).catch(() => {});
     await (await import("./hot.js")).updateHot(created, log).catch((e) => log.push(`몰린 차종 집계 오류: ${e.message}`.slice(0, 100)));
     await (await import("./topStats.js")).updateTop(created).catch((e) => log.push(`조회수 TOP: ${e.message}`.slice(0, 100)));
     await (await import("./newsComments.js")).queueNews(created).then((n) => { if (n) log.push(`뉴스 댓글 대기열 +${n}`); }).catch((e) => log.push(`뉴스 댓글 대기열 오류: ${e.message}`.slice(0, 140)));

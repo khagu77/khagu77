@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseRules, compileGroups, collectQueries, norm, matchRules } from "../src/keywords.js";
 import { similarity } from "../src/similarity.js";
+import { setRevealed } from "../src/leak.js";
 import { buildContext, classify } from "../src/classify.js";
 import { DEFAULT_SETTINGS } from "../src/defaults.js";
 import { rowDate, parseBoardList, boardAdapter } from "../src/collectors/community.js";
@@ -920,6 +921,7 @@ test("회원 전용 동호회 → 네이버 카페 검색 링크", async () => {
 });
 
 test("신차 유출 의심 글 판정 (커뮤니티·동호회만)", async () => {
+  setRevealed({}, false); // 공개 차 목록 없이 (규칙 자체 확인)
   const { isLeak } = await import("../src/alerts.js");
   const c = (title, channel = "bobae") => isLeak({ title, channel });
   assert.equal(c("신형 g90 공개"), true);
@@ -939,6 +941,7 @@ test("신차 유출 의심 글 판정 (커뮤니티·동호회만)", async () =>
 });
 
 test("인스타 유출: 영문 캡션·광고 촬영 표현", async () => {
+  setRevealed({}, false); // 공개 차 목록 없이 (규칙 자체 확인)
   const { isLeak } = await import("../src/alerts.js");
   const ig = (desc) => isLeak({ channel: "instagram", title: "", desc });
   assert.equal(ig("2027 Hyundai Palisade XRT spotted undisguised during commercial shoot"), true);
@@ -974,6 +977,7 @@ test("인스타 유출: 중동(아랍어)·유럽 표현", async () => {
 });
 
 test("코드명: MX5 PE·RS4 PE 부분변경", async () => {
+  setRevealed({}, false); // 공개 차 목록 없이 (규칙 자체 확인)
   const { asModel } = await import("../src/classify.js");
   const { isLeak } = await import("../src/alerts.js");
   assert.equal(asModel("MX5 PE"), "싼타페");
@@ -997,6 +1001,7 @@ test("관심 동호회·관심 유튜브에서 이슈 제외(favOut) → 채널 
 });
 
 test("유출 오탐: 이미 나온 차의 시공·컬러 비교 후기는 유출 아님", async () => {
+  setRevealed({}, false); // 공개 차 목록 없이 (규칙 자체 확인)
   const { isLeak } = await import("../src/alerts.js");
   assert.equal(isLeak({ channel: "cafe", title: "신형 투싼 NX5 외장 컬러 3종 실물 비교! 고요 카퍼 펄 썬팅 시공 후기" }), false);
   assert.equal(isLeak({ channel: "bobae", title: "신형 g90 공개" }), true);
@@ -1081,6 +1086,7 @@ test("돌진 사고인데 급발진 주장이면 카드 그림도 급발진 주�
 });
 
 test("보안·유출 의심 글은 카톡 카드 맨 위 그림이 보안·유출", () => {
+  setRevealed({}, false); // 공개 차 목록 없이 (규칙 자체 확인)
   const p = { channel: "bobae", title: "그랜저 광고 촬영장에서 찍힌 신형", source: "보배드림", url: "https://x/2", postedAt: new Date() };
   assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/leak\.jpg/);
   assert.match(alertCard({ ...p, title: "그랜저 시승 후기" }, "https://x/go").content.image_url, /kakao\/bobae\.jpg/);
@@ -1129,4 +1135,26 @@ test("유출: 이미 출시된 차 공식 홍보 글은 빼고 · '출시 앞둔
   const ig = (desc) => isLeak({ channel: "instagram", title: "", desc });
   assert.equal(ig("그랜저가 다시 쓴 플래그십의 기준, '더 뉴 그랜저' 출시. 사진만 넘겨보셔도 변화를 느끼실 겁니다. 현대차 최초 차세대 하이브리드"), false);
   assert.equal(isLeak({ channel: "bobae", title: "출시 앞둔 현대 신형 아반떼 실물 포착" }), true);
+});
+
+test("유출: 이미 공식 공개된 차(싼타페 페이스리프트 등)의 주행 모습·사진 글은 유출 아님", async () => {
+  const { revealedText } = await import("../src/leak.js");
+  const { isLeak } = await import("../src/alerts.js");
+  const now = Date.parse("2026-12-12");
+  setRevealed({}, false);
+  assert.equal(isLeak({ channel: "cafe", title: "싼타페 페이스리프트 주행모습에서" }), true);
+  setRevealed({ 싼타페: { at: "2026-12-01", kind: "pe" } }, false);
+  assert.equal(revealedText("싼타페 페이스리프트 주행모습에서", now), true);
+  // 다른 차가 같이 나오면(공개 안 된 차) · 기밀 문건 · 다음 세대(풀체인지)는 그대로 유출
+  assert.equal(revealedText("싼타페 옆에 신형 팰리세이드 위장막 포착", now), false);
+  assert.equal(revealedText("싼타페 페이스리프트 내부 문건 유출", now), false);
+  assert.equal(revealedText("싼타페 풀체인지 위장막 포착", now), false);
+  // 150일 지나면 목록에서 빠짐
+  assert.equal(revealedText("싼타페 페이스리프트 주행모습", Date.parse("2027-06-01")), false);
+  setRevealed({});
+});
+test("공식 공개 차 자동 기록: 기사 제목 속 차종", async () => {
+  const { revealedModels } = await import("../src/leak.js");
+  assert.deepEqual(revealedModels("현대차, '더 뉴 싼타페' 디자인 최초 공개"), ["싼타페"]);
+  assert.deepEqual(revealedModels("GV80 쿠페와 G80"), ["G80", "GV80"]);
 });
