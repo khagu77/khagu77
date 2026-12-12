@@ -114,7 +114,12 @@ export async function createBackend() {
     kakaoShare: (ids, to) => call("kakaoShare", { ids, to }),
     setSentiment: (ids, sentiment) => call("setSentiment", { ids, sentiment }),
     pushKey: () => call("pushSubscribe", { keyOnly: true }),
-    pushSubscribe: (sub, ua) => call("pushSubscribe", { sub, ua }),
+    // dev: 이 브라우저 고유 번호 — 같은 브라우저에서 다시 등록하면 예전 등록을 지워 알림이 두 번 오지 않게
+    pushSubscribe: (sub, ua) => {
+      let dev = "";
+      try { dev = localStorage.getItem("pushDev") || ""; if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("pushDev", dev); } } catch {}
+      return call("pushSubscribe", { sub, ua, dev });
+    },
     pushUnsubscribe: (endpoint) => call("pushUnsubscribe", { endpoint }),
     pushTest: (kind) => call("pushTest", { kind }),
     runNow: (parts) => call("runNow", { parts }),

@@ -22,11 +22,17 @@ export async function getVapid() {
   return v;
 }
 
-export async function subscribe(uid, sub, ua = "") {
+export async function subscribe(uid, sub, ua = "", dev = "") {
   if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) throw new Error("알림 등록 정보가 올바르지 않습니다");
   await getVapid();
   const id = hash(sub.endpoint, 24);
-  await db.doc(`${SUBS}/${id}`).set({ uid, sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, ua: String(ua).slice(0, 200), at: new Date() });
+  dev = String(dev || "").slice(0, 40);
+  await db.doc(`${SUBS}/${id}`).set({ uid, sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, ua: String(ua).slice(0, 200), dev, at: new Date() });
+  // 같은 브라우저(dev)에서 다시 등록하면 받는 주소가 바뀌어 예전 등록이 남음 → 지워서 같은 알림이 두 번 오지 않게
+  if (dev) {
+    const old = await db.collection(SUBS).where("uid", "==", uid).get();
+    await Promise.all(old.docs.filter((d) => d.id !== id && d.data().dev === dev).map((d) => d.ref.delete()));
+  }
   return id;
 }
 

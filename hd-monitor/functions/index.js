@@ -246,7 +246,7 @@ export const pushSubscribe = onCall(wrap(async (req) => {
   const u = await requireUser(req);
   const { subscribe, getVapid } = await import("./src/webpush.js");
   if (req.data?.keyOnly) return { publicKey: (await getVapid()).publicKey };
-  await subscribe(u.uid, req.data?.sub, req.data?.ua);
+  await subscribe(u.uid, req.data?.sub, req.data?.ua, req.data?.dev);
   return { ok: true };
 }));
 export const pushUnsubscribe = onCall(wrap(async (req) => {
