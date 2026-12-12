@@ -9,4 +9,7 @@ export const LEAK_NOT = /후기|시공|썬팅|선팅|틴팅|\bppf\b|코팅|패�
 //  (가격·옵션·트림은 이런 문서에 원래 들어 있는 말이라 LEAK_NOT 대신 따로 거름)
 export const LEAK_DOC = /가격\s*표|브로(셔|슈어)|카탈로그|제원\s*표|사양\s*표|트림\s*표|옵션\s*표|\bbrochure\b|price\s*list/i;
 export const LEAK_DOC_NOT = /공식|출시\s*(됐|되었|했|한|기념)|발표|시판|후기|계약|출고|인수|견적|할인|프로모션|이벤트|딜러|대리점|시승/;
-export const leakText = (t) => LEAK_STRONG.test(t) || (LEAK_NEW.test(t) && LEAK_SHOW.test(t) && !LEAK_NOT.test(t)) || (LEAK_NEW.test(t) && LEAK_DOC.test(t) && !LEAK_DOC_NOT.test(t));
+// 이미 출시된 차의 공식 홍보 글: '신형·차세대 + 사진·실물'이 있어도 유출로 안 봄 (예: "'더 뉴 그랜저' 출시. 사진만 넘겨보셔도…")
+//  '출시 앞둔·출시 예정'은 유출 글에도 흔해서 그대로 둠
+export const LEAK_LAUNCHED = /(정식|공식)\s*출시|출시\s*(됐|되었|했|합니다|기념|소식)|출시\s*[.!]|판매\s*(개시|시작)|시판/;
+export const leakText = (t) => LEAK_STRONG.test(t) || (LEAK_NEW.test(t) && LEAK_SHOW.test(t) && !LEAK_NOT.test(t) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(t) && LEAK_DOC.test(t) && !LEAK_DOC_NOT.test(t));

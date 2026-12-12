@@ -1123,3 +1123,10 @@ test("노사 갈등(labor): 파업·쟁의 글 분류 · 카톡 카드 '노사 �
   const p = { channel: "news", title: "현대차 노조 부분파업 돌입", source: "연합뉴스", kwGroups: ["labor"], isIssue: true, postedAt: new Date("2026-12-11T01:00:00Z") };
   assert.match(alertCard(p, "https://x/go").content.image_url, /kakao\/labor\.jpg/);
 });
+
+test("유출: 이미 출시된 차 공식 홍보 글은 빼고 · '출시 앞둔' 글은 그대로", async () => {
+  const { isLeak } = await import("../src/alerts.js");
+  const ig = (desc) => isLeak({ channel: "instagram", title: "", desc });
+  assert.equal(ig("그랜저가 다시 쓴 플래그십의 기준, '더 뉴 그랜저' 출시. 사진만 넘겨보셔도 변화를 느끼실 겁니다. 현대차 최초 차세대 하이브리드"), false);
+  assert.equal(isLeak({ channel: "bobae", title: "출시 앞둔 현대 신형 아반떼 실물 포착" }), true);
+});
