@@ -344,6 +344,17 @@ RE_GEMINI = re.compile(r"gemini", re.I)
 RE_OTHER_POOL = re.compile(r"claude|gpt|openai|anthropic", re.I)
 
 
+def _norm_time(t: str) -> str:
+    """'2026-12-20 10:19' (시간대 없음, 이 맥의 현지 시각) → 시간대가 붙은 ISO (아이폰에서도 읽히게)"""
+    try:
+        d = dt.datetime.fromisoformat(t.replace("Z", "+00:00").replace(" ", "T"))
+    except ValueError:
+        return t
+    if d.tzinfo is None:
+        d = d.astimezone()
+    return d.isoformat(timespec="seconds")
+
+
 def _only_gemini(rows):
     """agy 는 Gemini 묶음과 Claude/GPT 묶음을 따로 보여 줌 → Gemini 쪽만 (없으면 다른 묶음은 빼고 전부)"""
     keep = [r for r in rows if RE_GEMINI.search(r[0]) or not RE_OTHER_POOL.search(r[0])]
@@ -365,7 +376,7 @@ def parse_agy(text: str) -> dict:
         m = PCT.search(line)
         iso = RE_ISO.search(line)
         rm = RE_RESET.search(line)
-        reset = iso.group(0) if iso else (_dur_to_iso(rm.group(1)) if rm else None)
+        reset = _norm_time(iso.group(0)) if iso else (_dur_to_iso(rm.group(1)) if rm else None)
         if not m:
             t = line.strip()
             if not t:
@@ -468,7 +479,7 @@ SERVICES = [("chatgpt", "ChatGPT", fetch_chatgpt), ("claude", "Claude", fetch_cl
 
 GH_KEYCHAIN_SERVICE = "ai-usage-widget-github"
 CONFIG_PATH = STATE_DIR / "config.json"
-WIDGET_NAME = "AI 사용량.js"
+WIDGET_NAME = "ai-usage.js"
 
 
 def load_config() -> dict:

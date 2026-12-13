@@ -4,7 +4,7 @@ const fs = require("fs")
 const path = require("path")
 
 const dir = __dirname
-const code = fs.readFileSync(path.join(dir, "../scriptable/AI 사용량.js"), "utf8")
+const code = fs.readFileSync(path.join(dir, "../scriptable/ai-usage.js"), "utf8")
 const shim = fs.readFileSync(path.join(dir, "shim.js"), "utf8")
 const H = h => new Date(Date.now() + h * 3600e3).toISOString()
 const SAMPLE = {

@@ -100,7 +100,7 @@ if ! security find-generic-password -a "$USER" -s "$GH_SERVICE" >/dev/null 2>&1;
   echo "  아래 'password data' 에 토큰을 붙여 넣고 Enter (화면에 안 보이는 게 정상, 두 번 물어보면 두 번)"
   security add-generic-password -U -a "$USER" -s "$GH_SERVICE" -w
 fi
-"$PY" "$APP/ai_usage.py" --setup-gist "$HERE/../scriptable/AI 사용량.js" > "$APP/gist-setup.txt"
+"$PY" "$APP/ai_usage.py" --setup-gist "$HERE/../scriptable/ai-usage.js" > "$APP/gist-setup.txt"
 WIDGET_URL="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["widget_url"])' "$APP/config.json")"
 ok "비밀 Gist 준비 완료 (주소는 $APP/config.json)"
 mkdir -p "$HOME/Library/LaunchAgents"
@@ -130,7 +130,7 @@ AGY_BIN="$AGY_BIN" PATH="$EXTRA_PATH:$PATH" "$PY" "$APP/ai_usage.py" || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 ok "launchd 등록: $LABEL (30분마다, 로그: $APP/collector.log)"
 echo
-pbcopy < "$APP/AI 사용량.js" 2>/dev/null && COPIED=1 || COPIED=0
+pbcopy < "$APP/ai-usage.js" 2>/dev/null && COPIED=1 || COPIED=0
 echo
 echo "끝! 이제 아이폰에서:"
 echo "  1) Scriptable → 오른쪽 위 + → 새 스크립트에 붙여넣기 → 제목을 'AI 사용량' 으로"

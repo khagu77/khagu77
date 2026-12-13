@@ -3,7 +3,7 @@
 ![시안](preview/widget-preview.png)
 
 - 홈화면 **중간 크기 위젯 하나에 셋이 한 줄로** 나옵니다.
-- 맨 위 제목 **Ryan's AI Usage** 와 마지막 갱신 시각 (제목은 `AI 사용량.js` 맨 위 `TITLE` 에서 바꿈)
+- 맨 위 제목 **Ryan's AI Usage** 와 마지막 갱신 시각 (제목은 `scriptable/ai-usage.js` 맨 위 `TITLE` 에서 바꿈)
 - **시계 모양 링**: 좌상단 작은 로고, 바깥 링 = 주간 한도, 안쪽 링 = 5시간 한도, 가운데 `41%` = 둘 중 **더 많이 쓴 쪽 %** (서비스 색).
 - **잔량 10% 이하(사용 90% 이상)**: 링·숫자가 빨간색, 링 둘레로 붉게 번지는 빛과 물결, 링 끝에 반짝임 (iOS 위젯은 움직이는 효과를 못 써서 정지된 번짐으로 표현).
 - 아래 줄 앞 작은 이중 원으로 구분: 바깥이 칠해진 것 = 주간(바깥 굵은 링), 안쪽이 칠해진 것 = 5시간(안쪽 가는 링)
@@ -46,7 +46,7 @@ bash install.sh
    setup-token 은 `user:inference` 권한만 있어 사용량을 못 읽습니다. 무조건 다시 하려면 `bash install.sh --relogin`.
 3. **GitHub 토큰 받기**: 토큰 만들기 화면이 열리면 `gist` 만 체크된 상태로 Generate token → 복사 →
    터미널의 `password data` 에 붙여 넣기(화면에 안 보이는 게 정상). 토큰은 맥 키체인 `ai-usage-widget-github` 에만 저장됩니다.
-4. **비밀 Gist 만들기** + Gist 주소를 넣은 위젯 스크립트를 `~/.ai-usage-widget/AI 사용량.js` 로 만들고, 맥 클립보드에 복사
+4. **비밀 Gist 만들기** + Gist 주소를 넣은 위젯 스크립트를 `~/.ai-usage-widget/ai-usage.js` 로 만들고, 맥 클립보드에 복사
 5. 수집기를 `~/.ai-usage-widget/` 에 넣고 **30분마다** 실행 (launchd `local.ai-usage-widget`), 한 번 바로 실행
 
 확인·문제 해결:
@@ -63,7 +63,7 @@ bash install.sh
 2. Scriptable → 오른쪽 위 **+** → 빈 화면을 눌러 **붙여넣기** → 위쪽 제목을 **AI 사용량** 으로 → **Done**
    - 설치 스크립트가 맥 클립보드에 위젯 스크립트를 복사해 둡니다. 맥과 아이폰이 같은 Apple ID 이고 Handoff 가 켜져 있으면 아이폰에서 바로 붙여넣기 됩니다.
    - 안 되면 설치 끝에 나온 `widget.js` 주소(또는 `config.json` 의 `widget_url`)를 아이폰 Safari 로 열어 전체 선택 → 복사
-   - 저장소의 `scriptable/AI 사용량.js` 는 Gist 주소가 비어 있는 원본입니다. 꼭 **설치 스크립트가 만든 것**을 쓰세요.
+   - 저장소의 `scriptable/ai-usage.js` 는 Gist 주소가 비어 있는 원본입니다. 꼭 **설치 스크립트가 만든 것**을 쓰세요.
 3. 스크립트를 눌러 실행 → 위젯 미리보기가 뜨면 성공
 
 ## 3. 홈화면에 위젯 추가 · 고르기

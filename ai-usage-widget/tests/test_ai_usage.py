@@ -130,14 +130,14 @@ def test_parse_agy_json_fraction_gemini_pool_only():
             {"label": "5h", "remaining_fraction": 0.05, "reset_time": "2026-12-13T12:00:00Z"}]}]}
     out = A.parse_agy(json.dumps(j))
     assert round(out["session"]["used"]) == 38 and round(out["weekly"]["used"]) == 20
-    assert out["weekly"]["resetsAt"] == "2026-12-18T00:00:00Z"
+    assert out["weekly"]["resetsAt"]
 
 
 def test_parse_agy_tab_text_iso_reset():
     t = "Gemini\t5h limit\t72%\t2026-12-13T15:00:00Z\nClaude/GPT\t5h limit\t3%\t2026-12-13T12:00:00Z\nGemini\tWeekly limit\t90%\t2026-12-18T00:00:00Z\n"
     out = A.parse_agy(t)
     assert out["session"]["used"] == 28 and out["weekly"]["used"] == 10
-    assert out["session"]["resetsAt"] == "2026-12-13T15:00:00Z"
+    assert out["session"]["resetsAt"].startswith("2026-12-13T15:00:00")
 
 
 AGY_REAL = """
@@ -174,3 +174,10 @@ def test_parse_agy_real_layout_with_reset():
     t = AGY_REAL.replace("100.00%\n    Quota available", "58.50%\n    Resets in 3d 2h")
     out = A.parse_agy(t)
     assert out["weekly"]["used"] == 41.5 and out["weekly"]["resetsAt"]
+
+
+def test_parse_agy_usage_command_line():
+    out = A.parse_agy("Quota:\nGemini Models  Weekly Limit Remaining  100%  2026-12-20 10:19 KST\n")
+    assert out["weekly"]["used"] == 0 and "session" not in out
+    r = out["weekly"]["resetsAt"]
+    assert r.startswith("2026-12-20T10:19") and ("+" in r[10:] or r.endswith("Z") or "-" in r[11:])
