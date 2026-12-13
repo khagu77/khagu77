@@ -415,10 +415,10 @@ async function backgroundImage() {
   }
 
   // 서비스 색 빛번짐 (각 링 뒤쪽)
-  glow(ctx, W * 0.18, H * 0.30, 95, SERVICES[0].color, 0.22)
-  glow(ctx, W * 0.52, H * 0.85, 110, SERVICES[1].color, 0.16)
-  glow(ctx, W * 0.86, H * 0.25, 100, SERVICES[2].color, 0.24)
-  glow(ctx, W * 0.62, H * 0.05, 70, "#9B6BFF", 0.16)
+  glow(ctx, W * 0.18, H * 0.30, 105, SERVICES[0].color, 0.42)
+  glow(ctx, W * 0.52, H * 0.85, 120, SERVICES[1].color, 0.34)
+  glow(ctx, W * 0.86, H * 0.25, 110, SERVICES[2].color, 0.46)
+  glow(ctx, W * 0.62, H * 0.05, 80, "#9B6BFF", 0.32)
 
   // 잔잔한 격자
   ctx.setStrokeColor(new Color("#FFFFFF", 0.035))
