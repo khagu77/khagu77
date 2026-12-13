@@ -119,3 +119,22 @@ def test_gh_retries_409(monkeypatch):
         return {"ok": 1}
     monkeypatch.setattr(A, "_gh_once", once)
     assert A.gh("PATCH", "/gists/x", {}) == {"ok": 1} and n["c"] == 3
+
+
+def test_parse_agy_json_fraction_gemini_pool_only():
+    j = {"groups": [
+        {"name": "Gemini models", "buckets": [
+            {"label": "5h", "remaining_fraction": 0.62, "reset_time": "2026-12-13T15:00:00Z"},
+            {"label": "weekly", "remaining_fraction": 0.8, "reset_time": "2026-12-18T00:00:00Z"}]},
+        {"name": "Claude and GPT models", "buckets": [
+            {"label": "5h", "remaining_fraction": 0.05, "reset_time": "2026-12-13T12:00:00Z"}]}]}
+    out = A.parse_agy(json.dumps(j))
+    assert round(out["session"]["used"]) == 38 and round(out["weekly"]["used"]) == 20
+    assert out["weekly"]["resetsAt"] == "2026-12-18T00:00:00Z"
+
+
+def test_parse_agy_tab_text_iso_reset():
+    t = "Gemini\t5h limit\t72%\t2026-12-13T15:00:00Z\nClaude/GPT\t5h limit\t3%\t2026-12-13T12:00:00Z\nGemini\tWeekly limit\t90%\t2026-12-18T00:00:00Z\n"
+    out = A.parse_agy(t)
+    assert out["session"]["used"] == 28 and out["weekly"]["used"] == 10
+    assert out["session"]["resetsAt"] == "2026-12-13T15:00:00Z"

@@ -339,6 +339,17 @@ def find_agy() -> str:
     raise UsageError("agy missing", "Antigravity CLI(agy)를 찾지 못했습니다. AGY_BIN 에 경로를 넣으세요.")
 
 
+RE_ISO = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
+RE_GEMINI = re.compile(r"gemini", re.I)
+RE_OTHER_POOL = re.compile(r"claude|gpt|openai|anthropic", re.I)
+
+
+def _only_gemini(rows):
+    """agy 는 Gemini 묶음과 Claude/GPT 묶음을 따로 보여 줌 → Gemini 쪽만 (없으면 다른 묶음은 빼고 전부)"""
+    keep = [r for r in rows if RE_GEMINI.search(r[0]) or not RE_OTHER_POOL.search(r[0])]
+    return keep or rows
+
+
 def parse_agy(text: str) -> dict:
     """agy usage 출력 → {session, weekly}. 숫자는 '남은 %' 로 보고 사용 % = 100 - 남은 %."""
     text = ANSI.sub("", text)
@@ -349,61 +360,28 @@ def parse_agy(text: str) -> dict:
     except (ValueError, TypeError):
         pass
 
-    session_left, weekly_left = [], []
-    session_reset = weekly_reset = None
+    rows, group = [], ""
     for line in text.splitlines():
         m = PCT.search(line)
         if not m:
+            if line.strip() and (RE_GEMINI.search(line) or RE_OTHER_POOL.search(line)):
+                group = line.strip()  # 묶음 제목 줄
             continue
         v = float(m.group(1))
         left = 100 - v if RE_USED.search(line) else v
+        iso = RE_ISO.search(line)
         rm = RE_RESET.search(line)
-        reset = _dur_to_iso(rm.group(1)) if rm else None
-        if RE_WEEK.search(line):
-            weekly_left.append(left)
-            weekly_reset = weekly_reset or reset
-        else:  # 5시간 / 모델별 한도 / 구분 없는 줄 → 5시간 쪽으로
-            session_left.append(left)
-            session_reset = session_reset or reset
-    if not session_left and not weekly_left:
+        reset = iso.group(0) if iso else (_dur_to_iso(rm.group(1)) if rm else None)
+        rows.append((group + " " + line, left, reset))
+    if not rows:
         raise UsageError("Parse failed", "agy usage 출력에서 % 를 찾지 못했습니다.")
-    out = {}
-    if session_left:  # 모델이 여러 개면 가장 많이 쓴(남은 게 적은) 것
-        out["session"] = {"used": pct(100 - min(session_left)), "resetsAt": session_reset}
-    if weekly_left:
-        out["weekly"] = {"used": pct(100 - min(weekly_left)), "resetsAt": weekly_reset}
-    return out
+    return _summarize([(lbl, 100 - left, reset) for lbl, left, reset in _only_gemini(rows)])
 
 
-def parse_agy_json(j) -> dict:
-    flat = []
-
-    def walk(o, path=""):
-        if isinstance(o, dict):
-            num = None
-            for k in ("remaining_percent", "remainingPercent", "remaining", "percent_remaining", "left"):
-                if isinstance(o.get(k), (int, float)):
-                    num = ("left", float(o[k]))
-            for k in ("used_percent", "usedPercent", "utilization", "used"):
-                if num is None and isinstance(o.get(k), (int, float)):
-                    num = ("used", float(o[k]))
-            if num:
-                reset = o.get("resets_at") or o.get("resetAt") or o.get("reset_time") or o.get("resetTime")
-                flat.append((path + " " + json.dumps({k: v for k, v in o.items() if isinstance(v, str)}), num, reset))
-            for k, v in o.items():
-                walk(v, f"{path}.{k}")
-        elif isinstance(o, list):
-            for i, v in enumerate(o):
-                walk(v, f"{path}[{i}]")
-
-    walk(j)
-    if not flat:
-        raise UsageError("Parse failed", "agy usage JSON 에서 % 를 찾지 못했습니다.")
+def _summarize(rows) -> dict:
+    """rows: (설명, 사용 %, 초기화 시각) → 주간 / 5시간(그 밖) 중 가장 많이 쓴 것"""
     s, w = [], []
-    for label, (kind, v), reset in flat:
-        if kind == "left" and v <= 1 and v != 0 and not isinstance(v, int):
-            v *= 100  # 0~1 비율이면 %로
-        used = 100 - v if kind == "left" else v
+    for label, used, reset in rows:
         (w if RE_WEEK.search(label) else s).append((used, reset))
     out = {}
     if s:
@@ -415,10 +393,45 @@ def parse_agy_json(j) -> dict:
     return out
 
 
+def parse_agy_json(j) -> dict:
+    rows = []
+
+    def walk(o, ctx=""):
+        if isinstance(o, dict):
+            here = ctx + " " + " ".join(f"{k}={v}" for k, v in o.items() if isinstance(v, str))
+            used = None
+            for k in ("remaining_fraction", "remainingFraction"):
+                if isinstance(o.get(k), (int, float)):
+                    used = 100 - float(o[k]) * 100
+            for k in ("remaining_percent", "remainingPercent", "percent_remaining", "remaining", "left"):
+                if used is None and isinstance(o.get(k), (int, float)):
+                    v = float(o[k])
+                    used = 100 - (v * 100 if 0 < v < 1 and isinstance(o[k], float) else v)
+            for k in ("used_percent", "usedPercent", "utilization", "used"):
+                if used is None and isinstance(o.get(k), (int, float)):
+                    used = float(o[k])
+            if used is not None:
+                reset = o.get("reset_time") or o.get("resetTime") or o.get("resets_at") or o.get("resetAt")
+                rows.append((here, used, reset))
+            for k, v in o.items():
+                if isinstance(v, (dict, list)):
+                    walk(v, f"{here} {k}")
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, ctx)
+
+    walk(j)
+    if not rows:
+        raise UsageError("Parse failed", "agy usage JSON 에서 % 를 찾지 못했습니다.")
+    return _summarize(_only_gemini(rows))
+
+
 def fetch_gemini() -> dict:
     agy = find_agy()
     raw = ""
-    for args in (["usage", "--json"], ["usage"]):
+    # agy 1.5.22+ 는 `agy usage`, 그 전 버전은 `agy -p "/usage"` (JSON 이 되면 JSON 으로)
+    for args in (["usage", "--output-format", "json"], ["usage", "--json"], ["usage"],
+                 ["-p", "/usage", "--output-format", "json"], ["-p", "/usage"]):
         try:
             r = subprocess.run([agy, *args], capture_output=True, text=True, timeout=90,
                                env={**os.environ, "NO_COLOR": "1", "TERM": "dumb"})
