@@ -1,6 +1,6 @@
 // 게시물 분류: 키워드 매칭 → 이슈 여부 · 알림 여부 · 카테고리 · 기본 성향
 import { norm, matchRules, compileGroups, ruleHit, nearHit, ruleWords, asciiTokens } from "./keywords.js";
-import { compileLexicon, ruleSentiment } from "./sentiment.js";
+import { compileLexicon, ruleSentiment, isDefectJackpot } from "./sentiment.js";
 
 // '무사고'·'사고 없는'·'사고이력 없음'은 사고가 아님 → 지우고 비교 (중고차 매물 글이 '사고'로 걸리던 문제)
 const NO_ACCIDENT = /무사고|사고(이력|기록|경력|내역)?(없|무)|단순교환|완전무사고/g;
@@ -220,7 +220,7 @@ export function classify(item, ctx) {
     ...(unknownModel && !tStrong.length && !favMentions.length ? { unknownModel: true } : {}),
     fav,
     must,
-    sentiment: (() => { const r = ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex); return groupSent && (r === "neu" || r === "pos") ? groupSent : r; })(),
+    sentiment: (() => { const r = ruleSentiment(`${item.title} ${item.desc || ""}`, ctx.lex); if (isDefectJackpot(item) && r !== "abuse") return "neg"; return groupSent && (r === "neu" || r === "pos") ? groupSent : r; })(),
     sentimentBy: "rule",
     ...(noAlert.length ? { noAlert: noAlert.slice(0, 3) } : {}),
   };

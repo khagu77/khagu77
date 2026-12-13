@@ -1,6 +1,9 @@
 // AI 성향 재분석: Google Gemini(무료 한도) 먼저 → 한도 초과·오류면 Claude API 로 이어서
 import Anthropic from "@anthropic-ai/sdk";
 import { db, getState, setState } from "./db.js";
+import { isDefectJackpot } from "./sentiment.js";
+// AI가 '○○ 당첨'(결함 발생) 글을 긍정·중립으로 봐도 부정으로 고침
+const jackpotFix = (r, p) => (isDefectJackpot(p) && (r.sentiment === "pos" || r.sentiment === "neu") ? { ...r, sentiment: "neg", reason: `결함 '당첨' 표현 · ${r.reason || ""}`.slice(0, 80) } : r);
 
 const LABELS = ["pos", "neu", "neg", "abuse"];
 
@@ -22,6 +25,7 @@ const SYSTEM = `당신은 현대자동차 온라인 여론 모니터링 담당�
 - 신차 소식은 "가격 인상 논란" "디자인 혹평" 처럼 비판이 실리면 neg, "역대급" "호평" 처럼 칭찬이 실리면 pos, 단순 소개면 neu.
 - 욕·조롱이 있어도 결함·불만 같은 구체적인 문제를 함께 말하면 abuse 가 아니라 neg.
 - 초성·변형 욕도 욕으로 보세요: ㅈ된듯·ㅈ됐다(좆됐다), ㅅㅂ·ㅆㅂ(씨발), ㅂㅅ(병신), ㄱㅅㄲ, ㅈㄹ(지랄), 개○○, 현기·흉기·현대가 현대했다 등. "현기차 ㅈ된듯 ㅋㅋ"처럼 조롱만 있으면 abuse, 가격·품질 같은 근거를 함께 말하면 neg.
+- 동호회·커뮤니티 글에서 결함·고장·불량이 생긴 것을 '당첨'으로 비꼬는 표현(예: "습기 당첨", "ICCU 당첨", "누유 당첨됐습니다", "저도 당첨")은 복권 당첨이 아니라 결함 발생입니다. 긍정·중립이 될 수 없고 neg (근거 없이 조롱만이면 abuse). 로또·경품·이벤트·청약 같은 진짜 당첨 이야기는 예외.
 - 판매 광고·정비소 홍보·중고차 매물은 neu.
 - 애매하면 neu.
 
@@ -208,7 +212,7 @@ async function analyzeInner(posts, settings, secrets, log, { geminiOnly = false,
       const e = new Error(`AI 분석 실패: ${why}`); e.paused = !!paused; throw e;
     }
     const ids = new Set(chunk.map((p) => p.id));
-    for (const r of res) if (ids.has(r.id) && LABELS.includes(r.sentiment)) out.push({ ...r, reason: String(r.reason || "").slice(0, 80), by });
+    for (const r of res) if (ids.has(r.id) && LABELS.includes(r.sentiment)) out.push(jackpotFix({ ...r, reason: String(r.reason || "").slice(0, 80), by }, chunk.find((p) => p.id === r.id)));
   }
   return out;
 }
@@ -277,7 +281,7 @@ export async function alertSentiment(posts, settings, secrets, log = []) {
     st.lastErr = null;
     await setState("ai_alert_sent", st);
     const ids = new Set(posts.map((p) => p.id));
-    return res.filter((r) => ids.has(r.id) && LABELS.includes(r.sentiment)).map((r) => ({ ...r, reason: String(r.reason || "").slice(0, 80), by: "gemini" }));
+    return res.filter((r) => ids.has(r.id) && LABELS.includes(r.sentiment)).map((r) => jackpotFix({ ...r, reason: String(r.reason || "").slice(0, 80), by: "gemini" }, posts.find((p) => p.id === r.id)));
   } catch (e) {
     st.lastErr = { at: Date.now(), msg: String(e.message).slice(0, 200) };
     if (e.quota) st.blockedUntil = Date.now() + 30 * 60e3;

@@ -1204,3 +1204,15 @@ test("사건사고 모음 제목: 알림 종류 사건 부분만", () => {
   assert.equal(kindSeg("[오늘(12일)의 사건·사고] 부천서 대형트럭에 치여 80대 사망.. 공주 국도 역주행 차량 택시와 충돌", "wrong"), "공주 국도 역주행 차량 택시와 충돌");
   assert.equal(kindSeg("공주 국도서 역주행 승용차와 택시 정면충돌", "wrong"), "공주 국도서 역주행 승용차와 택시 정면충돌");
 });
+
+test("성향: 동호회·커뮤니티의 결함 '당첨' 표현은 부정 (복권·이벤트 당첨·언론은 제외)", async () => {
+  const { isDefectJackpot } = await import("../src/sentiment.js");
+  assert.equal(isDefectJackpot({ channel: "cafe", title: "헤드램프 습기 당첨" }), true);
+  assert.equal(isDefectJackpot({ channel: "bobae", title: "아이오닉5 ICCU 당첨됐습니다 ㅠ" }), true);
+  assert.equal(isDefectJackpot({ channel: "cafe", title: "시승 이벤트 당첨됐어요!" }), false);
+  assert.equal(isDefectJackpot({ channel: "clien", title: "로또 당첨 되면 GV80 산다" }), false);
+  assert.equal(isDefectJackpot({ channel: "news", title: "ICCU 당첨? 차주들 분통" }), false);
+  const ctx = buildContext(DEFAULT_SETTINGS);
+  const p = classify({ channel: "cafe", title: "투싼 습기 당첨", desc: "", url: "https://cafe.naver.com/x/1", source: "투싼 동호회" }, ctx);
+  if (p) assert.equal(p.sentiment, "neg");
+});
