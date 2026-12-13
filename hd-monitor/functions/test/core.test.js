@@ -1209,6 +1209,7 @@ test("성향: 동호회·커뮤니티의 결함 '당첨' 표현은 부정 (복�
   const { isDefectJackpot } = await import("../src/sentiment.js");
   assert.equal(isDefectJackpot({ channel: "cafe", title: "헤드램프 습기 당첨" }), true);
   assert.equal(isDefectJackpot({ channel: "bobae", title: "아이오닉5 ICCU 당첨됐습니다 ㅠ" }), true);
+  for (const t of ["트렁크 누수 당첨", "앞유리 크랙 당첨이네요", "대시보드 열변형 당첨되었습니다"]) assert.equal(isDefectJackpot({ channel: "cafe", title: t }), true, t);
   assert.equal(isDefectJackpot({ channel: "cafe", title: "시승 이벤트 당첨됐어요!" }), false);
   assert.equal(isDefectJackpot({ channel: "clien", title: "로또 당첨 되면 GV80 산다" }), false);
   assert.equal(isDefectJackpot({ channel: "news", title: "ICCU 당첨? 차주들 분통" }), false);
