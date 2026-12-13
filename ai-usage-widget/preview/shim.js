@@ -55,6 +55,11 @@ class Stack {
   layoutHorizontally() { this.el.style.flexDirection = "row" }
   centerAlignContent() { this.el.style.alignItems = "center" }
   set size(s) { if (s.width) this.el.style.width = s.width + "px"; if (s.height) this.el.style.height = s.height + "px"; this.el.style.flex = "none" }
+  set backgroundColor(c) { this.el.style.background = c.css }
+  set cornerRadius(r) { this.el.style.borderRadius = r + "px" }
+  set borderColor(c) { this.el.style.borderStyle = "solid"; this.el.style.borderColor = c.css }
+  set borderWidth(w) { this.el.style.borderWidth = w + "px" }
+  setPadding(t, l, b, r) { this.el.style.padding = `${t}px ${r}px ${b}px ${l}px` }
   addStack() { const d = document.createElement("div"); this.el.appendChild(d); const s = new Stack(d); d.style.alignSelf = "stretch"; return s }
   addSpacer(n) { const d = document.createElement("div"); if (n == null) d.style.flex = "1"; else { d.style.flex = "none"; d.style.width = d.style.height = n + "px" } this.el.appendChild(d) }
   addText(t) {

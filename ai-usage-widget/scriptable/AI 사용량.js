@@ -483,12 +483,31 @@ async function build() {
   // 데이터가 75분 넘게 안 바뀌면 맥 수집기가 멈춘 것
   const age = (Date.now() - new Date(data.updated).getTime()) / 60000
   if (age > 75) {
-    w.addSpacer(2)
+    // 빨간 둥근 알약 + 흰 글씨, 바깥에 붉은 빛 테두리 두 겹으로 번쩍이는 느낌
+    w.addSpacer(3)
     const h = Math.round(age / 60)
-    const t = w.addText(`Mac collector stalled · last update ${h}h ago`)
-    t.font = Font.mediumSystemFont(8.5)
-    t.textColor = new Color("#FF9F0A")
-    t.centerAlignText()
+    const line = w.addStack()
+    line.addSpacer()
+    const halo2 = line.addStack()
+    halo2.backgroundColor = new Color(DANGER, 0.18)
+    halo2.cornerRadius = 9
+    halo2.setPadding(1.5, 1.5, 1.5, 1.5)
+    const halo1 = halo2.addStack()
+    halo1.backgroundColor = new Color(DANGER, 0.38)
+    halo1.cornerRadius = 7.5
+    halo1.setPadding(1.5, 1.5, 1.5, 1.5)
+    const pill = halo1.addStack()
+    pill.backgroundColor = new Color(DANGER)
+    pill.cornerRadius = 6
+    pill.borderColor = new Color("#FFB3AD", 0.9)
+    pill.borderWidth = 0.6
+    pill.setPadding(1.5, 6, 1.5, 6)
+    pill.centerAlignContent()
+    const t = pill.addText(`⚡︎ Mac collector stalled · last update ${h}h ago`)
+    t.font = Font.boldSystemFont(6.5)
+    t.textColor = Color.white()
+    t.lineLimit = 1
+    line.addSpacer()
   }
   return w
 }
