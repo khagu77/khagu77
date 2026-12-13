@@ -38,10 +38,10 @@ function untilShort(iso) {
   if (!iso) return ""
   const min = Math.round((new Date(iso).getTime() - Date.now()) / 60000)
   if (isNaN(min)) return ""
-  if (min <= 0) return "곧"
-  if (min < 60) return `${min}분`
-  if (min < 24 * 60) return `${Math.round(min / 60)}시간`
-  return `${Math.round(min / 1440)}일`
+  if (min <= 0) return "soon"
+  if (min < 60) return `${min}m`
+  if (min < 24 * 60) return `${Math.round(min / 60)}h`
+  return `${Math.round(min / 1440)}d`
 }
 
 function hhmm(iso) {
@@ -335,8 +335,8 @@ function column(parent, svc, entry, updated) {
     st.addSpacer()
     col.addSpacer(1)
   }
-  legendRow("outer", part("주간", w), w)
-  legendRow("inner", part("5시간", s), s)
+  legendRow("outer", part("Weekly", w), w)
+  legendRow("inner", part("5h", s), s)
 
   if (entry && entry.ok === false) row(`⚠︎ ${entry.error || "오류"}`, new Color("#FF9F0A"))
   else if (entry && entry.extra) row(entry.extra, new Color(svc.color))
