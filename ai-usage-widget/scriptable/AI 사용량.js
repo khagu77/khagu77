@@ -181,7 +181,7 @@ function ringImage(svc, entry, size) {
   ctx.respectScreenScale = true
 
   const c = size / 2, cx = W / 2, cy = c
-  const wO = size * 0.085, wI = size * 0.085
+  const wO = size * 0.095, wI = size * 0.065
   const rTick = size * 0.47
   const rO = size * 0.385, rI = rO - wO - size * 0.035
   const ok = entry && entry.ok !== false
@@ -276,6 +276,19 @@ function addLine(stack, text, color, size = 8.5, weight = "medium") {
   return t
 }
 
+function legendIcon(which, hex) {
+  const ctx = new DrawContext()
+  ctx.size = new Size(8, 8)
+  ctx.opaque = false
+  ctx.respectScreenScale = true
+  for (const [name, r, lw] of [["outer", 3.2, 1.5], ["inner", 1.3, 1.3]]) {
+    ctx.setStrokeColor(name === which ? new Color(hex) : new Color("#FFFFFF", 0.22))
+    ctx.setLineWidth(lw)
+    ctx.strokeEllipse(new Rect(4 - r, 4 - r, r * 2, r * 2))
+  }
+  return ctx.getImage()
+}
+
 function column(parent, svc, entry, updated) {
   const col = parent.addStack()
   col.layoutVertically()
@@ -306,8 +319,24 @@ function column(parent, svc, entry, updated) {
     const r = untilShort(win.resetsAt)
     return r ? `${label} ${Math.round(u)}% · ${r}` : `${label} ${Math.round(u)}%`
   }
-  row(part("주간", w), dim)
-  row(part("5시간", s), dim)
+  // 줄 앞 작은 이중 원: 바깥이 칠해지면 주간, 안쪽이 칠해지면 5시간 (링 색과 같음)
+  const ok = !entry || entry.ok !== false
+  const base = ok ? svc.color : "#8E8E93", inner = mix(base, "#FFFFFF", 0.38)
+  const legendRow = (which, text, win) => {
+    const st = col.addStack()
+    st.centerAlignContent()
+    st.addSpacer()
+    const u = usedOf(win)
+    const hot = u != null && u >= 90
+    const im = st.addImage(legendIcon(which, hot ? DANGER : which === "outer" ? base : inner))
+    im.imageSize = new Size(8, 8)
+    st.addSpacer(2.5)
+    addLine(st, text, dim)
+    st.addSpacer()
+    col.addSpacer(1)
+  }
+  legendRow("outer", part("주간", w), w)
+  legendRow("inner", part("5시간", s), s)
 
   if (entry && entry.ok === false) row(`⚠︎ ${entry.error || "오류"}`, new Color("#FF9F0A"))
   else if (entry && entry.extra) row(entry.extra, new Color(svc.color))
