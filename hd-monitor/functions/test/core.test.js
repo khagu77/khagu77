@@ -1219,3 +1219,18 @@ test("성향: 동호회·커뮤니티의 결함 '당첨' 표현은 부정 (복�
   const p = classify({ channel: "cafe", title: "투싼 습기 당첨", desc: "", url: "https://cafe.naver.com/x/1", source: "투싼 동호회" }, ctx);
   if (p) assert.equal(p.sentiment, "neg");
 });
+
+test("노래·콘텐츠 '역주행'은 사고 아님 (뽐뿌 '요즘 베스티 역주행 핫하네요')", async () => {
+  const { popReverse } = await import("../src/classify.js");
+  assert.equal(popReverse("요즘 베스티 역주행 핫하네요"), true);
+  assert.equal(popReverse("이 노래 역주행 중이네요"), true);
+  assert.equal(popReverse("고속도로 역주행 차량 영상"), false);
+  assert.equal(popReverse("역주행 하는 차 때문에 식겁"), false);
+  assert.equal(popReverse("음주 역주행 아이돌 매니저 입건"), false);
+  const s = { ...DEFAULT_SETTINGS, keywordGroups: [...DEFAULT_SETTINGS.keywordGroups, { id: "yt_accident", role: "issue", issue: true, alert: true, requireTarget: false, channels: ["ppomppu"], rules: "급발진 + 돌진 + 역주행" }] };
+  const ctx = buildContext(s);
+  const p = classify({ channel: "ppomppu", title: "요즘 베스티 역주행 핫하네요", desc: "", url: "https://www.ppomppu.co.kr/zboard/view.php?id=freeboard&no=1", source: "뽐뿌 자유게시판" }, ctx);
+  assert.ok(!p || !p.isIssue);
+  const q = classify({ channel: "ppomppu", title: "고속도로 역주행 차 만났네요", desc: "", url: "https://www.ppomppu.co.kr/zboard/view.php?id=freeboard&no=2", source: "뽐뿌 자유게시판" }, ctx);
+  assert.ok(q && q.isIssue);
+});

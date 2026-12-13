@@ -16,6 +16,11 @@ const stripFakeHyundai = (s) => { const t = String(s || "").replace(NOT_HYUNDAI,
 
 // 사고 말 (카톡 제외어가 사고 자체를 겨냥한 것인지 가릴 때)
 const ACC_WORD = /화재|급발진|돌진|역주행|시동|전소|폭발/;
+// 노래·주가·콘텐츠 '역주행'(예: 뽐뿌 '요즘 베스티 역주행 핫하네요' — 걸그룹 노래가 다시 뜸): 차·도로 이야기가 없으면 사고 아님
+//  제외어 그룹은 뉴스·자동차 커뮤니티(보배·클리앙·뽐뿌)에 안 걸려서, 모든 이슈 그룹에서 '역주행'만으로 걸린 건 여기서 뺌
+const REV_POP = /가수|노래|음원|차트|멜론|뮤비|뮤직비디오|신곡|앨범|음방|음악방송|아이돌|걸그룹|보이그룹|팬덤|팬들|베스티|조회수|뷰\s*돌파|직캠|무대|컴백|드라마|예능|웹툰|영화|주가|코스피|코스닥|주식|역주행\s*(?:신화|인기|곡|중인\s*노래|각)|역주행\s*(?:이|이\s*)?(?:핫|화제|대박|떡상)/;
+const REV_CAR = /음주|사고|충돌|추돌|차량|차가|차를|자동차|승용차|운전|고속도로|도로|국도|차선|경찰|블랙박스|블박|트럭|버스|택시|오토바이|톨게이트|ic|jc|나들목/i;
+export const popReverse = (title, desc = "") => { const t = `${title || ""} ${desc || ""}`; return /역주행/.test(t) && REV_POP.test(t) && !REV_CAR.test(t); };
 export function buildContext(settings) {
   return {
     settings,
@@ -124,6 +129,7 @@ export function classify(item, ctx) {
   const otherBrand = OTHER_BRAND_KO.some((w) => text.includes(w)) || OTHER_BRAND_EN.some((w) => tk.has?.(w) || (Array.isArray(tk) && tk.includes(w)));
   let groupSent = "";
   let titleTargets = null; // 그룹에 기본 성향을 정해 두면 (예: 커뮤니티 여론·비판 → 부정) 규칙 판단이 중립·긍정일 때 그 성향으로
+  const revPop = popReverse(item.title, item.desc);
   for (const g of compiled.groups) {
     if (g.role !== "issue") continue;
     // 그룹에 적용 채널을 정해 두면 그 채널 글에만 (예: 유튜브만)
@@ -139,6 +145,7 @@ export function classify(item, ctx) {
     if (ytStrict && g.requireTarget && !(titleTargets ??= matchRules(titleText, compiled.target, tkTitle)).length) continue;
     const tOnly = ytStrict || (Array.isArray(g.titleOnlyCh) && g.titleOnlyCh.includes(item.channel));
     let rules = g.parsed.filter((r) => ruleHit(tOnly ? titleText : text, r, tOnly ? tkTitle : tk));
+    if (revPop) rules = rules.filter((r) => !ruleWords(r).every((w) => w === "역주행"));
     // 이슈어가 현대차 단어(차종명 등) 가까이(N글자 안)에 있을 때만 — 글 어딘가에 차종명이 스치듯 나오는 잡글 거르기
     const gap = Number(g.nearTarget) || 0;
     if (gap > 0) rules = rules.filter((r) => nearTarget(r, gap));
