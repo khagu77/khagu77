@@ -266,7 +266,7 @@ function textColorOf(svc, ok = true) {
 
 // ------------------------------------------------------------ 위젯
 
-function addLine(stack, text, color, size = 9.5, weight = "medium") {
+function addLine(stack, text, color, size = 8.5, weight = "medium") {
   const t = stack.addText(text || " ")
   t.font = weight === "bold" ? Font.boldSystemFont(size) : Font.mediumSystemFont(size)
   t.textColor = color
@@ -363,7 +363,7 @@ async function build() {
   }
 
   header(w, data.updated)
-  w.addSpacer(3)
+  w.addSpacer(7)
 
   const row = w.addStack()
   row.layoutHorizontally()
