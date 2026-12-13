@@ -370,14 +370,92 @@ function header(w, updated) {
   h.addSpacer(8)
 }
 
+// ------------------------------------------------------------ 배경 (AI 느낌)
+// iCloud Drive/Scriptable/ai-usage/background.jpg 가 있으면 그 사진을 쓰고(어둡게 덮음),
+// 없으면 서비스 색 빛번짐 + 신경망 점·선 + 잔잔한 격자를 직접 그림
+
+function rand(seed) {
+  let x = seed
+  return () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646
+}
+
+function glow(ctx, x, y, r, hex, peak) {
+  for (let k = 0; k < 18; k++) {
+    const rr = r * (1 - k / 18)
+    ctx.setFillColor(new Color(hex, peak / 18))
+    ctx.fillEllipse(new Rect(x - rr, y - rr, rr * 2, rr * 2))
+  }
+}
+
+async function backgroundImage() {
+  const W = 338, H = 158
+  const ctx = new DrawContext()
+  ctx.size = new Size(W, H)
+  ctx.opaque = true
+  ctx.respectScreenScale = true
+
+  // 바탕: 아주 어두운 남색
+  ctx.setFillColor(new Color("#0A0B14"))
+  ctx.fillRect(new Rect(0, 0, W, H))
+
+  let photo = null
+  try {
+    const fm = FileManager.iCloud()
+    const p = fm.joinPath(fm.documentsDirectory(), "ai-usage/background.jpg")
+    if (fm.fileExists(p)) { await fm.downloadFileFromiCloud(p); photo = fm.readImage(p) }
+  } catch (e) {}
+
+  if (photo) {
+    const sc = Math.max(W / photo.size.width, H / photo.size.height)
+    const pw = photo.size.width * sc, ph = photo.size.height * sc
+    ctx.drawImageInRect(photo, new Rect((W - pw) / 2, (H - ph) / 2, pw, ph))
+    ctx.setFillColor(new Color("#000000", 0.55))
+    ctx.fillRect(new Rect(0, 0, W, H))
+    return ctx.getImage()
+  }
+
+  // 서비스 색 빛번짐 (각 링 뒤쪽)
+  glow(ctx, W * 0.18, H * 0.30, 95, SERVICES[0].color, 0.22)
+  glow(ctx, W * 0.52, H * 0.85, 110, SERVICES[1].color, 0.16)
+  glow(ctx, W * 0.86, H * 0.25, 100, SERVICES[2].color, 0.24)
+  glow(ctx, W * 0.62, H * 0.05, 70, "#9B6BFF", 0.16)
+
+  // 잔잔한 격자
+  ctx.setStrokeColor(new Color("#FFFFFF", 0.035))
+  ctx.setLineWidth(0.5)
+  for (let x = 0; x <= W; x += 14) { const p = new Path(); p.move(new Point(x, 0)); p.addLine(new Point(x, H)); ctx.addPath(p); ctx.strokePath() }
+  for (let y = 0; y <= H; y += 14) { const p = new Path(); p.move(new Point(0, y)); p.addLine(new Point(W, y)); ctx.addPath(p); ctx.strokePath() }
+
+  // 신경망 점·선 (늘 같은 모양이 나오게 고정 씨앗)
+  const r = rand(20261213)
+  const nodes = Array.from({ length: 34 }, () => ({ x: r() * W, y: r() * H, s: 0.6 + r() * 1.4 }))
+  ctx.setLineWidth(0.5)
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j]
+      const d = Math.hypot(a.x - b.x, a.y - b.y)
+      if (d > 58) continue
+      ctx.setStrokeColor(new Color("#B8C6FF", 0.16 * (1 - d / 58)))
+      const p = new Path(); p.move(new Point(a.x, a.y)); p.addLine(new Point(b.x, b.y)); ctx.addPath(p); ctx.strokePath()
+    }
+  }
+  for (const n of nodes) {
+    glow(ctx, n.x, n.y, n.s * 3, "#CFE0FF", 0.25)
+    ctx.setFillColor(new Color("#FFFFFF", 0.55))
+    ctx.fillEllipse(new Rect(n.x - n.s / 2, n.y - n.s / 2, n.s, n.s))
+  }
+
+  // 글씨가 잘 읽히게 아래쪽을 살짝 어둡게
+  for (let k = 0; k < 12; k++) {
+    ctx.setFillColor(new Color("#05060C", 0.035))
+    ctx.fillRect(new Rect(0, H * 0.45 + k * H * 0.045, W, H))
+  }
+  return ctx.getImage()
+}
+
 async function build() {
   const w = new ListWidget()
-  const g = new LinearGradient()
-  g.colors = [new Color("#23232A"), new Color("#0C0C10")]
-  g.locations = [0, 1]
-  g.startPoint = new Point(0, 0)
-  g.endPoint = new Point(1, 1)
-  w.backgroundGradient = g
+  w.backgroundImage = await backgroundImage()
   w.setPadding(9, 6, 6, 6)
   w.refreshAfterDate = new Date(Date.now() + REFRESH_MIN * 60 * 1000)
 

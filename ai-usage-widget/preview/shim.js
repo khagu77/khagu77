@@ -40,6 +40,7 @@ class DrawContext {
   strokePath() { this.trace(); this.g.stroke() }
   fillPath() { this.trace(); this.g.fill() }
   strokeEllipse(r) { const g = this.g; g.beginPath(); g.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); g.stroke() }
+  fillRect(r) { this.g.fillRect(r.x, r.y, r.width, r.height) }
   fillEllipse(r) { const g = this.g; g.beginPath(); g.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); g.fill() }
   setTextAlignedCenter() { this.align = "center" }
   setTextColor(c) { this.textColor = c }
@@ -64,6 +65,7 @@ class Stack {
 }
 class ListWidget extends Stack {
   constructor() { super(document.getElementById("widget")); this.layoutVertically(); this.el.style.justifyContent = "center" }
+  set backgroundImage(src) { this.el.style.background = `url(${src}) center/cover` }
   set backgroundGradient(g) { this.el.style.background = `linear-gradient(135deg, ${g.colors.map(c => c.css).join(",")})` }
   setPadding(t, l, b, r) { this.el.style.padding = `${t}px ${r}px ${b}px ${l}px` }
   async presentMedium() {}
@@ -71,4 +73,4 @@ class ListWidget extends Stack {
 const args = { widgetParameter: "" }
 const config = { runsInWidget: false }
 const Script = { setWidget() {}, complete() {} }
-const FileManager = { iCloud: () => ({ documentsDirectory: () => "", joinPath: (a, b) => b, fileExists: () => true, downloadFileFromiCloud: async () => {}, readString: () => JSON.stringify(window.SAMPLE) }) }
+const FileManager = { iCloud: () => ({ documentsDirectory: () => "", joinPath: (a, b) => b, fileExists: p => p.endsWith("usage.json"), downloadFileFromiCloud: async () => {}, readString: () => JSON.stringify(window.SAMPLE) }) }
