@@ -324,7 +324,7 @@ function column(parent, svc, entry, updated) {
     col.addSpacer(1)
   }
   const dim = new Color("#FFFFFF", 0.62)
-  row(svc.name, new Color(textColorOf(svc)), 11.5, "bold")
+  row(svc.name, new Color(textColorOf(svc)), 10, "bold")
 
   const w = entry && entry.weekly, s = entry && entry.session
   const part = (label, win) => {
