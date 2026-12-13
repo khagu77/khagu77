@@ -3,5 +3,5 @@ import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db } = await import("./src/db.js");
 const s = (await db.doc("settings/main").get()).data();
-const groups = s.groups || s.keywords?.groups || [];
-for (const g of groups) if (/accident|crash/.test(g.id)) console.log(" R", JSON.stringify(g).slice(0, 3000));
+const groups = s.keywordGroups || [];
+for (const g of groups) if (/accident|crash/.test(g.id) || JSON.stringify(g.rules || "").includes("역주행")) console.log(" R", JSON.stringify(g).slice(0, 3000));
