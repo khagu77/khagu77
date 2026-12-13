@@ -364,8 +364,8 @@ function header(w, updated) {
   b.font = Font.semiboldRoundedSystemFont(12.5)
   b.textColor = new Color("#FFFFFF", 0.55)
   h.addSpacer()
-  const t = h.addText(`${hhmm(updated)} 갱신`)
-  t.font = Font.mediumSystemFont(8.5)
+  const t = h.addText(`update. ${hhmm(updated)}`)
+  t.font = Font.mediumSystemFont(7)
   t.textColor = new Color("#FFFFFF", 0.4)
   h.addSpacer(8)
 }
