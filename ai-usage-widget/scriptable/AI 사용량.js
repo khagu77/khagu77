@@ -484,7 +484,8 @@ async function build() {
   const age = (Date.now() - new Date(data.updated).getTime()) / 60000
   if (age > 75) {
     w.addSpacer(2)
-    const t = w.addText(`맥 수집기 ${Math.round(age / 60)}시간째 멈춤`)
+    const h = Math.round(age / 60)
+    const t = w.addText(`Mac collector stalled · last update ${h}h ago`)
     t.font = Font.mediumSystemFont(8.5)
     t.textColor = new Color("#FF9F0A")
     t.centerAlignText()

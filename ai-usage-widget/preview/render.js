@@ -8,7 +8,7 @@ const code = fs.readFileSync(path.join(dir, "../scriptable/AI 사용량.js"), "u
 const shim = fs.readFileSync(path.join(dir, "shim.js"), "utf8")
 const H = h => new Date(Date.now() + h * 3600e3).toISOString()
 const SAMPLE = {
-  updated: new Date().toISOString(),
+  updated: new Date(Date.now() - (process.env.STALE ? 3 * 3600e3 : 0)).toISOString(),
   services: {
     chatgpt: { ok: true, weekly: { used: 41, resetsAt: H(70) }, session: { used: 18, resetsAt: H(3.2) }, extra: "추가 120 남음" },
     claude: { ok: true, weekly: { used: 63, resetsAt: H(50) }, session: { used: 92, resetsAt: H(1.4) }, extra: "추가 $12 남음" },
