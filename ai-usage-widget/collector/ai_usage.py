@@ -224,9 +224,9 @@ def fetch_claude() -> dict:
     if ex.get("is_enabled") and isinstance(ex.get("used_credits"), (int, float)):
         if ex.get("monthly_limit"):
             left = max(0, ex["monthly_limit"] - ex["used_credits"]) / 100
-            out["extra"] = f"추가 ${left:,.0f} 남음"
+            out["extra"] = f"Extra ${left:,.0f} left"
         else:
-            out["extra"] = f"추가 ${ex['used_credits'] / 100:,.0f} 사용"
+            out["extra"] = f"Extra ${ex['used_credits'] / 100:,.0f} used"
     return out
 
 
@@ -299,14 +299,14 @@ def fetch_chatgpt() -> dict:
     out = {"session": session, "weekly": weekly, "plan": u.get("plan_type")}
     cr = u.get("credits") or {}
     if cr.get("unlimited"):
-        out["extra"] = "추가 무제한"
+        out["extra"] = "Extra unlimited"
     elif cr.get("has_credits") or cr.get("balance") not in (None, "", "0", 0):
         try:
-            out["extra"] = f"추가 {float(cr.get('balance') or 0):,.0f} 남음"
+            out["extra"] = f"Extra {float(cr.get('balance') or 0):,.0f} left"
         except ValueError:
-            out["extra"] = f"추가 {cr.get('balance')}"
+            out["extra"] = f"Extra {cr.get('balance')}"
     else:
-        out["extra"] = "추가 0"
+        out["extra"] = "Extra 0"
     return out
 
 

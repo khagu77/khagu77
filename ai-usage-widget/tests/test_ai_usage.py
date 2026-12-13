@@ -42,7 +42,7 @@ def test_claude(monkeypatch):
     out = A.fetch_claude()
     assert seen["anthropic-beta"] == "oauth-2025-04-20"
     assert out["session"]["used"] == 12 and out["weekly"]["used"] == 47.5
-    assert out["extra"] == "추가 $12 남음"
+    assert out["extra"] == "Extra $12 left"
 
 
 def test_claude_setup_token_rejected(monkeypatch):
@@ -68,7 +68,7 @@ def test_chatgpt(monkeypatch, tmp_path):
     out = A.fetch_chatgpt()
     assert seen["ChatGPT-Account-Id"] == "acc"
     assert out["session"]["used"] == 18 and out["weekly"]["used"] == 41
-    assert out["extra"] == "추가 120 남음"
+    assert out["extra"] == "Extra 120 left"
 
 
 def test_main_keeps_old_numbers_on_error(monkeypatch, tmp_path):

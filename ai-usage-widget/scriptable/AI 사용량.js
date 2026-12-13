@@ -289,6 +289,12 @@ function legendIcon(which, hex) {
   return ctx.getImage()
 }
 
+// 예전 수집기가 만든 한글 문구도 영문으로
+function extraEn(t) {
+  return t.replace(/^추가 (.+) 남음$/, "Extra $1 left").replace(/^추가 (.+) 사용$/, "Extra $1 used")
+    .replace(/^추가 무제한$/, "Extra unlimited").replace(/^추가 /, "Extra ")
+}
+
 function column(parent, svc, entry, updated) {
   const col = parent.addStack()
   col.layoutVertically()
@@ -339,7 +345,7 @@ function column(parent, svc, entry, updated) {
   legendRow("inner", part("5h", s), s)
 
   if (entry && entry.ok === false) row(`⚠︎ ${entry.error || "오류"}`, new Color("#FF9F0A"))
-  else if (entry && entry.extra) row(entry.extra, new Color(svc.color))
+  else if (entry && entry.extra) row(extraEn(entry.extra), new Color(svc.color))
   else row(" ", new Color("#FFFFFF", 0))
 }
 
