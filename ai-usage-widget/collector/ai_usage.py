@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+"""ChatGPT · Claude · Gemini 사용량을 모아 아이폰 위젯(Scriptable)이 읽을 JSON으로 저장.
+
+맥에서 30분마다(launchd) 실행됩니다. 표준 라이브러리만 씁니다.
+
+- Claude : Claude Code 로그인 토큰(키체인 'Claude Code-credentials')으로
+           https://api.anthropic.com/api/oauth/usage 조회
+           → Settings > Usage 의 5시간 한도(five_hour) · 주간 한도(seven_day) %
+           setup-token 토큰은 user:profile 권한이 없어 조회 불가 → `claude auth login` 필요
+- ChatGPT: Codex CLI 로그인(~/.codex/auth.json)으로
+           https://chatgpt.com/backend-api/wham/usage 조회
+           → 5시간(primary) · 주간(secondary) 사용 % + 남은 추가 크레딧
+- Gemini : Antigravity CLI `agy usage` 출력에서 남은 % 를 읽어 사용 % 로 바꿈
+
+결과: ~/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents/ai-usage/usage.json
+      (아이폰 Scriptable 이 iCloud 로 같은 파일을 읽음)
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+STATE_DIR = Path(os.environ.get("AI_USAGE_STATE", HOME / ".ai-usage-widget"))
+ICLOUD_SCRIPTABLE = HOME / "Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents"
+OUT_PATH = Path(os.environ.get("AI_USAGE_OUT", ICLOUD_SCRIPTABLE / "ai-usage" / "usage.json"))
+TIMEOUT = 20
+UA = "ai-usage-widget/1.0"
+
+# Claude Code 와 같은 값 (Claude Code 2.1.x 번들에서 확인)
+CLAUDE_KEYCHAIN_SERVICE = "Claude Code-credentials"
+CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+CLAUDE_TOKEN_URLS = ["https://platform.claude.com/v1/oauth/token", "https://console.anthropic.com/v1/oauth/token"]
+CLAUDE_SCOPES = "user:profile user:inference user:sessions:claude_code user:mcp_servers"
+
+CODEX_HOME = Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
+CODEX_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
+
+
+class UsageError(Exception):
+    """위젯에 짧게 보여 줄 오류 (short: 8자 안팎)."""
+
+    def __init__(self, short: str, detail: str = ""):
+        super().__init__(detail or short)
+        self.short = short
+        self.detail = detail or short
+
+
+# ---------------------------------------------------------------- 공통
+
+def now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def log(msg: str) -> None:
+    print(f"[{dt.datetime.now():%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
+
+
+def http_json(url: str, *, headers: dict | None = None, body: dict | None = None, form: bool = False):
+    data = None
+    h = {"User-Agent": UA, "Accept": "application/json", **(headers or {})}
+    if body is not None:
+        if form:
+            from urllib.parse import urlencode
+            data = urlencode(body).encode()
+            h["Content-Type"] = "application/x-www-form-urlencoded"
+        else:
+            data = json.dumps(body).encode()
+            h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=h, method="POST" if data else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return json.loads(r.read().decode() or "null")
+    except urllib.error.HTTPError as e:
+        text = e.read().decode(errors="replace")[:300]
+        raise HttpError(e.code, text) from None
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise UsageError("연결 실패", str(e)) from None
+
+
+class HttpError(Exception):
+    def __init__(self, code: int, text: str):
+        super().__init__(f"HTTP {code}: {text}")
+        self.code = code
+        self.text = text
+
+
+def pct(v) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, min(100.0, f))
+
+
+def epoch_to_iso(sec) -> str | None:
+    try:
+        return dt.datetime.fromtimestamp(float(sec), dt.timezone.utc).isoformat(timespec="seconds")
+    except (TypeError, ValueError, OSError):
+        return None
+
+
+def secure_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------- Claude
+
+def _keychain_account() -> str:
+    return os.environ.get("USER") or os.getlogin()
+
+
+def claude_read_creds() -> tuple[dict, str]:
+    """(credentials JSON, 저장 위치) — 키체인 우선, 없으면 ~/.claude/.credentials.json"""
+    if sys.platform == "darwin" and shutil.which("security"):
+        r = subprocess.run(
+            ["security", "find-generic-password", "-a", _keychain_account(), "-w", "-s", CLAUDE_KEYCHAIN_SERVICE],
+            capture_output=True, text=True,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            return json.loads(r.stdout.strip()), "keychain"
+    f = HOME / ".claude" / ".credentials.json"
+    if f.exists():
+        return json.loads(f.read_text()), "file"
+    raise UsageError("로그인 필요", "Claude Code 로그인 정보가 없습니다. `claude auth login` 을 실행하세요.")
+
+
+def claude_write_creds(creds: dict, where: str) -> None:
+    text = json.dumps(creds, separators=(",", ":"))
+    if where == "keychain":
+        r = subprocess.run(
+            ["security", "add-generic-password", "-U", "-a", _keychain_account(), "-s", CLAUDE_KEYCHAIN_SERVICE,
+             "-X", text.encode().hex()],
+            capture_output=True, text=True,
+        )
+        if r.returncode != 0:
+            raise UsageError("저장 실패", r.stderr.strip())
+    else:
+        secure_write(HOME / ".claude" / ".credentials.json", text)
+
+
+def claude_refresh(creds: dict, where: str) -> dict:
+    oauth = creds["claudeAiOauth"]
+    rt = oauth.get("refreshToken")
+    if not rt:
+        raise UsageError("재로그인", "refresh token 이 없습니다. `claude auth login` 을 다시 하세요.")
+    last = None
+    for url in CLAUDE_TOKEN_URLS:
+        try:
+            res = http_json(url, body={"grant_type": "refresh_token", "refresh_token": rt,
+                                       "client_id": CLAUDE_CLIENT_ID, "scope": CLAUDE_SCOPES})
+            break
+        except (HttpError, UsageError) as e:
+            last = e
+    else:
+        raise UsageError("재로그인", f"토큰 갱신 실패: {last}")
+    # 새 refresh token 이 발급되면 옛 것은 무효 → 받은 즉시 저장 (Claude Code 와 같은 곳)
+    oauth["accessToken"] = res["access_token"]
+    if res.get("refresh_token"):
+        oauth["refreshToken"] = res["refresh_token"]
+    if res.get("expires_in"):
+        oauth["expiresAt"] = int((time.time() + float(res["expires_in"])) * 1000)
+    if res.get("scope"):
+        oauth["scopes"] = res["scope"].split()
+    creds["claudeAiOauth"] = oauth
+    try:
+        claude_write_creds(creds, where)
+    except UsageError:
+        secure_write(STATE_DIR / "claude-refreshed-unsaved.json", json.dumps(creds))
+        raise
+    log("Claude 토큰 갱신·저장 완료")
+    return creds
+
+
+def fetch_claude() -> dict:
+    creds, where = claude_read_creds()
+    oauth = creds.get("claudeAiOauth") or {}
+    if not oauth.get("accessToken"):
+        raise UsageError("로그인 필요", "claudeAiOauth.accessToken 없음")
+    scopes = oauth.get("scopes") or []
+    if scopes and "user:profile" not in scopes:
+        raise UsageError("권한 없음", "user:profile 권한이 없는 토큰(setup-token)입니다. `claude auth login` 으로 다시 로그인하세요.")
+
+    if (oauth.get("expiresAt") or 0) / 1000 < time.time() + 120:
+        creds = claude_refresh(creds, where)
+        oauth = creds["claudeAiOauth"]
+
+    def call(token):
+        return http_json("https://api.anthropic.com/api/oauth/usage",
+                         headers={"Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20"})
+
+    try:
+        u = call(oauth["accessToken"])
+    except HttpError as e:
+        if e.code == 401:
+            creds = claude_refresh(creds, where)
+            u = call(creds["claudeAiOauth"]["accessToken"])
+        elif e.code == 403:
+            raise UsageError("권한 없음", e.text)
+        else:
+            raise UsageError(f"오류 {e.code}", e.text)
+
+    def win(k):
+        w = u.get(k) or {}
+        if w.get("utilization") is None:
+            return None
+        return {"used": pct(w["utilization"]), "resetsAt": w.get("resets_at")}
+
+    out = {"session": win("five_hour"), "weekly": win("seven_day"), "plan": creds["claudeAiOauth"].get("subscriptionType")}
+    ex = u.get("extra_usage") or {}
+    if ex.get("is_enabled") and isinstance(ex.get("used_credits"), (int, float)):
+        if ex.get("monthly_limit"):
+            left = max(0, ex["monthly_limit"] - ex["used_credits"]) / 100
+            out["extra"] = f"추가 ${left:,.0f} 남음"
+        else:
+            out["extra"] = f"추가 ${ex['used_credits'] / 100:,.0f} 사용"
+    return out
+
+
+# ---------------------------------------------------------------- ChatGPT (Codex)
+
+def codex_read_auth() -> dict:
+    f = CODEX_HOME / "auth.json"
+    if not f.exists():
+        raise UsageError("로그인 필요", "~/.codex/auth.json 이 없습니다. `codex login` (ChatGPT 계정) 을 실행하세요.")
+    return json.loads(f.read_text())
+
+
+def codex_refresh(auth: dict) -> dict:
+    rt = (auth.get("tokens") or {}).get("refresh_token")
+    if not rt:
+        raise UsageError("재로그인", "refresh_token 없음 — `codex login` 다시")
+    try:
+        res = http_json("https://auth.openai.com/oauth/token",
+                        body={"client_id": CODEX_CLIENT_ID, "grant_type": "refresh_token",
+                              "refresh_token": rt, "scope": "openid profile email"})
+    except HttpError as e:
+        raise UsageError("재로그인", f"토큰 갱신 실패 {e}") from None
+    for k in ("id_token", "access_token", "refresh_token"):
+        if res.get(k):
+            auth["tokens"][k] = res[k]
+    auth["last_refresh"] = dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+    secure_write(CODEX_HOME / "auth.json", json.dumps(auth, indent=2))
+    log("Codex 토큰 갱신·저장 완료")
+    return auth
+
+
+def fetch_chatgpt() -> dict:
+    auth = codex_read_auth()
+    tokens = auth.get("tokens") or {}
+    if not tokens.get("access_token"):
+        raise UsageError("로그인 필요", "ChatGPT 계정 로그인이 아닙니다(API 키 로그인). `codex login` 으로 ChatGPT 로그인하세요.")
+
+    def call(t):
+        h = {"Authorization": f"Bearer {t['access_token']}", "User-Agent": "codex_cli_rs"}
+        if t.get("account_id"):
+            h["ChatGPT-Account-Id"] = t["account_id"]
+        return http_json("https://chatgpt.com/backend-api/wham/usage", headers=h)
+
+    try:
+        u = call(tokens)
+    except HttpError as e:
+        if e.code == 401:
+            u = call(codex_refresh(auth)["tokens"])
+        else:
+            raise UsageError(f"오류 {e.code}", e.text)
+
+    rl = u.get("rate_limit") or {}
+
+    def win(w):
+        if not w or w.get("used_percent") is None:
+            return None
+        reset = w.get("reset_at")
+        if reset is None and w.get("reset_after_seconds") is not None:
+            reset = time.time() + float(w["reset_after_seconds"])
+        return {"used": pct(w["used_percent"]), "resetsAt": epoch_to_iso(reset), "windowSec": w.get("limit_window_seconds")}
+
+    a, b = win(rl.get("primary_window")), win(rl.get("secondary_window"))
+    # 창 길이로 5시간/주간 구분 (못 찾으면 primary=5시간, secondary=주간)
+    session, weekly = a, b
+    if a and b and (a.get("windowSec") or 0) > (b.get("windowSec") or 0):
+        session, weekly = b, a
+    elif a and not b and (a.get("windowSec") or 0) >= 86400:
+        session, weekly = None, a
+
+    out = {"session": session, "weekly": weekly, "plan": u.get("plan_type")}
+    cr = u.get("credits") or {}
+    if cr.get("unlimited"):
+        out["extra"] = "추가 무제한"
+    elif cr.get("has_credits") or cr.get("balance") not in (None, "", "0", 0):
+        try:
+            out["extra"] = f"추가 {float(cr.get('balance') or 0):,.0f} 남음"
+        except ValueError:
+            out["extra"] = f"추가 {cr.get('balance')}"
+    else:
+        out["extra"] = "추가 0"
+    return out
+
+
+# ---------------------------------------------------------------- Gemini (Antigravity CLI)
+
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+PCT = re.compile(r"(\d{1,3}(?:\.\d+)?)\s*%")
+RE_WEEK = re.compile(r"week|weekly|7\s*-?\s*day|주간|일주일", re.I)
+RE_SESSION = re.compile(r"5\s*-?\s*h|five|hour|session|5\s*시간|시간", re.I)
+RE_USED = re.compile(r"\bused\b|consumed|사용(?!\s*가능)", re.I)
+RE_RESET = re.compile(r"(?:reset|refresh|재설정|초기화)\w*\s*(?:in|:|까지|후)?\s*((?:\d+\s*(?:d|h|m|일|시간|분)\s*)+)", re.I)
+
+
+def _dur_to_iso(s: str) -> str | None:
+    total = 0
+    for n, unit in re.findall(r"(\d+)\s*(d|h|m|일|시간|분)", s):
+        total += int(n) * {"d": 86400, "일": 86400, "h": 3600, "시간": 3600, "m": 60, "분": 60}[unit]
+    return epoch_to_iso(time.time() + total) if total else None
+
+
+def find_agy() -> str:
+    p = os.environ.get("AGY_BIN") or shutil.which("agy")
+    for c in [p, HOME / ".antigravity/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", HOME / ".local/bin/agy"]:
+        if c and Path(c).exists():
+            return str(c)
+    raise UsageError("agy 없음", "Antigravity CLI(agy)를 찾지 못했습니다. AGY_BIN 에 경로를 넣으세요.")
+
+
+def parse_agy(text: str) -> dict:
+    """agy usage 출력 → {session, weekly}. 숫자는 '남은 %' 로 보고 사용 % = 100 - 남은 %."""
+    text = ANSI.sub("", text)
+    # JSON 출력이면 먼저 시도
+    try:
+        j = json.loads(text)
+        return parse_agy_json(j)
+    except (ValueError, TypeError):
+        pass
+
+    session_left, weekly_left = [], []
+    session_reset = weekly_reset = None
+    for line in text.splitlines():
+        m = PCT.search(line)
+        if not m:
+            continue
+        v = float(m.group(1))
+        left = 100 - v if RE_USED.search(line) else v
+        rm = RE_RESET.search(line)
+        reset = _dur_to_iso(rm.group(1)) if rm else None
+        if RE_WEEK.search(line):
+            weekly_left.append(left)
+            weekly_reset = weekly_reset or reset
+        else:  # 5시간 / 모델별 한도 / 구분 없는 줄 → 5시간 쪽으로
+            session_left.append(left)
+            session_reset = session_reset or reset
+    if not session_left and not weekly_left:
+        raise UsageError("읽기 실패", "agy usage 출력에서 % 를 찾지 못했습니다.")
+    out = {}
+    if session_left:  # 모델이 여러 개면 가장 많이 쓴(남은 게 적은) 것
+        out["session"] = {"used": pct(100 - min(session_left)), "resetsAt": session_reset}
+    if weekly_left:
+        out["weekly"] = {"used": pct(100 - min(weekly_left)), "resetsAt": weekly_reset}
+    return out
+
+
+def parse_agy_json(j) -> dict:
+    flat = []
+
+    def walk(o, path=""):
+        if isinstance(o, dict):
+            num = None
+            for k in ("remaining_percent", "remainingPercent", "remaining", "percent_remaining", "left"):
+                if isinstance(o.get(k), (int, float)):
+                    num = ("left", float(o[k]))
+            for k in ("used_percent", "usedPercent", "utilization", "used"):
+                if num is None and isinstance(o.get(k), (int, float)):
+                    num = ("used", float(o[k]))
+            if num:
+                reset = o.get("resets_at") or o.get("resetAt") or o.get("reset_time") or o.get("resetTime")
+                flat.append((path + " " + json.dumps({k: v for k, v in o.items() if isinstance(v, str)}), num, reset))
+            for k, v in o.items():
+                walk(v, f"{path}.{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, f"{path}[{i}]")
+
+    walk(j)
+    if not flat:
+        raise UsageError("읽기 실패", "agy usage JSON 에서 % 를 찾지 못했습니다.")
+    s, w = [], []
+    for label, (kind, v), reset in flat:
+        if kind == "left" and v <= 1 and v != 0 and not isinstance(v, int):
+            v *= 100  # 0~1 비율이면 %로
+        used = 100 - v if kind == "left" else v
+        (w if RE_WEEK.search(label) else s).append((used, reset))
+    out = {}
+    if s:
+        used, reset = max(s, key=lambda x: x[0])
+        out["session"] = {"used": pct(used), "resetsAt": reset}
+    if w:
+        used, reset = max(w, key=lambda x: x[0])
+        out["weekly"] = {"used": pct(used), "resetsAt": reset}
+    return out
+
+
+def fetch_gemini() -> dict:
+    agy = find_agy()
+    raw = ""
+    for args in (["usage", "--json"], ["usage"]):
+        try:
+            r = subprocess.run([agy, *args], capture_output=True, text=True, timeout=90,
+                               env={**os.environ, "NO_COLOR": "1", "TERM": "dumb"})
+        except subprocess.TimeoutExpired:
+            raise UsageError("시간 초과", "agy usage 가 90초 안에 끝나지 않았습니다.") from None
+        raw = (r.stdout or "") + ("\n" + r.stderr if r.stderr else "")
+        if r.returncode == 0 and PCT.search(ANSI.sub("", r.stdout)) or (r.returncode == 0 and r.stdout.strip().startswith(("{", "["))):
+            raw = r.stdout
+            break
+        if re.search(r"log ?in|auth|sign ?in|로그인", raw, re.I) and r.returncode != 0:
+            secure_write(STATE_DIR / "agy-usage-last.txt", raw)
+            raise UsageError("로그인 필요", raw.strip()[:200])
+    secure_write(STATE_DIR / "agy-usage-last.txt", raw)  # 형식이 바뀌면 이 파일을 보고 고침
+    return parse_agy(raw)
+
+
+# ---------------------------------------------------------------- main
+
+SERVICES = [("chatgpt", "ChatGPT", fetch_chatgpt), ("claude", "Claude", fetch_claude), ("gemini", "Gemini", fetch_gemini)]
+
+
+def main() -> int:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        prev = json.loads(OUT_PATH.read_text())
+    except Exception:
+        prev = {}
+    result = {"updated": now_iso(), "services": {}}
+    only = set(sys.argv[1:]) - {"--print"}
+    for key, name, fn in SERVICES:
+        old = (prev.get("services") or {}).get(key) or {}
+        if only and key not in only:
+            result["services"][key] = old
+            continue
+        try:
+            data = fn()
+            entry = {"name": name, "ok": True, **data, "checkedAt": now_iso(), "lastOkAt": now_iso()}
+            log(f"{name}: 5h {fmt(data.get('session'))} · 주간 {fmt(data.get('weekly'))} {data.get('extra', '')}")
+        except UsageError as e:
+            # 지난번 숫자는 남겨 두고 오류 표시
+            entry = {**old, "name": name, "ok": False, "error": e.short, "errorDetail": e.detail[:300], "checkedAt": now_iso()}
+            log(f"{name}: 실패 — {e.detail}")
+        except Exception as e:  # noqa: BLE001
+            entry = {**old, "name": name, "ok": False, "error": "오류", "errorDetail": repr(e)[:300], "checkedAt": now_iso()}
+            log(f"{name}: 실패 — {e!r}")
+        result["services"][key] = entry
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    try:
+        secure_write(OUT_PATH, text)
+        os.chmod(OUT_PATH, 0o644)
+    except OSError as e:
+        log(f"iCloud 폴더에 쓰지 못함({e}) — 아이폰 Scriptable 을 한 번 열어 iCloud 폴더를 만들고, "
+                "'Operation not permitted' 이면 시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에 python3 를 추가하세요.")
+    secure_write(STATE_DIR / "usage.json", text)
+    if "--print" in sys.argv:
+        print(text)
+    return 0
+
+
+def fmt(w):
+    return "-" if not w else f"{w['used']:.0f}%"
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,249 @@
+// Variables used by Scriptable.
+// These must be at the top of the file. Do not edit.
+// icon-color: deep-gray; icon-glyph: tachometer-alt;
+
+// ChatGPT · Claude · Gemini 사용량 위젯 (중간 크기, 한 줄에 셋)
+//  바깥 링 = 주간 한도 · 안쪽 링 = 5시간 한도 · 가운데 = 더 많이 쓴 쪽 %
+//  맥의 수집기(ai_usage.py)가 30분마다 iCloud Drive/Scriptable/ai-usage/usage.json 을 갱신
+//  위젯 매개변수에 https://… 주소를 넣으면 그 주소의 JSON 을 대신 읽음
+
+const REFRESH_MIN = 30
+const SERVICES = [
+  { key: "chatgpt", name: "ChatGPT", color: "#19C37D" },
+  { key: "claude", name: "Claude", color: "#E8825A" },
+  { key: "gemini", name: "Gemini", color: "#5B8CFF" },
+]
+const DANGER = "#FF453A"
+
+// ------------------------------------------------------------ 데이터
+
+async function loadData() {
+  const param = (args.widgetParameter || "").trim()
+  if (param.startsWith("http")) {
+    const r = new Request(param)
+    r.timeoutInterval = 15
+    return await r.loadJSON()
+  }
+  const fm = FileManager.iCloud()
+  const path = fm.joinPath(fm.documentsDirectory(), "ai-usage/usage.json")
+  if (!fm.fileExists(path)) throw new Error("usage.json 없음 — 맥 수집기를 먼저 실행하세요")
+  await fm.downloadFileFromiCloud(path)
+  return JSON.parse(fm.readString(path))
+}
+
+// ------------------------------------------------------------ 글자 줄이기
+
+function untilShort(iso) {
+  if (!iso) return ""
+  const min = Math.round((new Date(iso).getTime() - Date.now()) / 60000)
+  if (isNaN(min)) return ""
+  if (min <= 0) return "곧"
+  if (min < 60) return `${min}분`
+  if (min < 24 * 60) return `${Math.round(min / 60)}시간`
+  return `${Math.round(min / 1440)}일`
+}
+
+function hhmm(iso) {
+  const d = new Date(iso)
+  if (isNaN(d)) return "-"
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+}
+
+function usedOf(w) {
+  return w && typeof w.used === "number" ? w.used : null
+}
+
+// ------------------------------------------------------------ 시계 모양 링
+
+function mix(hex, toHex, t) {
+  const a = hex.replace("#", ""), b = toHex.replace("#", "")
+  const c = [0, 2, 4].map(i => {
+    const x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16)
+    return Math.round(x + (y - x) * t).toString(16).padStart(2, "0")
+  })
+  return "#" + c.join("")
+}
+
+function arcPoints(cx, cy, r, from, to) {
+  // 12시 방향에서 시계 방향, from/to 는 0~1
+  const pts = []
+  const steps = Math.max(2, Math.ceil((to - from) * 120))
+  for (let i = 0; i <= steps; i++) {
+    const a = -Math.PI / 2 + 2 * Math.PI * (from + (to - from) * (i / steps))
+    pts.push(new Point(cx + r * Math.cos(a), cy + r * Math.sin(a)))
+  }
+  return pts
+}
+
+function strokeArc(ctx, cx, cy, r, width, frac, color, alpha = 1) {
+  if (frac <= 0) return
+  frac = Math.min(frac, 0.9999)
+  const p = new Path()
+  p.addLines(arcPoints(cx, cy, r, 0, frac))
+  ctx.addPath(p)
+  ctx.setStrokeColor(new Color(color, alpha))
+  ctx.setLineWidth(width)
+  ctx.strokePath()
+  // 둥근 끝
+  ctx.setFillColor(new Color(color, alpha))
+  for (const t of [0, frac]) {
+    const a = -Math.PI / 2 + 2 * Math.PI * t
+    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a)
+    ctx.fillEllipse(new Rect(x - width / 2, y - width / 2, width, width))
+  }
+}
+
+function ringImage(svc, entry, size) {
+  const ctx = new DrawContext()
+  ctx.size = new Size(size, size)
+  ctx.opaque = false
+  ctx.respectScreenScale = true
+
+  const c = size / 2
+  const wO = size * 0.085, wI = size * 0.085
+  const rTick = size * 0.47
+  const rO = size * 0.385, rI = rO - wO - size * 0.035
+  const ok = entry && entry.ok !== false
+  const base = ok ? svc.color : "#8E8E93"
+  const inner = mix(base, "#FFFFFF", 0.38)
+
+  // 시계 눈금 12개 (12·3·6·9시는 길게)
+  for (let i = 0; i < 12; i++) {
+    const a = -Math.PI / 2 + (i / 12) * 2 * Math.PI
+    const long = i % 3 === 0
+    const r1 = rTick - (long ? size * 0.05 : size * 0.028)
+    const p = new Path()
+    p.move(new Point(c + r1 * Math.cos(a), c + r1 * Math.sin(a)))
+    p.addLine(new Point(c + rTick * Math.cos(a), c + rTick * Math.sin(a)))
+    ctx.addPath(p)
+    ctx.setStrokeColor(new Color("#FFFFFF", long ? 0.55 : 0.25))
+    ctx.setLineWidth(long ? 1.4 : 1)
+    ctx.strokePath()
+  }
+
+  // 바탕 링
+  for (const [r, w, col] of [[rO, wO, base], [rI, wI, inner]]) {
+    ctx.setStrokeColor(new Color(col, 0.17))
+    ctx.setLineWidth(w)
+    ctx.strokeEllipse(new Rect(c - r, c - r, r * 2, r * 2))
+  }
+
+  const weekly = usedOf(entry && entry.weekly)
+  const session = usedOf(entry && entry.session)
+  const fade = ok ? 1 : 0.55
+  if (weekly != null) strokeArc(ctx, c, c, rO, wO, weekly / 100, weekly >= 90 ? DANGER : base, fade)
+  if (session != null) strokeArc(ctx, c, c, rI, wI, session / 100, session >= 90 ? DANGER : inner, fade)
+
+  // 가운데 숫자 = 더 많이 쓴 쪽
+  const vals = [weekly, session].filter(v => v != null)
+  const top = vals.length ? Math.max(...vals) : null
+  const label = top == null ? "–" : `${Math.round(top)}`
+  const box = rI - wI / 2 - 1
+  ctx.setTextAlignedCenter()
+  ctx.setTextColor(new Color(top != null && top >= 90 ? DANGER : "#FFFFFF"))
+  const fs = label.length >= 3 ? size * 0.2 : size * 0.25
+  ctx.setFont(Font.boldRoundedSystemFont(fs))
+  ctx.drawTextInRect(label, new Rect(c - box, c - fs * 0.78, box * 2, fs * 1.3))
+  if (top != null) {
+    ctx.setFont(Font.semiboldRoundedSystemFont(size * 0.1))
+    ctx.setTextColor(new Color("#FFFFFF", 0.6))
+    ctx.drawTextInRect("%", new Rect(c - box, c + fs * 0.42, box * 2, size * 0.14))
+  }
+  return ctx.getImage()
+}
+
+// ------------------------------------------------------------ 위젯
+
+function addLine(stack, text, color, size = 9.5, weight = "medium") {
+  const t = stack.addText(text || " ")
+  t.font = weight === "bold" ? Font.boldSystemFont(size) : Font.mediumSystemFont(size)
+  t.textColor = color
+  t.lineLimit = 1
+  t.minimumScaleFactor = 0.65
+  t.centerAlignText()
+  return t
+}
+
+function column(parent, svc, entry, updated) {
+  const col = parent.addStack()
+  col.layoutVertically()
+  col.centerAlignContent()
+  col.size = new Size(98, 0)
+
+  const ringRow = col.addStack()
+  ringRow.addSpacer()
+  const img = ringRow.addImage(ringImage(svc, entry, 66))
+  img.imageSize = new Size(66, 66)
+  ringRow.addSpacer()
+  col.addSpacer(3)
+
+  const row = (text, color, size, weight) => {
+    const s = col.addStack()
+    s.addSpacer()
+    addLine(s, text, color, size, weight)
+    s.addSpacer()
+    col.addSpacer(1)
+  }
+  const dim = new Color("#FFFFFF", 0.62)
+  row(svc.name, new Color("#FFFFFF"), 11.5, "bold")
+
+  const w = entry && entry.weekly, s = entry && entry.session
+  const part = (label, win) => {
+    const u = usedOf(win)
+    if (u == null) return `${label} –`
+    const r = untilShort(win.resetsAt)
+    return r ? `${label} ${Math.round(u)}% · ${r}` : `${label} ${Math.round(u)}%`
+  }
+  row(part("주간", w), dim)
+  row(part("5시간", s), dim)
+
+  if (entry && entry.ok === false) row(`⚠︎ ${entry.error || "오류"}`, new Color("#FF9F0A"))
+  else if (entry && entry.extra) row(entry.extra, new Color(svc.color))
+  else row(`갱신 ${hhmm((entry && entry.checkedAt) || updated)}`, new Color("#FFFFFF", 0.38))
+}
+
+async function build() {
+  const w = new ListWidget()
+  const g = new LinearGradient()
+  g.colors = [new Color("#23232A"), new Color("#0C0C10")]
+  g.locations = [0, 1]
+  g.startPoint = new Point(0, 0)
+  g.endPoint = new Point(1, 1)
+  w.backgroundGradient = g
+  w.setPadding(10, 6, 8, 6)
+  w.refreshAfterDate = new Date(Date.now() + REFRESH_MIN * 60 * 1000)
+
+  let data
+  try {
+    data = await loadData()
+  } catch (e) {
+    const t = w.addText(`사용량을 읽지 못했어요\n${e.message}`)
+    t.font = Font.mediumSystemFont(12)
+    t.textColor = Color.white()
+    return w
+  }
+
+  const row = w.addStack()
+  row.layoutHorizontally()
+  row.addSpacer()
+  SERVICES.forEach((svc, i) => {
+    column(row, svc, (data.services || {})[svc.key], data.updated)
+    row.addSpacer()
+  })
+
+  // 데이터가 75분 넘게 안 바뀌면 맥 수집기가 멈춘 것
+  const age = (Date.now() - new Date(data.updated).getTime()) / 60000
+  if (age > 75) {
+    w.addSpacer(2)
+    const t = w.addText(`맥 수집기 ${Math.round(age / 60)}시간째 멈춤`)
+    t.font = Font.mediumSystemFont(8.5)
+    t.textColor = new Color("#FF9F0A")
+    t.centerAlignText()
+  }
+  return w
+}
+
+const widget = await build()
+if (config.runsInWidget) Script.setWidget(widget)
+else await widget.presentMedium()
+Script.complete()

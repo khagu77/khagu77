@@ -1,0 +1,84 @@
+import json, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collector"))
+import ai_usage as A
+
+
+def test_parse_agy_text_remaining():
+    out = A.parse_agy("""
+\x1b[1mAntigravity usage\x1b[0m
+Gemini 3 Pro      72% remaining   resets in 3h 10m
+Gemini 3 Flash    90% remaining   resets in 1h
+Weekly limit      55% left        resets in 4d 2h
+""")
+    assert out["session"]["used"] == 28          # 가장 많이 쓴 모델
+    assert out["weekly"]["used"] == 45
+    assert out["weekly"]["resetsAt"]
+
+
+def test_parse_agy_used_words_and_korean():
+    out = A.parse_agy("5시간 한도: 30% 사용\n주간 한도: 80% 남음")
+    assert out["session"]["used"] == 30 and out["weekly"]["used"] == 20
+
+
+def test_parse_agy_json():
+    j = {"quotas": [{"model": "gemini-3-pro", "window": "5h", "remainingPercent": 40},
+                    {"model": "all", "window": "weekly", "remainingPercent": 70, "resetTime": "2026-12-15T00:00:00Z"}]}
+    out = A.parse_agy(json.dumps(j))
+    assert out["session"]["used"] == 60 and out["weekly"]["used"] == 30
+
+
+def test_claude(monkeypatch):
+    creds = {"claudeAiOauth": {"accessToken": "a", "refreshToken": "r", "expiresAt": int((time.time() + 3600) * 1000),
+                               "scopes": ["user:inference", "user:profile"], "subscriptionType": "max"}}
+    monkeypatch.setattr(A, "claude_read_creds", lambda: (creds, "file"))
+    seen = {}
+    def fake(url, headers=None, body=None, form=False):
+        seen.update(headers)
+        return {"five_hour": {"utilization": 12.0, "resets_at": "2026-12-13T05:00:00Z"},
+                "seven_day": {"utilization": 47.5, "resets_at": "2026-12-18T00:00:00Z"},
+                "extra_usage": {"is_enabled": True, "monthly_limit": 2000, "used_credits": 800, "utilization": 40}}
+    monkeypatch.setattr(A, "http_json", fake)
+    out = A.fetch_claude()
+    assert seen["anthropic-beta"] == "oauth-2025-04-20"
+    assert out["session"]["used"] == 12 and out["weekly"]["used"] == 47.5
+    assert out["extra"] == "추가 $12 남음"
+
+
+def test_claude_setup_token_rejected(monkeypatch):
+    creds = {"claudeAiOauth": {"accessToken": "a", "expiresAt": 0, "scopes": ["user:inference"]}}
+    monkeypatch.setattr(A, "claude_read_creds", lambda: (creds, "file"))
+    try:
+        A.fetch_claude(); assert False
+    except A.UsageError as e:
+        assert e.short == "권한 없음"
+
+
+def test_chatgpt(monkeypatch, tmp_path):
+    (tmp_path / "auth.json").write_text(json.dumps({"tokens": {"access_token": "t", "account_id": "acc"}}))
+    monkeypatch.setattr(A, "CODEX_HOME", tmp_path)
+    seen = {}
+    def fake(url, headers=None, body=None, form=False):
+        seen.update(headers)
+        return {"plan_type": "plus", "rate_limit": {
+            "primary_window": {"used_percent": 18, "limit_window_seconds": 18000, "reset_after_seconds": 3600},
+            "secondary_window": {"used_percent": 41, "limit_window_seconds": 604800, "reset_at": 1797000000}},
+            "credits": {"has_credits": True, "unlimited": False, "balance": "120"}}
+    monkeypatch.setattr(A, "http_json", fake)
+    out = A.fetch_chatgpt()
+    assert seen["ChatGPT-Account-Id"] == "acc"
+    assert out["session"]["used"] == 18 and out["weekly"]["used"] == 41
+    assert out["extra"] == "추가 120 남음"
+
+
+def test_main_keeps_old_numbers_on_error(monkeypatch, tmp_path):
+    out = tmp_path / "usage.json"
+    out.write_text(json.dumps({"services": {"gemini": {"weekly": {"used": 10}}}}))
+    monkeypatch.setattr(A, "OUT_PATH", out)
+    monkeypatch.setattr(A, "STATE_DIR", tmp_path / "state")
+    def boom(): raise A.UsageError("agy 없음")
+    monkeypatch.setattr(A, "SERVICES", [("gemini", "Gemini", boom)])
+    monkeypatch.setattr(sys, "argv", ["x"])
+    A.main()
+    g = json.loads(out.read_text())["services"]["gemini"]
+    assert g["ok"] is False and g["error"] == "agy 없음" and g["weekly"]["used"] == 10

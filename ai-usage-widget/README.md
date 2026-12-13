@@ -1,0 +1,73 @@
+# AI 사용량 아이폰 위젯 (ChatGPT · Claude · Gemini)
+
+![시안](preview/widget-preview.png)
+
+- 홈화면 **중간 크기 위젯 하나에 셋이 한 줄로** 나옵니다.
+- **시계 모양 링**: 바깥 링 = 주간 한도, 안쪽 링 = 5시간 한도, 가운데 숫자 = 둘 중 **더 많이 쓴 쪽 %**. 90% 이상은 빨간색.
+- 아래 글씨는 짧게 줄을 나눠 겹치지 않게: `주간 41% · 3일` / `5시간 18% · 3시간` / `추가 120 남음`(또는 `갱신 14:30`, 오류면 `⚠︎ 로그인 필요`).
+- **30분마다 자동 확인**: 맥 수집기가 30분마다 사용량을 모으고, 위젯도 30분마다 다시 읽습니다.
+
+## 구조
+
+```
+맥 (30분마다, launchd)                         아이폰
+collector/ai_usage.py ──► iCloud Drive/Scriptable/ai-usage/usage.json ──► Scriptable 위젯 'AI 사용량'
+```
+
+아이폰은 CLI를 돌릴 수 없어서, 로그인된 맥이 대신 확인해 iCloud로 넘깁니다.
+
+| 서비스 | 확인 방법 | 표시 |
+|---|---|---|
+| Claude | Claude Code 로그인 토큰으로 `api.anthropic.com/api/oauth/usage` (Settings > Usage 와 같은 값) | 5시간 한도 % · 주간 한도 % · 추가 사용 한도가 켜져 있으면 남은 $ |
+| ChatGPT | Codex CLI ChatGPT 로그인(`~/.codex/auth.json`)으로 `chatgpt.com/backend-api/wham/usage` | 5시간 % · 주간 % · 남은 추가 크레딧 |
+| Gemini | Antigravity CLI `agy usage` 의 **남은 %** → 사용 % = 100 − 남은 % | 5시간(모델 여러 개면 가장 많이 쓴 것) · 주간 |
+
+## 1. 맥에 수집기 설치
+
+필요한 것: 아이폰과 같은 Apple ID 로 iCloud Drive 를 켠 맥, `claude`, `codex`(ChatGPT 계정으로 `codex login`), `agy`.
+
+```bash
+cd ai-usage-widget/collector
+bash install.sh
+```
+
+설치 스크립트가 하는 일:
+1. **Claude 기존 토큰 백업** → `~/.ai-usage-widget/backup/`
+   (키체인 `Claude Code-credentials`, `~/.claude/.credentials.json`, 환경변수 `CLAUDE_CODE_OAUTH_TOKEN`(setup-token), 셸 설정 파일의 해당 줄)
+2. 지금 로그인에 사용량 조회 권한(`user:profile`)이 없으면 **`claude auth login`** 실행 → 브라우저에서 로그인.
+   setup-token 은 `user:inference` 권한만 있어 사용량을 못 읽습니다. 무조건 다시 하려면 `bash install.sh --relogin`.
+3. 수집기를 `~/.ai-usage-widget/` 에 넣고 **30분마다** 실행 (launchd `local.ai-usage-widget`).
+4. 한 번 바로 실행해 결과를 보여 줌.
+
+확인·문제 해결:
+- 로그: `~/.ai-usage-widget/collector.log` · 손으로 실행: `python3 ~/.ai-usage-widget/ai_usage.py --print`
+- `agy usage` 마지막 출력: `~/.ai-usage-widget/agy-usage-last.txt` (형식이 달라 % 를 못 읽으면 이 파일을 보고 고칩니다)
+- 로그에 `Operation not permitted` → 시스템 설정 > 개인정보 보호 및 보안 > **전체 디스크 접근 권한**에 python3 추가
+- 토큰이 만료되면 수집기가 Claude Code·Codex 와 같은 방식으로 갱신해 원래 자리에 다시 저장합니다.
+- 끄기: `bash uninstall.sh` (백업은 남김)
+
+## 2. 아이폰에 위젯 스크립트 넣기
+
+1. App Store 에서 **Scriptable** 설치 → 한 번 열기 (iCloud 에 Scriptable 폴더가 생김)
+2. `scriptable/AI 사용량.js` 를 아이폰 **파일 앱 > iCloud Drive > Scriptable** 폴더에 넣기
+   (맥에서는 Finder > iCloud Drive > Scriptable 에 끌어다 놓으면 됨)
+3. Scriptable 에서 **AI 사용량** 을 눌러 실행 → 위젯 미리보기가 뜨면 성공
+
+## 3. 홈화면에 위젯 추가 · 고르기
+
+1. 홈화면 빈 곳을 **길게 누름** → 아이콘이 흔들리면 왼쪽 위 **편집 → 위젯 추가**
+2. 목록에서 **Scriptable** 선택 → 옆으로 넘겨 **가로로 긴 중간 크기** 고르기 → **위젯 추가**
+3. 추가된 위젯을 (흔들리는 상태에서) 누르거나, 평소에 **길게 눌러 → 위젯 편집**
+4. **Script** 항목에서 **AI 사용량** 선택
+5. **When Interacting** 은 `Run Script` 로 두면 위젯을 누를 때 바로 새로 읽음
+6. (선택) **Parameter** 에 `https://…/usage.json` 을 넣으면 iCloud 대신 그 주소에서 읽음
+7. 바깥을 눌러 닫고 **완료**
+
+## 시안 다시 만들기
+
+```bash
+node preview/render.js   # Playwright 필요 → preview/widget-preview.png
+```
+
+`preview/shim.js` 가 Scriptable API 를 브라우저에서 흉내 내어 실제 위젯 코드를 그대로 그립니다.
+테스트: `python3 -m pytest -q tests`

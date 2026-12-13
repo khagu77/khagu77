@@ -1,0 +1,70 @@
+// 브라우저에서 Scriptable 위젯 코드를 돌려 보기 위한 최소한의 흉내 (시안 이미지용)
+class Point { constructor(x, y) { this.x = x; this.y = y } }
+class Size { constructor(w, h) { this.width = w; this.height = h } }
+class Rect { constructor(x, y, w, h) { Object.assign(this, { x, y, width: w, height: h }) } }
+class Color {
+  constructor(hex, a = 1) { this.hex = hex.replace("#", ""); this.alpha = a }
+  get css() { const h = this.hex; return `rgba(${parseInt(h.substr(0, 2), 16)},${parseInt(h.substr(2, 2), 16)},${parseInt(h.substr(4, 2), 16)},${this.alpha})` }
+  static white() { return new Color("#FFFFFF") }
+}
+const FONT = "-apple-system, 'SF Pro', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif"
+const ROUND = "'SF Pro Rounded', ui-rounded, 'Nunito', " + FONT
+class Font {
+  constructor(css) { this.css = css }
+  static boldSystemFont(s) { return new Font(`700 ${s}px ${FONT}`) }
+  static mediumSystemFont(s) { return new Font(`500 ${s}px ${FONT}`) }
+  static boldRoundedSystemFont(s) { return new Font(`700 ${s}px ${ROUND}`) }
+  static semiboldRoundedSystemFont(s) { return new Font(`600 ${s}px ${ROUND}`) }
+}
+class Path {
+  constructor() { this.ops = [] }
+  move(p) { this.ops.push(["m", p]) }
+  addLine(p) { this.ops.push(["l", p]) }
+  addLines(ps) { ps.forEach((p, i) => this.ops.push([i ? "l" : "m", p])) }
+}
+class DrawContext {
+  constructor() { this.align = "left"; this.path = null }
+  set size(s) {
+    this._size = s
+    this.cv = document.createElement("canvas")
+    this.cv.width = s.width * 3; this.cv.height = s.height * 3
+    this.g = this.cv.getContext("2d"); this.g.scale(3, 3); this.g.lineCap = "butt"
+  }
+  addPath(p) { this.path = p }
+  setStrokeColor(c) { this.g.strokeStyle = c.css }
+  setFillColor(c) { this.g.fillStyle = c.css }
+  setLineWidth(w) { this.g.lineWidth = w }
+  strokePath() { const g = this.g; g.beginPath(); for (const [o, p] of this.path.ops) o === "m" ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); g.stroke() }
+  strokeEllipse(r) { const g = this.g; g.beginPath(); g.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); g.stroke() }
+  fillEllipse(r) { const g = this.g; g.beginPath(); g.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); g.fill() }
+  setTextAlignedCenter() { this.align = "center" }
+  setTextColor(c) { this.textColor = c }
+  setFont(f) { this.font = f }
+  drawTextInRect(t, r) { const g = this.g; g.font = this.font.css; g.fillStyle = this.textColor.css; g.textBaseline = "top"; g.textAlign = this.align; g.fillText(t, this.align === "center" ? r.x + r.width / 2 : r.x, r.y) }
+  getImage() { return this.cv.toDataURL() }
+}
+class LinearGradient {}
+class Stack {
+  constructor(el) { this.el = el; el.style.display = "flex"; el.style.alignItems = "center" }
+  layoutVertically() { this.el.style.flexDirection = "column" }
+  layoutHorizontally() { this.el.style.flexDirection = "row" }
+  centerAlignContent() { this.el.style.alignItems = "center" }
+  set size(s) { if (s.width) this.el.style.width = s.width + "px"; if (s.height) this.el.style.height = s.height + "px"; this.el.style.flex = "none" }
+  addStack() { const d = document.createElement("div"); this.el.appendChild(d); const s = new Stack(d); d.style.alignSelf = "stretch"; return s }
+  addSpacer(n) { const d = document.createElement("div"); if (n == null) d.style.flex = "1"; else { d.style.flex = "none"; d.style.width = d.style.height = n + "px" } this.el.appendChild(d) }
+  addText(t) {
+    const d = document.createElement("div"); d.textContent = t; d.style.whiteSpace = "pre"; this.el.appendChild(d)
+    return { set font(f) { d.style.font = f.css }, set textColor(c) { d.style.color = c.css }, set lineLimit(n) { d.style.overflow = "hidden"; d.style.textOverflow = "ellipsis" }, set minimumScaleFactor(x) {}, centerAlignText() { d.style.textAlign = "center" } }
+  }
+  addImage(src) { const i = document.createElement("img"); i.src = src; this.el.appendChild(i); return { set imageSize(s) { i.style.width = s.width + "px"; i.style.height = s.height + "px" } } }
+}
+class ListWidget extends Stack {
+  constructor() { super(document.getElementById("widget")); this.layoutVertically(); this.el.style.justifyContent = "center" }
+  set backgroundGradient(g) { this.el.style.background = `linear-gradient(135deg, ${g.colors.map(c => c.css).join(",")})` }
+  setPadding(t, l, b, r) { this.el.style.padding = `${t}px ${r}px ${b}px ${l}px` }
+  async presentMedium() {}
+}
+const args = { widgetParameter: "" }
+const config = { runsInWidget: false }
+const Script = { setWidget() {}, complete() {} }
+const FileManager = { iCloud: () => ({ documentsDirectory: () => "", joinPath: (a, b) => b, fileExists: () => true, downloadFileFromiCloud: async () => {}, readString: () => JSON.stringify(window.SAMPLE) }) }
