@@ -93,13 +93,91 @@ function strokeArc(ctx, cx, cy, r, width, frac, color, alpha = 1) {
   }
 }
 
+// ------------------------------------------------------------ 작은 로고 (단순화한 모양)
+
+function fillPoly(ctx, pts, color) {
+  const p = new Path()
+  p.addLines(pts)
+  p.closeSubpath()
+  ctx.addPath(p)
+  ctx.setFillColor(color)
+  ctx.fillPath()
+}
+
+function drawLogo(ctx, key, x, y, s, hex) {
+  const cx = x + s / 2, cy = y + s / 2, col = new Color(hex)
+  if (key === "claude") {
+    // 가늘어지는 빛살 12개
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * 2 * Math.PI + 0.13, w = 0.2
+      const r = s * (i % 2 ? 0.42 : 0.5)
+      fillPoly(ctx, [
+        new Point(cx + s * 0.07 * Math.cos(a - Math.PI / 2), cy + s * 0.07 * Math.sin(a - Math.PI / 2)),
+        new Point(cx + r * Math.cos(a - w * 0.25), cy + r * Math.sin(a - w * 0.25)),
+        new Point(cx + r * Math.cos(a + w * 0.25), cy + r * Math.sin(a + w * 0.25)),
+        new Point(cx + s * 0.07 * Math.cos(a + Math.PI / 2), cy + s * 0.07 * Math.sin(a + Math.PI / 2)),
+      ], col)
+    }
+  } else if (key === "gemini") {
+    // 안으로 휜 네 갈래 별
+    const pts = [], R = s * 0.5
+    for (let i = 0; i <= 160; i++) {
+      const t = (i / 160) * 2 * Math.PI
+      const c = Math.cos(t), sn = Math.sin(t)
+      pts.push(new Point(cx + R * Math.sign(c) * Math.abs(c) ** 3, cy + R * Math.sign(sn) * Math.abs(sn) ** 3))
+    }
+    fillPoly(ctx, pts, col)
+  } else {
+    // ChatGPT: 60°씩 돌린 고리 여섯 개
+    ctx.setStrokeColor(col)
+    ctx.setLineWidth(Math.max(1, s * 0.1))
+    for (let k = 0; k < 6; k++) {
+      const rot = (k / 6) * 2 * Math.PI, a = s * 0.27, b = s * 0.13, off = s * 0.17
+      const pts = []
+      for (let i = 0; i <= 40; i++) {
+        const t = (i / 40) * 2 * Math.PI
+        const ex = off + b * Math.cos(t), ey = a * Math.sin(t)
+        pts.push(new Point(cx + ex * Math.cos(rot) - ey * Math.sin(rot), cy + ex * Math.sin(rot) + ey * Math.cos(rot)))
+      }
+      const p = new Path()
+      p.addLines(pts)
+      ctx.addPath(p)
+      ctx.strokePath()
+    }
+  }
+}
+
+// ------------------------------------------------------------ 시계 모양 링
+
+// 자간을 줄여 "41%" 를 한 줄로 그림 (DrawContext 에는 자간 설정이 없어 글자마다 놓음)
+function drawTight(ctx, cx, cy, num, hex, fs) {
+  const ps = fs * 0.56
+  const dAdv = fs * 0.55, pAdv = ps * 0.88, gap = -fs * 0.02
+  const total = num.length * dAdv + (num === "–" ? 0 : gap + pAdv)
+  let x = cx - total / 2
+  const top = cy - fs * 0.6
+  ctx.setTextAlignedCenter()
+  ctx.setTextColor(new Color(hex))
+  ctx.setFont(Font.boldRoundedSystemFont(fs))
+  for (const ch of num) {
+    ctx.drawTextInRect(ch, new Rect(x - fs * 0.2, top, dAdv + fs * 0.4, fs * 1.3))
+    x += dAdv
+  }
+  if (num === "–") return
+  x += gap
+  ctx.setTextColor(new Color(hex, 0.75))
+  ctx.setFont(Font.boldRoundedSystemFont(ps))
+  ctx.drawTextInRect("%", new Rect(x - ps * 0.2, top + (fs - ps) * 0.82, pAdv + ps * 0.4, ps * 1.3))
+}
+
 function ringImage(svc, entry, size) {
+  const W = size + 12, H = size
   const ctx = new DrawContext()
-  ctx.size = new Size(size, size)
+  ctx.size = new Size(W, H)
   ctx.opaque = false
   ctx.respectScreenScale = true
 
-  const c = size / 2
+  const c = size / 2, cx = W / 2, cy = c
   const wO = size * 0.085, wI = size * 0.085
   const rTick = size * 0.47
   const rO = size * 0.385, rI = rO - wO - size * 0.035
@@ -107,14 +185,17 @@ function ringImage(svc, entry, size) {
   const base = ok ? svc.color : "#8E8E93"
   const inner = mix(base, "#FFFFFF", 0.38)
 
+  // 좌상단 작은 로고
+  drawLogo(ctx, svc.key, 1, 1, size * 0.19, svc.color)
+
   // 시계 눈금 12개 (12·3·6·9시는 길게)
   for (let i = 0; i < 12; i++) {
     const a = -Math.PI / 2 + (i / 12) * 2 * Math.PI
     const long = i % 3 === 0
     const r1 = rTick - (long ? size * 0.05 : size * 0.028)
     const p = new Path()
-    p.move(new Point(c + r1 * Math.cos(a), c + r1 * Math.sin(a)))
-    p.addLine(new Point(c + rTick * Math.cos(a), c + rTick * Math.sin(a)))
+    p.move(new Point(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)))
+    p.addLine(new Point(cx + rTick * Math.cos(a), cy + rTick * Math.sin(a)))
     ctx.addPath(p)
     ctx.setStrokeColor(new Color("#FFFFFF", long ? 0.55 : 0.25))
     ctx.setLineWidth(long ? 1.4 : 1)
@@ -125,31 +206,26 @@ function ringImage(svc, entry, size) {
   for (const [r, w, col] of [[rO, wO, base], [rI, wI, inner]]) {
     ctx.setStrokeColor(new Color(col, 0.17))
     ctx.setLineWidth(w)
-    ctx.strokeEllipse(new Rect(c - r, c - r, r * 2, r * 2))
+    ctx.strokeEllipse(new Rect(cx - r, cy - r, r * 2, r * 2))
   }
 
   const weekly = usedOf(entry && entry.weekly)
   const session = usedOf(entry && entry.session)
   const fade = ok ? 1 : 0.55
-  if (weekly != null) strokeArc(ctx, c, c, rO, wO, weekly / 100, weekly >= 90 ? DANGER : base, fade)
-  if (session != null) strokeArc(ctx, c, c, rI, wI, session / 100, session >= 90 ? DANGER : inner, fade)
+  if (weekly != null) strokeArc(ctx, cx, cy, rO, wO, weekly / 100, weekly >= 90 ? DANGER : base, fade)
+  if (session != null) strokeArc(ctx, cx, cy, rI, wI, session / 100, session >= 90 ? DANGER : inner, fade)
 
-  // 가운데 숫자 = 더 많이 쓴 쪽
+  // 가운데 = 더 많이 쓴 쪽, "41%" 한 줄 · 서비스 색
   const vals = [weekly, session].filter(v => v != null)
   const top = vals.length ? Math.max(...vals) : null
   const label = top == null ? "–" : `${Math.round(top)}`
-  const box = rI - wI / 2 - 1
-  ctx.setTextAlignedCenter()
-  ctx.setTextColor(new Color(top != null && top >= 90 ? DANGER : "#FFFFFF"))
-  const fs = label.length >= 3 ? size * 0.2 : size * 0.25
-  ctx.setFont(Font.boldRoundedSystemFont(fs))
-  ctx.drawTextInRect(label, new Rect(c - box, c - fs * 0.78, box * 2, fs * 1.3))
-  if (top != null) {
-    ctx.setFont(Font.semiboldRoundedSystemFont(size * 0.1))
-    ctx.setTextColor(new Color("#FFFFFF", 0.6))
-    ctx.drawTextInRect("%", new Rect(c - box, c + fs * 0.42, box * 2, size * 0.14))
-  }
+  const fs = label.length >= 3 ? size * 0.175 : size * 0.2
+  drawTight(ctx, cx, cy, label, textColorOf(svc, ok), fs)
   return ctx.getImage()
+}
+
+function textColorOf(svc, ok = true) {
+  return ok ? mix(svc.color, "#FFFFFF", 0.12) : "#AEAEB2"
 }
 
 // ------------------------------------------------------------ 위젯
@@ -173,7 +249,7 @@ function column(parent, svc, entry, updated) {
   const ringRow = col.addStack()
   ringRow.addSpacer()
   const img = ringRow.addImage(ringImage(svc, entry, 66))
-  img.imageSize = new Size(66, 66)
+  img.imageSize = new Size(78, 66)
   ringRow.addSpacer()
   col.addSpacer(3)
 
@@ -185,7 +261,7 @@ function column(parent, svc, entry, updated) {
     col.addSpacer(1)
   }
   const dim = new Color("#FFFFFF", 0.62)
-  row(svc.name, new Color("#FFFFFF"), 11.5, "bold")
+  row(svc.name, new Color(textColorOf(svc)), 11.5, "bold")
 
   const w = entry && entry.weekly, s = entry && entry.session
   const part = (label, win) => {

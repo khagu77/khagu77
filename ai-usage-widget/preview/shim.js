@@ -21,6 +21,7 @@ class Path {
   move(p) { this.ops.push(["m", p]) }
   addLine(p) { this.ops.push(["l", p]) }
   addLines(ps) { ps.forEach((p, i) => this.ops.push([i ? "l" : "m", p])) }
+  closeSubpath() { this.ops.push(["z"]) }
 }
 class DrawContext {
   constructor() { this.align = "left"; this.path = null }
@@ -34,7 +35,9 @@ class DrawContext {
   setStrokeColor(c) { this.g.strokeStyle = c.css }
   setFillColor(c) { this.g.fillStyle = c.css }
   setLineWidth(w) { this.g.lineWidth = w }
-  strokePath() { const g = this.g; g.beginPath(); for (const [o, p] of this.path.ops) o === "m" ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); g.stroke() }
+  trace() { const g = this.g; g.beginPath(); for (const [o, p] of this.path.ops) o === "z" ? g.closePath() : o === "m" ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y) }
+  strokePath() { this.trace(); this.g.stroke() }
+  fillPath() { this.trace(); this.g.fill() }
   strokeEllipse(r) { const g = this.g; g.beginPath(); g.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); g.stroke() }
   fillEllipse(r) { const g = this.g; g.beginPath(); g.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); g.fill() }
   setTextAlignedCenter() { this.align = "center" }
