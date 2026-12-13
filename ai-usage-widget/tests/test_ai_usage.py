@@ -82,3 +82,27 @@ def test_main_keeps_old_numbers_on_error(monkeypatch, tmp_path):
     A.main()
     g = json.loads(out.read_text())["services"]["gemini"]
     assert g["ok"] is False and g["error"] == "agy missing" and g["weekly"]["used"] == 10
+
+
+def test_gist_setup_and_publish(monkeypatch, tmp_path):
+    monkeypatch.setattr(A, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(A, "CONFIG_PATH", tmp_path / "config.json")
+    calls = []
+    def fake_gh(method, path, body=None):
+        calls.append((method, path, body))
+        if method == "POST":
+            return {"id": "abc123", "owner": {"login": "someone"}}
+        return {"id": "abc123", "owner": {"login": "someone"}}
+    monkeypatch.setattr(A, "gh", fake_gh)
+    src = tmp_path / "w.js"
+    src.write_text('const DATA_URL = ""\nconst X = 1\n', encoding="utf-8")
+    A.setup_gist(src)
+    out = (tmp_path / A.WIDGET_NAME).read_text(encoding="utf-8")
+    assert 'const DATA_URL = "https://gist.githubusercontent.com/someone/abc123/raw/usage.json"' in out
+    assert calls[0][0] == "POST" and calls[0][2]["public"] is False
+    assert "widget.js" in calls[-1][2]["files"]
+
+    calls.clear()
+    A.publish_gist({"updated": "x", "services": {"claude": {"ok": False, "error": "Re-login", "errorDetail": "secret@mail"}}})
+    content = calls[0][2]["files"]["usage.json"]["content"]
+    assert "Re-login" in content and "secret@mail" not in content

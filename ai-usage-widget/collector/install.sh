@@ -63,12 +63,24 @@ fi
 # ---------------------------------------------------------------- 3. 다른 CLI 확인
 command -v agy >/dev/null && ok "Antigravity CLI(agy) 있음" || warn "agy 를 PATH 에서 못 찾음 — Gemini 칸이 'agy 없음'으로 표시됩니다"
 [[ -f "${CODEX_HOME:-$HOME/.codex}/auth.json" ]] && ok "Codex 로그인 있음(ChatGPT)" || warn "Codex 로그인 없음 — 'codex login' 으로 ChatGPT 계정 로그인하세요"
-[[ -d "$HOME/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable" ]] && ok "iCloud Scriptable 폴더 있음" \
-  || warn "iCloud 에 Scriptable 폴더가 아직 없습니다 — 아이폰에서 Scriptable 을 설치·한 번 실행하고, 맥이 같은 Apple ID 로 iCloud Drive 를 켰는지 확인하세요"
 
 # ---------------------------------------------------------------- 4. 30분마다 실행
 say "수집기 설치 · 30분마다 실행"
 install -m 755 "$HERE/ai_usage.py" "$APP/ai_usage.py"
+
+# ---------------------------------------------------------------- GitHub 비밀 Gist (iCloud Drive 대신)
+say "아이폰으로 넘길 비밀 Gist 준비"
+GH_SERVICE="ai-usage-widget-github"
+if ! security find-generic-password -a "$USER" -s "$GH_SERVICE" >/dev/null 2>&1; then
+  echo "  GitHub 토큰이 필요합니다 (gist 권한 하나만). 브라우저에서 토큰 만들기 화면을 엽니다."
+  echo "  → Expiration 은 'No expiration' 또는 원하는 기간, 'gist' 만 체크된 상태로 Generate token → 토큰 복사"
+  open "https://github.com/settings/tokens/new?scopes=gist&description=ai-usage-widget" 2>/dev/null || true
+  echo "  아래 'password data' 에 토큰을 붙여 넣고 Enter (화면에 안 보이는 게 정상, 두 번 물어보면 두 번)"
+  security add-generic-password -U -a "$USER" -s "$GH_SERVICE" -w
+fi
+"$PY" "$APP/ai_usage.py" --setup-gist "$HERE/../scriptable/AI 사용량.js" > "$APP/gist-setup.txt"
+WIDGET_URL="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["widget_url"])' "$APP/config.json")"
+ok "비밀 Gist 준비 완료 (주소는 $APP/config.json)"
 mkdir -p "$HOME/Library/LaunchAgents"
 EXTRA_PATH="$(dirname "${CLAUDE_BIN:-/usr/bin/true}"):$(dirname "$(command -v agy || echo /usr/bin/true)"):$(dirname "$(command -v codex || echo /usr/bin/true)")"
 cat > "$PLIST" <<EOF
@@ -93,4 +105,13 @@ ok "launchd 등록: $LABEL (30분마다, 로그: $APP/collector.log)"
 say "지금 한 번 확인"
 "$PY" "$APP/ai_usage.py" || true
 echo
-echo "끝! 아이폰 Scriptable 에 'AI 사용량.js' 를 넣고 홈화면에 중간 크기 위젯으로 추가하세요 (README 참고)."
+pbcopy < "$APP/AI 사용량.js" 2>/dev/null && COPIED=1 || COPIED=0
+echo
+echo "끝! 이제 아이폰에서:"
+echo "  1) Scriptable → 오른쪽 위 + → 새 스크립트에 붙여넣기 → 제목을 'AI 사용량' 으로"
+if [[ $COPIED == 1 ]]; then
+  echo "     (위젯 스크립트를 맥 클립보드에 복사해 두었습니다. 같은 Apple ID 면 아이폰에서 바로 붙여넣기 됩니다)"
+fi
+echo "     붙여넣기가 안 되면 아이폰 Safari 로 이 주소를 열어 전체 선택 → 복사:"
+echo "     $WIDGET_URL"
+echo "  2) 홈화면에 Scriptable 중간 크기 위젯 추가 → 위젯 편집 → Script: AI 사용량"

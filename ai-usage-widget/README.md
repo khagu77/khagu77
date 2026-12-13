@@ -8,17 +8,21 @@
 - **잔량 10% 이하(사용 90% 이상)**: 링·숫자가 빨간색, 링 둘레로 붉게 번지는 빛과 물결, 링 끝에 반짝임 (iOS 위젯은 움직이는 효과를 못 써서 정지된 번짐으로 표현).
 - 아래 줄 앞 작은 이중 원으로 구분: 바깥이 칠해진 것 = 주간(바깥 굵은 링), 안쪽이 칠해진 것 = 5시간(안쪽 가는 링)
 - 아래 글씨는 짧게 줄을 나눠 겹치지 않게: `Weekly 41% · 3d` / `5h 18% · 3h` / `Extra 120 left`(오류면 `⚠︎ Login needed`).
-- **배경**: 서비스 색 빛번짐 + 신경망 점·선 + 잔잔한 격자를 위젯이 직접 그림. 원하는 사진을 쓰려면 `iCloud Drive/Scriptable/ai-usage/background.jpg` 로 넣으면 그 사진을 어둡게 깔아 씀
+- **배경**: 서비스 색 빛번짐 + 신경망 점·선 + 잔잔한 격자를 위젯이 직접 그림. (iCloud Drive 를 쓰는 경우에만 `Scriptable/ai-usage/background.jpg` 사진으로 바꿀 수 있음)
 - **30분마다 자동 확인**: 맥 수집기가 30분마다 사용량을 모으고, 위젯도 30분마다 다시 읽습니다.
 
 ## 구조
 
 ```
-맥 (30분마다, launchd)                         아이폰
-collector/ai_usage.py ──► iCloud Drive/Scriptable/ai-usage/usage.json ──► Scriptable 위젯 'AI 사용량'
+맥 (30분마다, launchd)                      GitHub 비밀 Gist                아이폰
+collector/ai_usage.py ──► usage.json 올림 ──► gist.githubusercontent.com ──► Scriptable 위젯 'AI 사용량'
 ```
 
-아이폰은 CLI를 돌릴 수 없어서, 로그인된 맥이 대신 확인해 iCloud로 넘깁니다.
+아이폰은 CLI를 돌릴 수 없어서, 로그인된 맥이 대신 확인해 **비밀 Gist**(목록에 안 뜨는 비공개 링크)로 넘깁니다.
+iCloud Drive 는 필요 없습니다. Gist 에는 사용 % · 초기화 시각 · 추가 한도 · 짧은 오류 문구만 올라가고,
+자세한 오류 설명은 맥에만 남깁니다. 주소를 아는 사람은 이 숫자를 볼 수 있습니다.
+인터넷이 안 될 때 위젯은 마지막으로 받은 값을 보여 줍니다.
+(맥에 iCloud Scriptable 폴더가 있으면 거기에도 같이 씁니다.)
 
 | 서비스 | 확인 방법 | 표시 |
 |---|---|---|
@@ -28,7 +32,7 @@ collector/ai_usage.py ──► iCloud Drive/Scriptable/ai-usage/usage.json ─�
 
 ## 1. 맥에 수집기 설치
 
-필요한 것: 아이폰과 같은 Apple ID 로 iCloud Drive 를 켠 맥, `claude`, `codex`(ChatGPT 계정으로 `codex login`), `agy`.
+필요한 것: `claude`, `codex`(ChatGPT 계정으로 `codex login`), `agy`, GitHub 계정.
 
 ```bash
 cd ai-usage-widget/collector
@@ -40,22 +44,27 @@ bash install.sh
    (키체인 `Claude Code-credentials`, `~/.claude/.credentials.json`, 환경변수 `CLAUDE_CODE_OAUTH_TOKEN`(setup-token), 셸 설정 파일의 해당 줄)
 2. 지금 로그인에 사용량 조회 권한(`user:profile`)이 없으면 **`claude auth login`** 실행 → 브라우저에서 로그인.
    setup-token 은 `user:inference` 권한만 있어 사용량을 못 읽습니다. 무조건 다시 하려면 `bash install.sh --relogin`.
-3. 수집기를 `~/.ai-usage-widget/` 에 넣고 **30분마다** 실행 (launchd `local.ai-usage-widget`).
-4. 한 번 바로 실행해 결과를 보여 줌.
+3. **GitHub 토큰 받기**: 토큰 만들기 화면이 열리면 `gist` 만 체크된 상태로 Generate token → 복사 →
+   터미널의 `password data` 에 붙여 넣기(화면에 안 보이는 게 정상). 토큰은 맥 키체인 `ai-usage-widget-github` 에만 저장됩니다.
+4. **비밀 Gist 만들기** + Gist 주소를 넣은 위젯 스크립트를 `~/.ai-usage-widget/AI 사용량.js` 로 만들고, 맥 클립보드에 복사
+5. 수집기를 `~/.ai-usage-widget/` 에 넣고 **30분마다** 실행 (launchd `local.ai-usage-widget`), 한 번 바로 실행
 
 확인·문제 해결:
 - 로그: `~/.ai-usage-widget/collector.log` · 손으로 실행: `python3 ~/.ai-usage-widget/ai_usage.py --print`
+- Gist 주소: `~/.ai-usage-widget/config.json` (`gist_page` 를 브라우저로 열면 올라간 내용 확인)
 - `agy usage` 마지막 출력: `~/.ai-usage-widget/agy-usage-last.txt` (형식이 달라 % 를 못 읽으면 이 파일을 보고 고칩니다)
-- 로그에 `Operation not permitted` → 시스템 설정 > 개인정보 보호 및 보안 > **전체 디스크 접근 권한**에 python3 추가
 - 토큰이 만료되면 수집기가 Claude Code·Codex 와 같은 방식으로 갱신해 원래 자리에 다시 저장합니다.
+- GitHub 토큰을 바꾸려면: `security delete-generic-password -s ai-usage-widget-github` 후 `bash install.sh`
 - 끄기: `bash uninstall.sh` (백업은 남김)
 
 ## 2. 아이폰에 위젯 스크립트 넣기
 
-1. App Store 에서 **Scriptable** 설치 → 한 번 열기 (iCloud 에 Scriptable 폴더가 생김)
-2. `scriptable/AI 사용량.js` 를 아이폰 **파일 앱 > iCloud Drive > Scriptable** 폴더에 넣기
-   (맥에서는 Finder > iCloud Drive > Scriptable 에 끌어다 놓으면 됨)
-3. Scriptable 에서 **AI 사용량** 을 눌러 실행 → 위젯 미리보기가 뜨면 성공
+1. App Store 에서 **Scriptable** 설치
+2. Scriptable → 오른쪽 위 **+** → 빈 화면을 눌러 **붙여넣기** → 위쪽 제목을 **AI 사용량** 으로 → **Done**
+   - 설치 스크립트가 맥 클립보드에 위젯 스크립트를 복사해 둡니다. 맥과 아이폰이 같은 Apple ID 이고 Handoff 가 켜져 있으면 아이폰에서 바로 붙여넣기 됩니다.
+   - 안 되면 설치 끝에 나온 `widget.js` 주소(또는 `config.json` 의 `widget_url`)를 아이폰 Safari 로 열어 전체 선택 → 복사
+   - 저장소의 `scriptable/AI 사용량.js` 는 Gist 주소가 비어 있는 원본입니다. 꼭 **설치 스크립트가 만든 것**을 쓰세요.
+3. 스크립트를 눌러 실행 → 위젯 미리보기가 뜨면 성공
 
 ## 3. 홈화면에 위젯 추가 · 고르기
 
@@ -64,7 +73,7 @@ bash install.sh
 3. 추가된 위젯을 (흔들리는 상태에서) 누르거나, 평소에 **길게 눌러 → 위젯 편집**
 4. **Script** 항목에서 **AI 사용량** 선택
 5. **When Interacting** 은 `Run Script` 로 두면 위젯을 누를 때 바로 새로 읽음
-6. (선택) **Parameter** 에 `https://…/usage.json` 을 넣으면 iCloud 대신 그 주소에서 읽음
+6. **Parameter** 는 비워 두면 됨 (다른 주소의 usage.json 을 읽게 할 때만 `https://…` 입력)
 7. 바깥을 눌러 닫고 **완료**
 
 ## 시안 다시 만들기

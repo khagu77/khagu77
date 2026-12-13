@@ -12,8 +12,11 @@
            → 5시간(primary) · 주간(secondary) 사용 % + 남은 추가 크레딧
 - Gemini : Antigravity CLI `agy usage` 출력에서 남은 % 를 읽어 사용 % 로 바꿈
 
-결과: ~/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents/ai-usage/usage.json
-      (아이폰 Scriptable 이 iCloud 로 같은 파일을 읽음)
+결과를 아이폰으로 넘기는 방법 (둘 중 설정된 것 모두):
+- GitHub 비밀 Gist : ~/.ai-usage-widget/config.json 의 gist_id 로 usage.json 을 올림
+                     (토큰은 키체인 'ai-usage-widget-github'). 처음 설정: --setup-gist
+- iCloud Drive     : ~/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents/ai-usage/usage.json
+                     (그 폴더가 있을 때만)
 """
 from __future__ import annotations
 
@@ -65,7 +68,7 @@ def log(msg: str) -> None:
     print(f"[{dt.datetime.now():%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
 
 
-def http_json(url: str, *, headers: dict | None = None, body: dict | None = None, form: bool = False):
+def http_json(url: str, *, headers: dict | None = None, body: dict | None = None, form: bool = False, method: str | None = None):
     data = None
     h = {"User-Agent": UA, "Accept": "application/json", **(headers or {})}
     if body is not None:
@@ -76,7 +79,7 @@ def http_json(url: str, *, headers: dict | None = None, body: dict | None = None
         else:
             data = json.dumps(body).encode()
             h["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, headers=h, method="POST" if data else "GET")
+    req = urllib.request.Request(url, data=data, headers=h, method=method or ("POST" if data else "GET"))
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return json.loads(r.read().decode() or "null")
@@ -431,17 +434,110 @@ def fetch_gemini() -> dict:
     return parse_agy(raw)
 
 
-# ---------------------------------------------------------------- main
-
 SERVICES = [("chatgpt", "ChatGPT", fetch_chatgpt), ("claude", "Claude", fetch_claude), ("gemini", "Gemini", fetch_gemini)]
 
 
-def main() -> int:
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
+# ---------------------------------------------------------------- GitHub 비밀 Gist
+
+GH_KEYCHAIN_SERVICE = "ai-usage-widget-github"
+CONFIG_PATH = STATE_DIR / "config.json"
+WIDGET_NAME = "AI 사용량.js"
+
+
+def load_config() -> dict:
     try:
-        prev = json.loads(OUT_PATH.read_text())
+        return json.loads(CONFIG_PATH.read_text())
     except Exception:
-        prev = {}
+        return {}
+
+
+def github_token() -> str | None:
+    if os.environ.get("AI_USAGE_GITHUB_TOKEN"):
+        return os.environ["AI_USAGE_GITHUB_TOKEN"]
+    if sys.platform == "darwin" and shutil.which("security"):
+        r = subprocess.run(["security", "find-generic-password", "-a", _keychain_account(), "-w", "-s", GH_KEYCHAIN_SERVICE],
+                           capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    return None
+
+
+def gh(method: str, path: str, body: dict | None = None) -> dict:
+    tok = github_token()
+    if not tok:
+        raise UsageError("No token", f"키체인 '{GH_KEYCHAIN_SERVICE}' 에 GitHub 토큰이 없습니다.")
+    return http_json("https://api.github.com" + path, method=method, body=body,
+                     headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json",
+                              "X-GitHub-Api-Version": "2022-11-28"})
+
+
+def public_copy(result: dict) -> str:
+    """Gist 에는 숫자만: 자세한 오류 설명(계정 정보가 섞일 수 있음)은 빼고 올림"""
+    out = {"updated": result["updated"], "services": {}}
+    for k, v in result["services"].items():
+        out["services"][k] = {kk: vv for kk, vv in (v or {}).items() if kk not in ("errorDetail",)}
+    return json.dumps(out, ensure_ascii=False, indent=2)
+
+
+def publish_gist(result: dict) -> None:
+    gid = load_config().get("gist_id")
+    if not gid:
+        return
+    try:
+        gh("PATCH", f"/gists/{gid}", {"files": {"usage.json": {"content": public_copy(result)}}})
+        log("Gist 갱신 완료")
+    except (HttpError, UsageError) as e:
+        log(f"Gist 올리기 실패 — {e}")
+
+
+def setup_gist(widget_src: Path) -> None:
+    """비밀 Gist 를 만들고(이미 있으면 재사용), 주소를 넣은 위젯 스크립트를 만들어 같이 올림"""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    cfg = load_config()
+    try:
+        prev = json.loads((STATE_DIR / "usage.json").read_text())
+    except Exception:
+        prev = {"updated": now_iso(), "services": {}}
+    gid = cfg.get("gist_id")
+    if gid:
+        try:
+            g = gh("GET", f"/gists/{gid}")
+        except HttpError as e:
+            if e.code != 404:
+                raise
+            gid = None
+    if not gid:
+        g = gh("POST", "/gists", {"description": "AI usage widget data", "public": False,
+                                  "files": {"usage.json": {"content": public_copy(prev)}}})
+        gid = g["id"]
+    login = g["owner"]["login"]
+    raw = f"https://gist.githubusercontent.com/{login}/{gid}/raw/usage.json"
+    code = widget_src.read_text(encoding="utf-8")
+    code = re.sub(r'const DATA_URL = ".*?"', f'const DATA_URL = "{raw}"', code, count=1)
+    out = STATE_DIR / WIDGET_NAME
+    out.write_text(code, encoding="utf-8")
+    gh("PATCH", f"/gists/{gid}", {"files": {"widget.js": {"content": code}}})
+    cfg.update({"gist_id": gid, "raw_url": raw,
+                "widget_url": f"https://gist.githubusercontent.com/{login}/{gid}/raw/widget.js",
+                "gist_page": f"https://gist.github.com/{login}/{gid}"})
+    secure_write(CONFIG_PATH, json.dumps(cfg, indent=2))
+    print(json.dumps(cfg, indent=2))
+
+
+# ---------------------------------------------------------------- main
+
+def main() -> int:
+    if "--setup-gist" in sys.argv:
+        setup_gist(Path(sys.argv[sys.argv.index("--setup-gist") + 1]))
+        return 0
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    prev = {}
+    for f in (STATE_DIR / "usage.json", OUT_PATH):
+        try:
+            prev = json.loads(f.read_text())
+            break
+        except Exception:
+            pass
     result = {"updated": now_iso(), "services": {}}
     only = set(sys.argv[1:]) - {"--print"}
     for key, name, fn in SERVICES:
@@ -462,13 +558,15 @@ def main() -> int:
             log(f"{name}: 실패 — {e!r}")
         result["services"][key] = entry
     text = json.dumps(result, ensure_ascii=False, indent=2)
-    try:
-        secure_write(OUT_PATH, text)
-        os.chmod(OUT_PATH, 0o644)
-    except OSError as e:
-        log(f"iCloud 폴더에 쓰지 못함({e}) — 아이폰 Scriptable 을 한 번 열어 iCloud 폴더를 만들고, "
-                "'Operation not permitted' 이면 시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에 python3 를 추가하세요.")
     secure_write(STATE_DIR / "usage.json", text)
+    publish_gist(result)
+    if OUT_PATH.parent.parent.exists():  # iCloud Scriptable 폴더가 있을 때만
+        try:
+            secure_write(OUT_PATH, text)
+            os.chmod(OUT_PATH, 0o644)
+        except OSError as e:
+            log(f"iCloud 폴더에 쓰지 못함({e}) — 'Operation not permitted' 이면 "
+                "시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에 python3 를 추가하세요.")
     if "--print" in sys.argv:
         print(text)
     return 0

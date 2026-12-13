@@ -8,6 +8,8 @@
 //  위젯 매개변수에 https://… 주소를 넣으면 그 주소의 JSON 을 대신 읽음
 
 const TITLE = ["Ryan's", "AI Usage"]  // 위젯 맨 위 제목 (앞: 진하게, 뒤: 옅게)
+// 맥 수집기가 올리는 비밀 Gist 주소 (install.sh 가 채워 줌, 비어 있으면 iCloud 에서 읽음)
+const DATA_URL = ""
 const REFRESH_MIN = 30
 const SERVICES = [
   { key: "chatgpt", name: "ChatGPT", color: "#19C37D" },
@@ -20,10 +22,22 @@ const DANGER = "#FF453A"
 
 async function loadData() {
   const param = (args.widgetParameter || "").trim()
-  if (param.startsWith("http")) {
-    const r = new Request(param)
-    r.timeoutInterval = 15
-    return await r.loadJSON()
+  const url = param.startsWith("http") ? param : DATA_URL
+  if (url) {
+    // 인터넷이 안 될 때는 마지막으로 받은 값을 보여 줌
+    const lf = FileManager.local()
+    const cache = lf.joinPath(lf.documentsDirectory(), "ai-usage-cache.json")
+    try {
+      const r = new Request(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now())
+      r.timeoutInterval = 15
+      const data = await r.loadJSON()
+      if (!data || !data.services) throw new Error("bad data")
+      lf.writeString(cache, JSON.stringify(data))
+      return data
+    } catch (e) {
+      if (lf.fileExists(cache)) return JSON.parse(lf.readString(cache))
+      throw new Error("Couldn't reach usage URL")
+    }
   }
   const fm = FileManager.iCloud()
   const path = fm.joinPath(fm.documentsDirectory(), "ai-usage/usage.json")
