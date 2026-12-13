@@ -251,6 +251,17 @@ function ringImage(svc, entry, size) {
     }
   }
 
+  // 링 시작점(12시) 바로 왼쪽에 이름표: 바깥 "주", 안쪽 "5h"
+  for (const [txt, r, fs, wTxt] of [["주", rO, size * 0.095, size * 0.095], ["5h", rI, size * 0.085, size * 0.1]]) {
+    const d = (wTxt / 2 + size * 0.03) / r
+    const ang = -Math.PI / 2 - d
+    const x = cx + r * Math.cos(ang), y = cy + r * Math.sin(ang)
+    ctx.setTextAlignedCenter()
+    ctx.setTextColor(new Color("#FFFFFF", 0.92))
+    ctx.setFont(Font.boldSystemFont(fs))
+    ctx.drawTextInRect(txt, new Rect(x - wTxt, y - fs * 0.6, wTxt * 2, fs * 1.4))
+  }
+
   // 가운데 = 더 많이 쓴 쪽, "41%" 한 줄 · 서비스 색
   const vals = [weekly, session].filter(v => v != null)
   const top = vals.length ? Math.max(...vals) : null
