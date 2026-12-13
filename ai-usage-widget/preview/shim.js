@@ -13,6 +13,7 @@ class Font {
   constructor(css) { this.css = css }
   static boldSystemFont(s) { return new Font(`700 ${s}px ${FONT}`) }
   static mediumSystemFont(s) { return new Font(`500 ${s}px ${FONT}`) }
+  static heavyRoundedSystemFont(s) { return new Font(`800 ${s}px ${ROUND}`) }
   static boldRoundedSystemFont(s) { return new Font(`700 ${s}px ${ROUND}`) }
   static semiboldRoundedSystemFont(s) { return new Font(`600 ${s}px ${ROUND}`) }
 }
@@ -43,7 +44,7 @@ class DrawContext {
   setTextAlignedCenter() { this.align = "center" }
   setTextColor(c) { this.textColor = c }
   setFont(f) { this.font = f }
-  drawTextInRect(t, r) { const g = this.g; g.font = this.font.css; g.fillStyle = this.textColor.css; g.textBaseline = "top"; g.textAlign = this.align; g.fillText(t, this.align === "center" ? r.x + r.width / 2 : r.x, r.y) }
+  drawTextInRect(t, r) { const g = this.g; g.font = this.font.css; g.fillStyle = this.textColor.css; g.textBaseline = "alphabetic"; g.textAlign = this.align; const fs = parseFloat(this.font.css.match(/([\d.]+)px/)[1]); g.fillText(t, this.align === "center" ? r.x + r.width / 2 : r.x, r.y + fs * 0.95) }  // iOS 처럼 글상자 위 + 0.95em 이 기준선
   getImage() { return this.cv.toDataURL() }
 }
 class LinearGradient {}

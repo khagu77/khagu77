@@ -7,6 +7,7 @@
 //  맥의 수집기(ai_usage.py)가 30분마다 iCloud Drive/Scriptable/ai-usage/usage.json 을 갱신
 //  위젯 매개변수에 https://… 주소를 넣으면 그 주소의 JSON 을 대신 읽음
 
+const TITLE = ["Ryan's", "AI Usage"]  // 위젯 맨 위 제목 (앞: 진하게, 뒤: 옅게)
 const REFRESH_MIN = 30
 const SERVICES = [
   { key: "chatgpt", name: "ChatGPT", color: "#19C37D" },
@@ -155,7 +156,9 @@ function drawTight(ctx, cx, cy, num, hex, fs) {
   const dAdv = fs * 0.55, pAdv = ps * 0.88, gap = -fs * 0.02
   const total = num.length * dAdv + (num === "–" ? 0 : gap + pAdv)
   let x = cx - total / 2
-  const top = cy - fs * 0.6
+  // iOS 는 글상자 위에서 기준선까지 ASC, 숫자 높이 CAP → 숫자 한가운데를 원 중심에 맞춤
+  const ASC = 0.95, CAP = 0.7
+  const top = cy - fs * (ASC - CAP / 2)
   ctx.setTextAlignedCenter()
   ctx.setTextColor(new Color(hex))
   ctx.setFont(Font.boldRoundedSystemFont(fs))
@@ -167,7 +170,7 @@ function drawTight(ctx, cx, cy, num, hex, fs) {
   x += gap
   ctx.setTextColor(new Color(hex, 0.75))
   ctx.setFont(Font.boldRoundedSystemFont(ps))
-  ctx.drawTextInRect("%", new Rect(x - ps * 0.2, top + (fs - ps) * 0.82, pAdv + ps * 0.4, ps * 1.3))
+  ctx.drawTextInRect("%", new Rect(x - ps * 0.2, top + (fs - ps) * ASC, pAdv + ps * 0.4, ps * 1.3))
 }
 
 function ringImage(svc, entry, size) {
@@ -212,15 +215,48 @@ function ringImage(svc, entry, size) {
   const weekly = usedOf(entry && entry.weekly)
   const session = usedOf(entry && entry.session)
   const fade = ok ? 1 : 0.55
-  if (weekly != null) strokeArc(ctx, cx, cy, rO, wO, weekly / 100, weekly >= 90 ? DANGER : base, fade)
-  if (session != null) strokeArc(ctx, cx, cy, rI, wI, session / 100, session >= 90 ? DANGER : inner, fade)
+  // 잔량 10% 이하(사용 90% 이상) → 빨간 번짐 효과
+  const hot = v => v != null && v >= 90
+  if (hot(weekly) || hot(session)) {
+    // 원 밖으로 퍼져 나가는 물결 (안쪽 진하게 → 바깥 흐리게)
+    for (let k = 0; k < 4; k++) {
+      const r = rO + wO / 2 + 1.2 + k * 1.15
+      ctx.setStrokeColor(new Color(DANGER, 0.5 - k * 0.12))
+      ctx.setLineWidth(1.3 - k * 0.2)
+      ctx.strokeEllipse(new Rect(cx - r, cy - r, r * 2, r * 2))
+    }
+    // 가운데가 붉게 달아오른 느낌
+    const rc = rI - wI / 2
+    for (let k = 0; k < 4; k++) {
+      const r = rc * (1 - k * 0.22)
+      ctx.setFillColor(new Color(DANGER, 0.07))
+      ctx.fillEllipse(new Rect(cx - r, cy - r, r * 2, r * 2))
+    }
+  }
+  const glow = (r, w, frac) => {
+    for (let k = 5; k >= 1; k--) strokeArc(ctx, cx, cy, r, w + k * 2.4, frac, DANGER, 0.06 + (5 - k) * 0.025)
+  }
+  if (hot(weekly)) glow(rO, wO, weekly / 100)
+  if (hot(session)) glow(rI, wI, session / 100)
+  if (weekly != null) strokeArc(ctx, cx, cy, rO, wO, weekly / 100, hot(weekly) ? DANGER : base, fade)
+  if (session != null) strokeArc(ctx, cx, cy, rI, wI, session / 100, hot(session) ? DANGER : inner, fade)
+  // 번쩍: 빨간 링 끝에 밝은 불꽃
+  for (const [v, r] of [[weekly, rO], [session, rI]]) {
+    if (!hot(v)) continue
+    const a = -Math.PI / 2 + 2 * Math.PI * Math.min(v / 100, 0.9999)
+    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a)
+    for (const [d, al] of [[7, 0.25], [4.6, 0.5], [2.6, 1]]) {
+      ctx.setFillColor(new Color(d < 3 ? "#FFFFFF" : "#FF7A70", al))
+      ctx.fillEllipse(new Rect(x - d / 2, y - d / 2, d, d))
+    }
+  }
 
   // 가운데 = 더 많이 쓴 쪽, "41%" 한 줄 · 서비스 색
   const vals = [weekly, session].filter(v => v != null)
   const top = vals.length ? Math.max(...vals) : null
   const label = top == null ? "–" : `${Math.round(top)}`
   const fs = label.length >= 3 ? size * 0.175 : size * 0.2
-  drawTight(ctx, cx, cy, label, textColorOf(svc, ok), fs)
+  drawTight(ctx, cx, cy, label, top != null && top >= 90 ? DANGER : textColorOf(svc, ok), fs)
   return ctx.getImage()
 }
 
@@ -248,10 +284,10 @@ function column(parent, svc, entry, updated) {
 
   const ringRow = col.addStack()
   ringRow.addSpacer()
-  const img = ringRow.addImage(ringImage(svc, entry, 66))
-  img.imageSize = new Size(78, 66)
+  const img = ringRow.addImage(ringImage(svc, entry, 62))
+  img.imageSize = new Size(74, 62)
   ringRow.addSpacer()
-  col.addSpacer(3)
+  col.addSpacer(2)
 
   const row = (text, color, size, weight) => {
     const s = col.addStack()
@@ -275,7 +311,34 @@ function column(parent, svc, entry, updated) {
 
   if (entry && entry.ok === false) row(`⚠︎ ${entry.error || "오류"}`, new Color("#FF9F0A"))
   else if (entry && entry.extra) row(entry.extra, new Color(svc.color))
-  else row(`갱신 ${hhmm((entry && entry.checkedAt) || updated)}`, new Color("#FFFFFF", 0.38))
+  else row(" ", new Color("#FFFFFF", 0))
+}
+
+function header(w, updated) {
+  const h = w.addStack()
+  h.layoutHorizontally()
+  h.centerAlignContent()
+  h.addSpacer(8)
+  // 서비스 색 점 세 개
+  for (const svc of SERVICES) {
+    const d = h.addText("●")
+    d.font = Font.boldSystemFont(6.5)
+    d.textColor = new Color(svc.color)
+    h.addSpacer(1.5)
+  }
+  h.addSpacer(4)
+  const a = h.addText(TITLE[0])
+  a.font = Font.heavyRoundedSystemFont(12.5)
+  a.textColor = Color.white()
+  h.addSpacer(3.5)
+  const b = h.addText(TITLE[1])
+  b.font = Font.semiboldRoundedSystemFont(12.5)
+  b.textColor = new Color("#FFFFFF", 0.55)
+  h.addSpacer()
+  const t = h.addText(`${hhmm(updated)} 갱신`)
+  t.font = Font.mediumSystemFont(8.5)
+  t.textColor = new Color("#FFFFFF", 0.4)
+  h.addSpacer(8)
 }
 
 async function build() {
@@ -286,7 +349,7 @@ async function build() {
   g.startPoint = new Point(0, 0)
   g.endPoint = new Point(1, 1)
   w.backgroundGradient = g
-  w.setPadding(10, 6, 8, 6)
+  w.setPadding(9, 6, 6, 6)
   w.refreshAfterDate = new Date(Date.now() + REFRESH_MIN * 60 * 1000)
 
   let data
@@ -298,6 +361,9 @@ async function build() {
     t.textColor = Color.white()
     return w
   }
+
+  header(w, data.updated)
+  w.addSpacer(3)
 
   const row = w.addStack()
   row.layoutHorizontally()
