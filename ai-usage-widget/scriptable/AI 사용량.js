@@ -174,7 +174,7 @@ function drawTight(ctx, cx, cy, num, hex, fs) {
 }
 
 function ringImage(svc, entry, size) {
-  const W = size + 12, H = size
+  const W = size + 20, H = size
   const ctx = new DrawContext()
   ctx.size = new Size(W, H)
   ctx.opaque = false
@@ -189,7 +189,7 @@ function ringImage(svc, entry, size) {
   const inner = mix(base, "#FFFFFF", 0.38)
 
   // 좌상단 작은 로고
-  drawLogo(ctx, svc.key, 1, 1, size * 0.19, svc.color)
+  drawLogo(ctx, svc.key, 0.5, 0.5, size * 0.245, svc.color)
 
   // 시계 눈금 12개 (12·3·6·9시는 길게)
   for (let i = 0; i < 12; i++) {
@@ -285,7 +285,7 @@ function column(parent, svc, entry, updated) {
   const ringRow = col.addStack()
   ringRow.addSpacer()
   const img = ringRow.addImage(ringImage(svc, entry, 62))
-  img.imageSize = new Size(74, 62)
+  img.imageSize = new Size(82, 62)
   ringRow.addSpacer()
   col.addSpacer(2)
 
