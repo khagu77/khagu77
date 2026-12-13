@@ -332,7 +332,8 @@ def _dur_to_iso(s: str) -> str | None:
 
 def find_agy() -> str:
     p = os.environ.get("AGY_BIN") or shutil.which("agy")
-    for c in [p, HOME / ".antigravity/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", HOME / ".local/bin/agy"]:
+    for c in [p, HOME / ".antigravity/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", HOME / ".local/bin/agy",
+              *Path("/Applications").glob("Antigravity*.app/Contents/Resources/app/bin/agy")]:
         if c and Path(c).exists():
             return str(c)
     raise UsageError("agy missing", "Antigravity CLI(agy)를 찾지 못했습니다. AGY_BIN 에 경로를 넣으세요.")
@@ -466,6 +467,17 @@ def gh(method: str, path: str, body: dict | None = None) -> dict:
     tok = github_token()
     if not tok:
         raise UsageError("No token", f"키체인 '{GH_KEYCHAIN_SERVICE}' 에 GitHub 토큰이 없습니다.")
+    # 방금 고친 Gist 를 곧바로 또 고치면 409 가 나므로 잠깐 쉬었다 다시
+    for wait in (3, 8, 15, None):
+        try:
+            return _gh_once(tok, method, path, body)
+        except HttpError as e:
+            if wait is None or not (e.code == 409 or e.code >= 500):
+                raise
+            time.sleep(wait)
+
+
+def _gh_once(tok: str, method: str, path: str, body: dict | None) -> dict:
     return http_json("https://api.github.com" + path, method=method, body=body,
                      headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json",
                               "X-GitHub-Api-Version": "2022-11-28"})
@@ -531,6 +543,15 @@ def main() -> int:
         setup_gist(Path(sys.argv[sys.argv.index("--setup-gist") + 1]))
         return 0
     STATE_DIR.mkdir(parents=True, exist_ok=True)
+    # 둘이 동시에 돌지 않게 (손으로 실행 + 30분 자동 실행)
+    import fcntl
+    lock = open(STATE_DIR / ".lock", "w")
+    for _ in range(180):
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            time.sleep(1)
     prev = {}
     for f in (STATE_DIR / "usage.json", OUT_PATH):
         try:

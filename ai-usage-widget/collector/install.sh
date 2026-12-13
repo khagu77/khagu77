@@ -19,6 +19,24 @@ say() { printf '\n\033[1m▶ %s\033[0m\n' "$*"; }
 warn() { printf '\033[33m  ⚠ %s\033[0m\n' "$*"; }
 ok() { printf '\033[32m  ✓ %s\033[0m\n' "$*"; }
 
+# 명령 위치 찾기: 이 스크립트(bash)는 zsh 의 PATH·alias 를 모르므로 zsh 설정으로도 찾아봄
+find_bin() {
+  local name="$1" p c
+  p="$(command -v "$name" 2>/dev/null || true)"; [[ -n "$p" && -x "$p" ]] && { echo "$p"; return; }
+  p="$(zsh -ilc "whence -p $name" </dev/null 2>/dev/null | tail -1)"; [[ -n "$p" && -x "$p" ]] && { echo "$p"; return; }
+  p="$(zsh -ilc "alias $name" </dev/null 2>/dev/null | tail -1 | sed -E "s/^[^=]*=//; s/^'//; s/'\$//" | awk '{print $1}')"
+  p="${p/#\~/$HOME}"; [[ -n "$p" && -x "$p" ]] && { echo "$p"; return; }
+  for c in "$HOME/.local/bin/$name" "$HOME/.claude/local/$name" "/opt/homebrew/bin/$name" "/usr/local/bin/$name" \
+           "$HOME/.npm-global/bin/$name" "$HOME/.bun/bin/$name" "$HOME/.antigravity/bin/$name" \
+           /Applications/Antigravity*.app/Contents/Resources/app/bin/"$name"; do
+    [[ -x "$c" ]] && { echo "$c"; return; }
+  done
+  p="$(find "$HOME/.local" "$HOME/.claude" "$HOME/.antigravity" "$HOME/.gemini" "$HOME/.nvm" /Applications \
+        -maxdepth 7 \( -type f -o -type l \) -name "$name" -perm -u+x 2>/dev/null | head -1)"
+  [[ -n "$p" ]] && echo "$p"
+  return 0
+}
+
 [[ "$(uname)" == "Darwin" ]] || { echo "맥에서 실행하세요."; exit 1; }
 PY="$(command -v python3 || true)"
 [[ -n "$PY" ]] || { echo "python3 가 없습니다. 'xcode-select --install' 후 다시 실행하세요."; exit 1; }
@@ -49,7 +67,7 @@ has_profile_scope() {
   security find-generic-password -a "$USER" -w -s "$SERVICE" 2>/dev/null \
     | "$PY" -c 'import json,sys; d=json.load(sys.stdin).get("claudeAiOauth",{}); sys.exit(0 if "user:profile" in d.get("scopes",[]) else 1)' 2>/dev/null
 }
-CLAUDE_BIN="$(command -v claude || true)"
+CLAUDE_BIN="$(find_bin claude)"
 if [[ -z "$CLAUDE_BIN" ]]; then
   warn "claude 명령이 없습니다 — Claude 칸은 '로그인 필요'로 표시됩니다"
 elif [[ $RELOGIN == 1 ]] || ! has_profile_scope; then
@@ -61,7 +79,10 @@ else
 fi
 
 # ---------------------------------------------------------------- 3. 다른 CLI 확인
-command -v agy >/dev/null && ok "Antigravity CLI(agy) 있음" || warn "agy 를 PATH 에서 못 찾음 — Gemini 칸이 'agy 없음'으로 표시됩니다"
+[[ -n "$CLAUDE_BIN" ]] && ok "claude: $CLAUDE_BIN"
+AGY_BIN="$(find_bin agy)"
+NODE_BIN="$(find_bin node)"
+[[ -n "$AGY_BIN" ]] && ok "Antigravity CLI(agy): $AGY_BIN" || warn "agy 를 못 찾음 — Gemini 칸이 'agy missing' 으로 표시됩니다. 터미널에서 'type agy' 결과를 알려 주세요"
 [[ -f "${CODEX_HOME:-$HOME/.codex}/auth.json" ]] && ok "Codex 로그인 있음(ChatGPT)" || warn "Codex 로그인 없음 — 'codex login' 으로 ChatGPT 계정 로그인하세요"
 
 # ---------------------------------------------------------------- 4. 30분마다 실행
@@ -82,7 +103,8 @@ fi
 WIDGET_URL="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["widget_url"])' "$APP/config.json")"
 ok "비밀 Gist 준비 완료 (주소는 $APP/config.json)"
 mkdir -p "$HOME/Library/LaunchAgents"
-EXTRA_PATH="$(dirname "${CLAUDE_BIN:-/usr/bin/true}"):$(dirname "$(command -v agy || echo /usr/bin/true)"):$(dirname "$(command -v codex || echo /usr/bin/true)")"
+# 30분 자동 실행에는 zsh 설정이 없으므로 agy 위치와 (agy 가 node 로 돌 때 필요한) node 위치를 넣어 둠
+EXTRA_PATH="$(dirname "${AGY_BIN:-/usr/bin/true}"):$(dirname "${NODE_BIN:-/usr/bin/true}"):$(dirname "${CLAUDE_BIN:-/usr/bin/true}")"
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -93,17 +115,19 @@ cat > "$PLIST" <<EOF
   <key>RunAtLoad</key><true/>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>$EXTRA_PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin</string>
+    <key>AGY_BIN</key><string>${AGY_BIN}</string>
   </dict>
   <key>StandardOutPath</key><string>$APP/collector.log</string>
   <key>StandardErrorPath</key><string>$APP/collector.log</string>
 </dict></plist>
 EOF
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
-ok "launchd 등록: $LABEL (30분마다, 로그: $APP/collector.log)"
 
 say "지금 한 번 확인"
-"$PY" "$APP/ai_usage.py" || true
+AGY_BIN="$AGY_BIN" PATH="$EXTRA_PATH:$PATH" "$PY" "$APP/ai_usage.py" || true
+
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
+ok "launchd 등록: $LABEL (30분마다, 로그: $APP/collector.log)"
 echo
 pbcopy < "$APP/AI 사용량.js" 2>/dev/null && COPIED=1 || COPIED=0
 echo

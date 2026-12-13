@@ -106,3 +106,16 @@ def test_gist_setup_and_publish(monkeypatch, tmp_path):
     A.publish_gist({"updated": "x", "services": {"claude": {"ok": False, "error": "Re-login", "errorDetail": "secret@mail"}}})
     content = calls[0][2]["files"]["usage.json"]["content"]
     assert "Re-login" in content and "secret@mail" not in content
+
+
+def test_gh_retries_409(monkeypatch):
+    monkeypatch.setattr(A, "github_token", lambda: "t")
+    monkeypatch.setattr(A.time, "sleep", lambda s: None)
+    n = {"c": 0}
+    def once(tok, m, p, b):
+        n["c"] += 1
+        if n["c"] < 3:
+            raise A.HttpError(409, "Gist cannot be updated.")
+        return {"ok": 1}
+    monkeypatch.setattr(A, "_gh_once", once)
+    assert A.gh("PATCH", "/gists/x", {}) == {"ok": 1} and n["c"] == 3
