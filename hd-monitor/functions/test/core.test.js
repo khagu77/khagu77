@@ -1213,6 +1213,8 @@ test("성향: 동호회·커뮤니티의 결함 '당첨' 표현은 부정 (복�
   assert.equal(isDefectJackpot({ channel: "cafe", title: "시승 이벤트 당첨됐어요!" }), false);
   assert.equal(isDefectJackpot({ channel: "clien", title: "로또 당첨 되면 GV80 산다" }), false);
   assert.equal(isDefectJackpot({ channel: "news", title: "ICCU 당첨? 차주들 분통" }), false);
+  for (const t of ["고양 한신더휴 퍼스트원 당첨가점", "(12/22 1순위) 재당첨 제한 없는 신축", "싼타모 타던 추억을 올렸더니 당첨^^"]) assert.equal(isDefectJackpot({ channel: "blog", title: t }), false, t);
+  for (const t of ["이거 백내장 당첨인건가요?", "디사미 습기 당첨됐습니다 ㅜㅜ"]) assert.equal(isDefectJackpot({ channel: "cafe", title: t }), true, t);
   const ctx = buildContext(DEFAULT_SETTINGS);
   const p = classify({ channel: "cafe", title: "투싼 습기 당첨", desc: "", url: "https://cafe.naver.com/x/1", source: "투싼 동호회" }, ctx);
   if (p) assert.equal(p.sentiment, "neg");

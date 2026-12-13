@@ -1,26 +1,21 @@
-// 재분류(승인됨): 최근 5일 동호회·커뮤니티 '당첨' 결함 글 중 긍정·중립인 것만 부정으로 (담당자 지정 성향은 그대로)
+// 되돌림(승인된 재분류의 오분류 3건): 방금 '당첨'으로 부정 처리한 글 중 새 규칙상 진짜 당첨(분양·가점·사연 당첨)이면 원래 성향으로
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db } = await import("./src/db.js");
 const { isDefectJackpot } = await import("./src/sentiment.js");
 const { applySentiment } = await import("./src/sentimentApply.js");
-const start = new Date(Date.now() - 5 * 86400e3);
-const snap = await db.collection("posts").where("collectedAt", ">=", start)
-  .select("title", "desc", "channel", "source", "sentiment", "sentimentBy", "sentimentReason", "collectedAt", "isIssue", "must").get();
-const known = new Map();
-const hits = [];
-let jack = 0;
+const P = "결함 '당첨' 표현 · ";
+const snap = await db.collection("posts").where("sentimentReason", ">=", P).where("sentimentReason", "<", P + "")
+  .select("title", "desc", "channel", "sentiment", "sentimentBy", "sentimentReason", "collectedAt", "isIssue", "must").get();
+const before = [["한신더휴", "neu"], ["재당첨 제한", "pos"], ["싼타모", "neu"]];
+const known = new Map(); const ups = [];
 for (const d of snap.docs) {
-  const p = d.data();
-  if (!String(p.title || "").includes("당첨")) continue;
-  const j = isDefectJackpot(p);
-  console.log(` R ${j ? "대상" : "제외"} [${p.channel}/${p.source}] ${p.sentiment}(${p.sentimentBy || "rule"}) ${String(p.title).slice(0, 60)}`);
-  if (!j) continue;
-  jack++;
-  if (p.sentimentBy === "manual" || !["pos", "neu"].includes(p.sentiment)) continue;
+  const p = d.data(); const j = isDefectJackpot(p);
+  console.log(` R ${j ? "유지" : "되돌림"} ${p.sentiment}(${p.sentimentBy}) ${String(p.title).slice(0, 50)}`);
+  if (j) continue;
+  const o = before.find(([k]) => String(p.title).includes(k));
+  if (!o) { console.log(" R  (원래 성향 모름 — 그대로 둠)"); continue; }
   known.set(d.id, p);
-  hits.push({ id: d.id, sentiment: "neg", by: p.sentimentBy || "rule", reason: `결함 '당첨' 표현 · ${p.sentimentReason || ""}`.slice(0, 80) });
+  ups.push({ id: d.id, sentiment: o[1], by: p.sentimentBy || "rule", reason: p.sentimentReason.slice(P.length) });
 }
-console.log(" R 조회", snap.size, "· 제목에 당첨", jack, "건 결함 표현 · 바꿀 글", hits.length);
-const n = await applySentiment(hits, known);
-console.log(" R 부정으로 바꿈", n);
+console.log(" R 조회", snap.size, "· 되돌림", await applySentiment(ups, known));
