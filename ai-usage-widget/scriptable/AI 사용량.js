@@ -27,7 +27,7 @@ async function loadData() {
   }
   const fm = FileManager.iCloud()
   const path = fm.joinPath(fm.documentsDirectory(), "ai-usage/usage.json")
-  if (!fm.fileExists(path)) throw new Error("usage.json 없음 — 맥 수집기를 먼저 실행하세요")
+  if (!fm.fileExists(path)) throw new Error("usage.json not found — run the Mac collector first")
   await fm.downloadFileFromiCloud(path)
   return JSON.parse(fm.readString(path))
 }
@@ -289,6 +289,14 @@ function legendIcon(which, hex) {
   return ctx.getImage()
 }
 
+// 예전 수집기가 만든 한글 오류 문구도 영문으로
+const ERROR_EN = { "연결 실패": "Offline", "로그인 필요": "Login needed", "저장 실패": "Save failed", "재로그인": "Re-login",
+  "권한 없음": "No permission", "agy 없음": "agy missing", "읽기 실패": "Parse failed", "시간 초과": "Timed out", "오류": "Error" }
+function errorEn(t) {
+  if (!t) return "Error"
+  return ERROR_EN[t] || t.replace(/^오류 /, "Error ")
+}
+
 // 예전 수집기가 만든 한글 문구도 영문으로
 function extraEn(t) {
   return t.replace(/^추가 (.+) 남음$/, "Extra $1 left").replace(/^추가 (.+) 사용$/, "Extra $1 used")
@@ -344,7 +352,7 @@ function column(parent, svc, entry, updated) {
   legendRow("outer", part("Weekly", w), w)
   legendRow("inner", part("5h", s), s)
 
-  if (entry && entry.ok === false) row(`⚠︎ ${entry.error || "오류"}`, new Color("#FF9F0A"))
+  if (entry && entry.ok === false) row(`⚠︎ ${errorEn(entry.error)}`, new Color("#FF9F0A"))
   else if (entry && entry.extra) row(extraEn(entry.extra), new Color(svc.color))
   else row(" ", new Color("#FFFFFF", 0))
 }
@@ -469,7 +477,7 @@ async function build() {
   try {
     data = await loadData()
   } catch (e) {
-    const t = w.addText(`사용량을 읽지 못했어요\n${e.message}`)
+    const t = w.addText(`Couldn't load usage\n${e.message}`)
     t.font = Font.mediumSystemFont(12)
     t.textColor = Color.white()
     return w

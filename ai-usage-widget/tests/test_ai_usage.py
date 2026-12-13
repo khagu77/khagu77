@@ -51,7 +51,7 @@ def test_claude_setup_token_rejected(monkeypatch):
     try:
         A.fetch_claude(); assert False
     except A.UsageError as e:
-        assert e.short == "권한 없음"
+        assert e.short == "No permission"
 
 
 def test_chatgpt(monkeypatch, tmp_path):
@@ -76,9 +76,9 @@ def test_main_keeps_old_numbers_on_error(monkeypatch, tmp_path):
     out.write_text(json.dumps({"services": {"gemini": {"weekly": {"used": 10}}}}))
     monkeypatch.setattr(A, "OUT_PATH", out)
     monkeypatch.setattr(A, "STATE_DIR", tmp_path / "state")
-    def boom(): raise A.UsageError("agy 없음")
+    def boom(): raise A.UsageError("agy missing")
     monkeypatch.setattr(A, "SERVICES", [("gemini", "Gemini", boom)])
     monkeypatch.setattr(sys, "argv", ["x"])
     A.main()
     g = json.loads(out.read_text())["services"]["gemini"]
-    assert g["ok"] is False and g["error"] == "agy 없음" and g["weekly"]["used"] == 10
+    assert g["ok"] is False and g["error"] == "agy missing" and g["weekly"]["used"] == 10

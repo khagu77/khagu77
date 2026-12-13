@@ -12,7 +12,7 @@ const SAMPLE = {
   services: {
     chatgpt: { ok: true, weekly: { used: 41, resetsAt: H(70) }, session: { used: 18, resetsAt: H(3.2) }, extra: "Extra 120 left" },
     claude: { ok: true, weekly: { used: 63, resetsAt: H(50) }, session: { used: 92, resetsAt: H(1.4) }, extra: "추가 $12 남음" },
-    gemini: { ok: true, weekly: { used: 22, resetsAt: H(120) }, session: { used: 35, resetsAt: H(4) }, checkedAt: new Date().toISOString() },
+    gemini: { ok: !process.env.ERR, error: "로그인 필요", weekly: { used: 22, resetsAt: H(120) }, session: { used: 35, resetsAt: H(4) }, checkedAt: new Date().toISOString() },
   },
 }
 

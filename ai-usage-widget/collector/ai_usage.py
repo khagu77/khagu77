@@ -84,7 +84,7 @@ def http_json(url: str, *, headers: dict | None = None, body: dict | None = None
         text = e.read().decode(errors="replace")[:300]
         raise HttpError(e.code, text) from None
     except (urllib.error.URLError, TimeoutError) as e:
-        raise UsageError("연결 실패", str(e)) from None
+        raise UsageError("Offline", str(e)) from None
 
 
 class HttpError(Exception):
@@ -135,7 +135,7 @@ def claude_read_creds() -> tuple[dict, str]:
     f = HOME / ".claude" / ".credentials.json"
     if f.exists():
         return json.loads(f.read_text()), "file"
-    raise UsageError("로그인 필요", "Claude Code 로그인 정보가 없습니다. `claude auth login` 을 실행하세요.")
+    raise UsageError("Login needed", "Claude Code 로그인 정보가 없습니다. `claude auth login` 을 실행하세요.")
 
 
 def claude_write_creds(creds: dict, where: str) -> None:
@@ -147,7 +147,7 @@ def claude_write_creds(creds: dict, where: str) -> None:
             capture_output=True, text=True,
         )
         if r.returncode != 0:
-            raise UsageError("저장 실패", r.stderr.strip())
+            raise UsageError("Save failed", r.stderr.strip())
     else:
         secure_write(HOME / ".claude" / ".credentials.json", text)
 
@@ -156,7 +156,7 @@ def claude_refresh(creds: dict, where: str) -> dict:
     oauth = creds["claudeAiOauth"]
     rt = oauth.get("refreshToken")
     if not rt:
-        raise UsageError("재로그인", "refresh token 이 없습니다. `claude auth login` 을 다시 하세요.")
+        raise UsageError("Re-login", "refresh token 이 없습니다. `claude auth login` 을 다시 하세요.")
     last = None
     for url in CLAUDE_TOKEN_URLS:
         try:
@@ -166,7 +166,7 @@ def claude_refresh(creds: dict, where: str) -> dict:
         except (HttpError, UsageError) as e:
             last = e
     else:
-        raise UsageError("재로그인", f"토큰 갱신 실패: {last}")
+        raise UsageError("Re-login", f"토큰 갱신 실패: {last}")
     # 새 refresh token 이 발급되면 옛 것은 무효 → 받은 즉시 저장 (Claude Code 와 같은 곳)
     oauth["accessToken"] = res["access_token"]
     if res.get("refresh_token"):
@@ -189,10 +189,10 @@ def fetch_claude() -> dict:
     creds, where = claude_read_creds()
     oauth = creds.get("claudeAiOauth") or {}
     if not oauth.get("accessToken"):
-        raise UsageError("로그인 필요", "claudeAiOauth.accessToken 없음")
+        raise UsageError("Login needed", "claudeAiOauth.accessToken 없음")
     scopes = oauth.get("scopes") or []
     if scopes and "user:profile" not in scopes:
-        raise UsageError("권한 없음", "user:profile 권한이 없는 토큰(setup-token)입니다. `claude auth login` 으로 다시 로그인하세요.")
+        raise UsageError("No permission", "user:profile 권한이 없는 토큰(setup-token)입니다. `claude auth login` 으로 다시 로그인하세요.")
 
     if (oauth.get("expiresAt") or 0) / 1000 < time.time() + 120:
         creds = claude_refresh(creds, where)
@@ -209,9 +209,9 @@ def fetch_claude() -> dict:
             creds = claude_refresh(creds, where)
             u = call(creds["claudeAiOauth"]["accessToken"])
         elif e.code == 403:
-            raise UsageError("권한 없음", e.text)
+            raise UsageError("No permission", e.text)
         else:
-            raise UsageError(f"오류 {e.code}", e.text)
+            raise UsageError(f"Error {e.code}", e.text)
 
     def win(k):
         w = u.get(k) or {}
@@ -235,20 +235,20 @@ def fetch_claude() -> dict:
 def codex_read_auth() -> dict:
     f = CODEX_HOME / "auth.json"
     if not f.exists():
-        raise UsageError("로그인 필요", "~/.codex/auth.json 이 없습니다. `codex login` (ChatGPT 계정) 을 실행하세요.")
+        raise UsageError("Login needed", "~/.codex/auth.json 이 없습니다. `codex login` (ChatGPT 계정) 을 실행하세요.")
     return json.loads(f.read_text())
 
 
 def codex_refresh(auth: dict) -> dict:
     rt = (auth.get("tokens") or {}).get("refresh_token")
     if not rt:
-        raise UsageError("재로그인", "refresh_token 없음 — `codex login` 다시")
+        raise UsageError("Re-login", "refresh_token 없음 — `codex login` 다시")
     try:
         res = http_json("https://auth.openai.com/oauth/token",
                         body={"client_id": CODEX_CLIENT_ID, "grant_type": "refresh_token",
                               "refresh_token": rt, "scope": "openid profile email"})
     except HttpError as e:
-        raise UsageError("재로그인", f"토큰 갱신 실패 {e}") from None
+        raise UsageError("Re-login", f"토큰 갱신 실패 {e}") from None
     for k in ("id_token", "access_token", "refresh_token"):
         if res.get(k):
             auth["tokens"][k] = res[k]
@@ -262,7 +262,7 @@ def fetch_chatgpt() -> dict:
     auth = codex_read_auth()
     tokens = auth.get("tokens") or {}
     if not tokens.get("access_token"):
-        raise UsageError("로그인 필요", "ChatGPT 계정 로그인이 아닙니다(API 키 로그인). `codex login` 으로 ChatGPT 로그인하세요.")
+        raise UsageError("Login needed", "ChatGPT 계정 로그인이 아닙니다(API 키 로그인). `codex login` 으로 ChatGPT 로그인하세요.")
 
     def call(t):
         h = {"Authorization": f"Bearer {t['access_token']}", "User-Agent": "codex_cli_rs"}
@@ -276,7 +276,7 @@ def fetch_chatgpt() -> dict:
         if e.code == 401:
             u = call(codex_refresh(auth)["tokens"])
         else:
-            raise UsageError(f"오류 {e.code}", e.text)
+            raise UsageError(f"Error {e.code}", e.text)
 
     rl = u.get("rate_limit") or {}
 
@@ -332,7 +332,7 @@ def find_agy() -> str:
     for c in [p, HOME / ".antigravity/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", HOME / ".local/bin/agy"]:
         if c and Path(c).exists():
             return str(c)
-    raise UsageError("agy 없음", "Antigravity CLI(agy)를 찾지 못했습니다. AGY_BIN 에 경로를 넣으세요.")
+    raise UsageError("agy missing", "Antigravity CLI(agy)를 찾지 못했습니다. AGY_BIN 에 경로를 넣으세요.")
 
 
 def parse_agy(text: str) -> dict:
@@ -362,7 +362,7 @@ def parse_agy(text: str) -> dict:
             session_left.append(left)
             session_reset = session_reset or reset
     if not session_left and not weekly_left:
-        raise UsageError("읽기 실패", "agy usage 출력에서 % 를 찾지 못했습니다.")
+        raise UsageError("Parse failed", "agy usage 출력에서 % 를 찾지 못했습니다.")
     out = {}
     if session_left:  # 모델이 여러 개면 가장 많이 쓴(남은 게 적은) 것
         out["session"] = {"used": pct(100 - min(session_left)), "resetsAt": session_reset}
@@ -394,7 +394,7 @@ def parse_agy_json(j) -> dict:
 
     walk(j)
     if not flat:
-        raise UsageError("읽기 실패", "agy usage JSON 에서 % 를 찾지 못했습니다.")
+        raise UsageError("Parse failed", "agy usage JSON 에서 % 를 찾지 못했습니다.")
     s, w = [], []
     for label, (kind, v), reset in flat:
         if kind == "left" and v <= 1 and v != 0 and not isinstance(v, int):
@@ -419,14 +419,14 @@ def fetch_gemini() -> dict:
             r = subprocess.run([agy, *args], capture_output=True, text=True, timeout=90,
                                env={**os.environ, "NO_COLOR": "1", "TERM": "dumb"})
         except subprocess.TimeoutExpired:
-            raise UsageError("시간 초과", "agy usage 가 90초 안에 끝나지 않았습니다.") from None
+            raise UsageError("Timed out", "agy usage 가 90초 안에 끝나지 않았습니다.") from None
         raw = (r.stdout or "") + ("\n" + r.stderr if r.stderr else "")
         if r.returncode == 0 and PCT.search(ANSI.sub("", r.stdout)) or (r.returncode == 0 and r.stdout.strip().startswith(("{", "["))):
             raw = r.stdout
             break
         if re.search(r"log ?in|auth|sign ?in|로그인", raw, re.I) and r.returncode != 0:
             secure_write(STATE_DIR / "agy-usage-last.txt", raw)
-            raise UsageError("로그인 필요", raw.strip()[:200])
+            raise UsageError("Login needed", raw.strip()[:200])
     secure_write(STATE_DIR / "agy-usage-last.txt", raw)  # 형식이 바뀌면 이 파일을 보고 고침
     return parse_agy(raw)
 
@@ -458,7 +458,7 @@ def main() -> int:
             entry = {**old, "name": name, "ok": False, "error": e.short, "errorDetail": e.detail[:300], "checkedAt": now_iso()}
             log(f"{name}: 실패 — {e.detail}")
         except Exception as e:  # noqa: BLE001
-            entry = {**old, "name": name, "ok": False, "error": "오류", "errorDetail": repr(e)[:300], "checkedAt": now_iso()}
+            entry = {**old, "name": name, "ok": False, "error": "Error", "errorDetail": repr(e)[:300], "checkedAt": now_iso()}
             log(f"{name}: 실패 — {e!r}")
         result["services"][key] = entry
     text = json.dumps(result, ensure_ascii=False, indent=2)
