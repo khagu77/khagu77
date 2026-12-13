@@ -138,3 +138,39 @@ def test_parse_agy_tab_text_iso_reset():
     out = A.parse_agy(t)
     assert out["session"]["used"] == 28 and out["weekly"]["used"] == 10
     assert out["session"]["resetsAt"] == "2026-12-13T15:00:00Z"
+
+
+AGY_REAL = """
+└ Models & Quota
+
+  Account: someone@example.com
+
+GEMINI MODELS
+  Models within this group: Gemini 4 Hydrogen
+
+  Weekly Limit Remaining
+    [████████████████████████████████] 100.00%
+    Quota available
+
+CLAUDE AND GPT MODELS
+  Models within this group: Claude, GPT
+
+  Weekly Limit Remaining
+    [██████████                      ] 31.00%
+    Resets in 2d 4h
+
+  Within each group, models share a weekly limit. Quota is consumed
+  proportionally to the cost of the tokens.
+"""
+
+
+def test_parse_agy_real_layout():
+    out = A.parse_agy(AGY_REAL)
+    assert "session" not in out            # Gemini 는 주간 한도뿐
+    assert out["weekly"]["used"] == 0      # 100% 남음 → 0% 사용 (Claude/GPT 묶음 31% 는 무시)
+
+
+def test_parse_agy_real_layout_with_reset():
+    t = AGY_REAL.replace("100.00%\n    Quota available", "58.50%\n    Resets in 3d 2h")
+    out = A.parse_agy(t)
+    assert out["weekly"]["used"] == 41.5 and out["weekly"]["resetsAt"]

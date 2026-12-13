@@ -360,19 +360,28 @@ def parse_agy(text: str) -> dict:
     except (ValueError, TypeError):
         pass
 
-    rows, group = [], ""
+    rows, group, label = [], "", ""
     for line in text.splitlines():
         m = PCT.search(line)
-        if not m:
-            if line.strip() and (RE_GEMINI.search(line) or RE_OTHER_POOL.search(line)):
-                group = line.strip()  # 묶음 제목 줄
-            continue
-        v = float(m.group(1))
-        left = 100 - v if RE_USED.search(line) else v
         iso = RE_ISO.search(line)
         rm = RE_RESET.search(line)
         reset = iso.group(0) if iso else (_dur_to_iso(rm.group(1)) if rm else None)
-        rows.append((group + " " + line, left, reset))
+        if not m:
+            t = line.strip()
+            if not t:
+                continue
+            if reset and rows and rows[-1][2] is None:
+                rows[-1] = (rows[-1][0], rows[-1][1], reset)  # % 다음 줄의 '초기화' 시각
+            elif RE_GEMINI.search(t) or RE_OTHER_POOL.search(t):
+                group, label = t, ""  # 묶음 제목 (GEMINI MODELS 등)
+            elif RE_WEEK.search(t) or RE_SESSION.search(t) or re.search(r"limit|quota|한도", t, re.I):
+                label = t  # 다음 줄 % 의 이름표 (Weekly Limit Remaining 등)
+            continue
+        v = float(m.group(1))
+        ctx = f"{group} {label} {line}"
+        left = 100 - v if RE_USED.search(f"{label} {line}") else v
+        rows.append((ctx, left, reset))
+        label = ""
     if not rows:
         raise UsageError("Parse failed", "agy usage 출력에서 % 를 찾지 못했습니다.")
     return _summarize([(lbl, 100 - left, reset) for lbl, left, reset in _only_gemini(rows)])
@@ -430,13 +439,14 @@ def fetch_gemini() -> dict:
     agy = find_agy()
     raw = ""
     # agy 1.5.22+ 는 `agy usage`, 그 전 버전은 `agy -p "/usage"` (JSON 이 되면 JSON 으로)
-    for args in (["usage", "--output-format", "json"], ["usage", "--json"], ["usage"],
-                 ["-p", "/usage", "--output-format", "json"], ["-p", "/usage"]):
+    timed_out = False
+    for args in (["usage"], ["usage", "--output-format", "json"], ["-p", "/usage", "--output-format", "json"], ["-p", "/usage"]):
         try:
-            r = subprocess.run([agy, *args], capture_output=True, text=True, timeout=90,
+            r = subprocess.run([agy, *args], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
                                env={**os.environ, "NO_COLOR": "1", "TERM": "dumb"})
         except subprocess.TimeoutExpired:
-            raise UsageError("Timed out", "agy usage 가 90초 안에 끝나지 않았습니다.") from None
+            timed_out = True
+            continue
         raw = (r.stdout or "") + ("\n" + r.stderr if r.stderr else "")
         if r.returncode == 0 and PCT.search(ANSI.sub("", r.stdout)) or (r.returncode == 0 and r.stdout.strip().startswith(("{", "["))):
             raw = r.stdout
@@ -444,6 +454,9 @@ def fetch_gemini() -> dict:
         if re.search(r"log ?in|auth|sign ?in|로그인", raw, re.I) and r.returncode != 0:
             secure_write(STATE_DIR / "agy-usage-last.txt", raw)
             raise UsageError("Login needed", raw.strip()[:200])
+    else:
+        if timed_out and not raw.strip():
+            raise UsageError("Timed out", "agy usage 가 60초 안에 끝나지 않았습니다.")
     secure_write(STATE_DIR / "agy-usage-last.txt", raw)  # 형식이 바뀌면 이 파일을 보고 고침
     return parse_agy(raw)
 
