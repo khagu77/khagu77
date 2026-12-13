@@ -332,7 +332,7 @@ def _dur_to_iso(s: str) -> str | None:
 
 def find_agy() -> str:
     p = os.environ.get("AGY_BIN") or shutil.which("agy")
-    for c in [p, HOME / ".antigravity/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", HOME / ".local/bin/agy",
+    for c in [p, HOME / "Library/Application Support/Antigravity/bin/agy", HOME / ".antigravity/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy", HOME / ".local/bin/agy",
               *Path("/Applications").glob("Antigravity*.app/Contents/Resources/app/bin/agy")]:
         if c and Path(c).exists():
             return str(c)

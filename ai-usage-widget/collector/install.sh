@@ -28,6 +28,7 @@ find_bin() {
   p="${p/#\~/$HOME}"; [[ -n "$p" && -x "$p" ]] && { echo "$p"; return; }
   for c in "$HOME/.local/bin/$name" "$HOME/.claude/local/$name" "/opt/homebrew/bin/$name" "/usr/local/bin/$name" \
            "$HOME/.npm-global/bin/$name" "$HOME/.bun/bin/$name" "$HOME/.antigravity/bin/$name" \
+           "$HOME/Library/Application Support/Antigravity/bin/$name" \
            /Applications/Antigravity*.app/Contents/Resources/app/bin/"$name"; do
     [[ -x "$c" ]] && { echo "$c"; return; }
   done
