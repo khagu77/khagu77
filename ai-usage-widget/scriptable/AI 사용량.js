@@ -266,7 +266,7 @@ function textColorOf(svc, ok = true) {
 
 // ------------------------------------------------------------ 위젯
 
-function addLine(stack, text, color, size = 8.5, weight = "medium") {
+function addLine(stack, text, color, size = 7.5, weight = "medium") {
   const t = stack.addText(text || " ")
   t.font = weight === "bold" ? Font.boldSystemFont(size) : Font.mediumSystemFont(size)
   t.textColor = color
@@ -329,7 +329,7 @@ function column(parent, svc, entry, updated) {
     const u = usedOf(win)
     const hot = u != null && u >= 90
     const im = st.addImage(legendIcon(which, hot ? DANGER : which === "outer" ? base : inner))
-    im.imageSize = new Size(8, 8)
+    im.imageSize = new Size(7, 7)
     st.addSpacer(2.5)
     addLine(st, text, dim)
     st.addSpacer()
