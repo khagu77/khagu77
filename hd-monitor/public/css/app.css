@@ -1700,7 +1700,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .badge.b-shine { position: relative; overflow: hidden; isolation: isolate; box-shadow: 0 0 0 1px rgba(255, 196, 77, .25), 0 0 12px rgba(255, 176, 32, .18); animation: issueGlow 2.8s ease-in-out infinite; }
 .badge.b-shine::after { content: ""; position: absolute; inset: -2px auto -2px -60%; width: 45%; z-index: 1; pointer-events: none; transform: skewX(-22deg);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .15) 30%, rgba(255, 255, 255, .7) 50%, rgba(255, 255, 255, .15) 70%, transparent); animation: issueSheen 2.8s cubic-bezier(.4, 0, .2, 1) infinite; }
-@keyframes issueSheen { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+/* 반사광은 left 대신 transform 으로 이동 (left 는 매 장면 배치를 다시 계산해 폰에서 카톡 띠 흐름까지 떨리게 함) · -60% → 130% = 띠 폭(45%)의 약 4.22배 */
+@keyframes issueSheen { 0% { transform: translateX(0) skewX(-22deg); } 55%, 100% { transform: translateX(422%) skewX(-22deg); } }
+/* 폰·태블릿: '이슈' 뱃지 빛남·반사광은 3번만 (실시간 피드에 수십 개가 끝없이 다시 그려져 카톡 띠 흐름이 떨리던 문제) */
+@media (hover: none) { .badge.b-shine, .badge.b-shine::after { animation-iteration-count: 3; } }
 @keyframes issueGlow { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 196, 77, .25), 0 0 8px rgba(255, 176, 32, .12); } 50% { box-shadow: 0 0 0 1px rgba(255, 196, 77, .45), 0 0 16px rgba(255, 176, 32, .32); } }
 @media (prefers-reduced-motion: reduce) { .badge.b-shine, .badge.b-shine::after { animation: none; } }
 /* AI 분석 뱃지의 마름모 별: 금색으로 반짝 */

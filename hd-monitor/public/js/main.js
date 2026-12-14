@@ -683,9 +683,11 @@ function kakaoBand(doc) {
   kkSeen = new Set(items.map((x) => x.id));
   const it = (x) => `<a class="kk-it" href="${esc(x.url)}" target="_blank" rel="noopener">${x.emoji ? `${esc(x.emoji)} ` : ""}<span class="t">${esc(x.title)}</span><span class="src">${esc(x.source || "")}</span><span class="ago${Date.now() - kkMs(x.at) < 10 * 60e3 ? " fresh" : ""}" data-at="${kkMs(x.at)}">${kkAgo(kkMs(x.at))}</span></a><span class="kk-sep"></span>`;
   // 흐르는 줄이 너무 길면(수천 px) 폰이 한 장으로 못 올려 조각조각 다시 그리며 떨림 → 최근 12건만 흐름 (전체는 '전체 보기')
-  const list = items.slice(0, 12).map(it).join("");
+  //  폰은 8건 (흐르는 줄 폭을 줄여야 다른 움직임과 겹쳐도 덜 떨림)
+  const kkN = matchMedia("(hover: none)").matches ? 8 : 12;
+  const list = items.slice(0, kkN).map(it).join("");
   // 같은 내용이면 다시 그리지 않음 (다시 그리면 흐름이 처음으로 돌아가며 툭 튐)
-  const sig = JSON.stringify([items.slice(0, 12).map((x) => [x.id, x.title, Math.floor((Date.now() - kkMs(x.at)) / 60e3) < 10]), today, kkMuted(), fresh.length]);
+  const sig = JSON.stringify([items.slice(0, kkN).map((x) => [x.id, x.title, Math.floor((Date.now() - kkMs(x.at)) / 60e3) < 10]), today, kkMuted(), fresh.length]);
   if (!fresh.length && el.dataset.sig === sig && el.querySelector(".kk-roll, .kk-empty")) {
     el.querySelectorAll(".kk-roll .ago[data-at]").forEach((a) => { const t = kkAgo(+a.dataset.at); if (a.textContent !== t) a.textContent = t; }); // '몇 분 전'만 그 자리에서 고침
     return;
