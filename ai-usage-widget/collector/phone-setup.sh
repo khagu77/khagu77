@@ -9,7 +9,7 @@ PH="$APP/phone"
 say() { printf '\n\033[1m▶ %s\033[0m\n' "$*"; }
 ok() { printf '\033[32m  ✓ %s\033[0m\n' "$*"; }
 warn() { printf '\033[33m  ⚠ %s\033[0m\n' "$*"; }
-source <(sed -n '/^find_bin()/,/^}/p' "$HERE/install.sh")
+eval "$(sed -n '/^find_bin()/,/^}/p' "$HERE/install.sh")"  # 맥 기본 bash 3.2 는 source <(...) 가 안 됨
 
 PY="$(command -v python3)"
 CLAUDE_BIN="$(find_bin claude)"
