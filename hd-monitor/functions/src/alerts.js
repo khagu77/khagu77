@@ -263,15 +263,30 @@ export function infoLines(p, maxModels = 3) {
 // 카톡 카드: [아이콘 채널 · 매체] / (유튜브 썸네일) / 제목 / [날짜 : …] / 게시물 보기
 // 급발진 주장인가: AI가 전문을 읽고 판정했으면 그 판정 · 못 했으면 규칙(제목·요약의 '급발진' 또는 같은 사고 기사의 단서)
 const claimOf = (p) => p._aiRead && typeof p._aiClaim === "boolean" ? p._aiClaim : /급발진/.test(causeText(p)) || !!p._claim;
+// 유튜브 카톡 카드 그림: 고화질 hq720(1280×720)이 있으면 그것으로 (카톡은 그림을 직접 가져가 대체가 안 돼서 보내기 전에 있는지 확인)
+const ytVid = (p) => p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
+const ytHdSeen = new Map();
+export async function ytHdThumb(posts) {
+  await Promise.all((posts || []).map(async (p) => {
+    const vid = ytVid(p);
+    if (!vid) return;
+    if (!ytHdSeen.has(vid)) {
+      let ok = false;
+      try { const r = await fetch(`https://i.ytimg.com/vi/${vid}/hq720.jpg`, { method: "HEAD", signal: AbortSignal.timeout(4000) }); ok = r.ok; } catch {}
+      ytHdSeen.set(vid, ok);
+    }
+    if (ytHdSeen.get(vid)) p._ytHd = true;
+  }));
+}
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
-  const vid = p.channel === "youtube" ? (String(p.url || "").match(/[?&]v=([\w-]{6,})/) || String(p.url || "").match(/shorts\/([\w-]{6,})/) || [])[1] : null;
+  const vid = ytVid(p);
   // 맨 위 그림: 유튜브 = 영상 썸네일 · 사고 글(차량) 먼저 · 산재·임직원 사건사고 = 산재 띠 · 노사 갈등 = 노사 띠 · 사고 글 = 사고 종류 색 띠(화재·돌진·급발진) · 보안·유출 의심 글 = 보안·유출 띠 · 그 밖 = 채널 색 띠
   // 돌진 사고인데 급발진 주장이면 맨 위 그림·제목 그림도 '급발진 주장'으로 (아래 ⚠️ 칸과 같게)
   const kind0 = KIND[issueEmoji(p)];
   const kind = kind0 === "crash" && claimOf(p) ? "sudden" : kind0;
   const BANDS = new Set(["news", "cafe", "blog", "instagram", "bobae", "clien", "ppomppu"]);
-  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
+  const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/${p._ytHd ? "hq720" : "mqdefault"}.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
     : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" || kind === "crash" ? 12 : 11}`
     : isWorkSafety(p) ? `${site}/img/kakao/worksafe.jpg?v=1`
     : isLabor(p) ? `${site}/img/kakao/labor.jpg?v=1` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
@@ -705,6 +720,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   await saveAccMiss();
   if (!picked.length) return;
   picked.sort((a, b) => rank(a) - rank(b));
+  await ytHdThumb(picked);
 
   const site = SITE_URL;
   const users = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();

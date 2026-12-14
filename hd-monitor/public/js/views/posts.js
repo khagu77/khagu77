@@ -17,9 +17,11 @@ window.ytThumbFix = (img) => {
   if (img.naturalWidth > 120) return;
   const s = img.previousElementSibling;
   if (s && s.tagName === "SOURCE") { s.remove(); if (!/hqdefault/.test(img.currentSrc || "")) return; }
-  if (img.dataset.done) return;
-  img.dataset.done = "1";
-  img.src = img.dataset.fb;
+  // data-fb 는 띄어쓰기로 여러 개 (앞에서부터 차례로)
+  const rest = String(img.dataset.fb || "").split(" ").filter(Boolean);
+  if (!rest.length) return;
+  img.dataset.fb = rest.slice(1).join(" ");
+  img.src = rest[0];
 };
 function suckInto(ids, catFor, mode = "trash") {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
@@ -623,7 +625,9 @@ export async function render(root, store, { arg, qs }) {
     const base = p.thumb || (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : "");
     if (!base) return "";
     if (isShorts(p) && vid) {
-      return `<span class="thumb thumb-s" style="--tb:url('${esc(base)}')"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(vid)}/oar2.jpg" data-fb="${esc(base)}" onerror="this.onerror=null;this.src=this.dataset.fb" alt=""></span>`;
+      // 숏츠 세로 원본 oar2(1080×1920) → 없으면 hq720(1280×720) → 저장된 썸네일 · 흐린 배경도 hqdefault 로 (mqdefault는 모바일에서 뭉개짐)
+      const yt = (n) => `https://i.ytimg.com/vi/${esc(vid)}/${n}.jpg`;
+      return `<span class="thumb thumb-s" style="--tb:url('${yt("hqdefault")}'),url('${esc(base)}')"><img loading="lazy" src="${yt("oar2")}" data-fb="${yt("hq720")} ${esc(base)}" onload="ytThumbFix(this)" onerror="ytThumbFix(this)" alt=""></span>`;
     }
     // 유튜브 일반 영상: 모바일(카드 폭 꽉 채움)은 고화질 hq720(1280×720) · PC(작은 칸)는 hqdefault(480×360) — mqdefault(320×180)는 모바일에서 흐릿함
     //  hq720 이 없는 옛·저화질 영상은 hqdefault → 저장된 썸네일 순으로

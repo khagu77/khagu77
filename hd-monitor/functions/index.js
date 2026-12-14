@@ -17,7 +17,7 @@ import { kakaoExchange, kakaoSend, kakaoSendCard, kakaoDisconnect } from "./src/
 import { buildContext, classify, categoriesFor } from "./src/classify.js";
 import { statsDelta, statsDiff } from "./src/store.js";
 import { kstParts } from "./src/util.js";
-import { SITE_URL, formatAlert, alertCard, goLink } from "./src/alerts.js";
+import { SITE_URL, formatAlert, alertCard, goLink, ytHdThumb } from "./src/alerts.js";
 
 setGlobalOptions({ region: "asia-northeast3", maxInstances: 5 });
 
@@ -233,6 +233,7 @@ export const kakaoTest = onCall(wrap(async (req) => {
   const list = (recent?.docs || []).map((d) => ({ id: d.id, ...d.data() }));
   const pick = [list.find((p) => p.channel === "youtube"), list.find((p) => p.channel !== "youtube")].filter(Boolean);
   const notes = [];
+  await ytHdThumb(pick);
   for (const p of pick) {
     const link = goLink(site, p.url, p.id);
     const r = await kakaoSendCard(u.uid, alertCard(p, link, site, "[테스트]"), `[테스트]\n${formatAlert(p)}`.slice(0, 200), link, secrets);
@@ -272,6 +273,7 @@ export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
   if (!secrets.kakaoRestKey) throw new HttpsError("failed-precondition", "카카오 키가 없습니다 (설정 → API 키)");
   const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
   const posts = snaps.filter((s) => s.exists).map((s) => ({ id: s.id, ...s.data() }));
+  await ytHdThumb(posts);
   let people;
   if (req.data?.to === "all") {
     const q = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();
