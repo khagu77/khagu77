@@ -112,7 +112,12 @@ cat > "$PLIST" <<EOF
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array><string>$PY</string><string>$APP/ai_usage.py</string></array>
-  <key>StartInterval</key><integer>1800</integer>
+  <!-- 매시 0분·30분. 시계 기준이라 맥이 자는 동안 지난 시각은 깨어나자마자 한 번 실행됨
+       (StartInterval 은 깨어 있는 시간만 세서 깬 뒤 최대 30분 늦게 돌던 문제) -->
+  <key>StartCalendarInterval</key><array>
+    <dict><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Minute</key><integer>30</integer></dict>
+  </array>
   <key>RunAtLoad</key><true/>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>$EXTRA_PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin</string>

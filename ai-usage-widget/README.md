@@ -47,7 +47,7 @@ bash install.sh
 3. **GitHub 토큰 받기**: 토큰 만들기 화면이 열리면 `gist` 만 체크된 상태로 Generate token → 복사 →
    터미널의 `password data` 에 붙여 넣기(화면에 안 보이는 게 정상). 토큰은 맥 키체인 `ai-usage-widget-github` 에만 저장됩니다.
 4. **비밀 Gist 만들기** + Gist 주소를 넣은 위젯 스크립트를 `~/.ai-usage-widget/ai-usage.js` 로 만들고, 맥 클립보드에 복사
-5. 수집기를 `~/.ai-usage-widget/` 에 넣고 **30분마다** 실행 (launchd `local.ai-usage-widget`), 한 번 바로 실행
+5. 수집기를 `~/.ai-usage-widget/` 에 넣고 **매시 0분·30분** 실행 (launchd `local.ai-usage-widget`, 맥이 자는 동안 지난 시각은 깨어나자마자 한 번), 한 번 바로 실행
 
 확인·문제 해결:
 - 로그: `~/.ai-usage-widget/collector.log` · 손으로 실행: `python3 ~/.ai-usage-widget/ai_usage.py --print`
