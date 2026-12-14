@@ -481,35 +481,221 @@ async function backgroundImage() {
   return ctx.getImage()
 }
 
+// ------------------------------------------------------------ 아이폰이 직접 확인 (Claude · ChatGPT)
+// 맥에서 만든 위젯 전용 로그인(설정 코드 AIUSAGE1:...)을 Scriptable 키체인에 넣어 두면
+// 맥이 꺼져 있어도 아이폰이 직접 사용량을 확인. 맥의 Claude Code·Codex 로그인과는 별개.
+// 직접 확인이 실패하면 맥이 Gist 에 올린 값을 대신 보여 줌. Gemini 는 늘 맥(Gist) 값.
+
+const KC = { claude: "aiusage.claude", chatgpt: "aiusage.chatgpt" }
+const CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+const CLAUDE_SCOPES = "user:profile user:inference user:sessions:claude_code user:mcp_servers"
+const CLAUDE_TOKEN_URLS = ["https://platform.claude.com/v1/oauth/token", "https://console.anthropic.com/v1/oauth/token"]
+const CODEX_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
+
+class DirectError extends Error {
+  constructor(short, detail) { super(detail || short); this.short = short }
+}
+
+function kcGet(key) {
+  try { return Keychain.contains(key) ? JSON.parse(Keychain.get(key)) : null } catch (e) { return null }
+}
+function kcSet(key, v) { Keychain.set(key, JSON.stringify(v)) }
+
+async function http(url, { method = "GET", headers = {}, body = null } = {}) {
+  const r = new Request(url)
+  r.method = method
+  r.timeoutInterval = 15
+  r.headers = { "Accept": "application/json", ...headers }
+  if (body) { r.headers["Content-Type"] = "application/json"; r.body = JSON.stringify(body) }
+  let json = null
+  try { json = await r.loadJSON() } catch (e) {
+    if (!r.response || !r.response.statusCode) throw new DirectError("Offline", String(e))
+  }
+  const code = (r.response && r.response.statusCode) || 0
+  return { code, json }
+}
+
+function pctOf(v) { const n = Number(v); return isNaN(n) ? null : Math.max(0, Math.min(100, n)) }
+
+// --- Claude
+async function claudeRefresh(t) {
+  for (const url of CLAUDE_TOKEN_URLS) {
+    const { code, json } = await http(url, { method: "POST", body: {
+      grant_type: "refresh_token", refresh_token: t.refresh, client_id: CLAUDE_CLIENT_ID, scope: CLAUDE_SCOPES } })
+    if (code === 200 && json && json.access_token) {
+      t.access = json.access_token
+      if (json.refresh_token) t.refresh = json.refresh_token
+      t.expiresAt = Date.now() + (json.expires_in || 3600) * 1000
+      kcSet(KC.claude, t)   // 새 refresh token 은 받은 즉시 저장 (옛 것은 무효)
+      return t
+    }
+    if (code === 400 || code === 401) throw new DirectError("Re-login", "Claude refresh rejected")
+  }
+  throw new DirectError("Offline", "Claude refresh failed")
+}
+
+async function claudeDirect(t) {
+  if (!t.expiresAt || t.expiresAt < Date.now() + 120000) t = await claudeRefresh(t)
+  const get = () => http("https://api.anthropic.com/api/oauth/usage", { headers: {
+    "Authorization": `Bearer ${t.access}`, "anthropic-beta": "oauth-2025-04-20", "User-Agent": "claude-code/2.1.42" } })
+  let { code, json } = await get()
+  if (code === 401) { t = await claudeRefresh(t); ({ code, json } = await get()) }
+  if (code === 403) throw new DirectError("No permission")
+  if (code !== 200 || !json) throw new DirectError(`Error ${code}`)
+  const win = k => json[k] && json[k].utilization != null ? { used: pctOf(json[k].utilization), resetsAt: json[k].resets_at } : null
+  const out = { session: win("five_hour"), weekly: win("seven_day") }
+  const ex = json.extra_usage || {}
+  if (ex.is_enabled && typeof ex.used_credits === "number") {
+    out.extra = ex.monthly_limit
+      ? `Extra $${Math.round(Math.max(0, ex.monthly_limit - ex.used_credits) / 100)} left`
+      : `Extra $${Math.round(ex.used_credits / 100)} used`
+  }
+  return out
+}
+
+// --- ChatGPT (Codex 로그인)
+function jwtExp(tok) {
+  try {
+    const p = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
+    const pad = p + "===".slice((p.length + 3) % 4)
+    return JSON.parse(Data.fromBase64String(pad).toRawString()).exp * 1000
+  } catch (e) { return 0 }
+}
+
+async function chatgptRefresh(t) {
+  const { code, json } = await http("https://auth.openai.com/oauth/token", { method: "POST", body: {
+    client_id: CODEX_CLIENT_ID, grant_type: "refresh_token", refresh_token: t.refresh, scope: "openid profile email" } })
+  if (code === 200 && json && json.access_token) {
+    t.access = json.access_token
+    if (json.refresh_token) t.refresh = json.refresh_token
+    kcSet(KC.chatgpt, t)
+    return t
+  }
+  if (code === 400 || code === 401) throw new DirectError("Re-login", "ChatGPT refresh rejected")
+  throw new DirectError("Offline", "ChatGPT refresh failed")
+}
+
+async function chatgptDirect(t) {
+  const exp = jwtExp(t.access)
+  if (exp && exp < Date.now() + 120000) t = await chatgptRefresh(t)
+  const get = () => {
+    const h = { "Authorization": `Bearer ${t.access}`, "User-Agent": "codex_cli_rs/0.177.4" }
+    if (t.accountId) h["ChatGPT-Account-Id"] = t.accountId
+    return http("https://chatgpt.com/backend-api/wham/usage", { headers: h })
+  }
+  let { code, json } = await get()
+  if (code === 401) { t = await chatgptRefresh(t); ({ code, json } = await get()) }
+  if (code !== 200 || !json) throw new DirectError(`Error ${code}`)
+  const rl = json.rate_limit || {}
+  const win = w => {
+    if (!w || w.used_percent == null) return null
+    let reset = w.reset_at != null ? w.reset_at * 1000 : (w.reset_after_seconds != null ? Date.now() + w.reset_after_seconds * 1000 : null)
+    return { used: pctOf(w.used_percent), resetsAt: reset ? new Date(reset).toISOString() : null, sec: w.limit_window_seconds || 0 }
+  }
+  let a = win(rl.primary_window), b = win(rl.secondary_window), session = a, weekly = b
+  if (a && b && a.sec > b.sec) { session = b; weekly = a }
+  else if (a && !b && a.sec >= 86400) { session = null; weekly = a }
+  const cr = json.credits || {}
+  let extra = "Extra 0"
+  if (cr.unlimited) extra = "Extra unlimited"
+  else if (cr.has_credits || (cr.balance != null && Number(cr.balance) !== 0)) extra = `Extra ${Math.round(Number(cr.balance) || 0)} left`
+  return { session, weekly, extra }
+}
+
+// 설정 코드를 Scriptable 에서 실행할 때 한 번 받아 키체인에 저장
+async function importSetupCode() {
+  let text = ""
+  try { text = (Pasteboard.paste() || "").trim() } catch (e) {}
+  if (!text.startsWith("AIUSAGE1:")) {
+    const has = Keychain.contains(KC.claude) || Keychain.contains(KC.chatgpt)
+    if (has) return
+    const a = new Alert()
+    a.title = "아이폰 직접 확인 설정"
+    a.message = "맥에서 만든 설정 코드(AIUSAGE1:로 시작)를 붙여 넣으세요. 없으면 '건너뛰기'"
+    a.addTextField("AIUSAGE1:...")
+    a.addAction("저장")
+    a.addCancelAction("건너뛰기")
+    if (await a.presentAlert() === -1) return
+    text = a.textFieldValue(0).trim()
+    if (!text.startsWith("AIUSAGE1:")) return
+  }
+  try {
+    const c = JSON.parse(Data.fromBase64String(text.slice(9)).toRawString())
+    if (c.claude) kcSet(KC.claude, c.claude)
+    if (c.chatgpt) kcSet(KC.chatgpt, c.chatgpt)
+    Pasteboard.copy("")  // 클립보드에 로그인 정보가 남지 않게
+    const ok = new Alert()
+    ok.title = "저장 완료"
+    ok.message = `아이폰이 직접 확인: ${[c.claude && "Claude", c.chatgpt && "ChatGPT"].filter(Boolean).join(", ")}`
+    ok.addAction("확인")
+    await ok.presentAlert()
+  } catch (e) {
+    const bad = new Alert()
+    bad.title = "설정 코드를 읽지 못했어요"
+    bad.message = String(e)
+    bad.addAction("확인")
+    await bad.presentAlert()
+  }
+}
+
+async function loadDirect() {
+  const out = {}
+  const jobs = [["claude", claudeDirect], ["chatgpt", chatgptDirect]]
+  await Promise.all(jobs.map(async ([key, fn]) => {
+    const t = kcGet(KC[key])
+    if (!t || !t.refresh) return
+    try {
+      out[key] = { ok: true, ...(await fn(t)), checkedAt: new Date().toISOString(), direct: true }
+    } catch (e) {
+      out[key] = { ok: false, error: e.short || "Error", checkedAt: new Date().toISOString(), direct: true }
+    }
+  }))
+  return out
+}
+
 async function build() {
   const w = new ListWidget()
   w.backgroundImage = await backgroundImage()
   w.setPadding(9, 6, 6, 6)
   w.refreshAfterDate = new Date(Date.now() + REFRESH_MIN * 60 * 1000)
 
-  let data
+  let data = { services: {} }, gistError = null
   try {
     data = await loadData()
   } catch (e) {
-    const t = w.addText(`Couldn't load usage\n${e.message}`)
+    gistError = e
+  }
+  // Claude · ChatGPT 는 아이폰이 직접 확인한 값 우선, 실패하면 맥(Gist) 값
+  const direct = await loadDirect()
+  const hasDirect = Object.keys(direct).length > 0
+  data.services = data.services || {}
+  for (const [k, v] of Object.entries(direct)) {
+    const g = data.services[k]
+    if (v.ok || !g || g.ok === false) data.services[k] = v
+  }
+  if (gistError && !hasDirect) {
+    const t = w.addText(`Couldn't load usage\n${gistError.message}`)
     t.font = Font.mediumSystemFont(12)
     t.textColor = Color.white()
     return w
   }
+  const times = Object.values(data.services).map(e => e && e.checkedAt).filter(Boolean).concat(data.updated || [])
+  const updated = times.sort().slice(-1)[0]
 
-  header(w, data.updated)
+  header(w, updated)
   w.addSpacer(7)
 
   const row = w.addStack()
   row.layoutHorizontally()
   row.addSpacer()
   SERVICES.forEach((svc, i) => {
-    column(row, svc, (data.services || {})[svc.key], data.updated)
+    column(row, svc, data.services[svc.key], updated)
     row.addSpacer()
   })
 
-  // 데이터가 75분 넘게 안 바뀌면 맥 수집기가 멈춘 것
-  const age = (Date.now() - new Date(data.updated).getTime()) / 60000
+  // 맥이 올린 값이 75분 넘게 안 바뀌면 맥이 꺼진 것 (직접 확인을 쓰면 Gemini 만 영향)
+  const macTime = data.updated || (data.services.gemini || {}).checkedAt
+  const age = macTime ? (Date.now() - new Date(macTime).getTime()) / 60000 : 0
   if (age > 75) {
     // 빨간 둥근 알약 + 흰 글씨, 바깥에 붉은 빛 테두리 두 겹으로 번쩍이는 느낌
     w.addSpacer(3)
@@ -531,7 +717,7 @@ async function build() {
     pill.borderWidth = 0.6
     pill.setPadding(1.5, 6, 1.5, 6)
     pill.centerAlignContent()
-    const t = pill.addText(`⚡︎ Mac collector stalled · last update ${h}h ago`)
+    const t = pill.addText(hasDirect ? `⚡︎ Mac offline · Gemini last update ${h}h ago` : `⚡︎ Mac collector stalled · last update ${h}h ago`)
     t.font = Font.boldSystemFont(6.5)
     t.textColor = Color.white()
     t.lineLimit = 1
@@ -540,6 +726,7 @@ async function build() {
   return w
 }
 
+if (!config.runsInWidget) await importSetupCode()
 const widget = await build()
 if (config.runsInWidget) Script.setWidget(widget)
 else await widget.presentMedium()

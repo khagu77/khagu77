@@ -66,6 +66,23 @@ bash install.sh
    - 저장소의 `scriptable/ai-usage.js` 는 Gist 주소가 비어 있는 원본입니다. 꼭 **설치 스크립트가 만든 것**을 쓰세요.
 3. 스크립트를 눌러 실행 → 위젯 미리보기가 뜨면 성공
 
+## 2-1. (선택) 맥이 꺼져 있어도 Claude · ChatGPT 갱신 — 아이폰이 직접 확인
+
+```bash
+cd ai-usage-widget/collector
+bash phone-setup.sh
+```
+
+1. 브라우저가 두 번 열립니다: Claude 로그인 → ChatGPT 로그인. **위젯 전용 로그인**이라 맥의 Claude Code · Codex 로그인은 그대로입니다.
+   (같은 로그인을 아이폰과 맥이 같이 쓰면 토큰을 갱신할 때 서로 로그인을 풀어 버리기 때문)
+2. 로그인 정보는 화면에 보이지 않게 **맥 클립보드**로만 복사되고, 맥에서는 지워집니다.
+3. 1~2분 안에 아이폰 Scriptable 에서 위젯 스크립트를 열어 **▶ 실행** → 클립보드의 코드를 읽어 Scriptable 키체인에 저장하고 클립보드를 비웁니다 (`저장 완료`).
+   (Universal Clipboard 가 안 되면 코드를 붙여 넣는 칸이 뜹니다)
+
+그 뒤로 위젯은 Claude · ChatGPT 를 아이폰에서 직접 확인하고(토큰 갱신도 아이폰이 함), 실패하면 맥이 올린 값을 보여 줍니다.
+Gemini 는 계속 맥이 올린 값이고, 맥이 꺼져 75분이 넘으면 `Mac offline · Gemini last update Nh ago` 가 뜹니다.
+아이폰 쪽 로그인이 풀리면(`⚠︎ Re-login`) `bash phone-setup.sh` 를 다시 하면 됩니다.
+
 ## 3. 홈화면에 위젯 추가 · 고르기
 
 1. 홈화면 빈 곳을 **길게 누름** → 아이콘이 흔들리면 왼쪽 위 **편집 → 위젯 추가**

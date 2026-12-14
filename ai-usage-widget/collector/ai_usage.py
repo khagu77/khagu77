@@ -573,9 +573,49 @@ def setup_gist(widget_src: Path) -> None:
     print(json.dumps(cfg, indent=2))
 
 
+# ---------------------------------------------------------------- 아이폰 직접 확인용 설정 코드
+
+def claude_service_for(config_dir: str) -> str:
+    """Claude Code 가 CLAUDE_CONFIG_DIR 마다 쓰는 키체인 이름 (Claude Code 2.1.x 와 같은 규칙)"""
+    import hashlib
+    import unicodedata
+    h = hashlib.sha256(unicodedata.normalize("NFC", config_dir).encode()).hexdigest()[:8]
+    return f"{CLAUDE_KEYCHAIN_SERVICE}-{h}"
+
+
+def phone_code(ph: Path) -> str:
+    """위젯 전용 로그인(맥의 Claude Code·Codex 로그인과 별개)을 아이폰용 코드로 묶고, 맥 쪽 사본은 지움"""
+    import base64
+    code: dict = {"v": 1}
+    svc = claude_service_for(str(ph / "claude"))
+    r = subprocess.run(["security", "find-generic-password", "-a", _keychain_account(), "-w", "-s", svc],
+                       capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        o = json.loads(r.stdout.strip()).get("claudeAiOauth") or {}
+        if "user:profile" in (o.get("scopes") or ["user:profile"]) and o.get("refreshToken"):
+            code["claude"] = {"access": o.get("accessToken"), "refresh": o["refreshToken"], "expiresAt": o.get("expiresAt")}
+    f = ph / "codex" / "auth.json"
+    if f.exists():
+        t = (json.loads(f.read_text()).get("tokens") or {})
+        if t.get("refresh_token"):
+            code["chatgpt"] = {"access": t.get("access_token"), "refresh": t["refresh_token"], "accountId": t.get("account_id")}
+    if len(code) == 1:
+        raise UsageError("No login", "위젯 전용 로그인을 찾지 못했습니다.")
+    # 맥에는 남기지 않음: 아이폰이 토큰을 갱신하면 맥 사본은 어차피 무효가 되고, 다른 프로그램이 쓰면 안 됨
+    subprocess.run(["security", "delete-generic-password", "-a", _keychain_account(), "-s", svc], capture_output=True)
+    shutil.rmtree(ph, ignore_errors=True)
+    return "AIUSAGE1:" + base64.b64encode(json.dumps(code).encode()).decode()
+
+
 # ---------------------------------------------------------------- main
 
 def main() -> int:
+    if "--phone-code" in sys.argv:
+        code = phone_code(Path(sys.argv[sys.argv.index("--phone-code") + 1]))
+        subprocess.run(["pbcopy"], input=code, text=True, check=True)  # 화면에는 안 보이게 클립보드로만
+        services = [k for k in ("claude", "chatgpt") if f'"{k}"' in __import__("base64").b64decode(code[9:]).decode()]
+        print("OK " + " ".join(services))
+        return 0
     if "--setup-gist" in sys.argv:
         setup_gist(Path(sys.argv[sys.argv.index("--setup-gist") + 1]))
         return 0

@@ -79,3 +79,20 @@ const args = { widgetParameter: "" }
 const config = { runsInWidget: false }
 const Script = { setWidget() {}, complete() {} }
 const FileManager = { iCloud: () => ({ documentsDirectory: () => "", joinPath: (a, b) => b, fileExists: p => p.endsWith("usage.json"), downloadFileFromiCloud: async () => {}, readString: () => JSON.stringify(window.SAMPLE) }) }
+
+// --- 아이폰 직접 확인 흉내 (Keychain · Request · Data · Pasteboard · Alert)
+const _kc = Object.assign({}, window.KEYCHAIN || {})
+const Keychain = { contains: k => k in _kc, get: k => _kc[k], set: (k, v) => { _kc[k] = v; window.KC_WRITES = (window.KC_WRITES || []).concat(k) } }
+const Pasteboard = { paste: () => "", copy: () => {} }
+class Alert { addTextField() {} addAction() {} addCancelAction() {} async presentAlert() { return -1 } textFieldValue() { return "" } }
+const Data = { fromBase64String: b => ({ toRawString: () => atob(b) }) }
+class Request {
+  constructor(url) { this.url = url; this.method = "GET"; this.headers = {}; this.body = null; this.response = null }
+  async loadJSON() {
+    const r = (window.MOCK || (() => null))(this)
+    if (!r) throw new Error("offline")
+    this.response = { statusCode: r.code }
+    window.CALLS = (window.CALLS || []).concat(`${this.method} ${this.url.split("?")[0]} ${r.code}`)
+    return r.json
+  }
+}

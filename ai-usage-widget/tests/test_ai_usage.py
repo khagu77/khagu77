@@ -181,3 +181,29 @@ def test_parse_agy_usage_command_line():
     assert out["weekly"]["used"] == 0 and "session" not in out
     r = out["weekly"]["resetsAt"]
     assert r.startswith("2026-12-20T10:19") and ("+" in r[10:] or r.endswith("Z") or "-" in r[11:])
+
+
+def test_claude_service_name_matches_claude_code():
+    # Claude Code: "Claude Code-credentials-" + sha256(CLAUDE_CONFIG_DIR)[:8]
+    import hashlib
+    d = "/Users/x/.ai-usage-widget/phone/claude"
+    assert A.claude_service_for(d) == "Claude Code-credentials-" + hashlib.sha256(d.encode()).hexdigest()[:8]
+
+
+def test_phone_code(monkeypatch, tmp_path):
+    import base64
+    ph = tmp_path / "phone"
+    (ph / "codex").mkdir(parents=True)
+    (ph / "codex" / "auth.json").write_text(json.dumps({"tokens": {"access_token": "a", "refresh_token": "cr", "account_id": "acc"}}))
+    creds = {"claudeAiOauth": {"accessToken": "ca", "refreshToken": "rr", "expiresAt": 5, "scopes": ["user:profile"]}}
+    calls = []
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        class R: returncode = 0; stdout = json.dumps(creds) if "find-generic-password" in cmd else ""
+        return R()
+    monkeypatch.setattr(A.subprocess, "run", fake_run)
+    monkeypatch.setenv("USER", "tester")
+    code = A.phone_code(ph)
+    c = json.loads(base64.b64decode(code[len("AIUSAGE1:"):]))
+    assert c["claude"]["refresh"] == "rr" and c["chatgpt"]["accountId"] == "acc"
+    assert any("delete-generic-password" in x for x in calls) and not ph.exists()

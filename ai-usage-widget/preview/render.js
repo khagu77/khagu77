@@ -35,6 +35,24 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   ${icon("#ff375f", "음악")}${icon("#5e5ce6", "Scriptable")}${icon("#30b0c7", "날씨")}${icon("#ffd60a", "메모")}</div>
 </div>
 <script>window.SAMPLE=${JSON.stringify(SAMPLE)}</script>
+${process.env.DIRECT ? `<script>
+  // 직접 확인 시험: Claude 는 토큰 만료 → 갱신 후 조회, ChatGPT 는 바로 조회 (값을 Gist 와 다르게)
+  window.KEYCHAIN = {
+    "aiusage.claude": JSON.stringify({ access: "old", refresh: "r1", expiresAt: 0 }),
+    "aiusage.chatgpt": JSON.stringify({ access: "x.eyJleHAiOjQxMDI0NDQ4MDB9.y", refresh: "c1", accountId: "acc" }) }
+  window.MOCK = req => {
+    const u = req.url
+    if (u.includes("oauth/token") && u.includes("claude")) return { code: 200, json: { access_token: "new", refresh_token: "r2", expires_in: 28800 } }
+    if (u.includes("api/oauth/usage")) return req.headers.Authorization === "Bearer new"
+      ? { code: 200, json: { five_hour: { utilization: 77, resets_at: new Date(Date.now()+7200e3).toISOString() }, seven_day: { utilization: 70, resets_at: new Date(Date.now()+86400e3*2).toISOString() } } }
+      : { code: 401, json: {} }
+    if (u.includes("wham/usage")) return { code: 200, json: { rate_limit: {
+        primary_window: { used_percent: 55, limit_window_seconds: 18000, reset_after_seconds: 3600 },
+        secondary_window: { used_percent: 12, limit_window_seconds: 604800, reset_after_seconds: 400000 } },
+        credits: { has_credits: true, balance: "90" } } }
+    return null
+  }
+</script>` : ""}
 <script>${shim}
 ;(async()=>{ try { await (new (Object.getPrototypeOf(async function(){}).constructor)(${JSON.stringify(code)}))(); } catch(e){ document.title="ERR "+e.stack } window.done=true })()
 </script></body></html>`
@@ -48,6 +66,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   await p.waitForFunction("window.done", null, { timeout: 8000 })
   const t = await p.title()
   if (t.startsWith("ERR")) console.error(t)
+  if (process.env.DIRECT) console.log("calls:", await p.evaluate("JSON.stringify(window.CALLS)"), "kc writes:", await p.evaluate("JSON.stringify(window.KC_WRITES)"), "claude kc:", await p.evaluate("Keychain.get('aiusage.claude')"))
   await p.screenshot({ path: path.join(dir, "widget-preview.png") })
   await b.close()
   console.log("saved", path.join(dir, "widget-preview.png"))
