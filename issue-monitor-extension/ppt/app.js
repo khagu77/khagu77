@@ -523,7 +523,8 @@ function fieldsFrom(row, info, ai) {
     spec,
     kind: row.kind || "품질",
     // ICCU 이슈는 너무 많아 '주의' (화재·사고·인명 피해처럼 아주 심각할 때만 예외, 담당자 지정 2026-11-10)
-    level: /ICCU/i.test(`${ai.issue || ""} ${ai.short || ""} ${ai.body || ""}`) && ai.level && ai.level !== "주의" && !/화재|불이\s?나|불났|연기|사고|추돌|전소|부상|사망/.test(`${ai.issue || ""} ${ai.body || ""}`) ? "주의" : ai.level || "주의",
+    // 단 같은 증상 글이 최근 7일 10건 이상 쏟아진 경우는 최소 '경고' (담당자 지정 2026-12-14)
+    level: !ai.dup_burst && /ICCU/i.test(`${ai.issue || ""} ${ai.short || ""} ${ai.body || ""}`) && ai.level && ai.level !== "주의" && !/화재|불이\s?나|불났|연기|사고|추돌|전소|부상|사망/.test(`${ai.issue || ""} ${ai.body || ""}`) ? "주의" : ai.level || "주의",
     progress: progressFor(ai.level, ai.progress, row.kind),
     cafe: row.cafe,
     url: info?.canonicalUrl || row.url, // naver.me 등은 https://cafe.naver.com/카페주소/글번호 로 통일

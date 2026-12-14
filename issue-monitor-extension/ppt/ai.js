@@ -109,6 +109,7 @@ const AI_SYSTEM = `당신은 현대자동차 온라인 이슈 보고서를 작�
          또는 실제로 민원 제기·소송·언론 제보·집단 행동이 진행 중이고 여러 사람이 동조해 확산되는 경우.
   심각 = 이건 최악이다 싶은 경우에만: 화재, 급발진, 인명 피해가 있거나 날 뻔한 사고, 차량 전손 등.
   애매하면 한 단계 낮게 씁니다 (경고인지 애매하면 주의).
+  단 같은 게시판에 같은 증상 글이 최근 7일 사이 10건 이상 한꺼번에 쏟아진 경우(이슈 확산)는 최소 "경고"입니다 (ICCU 포함, 담당자 지정 2026-12-14).
   ICCU 이슈(충전 불가·경고등·교체·결품 등)는 너무 많으므로 '주의'. 화재·주행 중 사고·인명 피해처럼 아주 크게 심각할 때만 예외. (담당자 지정 2026-11-10)
 - progress: 경과("초기"/"진행"/"타결"). 불만 구분(주의/경고/심각)과 관계없이 글 내용(정황)으로 정합니다 [필수] (담당자 지정 2026-11-14, 2026-11-17 정정):
   · 기준은 '뭔가 조치를 받기 시작했는가'입니다. 조치를 받기 시작했으면 "진행", 아직 아무 조치도 시작하지 않았으면 "초기".
@@ -122,7 +123,11 @@ const AI_SYSTEM = `당신은 현대자동차 온라인 이슈 보고서를 작�
   ① 댓글 중 "저도 그래요", "나도 그랬다"처럼 같은 증상을 겪었다는 뉘앙스의 댓글 수
   ② boardPosts(이 글이 있는 게시판의 최근 3개월 글 목록, 여러 쪽을 넘겨 모음) 중 같은 차종/같은 증상 관련 게시글 수 (이 글 자신은 빼고, 날짜가 시간만 있으면 최근 글)
      — 이 글 댓글 안에서만 세지 말고 반드시 게시판 3개월 글 제목도 함께 봅니다 (담당자 확인 2026-11-17)
-  합이 0이면 "신규", 있으면 "중복 N건". 대부분은 "신규"입니다.
+  ③ dupCandidates 는 시스템이 이 글 제목·담당자메모의 핵심 단어로 게시판 글 제목을 미리 비교해 찾은 비슷한 글 후보입니다
+     (count = 후보 수, strong = 핵심 단어가 2개 이상 겹친 글 수, recent7d = 그중 최근 7일 글 수). 후보를 하나하나 보고 같은 증상이면 반드시 셉니다.
+     주말·하루 사이에 같은 증상 글이 한꺼번에 쏟아진 경우를 "신규"로 두면 안 됩니다 (담당자 지적 2026-12-14: allfm01/2191589 같은 동호회 주말 중복 글 47건인데 "신규").
+  합이 0이면 "신규", 있으면 "중복 N건". 같은 증상 글이 없을 때만 "신규"입니다.
+- dup_recent: 위 ② 중 최근 7일 안에 올라온 같은 증상 글 수 (없으면 0).
 - region: 입고/운행 지역. 먼저 작성자 닉네임(author)에서 지역을 판단합니다(예: "부산ll홍길동" → 부산, "파주II아무개" → 파주).
   닉네임으로 알 수 없으면 authorPosts(작성자의 다른 글 제목)와 본문에서 지역이 분명히 드러나면 씁니다. 도(충북, 경기 등)는 빼고 시 이름만 씁니다(예: "충북 청주" → "청주", "경기 오산" → "오산", "부산", "서울 강동구").
   단 이름이 같은 다른 도시와 헷갈리는 곳은 도를 붙입니다(예: "경기 광주"는 광주광역시와 헷갈리므로 "경기 광주").
@@ -319,8 +324,9 @@ const AI_SCHEMA = {
     region: { type: "string" },
     focus: { type: "boolean" },
     focus_count: { type: "integer" },
+    dup_recent: { type: "integer" },
   },
-  required: ["issue", "spec", "short", "body", "reaction", "level", "progress", "duplicate", "region", "focus", "focus_count", "comment_picks"],
+  required: ["issue", "spec", "short", "body", "reaction", "level", "progress", "duplicate", "dup_recent", "region", "focus", "focus_count", "comment_picks"],
   additionalProperties: false,
 };
 
@@ -333,6 +339,73 @@ function aiErrorMessage(e) {
   if (e instanceof Anthropic.APIConnectionError) return "Claude API 에 연결하지 못했습니다(인터넷 확인)";
   if (e instanceof Anthropic.APIError) return `Claude API 오류: ${e.message}`;
   return e && e.message ? e.message : String(e);
+}
+
+// ---------------------------------------------------------------------------
+// 중복 글 후보 (담당자 지정 2026-12-14): AI 가 게시판 제목 수백 개를 혼자 훑다 보면 쏟아진 같은 증상 글을 놓쳐
+// "신규"로 쓰는 일이 있어(allfm01/2191589, 주말 중복 47건), 시스템이 핵심 단어로 먼저 비교해 후보·최소 건수를 정한다.
+// ---------------------------------------------------------------------------
+const DUP_BURST = 10; // 최근 7일 같은 증상 글이 이만큼 이상이면 불만 구분 최소 '경고'
+const DUP_RECENT_DAYS = 7;
+const DUP_STOP = new Set(("질문 문의 혹시 증상 관련 오늘 어제 그제 차량 차가 차를 현대 현대차 기아 제네시스 다들 저만 저도 이거 이런 이게 그냥 너무 정말 진짜 계속 갑자기 " +
+  "있나요 있으신가요 계신가요 어떻게 해야 하나요 되나요 이유 원인 방법 후기 공유 정보 궁금 궁금합니다 궁금해요 도움 부탁 부탁드립니다 분들 차주 차주님 오너 오너분들 " +
+  "신차 출고 최근 이번 지금 요즘 같은 같아요 경우 상황 문제 현상 발생 아이오닉 하는데 했는데 했어요 해요 하네요 됩니다 되네요 안되네요 인가요 나요 ㅠㅠ ㅜㅜ " +
+  "자꾸 다시 이제 혹시나 그리고 근데 원래 보통 정상 정상인가요 다른 이상 이상한 좀 조금 많이 하나 한번 처음 확인 생겼어요 생김 했습니다 입니다 합니다").split(/\s+/));
+const DUP_JOSA_RE = /(으로|에서|에게|까지|부터|이랑|하고|이요|네요|해요|이에요|입니다|합니다|했어요|됩니다|되네요|인가요|나요|은|는|이|가|을|를|에|도|만|과|와|의|로|요)$/;
+function dupTokens(s) {
+  const out = [];
+  for (let w of String(s || "").toLowerCase().split(/[^0-9a-z가-힣]+/)) {
+    if (w.length > 2) {
+      const m = w.match(DUP_JOSA_RE);
+      if (m && w.length - m[1].length >= 2) w = w.slice(0, -m[1].length);
+    }
+    if (w.length >= 2 && !DUP_STOP.has(w) && !/^\d+$/.test(w)) out.push(w);
+  }
+  return [...new Set(out)];
+}
+const dupTokMatch = (a, b) => a === b || (Math.min(a.length, b.length) >= 2 && (a.startsWith(b) || b.startsWith(a)));
+function dupListDate(t, now = Date.now()) {
+  const s = String(t || "");
+  let m = s.match(/(\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+  m = s.match(/(\d{2})\.(\d{2})\.(\d{2})/);
+  if (m) return new Date(2000 + +m[1], +m[2] - 1, +m[3]).getTime();
+  if (/\d{1,2}:\d{2}/.test(s)) return now;
+  return null;
+}
+// title·memo: 이 글 제목·담당자 메모, posts: 게시판 글 [{title,date,href}], selfId: 이 글 번호
+function findDupCandidates(title, memo, posts, selfId, now = Date.now()) {
+  posts = (posts || []).filter((p) => p && p.title && !(selfId && new RegExp(`(articles/|articleid=|/)${selfId}(?!\\d)`, "i").test(p.href || "")) && p.title.trim() !== String(title || "").trim());
+  // 게시판 글 대부분에 나오는 단어(그 게시판 차명 등)는 비교에서 뺀다
+  const df = new Map();
+  const ptoks = posts.map((p) => dupTokens(p.title));
+  for (const ts of ptoks) for (const t of ts) df.set(t, (df.get(t) || 0) + 1);
+  const common = (t) => posts.length >= 20 && (df.get(t) || 0) > posts.length * 0.35;
+  const q = dupTokens(`${title || ""} ${memo || ""}`).filter((t) => !common(t));
+  const list = [];
+  if (!q.length) return { count: 0, strong: 0, recent7d: 0, keywords: [], posts: [] };
+  const since = now - DUP_RECENT_DAYS * 86400000;
+  posts.forEach((p, i) => {
+    const hit = q.filter((a) => ptoks[i].some((b) => dupTokMatch(a, b)));
+    if (!hit.length) return;
+    const d = dupListDate(p.date, now);
+    const strong = hit.length >= Math.min(2, q.length) && (hit.length >= 2 || hit[0].length >= 3);
+    list.push({ title: p.title, date: p.date || "", match: hit, strong, recent: d != null && d >= since });
+  });
+  list.sort((a, b) => b.match.length - a.match.length);
+  const strongs = list.filter((x) => x.strong);
+  return { count: list.length, strong: strongs.length, recent7d: strongs.filter((x) => x.recent).length, keywords: q, posts: list };
+}
+// AI 결과에 최소 중복 건수·확산(경고) 반영
+function applyDupFloor(out, dup) {
+  const aiN = +(String(out.duplicate || "").match(/(\d+)/) || [])[1] || 0;
+  const n = Math.max(aiN, (dup && dup.strong) || 0);
+  out.duplicate = n > 0 ? `중복 ${n}건` : "신규";
+  const recent = Math.max(Number(out.dup_recent) || 0, (dup && dup.recent7d) || 0);
+  out.dup_recent = recent;
+  out.dup_burst = recent >= DUP_BURST;
+  if (out.dup_burst && (!out.level || out.level === "주의")) out.level = "경고";
+  return out;
 }
 
 // row: 엑셀 행, info: 캡처에서 읽은 글 정보 → AI_SCHEMA 모양의 결과
@@ -362,6 +435,8 @@ async function aiSummarize(row, info, { apiKey, model, recentBodies = [], titleP
     hasSticker: !!c.hasSticker,
   }));
   const titleBudget = Math.max(8, Math.floor(TITLE_UNITS - titleWidth(titlePrefix) - 0.3));
+  const selfId = (String(info.canonicalUrl || row.url || "").match(/(?:articles\/|articleid=|\/)(\d{3,})(?!.*\d{3,})/i) || [])[1] || "";
+  const dup = findDupCandidates(info.title, row.main, info.boardPosts, selfId);
   const input = {
     excel: { 차종: row.car, 구분: row.kind, 카페: row.cafe, 담당자메모: row.main },
     boardName: info.boardName || "",
@@ -390,6 +465,7 @@ async function aiSummarize(row, info, { apiKey, model, recentBodies = [], titleP
       })
       .slice(0, 400)
       .map((p) => ({ title: p.title, date: p.date })),
+    dupCandidates: { keywords: dup.keywords, count: dup.count, strong: dup.strong, recent7d: dup.recent7d, posts: dup.posts.slice(0, 80).map((x) => ({ title: x.title, date: x.date, strong: x.strong })) },
   };
   const params = {
     model,
@@ -409,6 +485,7 @@ async function aiSummarize(row, info, { apiKey, model, recentBodies = [], titleP
   out.comment_picks = [...new Set((out.comment_picks || []).filter((i) => valid.has(i)))].slice(0, 2).sort((a, b) => a - b);
   if (!out.comment_picks.length) out.comment_picks = defaultPicks(info);
   for (const k of ["issue", "spec", "short", "body", "reaction", "duplicate", "region"]) out[k] = String(out[k] || "").trim();
+  applyDupFloor(out, dup);
   fixWording(out);
 
   // 내용 요약 2줄 엄수 + 첫 줄 꽉 채우기: 본문 요약이 너무 짧거나 길면, 댓글 반응이 길면 한 번 더 맞춰 달라고 한다
