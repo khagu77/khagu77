@@ -100,6 +100,8 @@ CLIEN_VIEW = (
     '<div class="comment_head">댓글 2</div>'
     '<div class="comment_row"><div class="comment_view">그래도 실내는 좋던데요</div><span class="timestamp">2026-08-05 10:10:00</span></div>'
     '<div class="comment_row"><div class="comment_view">저도 비싸서 포기</div><span class="timestamp">2026-08-05 10:20:00</span></div>'
+    '<div class="comment_row"><div class="comment_view">다음 댓글 확인</div></div>'
+    '<div class="comment_row"><div class="comment_view">새로운 댓글 확인하기</div></div>'
     "</body></html>"
 )
 
@@ -915,3 +917,27 @@ def test_gv90_undo_holiday_report(ext, tmp_path: Path):
       }"""
     )
     assert st == {"posts": 1, "days": 1, "pending": ["run-sat"]}, st
+
+
+def test_gv90_clean_ui_comments(ext, tmp_path: Path):
+    """예전에 댓글로 잘못 저장된 화면 버튼 글자('다음 댓글 확인' 등)를 DB 화면을 열면 지우고 댓글 수를 다시 맞춤"""
+    ctx, sw, ext_id, requests = ext
+    page = ctx.new_page()
+    page.goto(f"chrome-extension://{ext_id}/db.html")
+    page.evaluate(
+        """async () => {
+        const day = todayKey();
+        await savePosts([{ key: 'clien.net:19307088', url: 'https://www.clien.net/service/board/cm_car/19307088', channel: '자동차 커뮤니티', media: '클리앙', title: 'GV90', summary: 'GV90', date: Date.now(), day, ccount: 2, commentStatus: { ok: true, n: 2 } },
+                         { key: 'clien.net:1', url: 'https://www.clien.net/service/board/cm_car/1', channel: '자동차 커뮤니티', media: '클리앙', title: 'GV90 b', summary: 'GV90 b', date: Date.now(), day, ccount: 1 }], day);
+        await replacePostComments('clien.net:19307088', [{ text: '다음 댓글 확인', isReply: true }, { text: '새로운 댓글 확인하기', isReply: true }], day);
+        await replacePostComments('clien.net:1', [{ text: '다음 댓글 확인 부탁해요 GV90 멋져요' }], day);
+        await refreshDay(day);
+      }"""
+    )
+    page.reload()
+    wait_js(page, "document.getElementById('info').textContent.includes('화면 버튼 글자')")
+    st = page.evaluate(
+        """async () => ({ texts: (await allComments()).map((c) => c.text), p: (await allPosts()).find((p) => p.key === 'clien.net:19307088') })"""
+    )
+    assert st["texts"] == ["다음 댓글 확인 부탁해요 GV90 멋져요"], st
+    assert st["p"]["ccount"] == 0 and st["p"]["commentStatus"]["n"] == 0, st["p"]

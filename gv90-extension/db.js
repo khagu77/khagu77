@@ -183,6 +183,7 @@ async function downloadDay(day, btn) {
 async function downloadDayComments(day, btn) {
   if (!confirmResave(btn)) return;
   await prepareSaveDir();
+  await cleanUiComments().catch(() => 0); // 받기 직전에 댓글이 아닌 화면 버튼 글자 정리
   const s = await loadSettings();
   const posts = (await allPosts()).filter((p) => (s.xlsxScope === "today" ? p.day === day : p.day <= day));
   const keys = new Set(posts.map((p) => p.key));
@@ -477,6 +478,7 @@ $("#finalXlsx").addEventListener("click", async (e) => {
   if (!confirmResave(btn)) return;
   await prepareSaveDir();
   const day = $("#finalBox").dataset.day;
+  await cleanUiComments().catch(() => 0); // 받기 직전에 댓글이 아닌 화면 버튼 글자 정리
   const s = await loadSettings();
   // 최종 엑셀은 늘 누적 (설정 '엑셀에 담을 범위'와 상관없이 · 그 보고일까지 쌓인 게시글 · 댓글 모두)
   const posts = (await allPosts()).filter((p) => p.day <= day);
@@ -537,6 +539,11 @@ async function mergeUploadDuplicates() {
 const dbInit = mergeUploadDuplicates()
   .then((n) => {
     if (n) setInfo(`✔ 수정본 올리기로 두 번 들어갔던 게시물 ${n}건을 하나로 합쳤습니다 (고친 값은 원래 글에 반영).`, "ok");
+  })
+  .catch(() => {})
+  .then(() => cleanUiComments())
+  .then((n) => {
+    if (n) setInfo(`✔ 댓글이 아닌 화면 버튼 글자('다음 댓글 확인' 등) ${n}개를 댓글 목록에서 지웠습니다. 엑셀을 다시 받으면 반영됩니다.`, "ok");
   })
   .catch(() => {})
   .then(render)

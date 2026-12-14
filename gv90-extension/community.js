@@ -343,7 +343,7 @@ class CommunityCollector {
       const t = String(c.text || "").replace(/\s+/g, " ").trim();
       // 같은 글자라도 다른 사람이 다른 때 쓴 댓글은 따로 셈 ('ㅋㅋ' 같은 짧은 댓글이 빠지지 않게)
       const dupKey = `${t}|${c.dateText || ""}`;
-      if (!t || /^(삭제된 댓글|삭제 된 댓글|블라인드)/.test(t) || seen.has(dupKey)) continue;
+      if (!t || /^(삭제된 댓글|삭제 된 댓글|블라인드)/.test(t) || isUiText(t) || seen.has(dupKey)) continue;
       seen.add(dupKey);
       const d = parseKoreanDate(c.dateText);
       out.push({ text: t, writtenAt: d ? fmtDateTime(d.date) : c.dateText || "", date: d ? d.date.getTime() : null, isReply: !!c.isReply, author: "" });
@@ -670,6 +670,11 @@ function articleCommentCount(doc, ad, { listCount = null, views = null, title = 
 // 이름(class·id)에 comment·cmt·reply·댓글 이 들어간 요소를 모양별로 묶어, 댓글처럼 반복되는 묶음을 고른다.
 // sel: 사이트별 칸 이름 { items, text, date } — 있으면 먼저 써 본다
 // → { comments: [{ text, dateText, isReply }], groups: [진단용 묶음 요약], how }
+// 댓글이 아니라 화면 버튼·안내 글자 (클리앙 '다음 댓글 확인' · '새로운 댓글 확인하기' 등)
+function isUiText(t) {
+  return /^(?:↳\s*)?(?:다음|이전|새로운|새|최신|전체)?\s*댓글\s*(?:확인(?:하기)?|더\s*보기|더보기|보기|불러오기|새로\s*고침|새로고침|접기|펼치기|열기|닫기)\s*(?:\(\d+\)|\d+)?\s*[▼▲+]?$|^(?:댓글을?\s*)?(?:등록|작성)해\s*주세요\.?$|^로그인(?:하시면|\s*후).{0,30}$|^(?:등록된\s*)?댓글이\s*없습니다\.?$/.test(String(t || "").trim());
+}
+
 function findCommentsIn(root, sel) {
   const doc = root && root.querySelectorAll ? root : document;
   const T = (e) => String((e && (e.innerText || e.textContent)) || "").replace(/[ \t\u00a0]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
@@ -686,7 +691,7 @@ function findCommentsIn(root, sel) {
             break;
           }
         }
-        if (!t) continue;
+        if (!t || /^(?:↳\s*)?(?:다음|이전|새로운|새|최신|전체)?\s*댓글\s*(?:확인(?:하기)?|더\s*보기|더보기|보기|불러오기|새로\s*고침|새로고침|접기|펼치기)/.test(t)) continue; // 화면 버튼 글자
         let dateText = "";
         for (const ds of sel.date || []) {
           const e = n.querySelector(ds);

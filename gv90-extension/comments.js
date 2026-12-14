@@ -457,6 +457,7 @@ async function analyzeAi() {
 
 async function makeXlsx() {
   const s = await loadSettings();
+  await cleanUiComments().catch(() => 0); // 만들기 직전에 댓글이 아닌 화면 버튼 글자 정리
   const name = reportFileName({ ...s, fileName: String(s.fileName || "").replace(/\s*게시글\s*/g, " ").replace(/raw data/i, "").replace(/\s+/g, " ").trim() + " 댓글 raw data" }, new Date());
   const allPostList = await allPosts();
   // 게시글 엑셀처럼 누적 (설정 '엑셀에 담을 범위'가 '이번 보고분만'이면 화면에 보이는 게시글의 댓글만)
@@ -520,7 +521,9 @@ async function init() {
   settings = await loadSettings();
   setExtraLexicon(settings.lexicon);
   await checkLogin();
+  const cleaned = await cleanUiComments().catch(() => 0);
   await loadPosts();
+  if (cleaned) setSummary(`✔ 댓글이 아닌 화면 버튼 글자('다음 댓글 확인' 등) ${cleaned}개를 댓글 목록에서 지웠습니다. 댓글 엑셀을 다시 만들면 반영됩니다.`, "ok");
   if (!posts.length) setSummary("데일리 DB 에 게시글이 없습니다. '1 게시물 수집'에서 엑셀 만들기(데일리 DB 저장)를 먼저 하세요.");
 }
 const commentsInit = init();

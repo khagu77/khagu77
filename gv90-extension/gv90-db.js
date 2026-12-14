@@ -95,6 +95,25 @@ async function markRunsReported(ids, at = Date.now()) {
   await gvTx("runs", "readwrite", (s) => runs.filter((r) => ids.includes(r.id)).forEach((r) => s.put({ ...r, reportedAt: at })));
 }
 
+// 예전 버전이 화면 버튼 글자('다음 댓글 확인' 등)를 댓글로 저장한 것을 지우고, 그 글의 댓글 수를 다시 맞춤 → 지운 개수
+async function cleanUiComments() {
+  if (typeof isUiText !== "function") return 0;
+  const bad = (await getAll("comments")).filter((c) => isUiText(String(c.text || "").replace(/^↳\s*/, "")));
+  if (!bad.length) return 0;
+  await gvTx("comments", "readwrite", (s) => bad.forEach((c) => s.delete(c.key)));
+  const keys = [...new Set(bad.map((c) => c.postKey))];
+  for (const k of keys) {
+    const n = (await getAll("comments", "postKey", k)).length;
+    const p = await gvTx("posts", "readonly", (s) => s.get(k));
+    if (!p) continue;
+    const patch = { ccount: n };
+    if (p.commentStatus) patch.commentStatus = { ...p.commentStatus, n };
+    await updatePost(k, patch);
+  }
+  for (const d of new Set(bad.map((c) => c.day).filter(Boolean))) await refreshDay(d).catch(() => {});
+  return bad.length;
+}
+
 // 보고 되돌리기: 그날 '엑셀 만들기'로 DB 에 넣은 게시물·댓글을 지우고, 그때 엑셀에 담은 수집 회차를
 //  다시 '아직 엑셀에 담지 않은 수집분'으로 돌린다 (휴일에 실수로 엑셀을 만든 경우 → 다음 근무일 수집에 합쳐짐)
 async function undoReport(day) {
