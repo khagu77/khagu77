@@ -661,26 +661,32 @@ async function hdDashCount() {
     const m = el && (el.textContent || "").match(/가비지\s*포함\s*([\d,]+)\s*건/);
     return m ? Number(m[1].replace(/,/g, "")) : null;
   };
-  let last = "";
-  let stable = Date.now();
   const t0 = Date.now();
   let out = null;
   // 0 은 아직 불러오는 중으로 보고 기다림 (담당자 지적 2026-12-04: 로딩 중 '0건'을 읽어 넣지 못함)
   const pos = (v) => (v != null && v > 0 ? v : null);
-  while (Date.now() - t0 < 45000) {
-    await sleep(300);
+  // 대시보드 숫자는 실시간으로 계속 올라가고(수집 중), 처음엔 0 부터 올라가는 효과도 있어 '완전히 멈출 때'를 기다리면 45초를 다 씀
+  // (담당자 지적 2026-12-14: 빠르게 못 가져옴) → 넣을 값(가비지 포함, 없으면 전체+가비지)만 보고, 1초 동안 0.05% 이하로만 변하면 다 불러온 것으로 봄
+  const hist = [];
+  while (Date.now() - t0 < 30000) {
+    await sleep(250);
     const b = band();
     const n = pos(total());
     const g = pos(total(/^\S{0,3}\s*가비지[^\d]{0,8}$/));
     let inc = pos(inclCount());
     if (inc != null && n != null && inc < n) inc = null; // 가비지 포함 값이 전체 수집보다 작으면 아직 덜 불러온 것
-    const key = `${JSON.stringify(b)}|${n}|${g}|${inc}`;
-    if (key !== last) {
-      last = key;
-      stable = Date.now();
-    }
     out = { b, n, g, inc };
-    if (b && (inc != null || (n != null && g != null)) && Date.now() - stable > 1500) break;
+    const v = inc != null ? inc : n != null && g != null ? n + g : null;
+    const now = Date.now();
+    if (!b || v == null) {
+      hist.length = 0;
+      continue;
+    }
+    hist.push([now, v]);
+    while (hist.length && now - hist[0][0] > 1000) hist.shift();
+    const vs = hist.map((h) => h[1]);
+    const span = now - hist[0][0];
+    if (span >= 750 && (Math.max(...vs) - Math.min(...vs)) <= v * 0.0005) break;
   }
   if (!out || !out.b) return { ok: false, why: "'N월 실적보고 기간' 띠를 찾지 못함" };
   if (out.inc != null) return { ok: true, count: out.inc, all: out.n, incl: true, site: out.b };
@@ -692,7 +698,7 @@ async function fetchCollectCount(force = false) {
   if (!ctx || !ctx.start || !ctx.end) return;
   const s0 = `${dkey(ctx.start)}T00:00`;
   const e0 = `${dkey(ctx.end)}T23:59`;
-  const cacheKey = `hdCount2:${s0}_${e0}`; // 2: '가비지 포함' 값 (예전 합산 캐시는 안 씀)
+  const cacheKey = `hdCount3:${s0}_${e0}`; // 3: 같은 달이면 대시보드 값 (2: '가비지 포함' 값 (예전 합산 캐시는 안 씀)
   const cached = await kvGet(cacheKey);
   let res = !force && cached && Date.now() - cached.at < 3600000 ? cached : null;
   const info = $("#hdInfo");
@@ -710,15 +716,18 @@ async function fetchCollectCount(force = false) {
       let d = r1 && r1.result;
       // 아직 불러오는 중이라 너무 작거나 못 읽었으면 한 번 더 (5초 뒤)
       if (!(d && d.ok) || tooSmall(d)) {
-        await new Promise((r) => setTimeout(r, 5000));
+        await new Promise((r) => setTimeout(r, 2000));
         [r1] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: hdDashCount, args: [] });
         d = (r1 && r1.result) || d;
       }
       const want = { month: ctx.m, start: dkey(ctx.start), end: dkey(ctx.end) };
       if (tooSmall(d)) {
         res = { ok: false, why: `읽은 값 ${Number(d.count).toLocaleString()}건이 지난달(${prevCollect.toLocaleString()}건)보다 너무 작아 넣지 않았습니다. 사이트 화면을 확인하고 🔄 를 눌러 주세요` };
-      } else if (d && d.ok && d.site.month === want.month && d.site.start === want.start && d.site.end === want.end) {
-        res = { ok: true, count: d.count, all: d.all, garbage: d.garbage, incl: !!d.incl, how: "dash", site: d.site };
+      } else if (d && d.ok && d.site.month === want.month) {
+        // 같은 달이면 날짜가 하루 이틀 달라도 대시보드 '가비지 포함' 값을 그대로 (담당자 지적 2026-12-14:
+        // 기간이 하루만 달라도 게시물 화면 직접 조회로 넘어가 가비지가 빠진 값(≈전체 수집)이 들어가고 느렸음)
+        const diff = d.site.start === want.start && d.site.end === want.end ? "" : `사이트 기간 ${d.site.start} ~ ${d.site.end} / 이 보고 ${want.start} ~ ${want.end}`;
+        res = { ok: true, count: d.count, all: d.all, garbage: d.garbage, incl: !!d.incl, how: "dash", site: d.site, diff };
       } else {
         // ② 기간이 다르거나(지난달 보고 등) 대시보드에서 못 읽으면: 게시물 화면 '직접' 기간 조회
         const mismatch = d && d.ok ? `사이트 월간 기간 ${d.site.month}월 ${d.site.start} ~ ${d.site.end} ≠ 이 보고 ${want.month}월 ${want.start} ~ ${want.end}` : (d && d.why) || "대시보드에서 읽지 못함";
@@ -743,9 +752,9 @@ async function fetchCollectCount(force = false) {
     }
     info.textContent = res.how === "dash"
       ? res.incl
-        ? `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 '가비지 포함' ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
+        ? `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 '가비지 포함' ${Number(res.count).toLocaleString()}건 · ${res.diff ? `기간 차이 있음 (${res.diff}) — 사이트 ${ctx.m}월 실적 값을 넣었습니다` : `기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})`}${collectAuto ? "" : " (직접 고친 값 유지)"}`
         : `✓ 모니터링 사이트 ${ctx.m}월 실적: 전체 수집 ${Number(res.all ?? res.count).toLocaleString()} + 가비지 ${Number(res.garbage ?? 0).toLocaleString()} = ${Number(res.count).toLocaleString()}건 · 기간 일치 확인 (${dkey(ctx.start)} ~ ${dkey(ctx.end)})${collectAuto ? "" : " (직접 고친 값 유지)"}`
-      : `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 직접 조회 총 ${Number(res.count).toLocaleString()}건${res.note ? ` · ⚠ 대시보드 기준과 달라 직접 조회 (${res.note}) — 이 값에는 가비지가 빠져 있을 수 있으니 확인해 주세요` : ""}${collectAuto ? "" : " (직접 고친 값 유지)"}`;
+      : `✓ 모니터링 사이트 ${dkey(ctx.start)} ~ ${dkey(ctx.end)} 직접 조회 총 ${Number(res.count).toLocaleString()}건${res.note ? ` · ⚠ 대시보드 기준과 달라 직접 조회 (${res.note}) — ⚠ 이 값은 가비지가 빠진 값입니다. 사이트의 '가비지 포함' 숫자를 확인해 넣어 주세요` : ""}${collectAuto ? "" : " (직접 고친 값 유지)"}`;
     info.className = "auto-note on done";
   } else {
     info.textContent = `⚠ 모니터링 사이트에서 읽지 못했습니다 (${(res && res.why) || "알 수 없음"}) — 사이트 창(로그인 상태)을 띄워 두고 🔄 를 눌러 주세요`;
