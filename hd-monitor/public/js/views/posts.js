@@ -12,6 +12,15 @@ import { carImg, mxColor } from "../ui.js";
 // 메뉴가 안 보이는 폰 화면에서는 ☰ 버튼으로 · 움직임 줄이기 설정이면 생략
 const FULL_BIN = `<svg class="full-bin" viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><circle cx="7" cy="5.6" r="2.4" fill="#e8ebf0"/><path d="M5.8 5 7.4 6.6M7.6 4.5 6.4 6" stroke="#9aa1ad" stroke-width=".6"/><circle cx="12.6" cy="5" r="2.2" fill="#d4d8df"/><path d="M11.6 4.4 13.4 5.8" stroke="#8a919c" stroke-width=".6"/><path d="M9.4 2.2 12 1.6 11.4 4.8 8.8 5Z" fill="#f4f1e6"/><circle cx="10" cy="6.4" r="1.9" fill="#bfc4cc"/><rect x="2.6" y="7" width="14.8" height="2" rx=".9" fill="#8a909b"/><path d="M4 9.2h12l-1.1 9a1.3 1.3 0 0 1-1.3 1.1H6.4a1.3 1.3 0 0 1-1.3-1.1Z" fill="#6c727d"/><path d="M7.4 11v6.2M10 11v6.2M12.6 11v6.2" stroke="#4d525b" stroke-width="1" stroke-linecap="round"/></svg>`;
 // 모션이 다 끝나면 풀리는 Promise 를 돌려줌 (그때 목록에서 뺌)
+// 유튜브 썸네일 대체: hq720(모바일) → hqdefault → 저장된 썸네일 · 없는 그림(오류 또는 120×90 회색 그림)이면 다음 것으로
+window.ytThumbFix = (img) => {
+  if (img.naturalWidth > 120) return;
+  const s = img.previousElementSibling;
+  if (s && s.tagName === "SOURCE") { s.remove(); if (!/hqdefault/.test(img.currentSrc || "")) return; }
+  if (img.dataset.done) return;
+  img.dataset.done = "1";
+  img.src = img.dataset.fb;
+};
 function suckInto(ids, catFor, mode = "trash") {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
   let done;
@@ -615,6 +624,13 @@ export async function render(root, store, { arg, qs }) {
     if (!base) return "";
     if (isShorts(p) && vid) {
       return `<span class="thumb thumb-s" style="--tb:url('${esc(base)}')"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(vid)}/oar2.jpg" data-fb="${esc(base)}" onerror="this.onerror=null;this.src=this.dataset.fb" alt=""></span>`;
+    }
+    // 유튜브 일반 영상: 모바일(카드 폭 꽉 채움)은 고화질 hq720(1280×720) · PC(작은 칸)는 hqdefault(480×360) — mqdefault(320×180)는 모바일에서 흐릿함
+    //  hq720 이 없는 옛·저화질 영상은 hqdefault → 저장된 썸네일 순으로
+    //  (유튜브는 없는 그림도 120×90 회색 그림을 주고 오류로 안 끝날 때가 있어, 너비 120 이하면 다음 것으로)
+    if (vid) {
+      const yt = (n) => `https://i.ytimg.com/vi/${esc(vid)}/${n}.jpg`;
+      return `<span class="thumb"><picture><source media="(max-width: 720px)" srcset="${yt("hq720")}"><img loading="lazy" src="${yt("hqdefault")}" data-fb="${esc(base)}" onload="ytThumbFix(this)" onerror="ytThumbFix(this)" alt=""></picture></span>`;
     }
     return `<span class="thumb"><img loading="lazy" src="${esc(base)}" alt=""></span>`;
   }
