@@ -1281,3 +1281,10 @@ test("자동 고도화 후보: '제네시스네스트 … ‘앤서픽’ 출시
   assert.deepEqual(extractCandidates("제네시스네스트, 기업 맞춤형 온프레미스 AI 지식 솔루션 ‘앤서픽’ 출시"), []);
   assert.ok(extractCandidates("제네시스, 신형 SUV ‘GV90’ 공개").length > 0);
 });
+
+test("성향 사전 자동 학습: 숫자·차종·정비소 이름·흔한 말은 배우지 않음", async () => {
+  const { lexTokens } = await import("../src/autotune.js");
+  const t = lexTokens("현대차 9만4584대 18개 5개사 리콜 아이오닉6 봉고3 블루핸즈 하이테크 점검 또는 예의 냉각수 누수 이물질 라디에이터");
+  for (const w of ["9만4584대", "18개", "5개사", "아이오닉6", "봉고3", "블루핸즈", "하이테크", "점검", "또는", "예의"]) assert.ok(!t.includes(w), w);
+  for (const w of ["냉각수", "누수", "이물질", "라디에이터", "리콜"]) assert.ok(t.includes(w), w);
+});
