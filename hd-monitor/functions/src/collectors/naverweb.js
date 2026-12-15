@@ -160,6 +160,9 @@ export function isBlockedPage(html, status) {
   return /자동입력\s*방지|비정상적인\s*(접근|트래픽)|보안\s*문자를\s*입력/.test(visible);
 }
 
+// 카페 사고 우선 검색어 (언론은 수집 도우미의 언론 전용 줄이 따로 자주 찾음)
+export const CAFE_ACC = ["전기차 화재", "차량 화재", "급발진", "시동꺼짐", "주차장 화재", "차량 돌진"];
+
 // 이번 5분 차례의 검색만 실행
 // kinds·perTick 을 주면 그것만, slow 면 하나씩 4~7초 간격 (네이버는 짧은 시간에 많이 검색하면 403)
 export async function collectNaverWeb({ queries, settings, log, force = false, kinds: onlyKinds = null, perTick: fixedPerTick = 0, slow = false }) {
@@ -173,7 +176,17 @@ export async function collectNaverWeb({ queries, settings, log, force = false, k
   const perTick = fixedPerTick || Math.max(6, Number(settings.collect.naverWebPerTick) || 36);
   let i = (st.i || 0) % calls.length;
   const todo = [];
-  for (let n = 0; n < Math.min(perTick, calls.length); n++) { todo.push(calls[i]); i = (i + 1) % calls.length; }
+  // 카페 사고 우선 줄: 매번 1번은 중요 사고 검색어를 돌아가며 카페에서 찾음 (6개 → 각각 약 30분마다)
+  //  일반 순번(검색어 190여 개)은 한 바퀴에 몇 시간 걸려 동호회 사고 글이 늦게 들어오던 문제 (전기차 동호회 '전기차 화재 관련')
+  //  검색 횟수는 그대로 (일반 순번에서 1번을 내줌)
+  let pri = 0;
+  if (kinds.includes("cafe") && perTick > 1) {
+    const ca = (st.ca || 0) % CAFE_ACC.length;
+    todo.push({ q: CAFE_ACC[ca], k: "cafe" });
+    st.ca = ca + 1;
+    pri = 1;
+  }
+  for (let n = 0; n < Math.min(perTick - pri, calls.length); n++) { todo.push(calls[i]); i = (i + 1) % calls.length; }
   const seenDoc = await getState("naverweb_seen");
   const cafeNames = new Map((settings.favCafes || []).map((c) => [String(c.id).toLowerCase(), c.name]));
   const out = [];
@@ -243,6 +256,6 @@ export async function collectNaverWeb({ queries, settings, log, force = false, k
   st.i = i;
   st.day = kstParts().day;
   await Promise.all([setState("naverweb", st), setState("naverweb_seen", seenDoc)]);
-  log.push(`네이버 검색 화면: ${used}쪽 읽음 (전체 ${calls.length}개 중 ${todo.length}개 차례), 받은 글 ${out.length}건`);
+  log.push(`네이버 검색 화면: ${used}쪽 읽음 (전체 ${calls.length}개 중 ${todo.length}개 차례${pri ? ` · 카페 사고 우선 '${todo[0].q}'` : ""}), 받은 글 ${out.length}건`);
   return out;
 }
