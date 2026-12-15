@@ -1234,3 +1234,14 @@ test("노래·콘텐츠 '역주행'은 사고 아님 (뽐뿌 '요즘 베스티 �
   const q = classify({ channel: "ppomppu", title: "고속도로 역주행 차 만났네요", desc: "", url: "https://www.ppomppu.co.kr/zboard/view.php?id=freeboard&no=2", source: "뽐뿌 자유게시판" }, ctx);
   assert.ok(q && q.isIssue);
 });
+
+test("카톡 카드: 현대차·제네시스 리콜·무상수리 기사는 '리콜·무상수리' 카드 (타사 리콜은 아님)", async () => {
+  const { isRecall, alertCard } = await import("../src/alerts.js");
+  const p = { channel: "news", title: "'안전벨트 결함' 또 터졌다...현대차 코나 사우디서 2252대 리콜", source: "한국신용신문", url: "https://x/1", targets: ["코나"], kwGroups: ["quality"] };
+  assert.equal(isRecall(p), true);
+  assert.match(alertCard(p, "https://x/go").content.image_url, /recall\.jpg/);
+  assert.equal(isRecall({ channel: "news", title: "GV80 무상수리 실시", targets: ["GV80"] }), true);
+  assert.equal(isRecall({ channel: "news", title: "BMW 520i 리콜", targets: [] }), false);
+  assert.equal(isRecall({ channel: "news", title: "기아 쏘렌토 리콜", targets: ["쏘렌토"] }), false);
+  assert.equal(isRecall({ channel: "news", title: "현대차 신형 코나 출시", targets: ["코나"] }), false);
+});

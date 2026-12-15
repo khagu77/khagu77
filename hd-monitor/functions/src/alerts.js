@@ -143,6 +143,9 @@ const KIND_LABEL = { sudden: "급발진 주장 사고", crash: "돌진 사고", 
 export const isWorkSafety = (p) => !p._plain && (p.kwGroups || []).includes("work_safety");
 // 노사 갈등 글(노조·파업·쟁의): '노사 갈등' 띠
 export const isLabor = (p) => !p._plain && (p.kwGroups || []).includes("labor");
+// 리콜·무상수리·시정조치 글: 제목에 그 말이 있고 현대차·제네시스 이야기일 때 (타사 리콜은 아님) — 카드 그림만 '리콜·무상수리'로
+const RECALL = /리콜|무상\s*수리|시정\s*조치/;
+export const isRecall = (p) => !p._plain && RECALL.test(p.title || "") && (HMG_ANY.test(p.title || "") || ((p.targets || []).length > 0 && !OTHER_CAR.test(p.title || "")));
 // 다른 브랜드·차종 (현대차·제네시스 외) — i30 같은 현대 두 자리 i 모델은 안 걸리게 i3~i9 한 자리만
 const OTHER_CAR = /bmw|비엠|벤츠|benz|메르세데스|마이바흐|아우디|audi|테슬라|tesla|볼보|volvo|포르쉐|porsche|폭스바겐|렉서스|lexus|토요타|도요타|toyota|혼다|honda|기아|kia|쉐보레|chevrolet|르노|renault|kgm|쌍용|랜드로버|레인지로버|재규어|링컨|캐딜락|포드|지프|미니\s*쿠퍼|byd|폴스타|(?<![a-z0-9])(i[3-9]|ix[1-3]?|x[1-7]|m[2-8]|q[3-8]|e-?tron|eqs|eqe|ev[3-9]|k[3589])(?![0-9])|[1-8]\s*시리즈|[escg]\s*클래스|모델\s*[3syx](?![a-z0-9])|쏘렌토|스포티지|카니발|셀토스|니로|(?<![가-힣])리오|스팅어|모하비|봉고|(?<![가-힣])모닝(?![가-힣])|(?<![가-힣])레이(?![가-힣])|(?<![a-z0-9])pv[1-9](?![0-9])|타스만|토레스|트랙스|그랑\s*콜레오스|아르카나/i;
 export const isLeak = (p) => {
@@ -289,7 +292,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const img = p.channel === "youtube" ? (vid ? `https://i.ytimg.com/vi/${vid}/${p._ytHd ? "hq720" : "mqdefault"}.jpg` : p.thumb || `${site}/img/kakao/youtube.jpg?v=11`)
     : kind ? `${site}/img/kakao/${{ crash: "crash2" }[kind] || kind}.jpg?v=${kind === "wrong" || kind === "crash" ? 12 : 11}`
     : isWorkSafety(p) ? `${site}/img/kakao/worksafe.jpg?v=1`
-    : isLabor(p) ? `${site}/img/kakao/labor.jpg?v=1` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
+    : isLabor(p) ? `${site}/img/kakao/labor.jpg?v=1` : isRecall(p) ? `${site}/img/kakao/recall.jpg?v=1` : isLeak(p) ? `${site}/img/kakao/leak.jpg?v=2` : BANDS.has(p.channel) ? `${site}/img/kakao/${p.channel}.jpg?v=11` : null;
   const imgSize = p.channel === "youtube" ? { image_width: 640, image_height: 360 } : { image_width: 800, image_height: 400 };
   const when = alertWhen(p);
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보임 → 차종·사고 원인 줄을 맨 앞에(반드시 보이게), 날짜는 그다음(연도 빼고 짧게), 매체 이름 줄은 맨 끝
@@ -694,7 +697,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // ── 보내기 직전 최종 검수: 카드 종류·차종/원인 줄·원문을 AI가 한 번 더 확인 (옛 기사 · 현대차 무관 · 카드 종류 틀림) ──
   //  drop은 안 보냄 · plain은 일반 카드로 (원래 일반 알림 대상이 아니면 안 보냄) · 꼭 받을 글은 빼지 않음 · AI를 못 쓰면 그대로
   {
-    const label = (p) => { const k = KIND[issueEmoji(p)]; return k ? KIND_LABEL[k] : isWorkSafety(p) ? "산재 사고" : isLabor(p) ? "노사 갈등" : isLeak(p) ? "보안·유출" : "일반 이슈"; };
+    const label = (p) => { const k = KIND[issueEmoji(p)]; return k ? KIND_LABEL[k] : isWorkSafety(p) ? "산재 사고" : isLabor(p) ? "노사 갈등" : isRecall(p) ? "리콜·무상수리" : isLeak(p) ? "보안·유출" : "일반 이슈"; };
     const items = picked.slice(0, 20).map((p) => ({ id: p.id, card: label(p), channel: CHANNELS[p.channel]?.name || p.channel, source: String(p.source || "").slice(0, 30), posted: alertWhen(p), title: String(p.title || "").slice(0, 200), desc: String(p.desc || "").slice(0, 500), ...(p._body ? { body: String(p._body).slice(0, 3000) } : {}), line: infoLines(p).join(" · ").slice(0, 120) }));
     const { finalReview } = await import("./alertAi.js");
     const rv = await finalReview(items, ctx.settings, secrets, log);
