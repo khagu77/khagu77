@@ -1263,3 +1263,15 @@ test("사망: '2명 사상'(사망+부상)도 사망 사고 · '사상 최대'�
   assert.equal(isDeath({ ...base, title: "평창 초교 차량 돌진..2명 사상" }), true);
   assert.equal(isDeath({ ...base, title: "차량 돌진 사상 최대 피해" }), false);
 });
+
+test("제네시스: AI 기업 제네시스네스트(앤서픽)·제네시스코텍스·보청기·임상시험 이름은 현대차 제네시스가 아님", () => {
+  const ctx = buildContext(DEFAULT_SETTINGS);
+  const tg = (title, desc = "") => { const p = classify({ channel: "news", title, desc, url: "https://x/" + encodeURIComponent(title), source: "테스트" }, ctx); return p ? p.targets : []; };
+  assert.deepEqual(tg("제네시스네스트, 기업 맞춤형 온프레미스 AI 지식 솔루션 '앤서픽' 출시"), []);
+  assert.deepEqual(tg("Genesis Nest Seeks 'Answers for Our Company' Instead of Gene"), []);
+  assert.deepEqual(tg("제네시스코텍스에이아이·제이엘워터법률사무소, AI 기업회생 서비스 '회생왕' 계약 체결"), []);
+  assert.deepEqual(tg("보청기 관리 이야기", "오른쪽은 제네시스 AI 16 CIC 보청기로 변경"), []);
+  assert.deepEqual(tg("AI 신약 임상 현황", "최초로 임상 3상(GENESIS-IPF-3)에 진입"), []);
+  assert.ok(tg("제네시스 GV80 자율주행 택시 운행").includes("제네시스"));
+  assert.ok(tg("제네시스 신형 G90 공개").includes("제네시스"));
+});

@@ -15,7 +15,9 @@ const FICTION_HD = /현대(?!\s*(차|자동차|모비스|제네시스|기아|그
 // 차종 이름이 낱말 속에 든 말 ('[리포터]'·'서포터즈'→포터, '코나투스'→코나) — 차종 판단 전에 지움
 const FAKE_MODEL = /리포터|레포터|서포터|임포터|익스포터|스포터|코나투스/g;
 export const stripFakeModel = (s) => String(s || "").replace(FAKE_MODEL, " ");
-const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
+// 현대차 제네시스가 아닌 '제네시스' (AI 기업 제네시스네스트·Genesis Nest, 제네시스코텍스에이아이, 미국 정부 AI '제네시스 미션', 스타키 '제네시스 AI' 보청기, 임상시험 'GENESIS-IPF-3')
+const NOT_GENESIS = /제네시스\s*네스트|genesis\s*nest|제네시스\s*코텍스[가-힣a-z]*|genesis\s*cortex\w*|제네시스\s*미션|genesis\s*mission|(?:제네시스|genesis)\s*ai\s*\d+(?:\s*(?:cic|ric|bte|보청기))?|genesis-[a-z]+(?:-\d+)?/gi;
+const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(NOT_GENESIS, " ").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
 
 // 사고 말 (카톡 제외어가 사고 자체를 겨냥한 것인지 가릴 때)
 const ACC_WORD = /화재|급발진|돌진|역주행|시동|전소|폭발/;
@@ -110,7 +112,7 @@ export function classify(item, ctx) {
 
   // 대상(현대차) 판단은 '노무현대통령' 같은 가짜 '현대'를 지운 글로
   const tText = norm(stripFakeHyundai(`${item.title} ${item.desc || ""}`)).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
-  const targets = matchRules(tText, compiled.target, tk);
+  const targets = matchRules(tText, compiled.target, asciiTokens(stripFakeHyundai(`${item.title} ${item.desc || ""}`)));
   // 관심 채널·동호회 이름이 나오는 글 (예: '모트라인이랑 오토기어 영상들…')
   const favMentions = (ctx.favNames || []).filter((x) => text.includes(x.n)).map((x) => x.raw).slice(0, 5);
   // '현대차 단어 가까이' 판단용: 걸린 현대차 단어들(차종명 등)
