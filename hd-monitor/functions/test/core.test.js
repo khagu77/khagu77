@@ -1275,3 +1275,9 @@ test("제네시스: AI 기업 제네시스네스트(앤서픽)·제네시스코�
   assert.ok(tg("제네시스 GV80 자율주행 택시 운행").includes("제네시스"));
   assert.ok(tg("제네시스 신형 G90 공개").includes("제네시스"));
 });
+
+test("자동 고도화 후보: '제네시스네스트 … ‘앤서픽’ 출시'는 현대차 신차 후보가 아님", async () => {
+  const { extractCandidates } = await import("../src/autotune.js");
+  assert.deepEqual(extractCandidates("제네시스네스트, 기업 맞춤형 온프레미스 AI 지식 솔루션 ‘앤서픽’ 출시"), []);
+  assert.ok(extractCandidates("제네시스, 신형 SUV ‘GV90’ 공개").length > 0);
+});

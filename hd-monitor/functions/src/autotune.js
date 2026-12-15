@@ -9,6 +9,7 @@
 import { db, getState, setState, getSettings, getSecrets, FieldValue, SETTINGS_REF } from "./db.js";
 import { norm, parseRules } from "./keywords.js";
 import { kstParts } from "./util.js";
+import { stripFakeHyundai } from "./classify.js";
 
 const BRAND = /현대|제네시스|hyundai|genesis/i;
 const CUE = /신형|신차|풀\s*체인지|페이스\s*리프트|부분\s*변경|완전\s*변경|코드명|출시|공개|사전\s*계약|스파이샷|위장막|렌더링|양산|티저|최초|데뷔|베일|론칭|런칭/;
@@ -19,7 +20,8 @@ const ENDING = /(다|요|까|지|네|죠|야|군|나|래|함|음|임|듯|것|중
 // 제목 하나에서 후보 뽑기
 export function extractCandidates(title) {
   const t = String(title || "");
-  if (!BRAND.test(t) || !CUE.test(t)) return [];
+  // 현대차가 아닌 '제네시스'·'현대'(AI 기업 제네시스네스트 '앤서픽' 출시, '현대미술' 등)는 브랜드로 보지 않음
+  if (!BRAND.test(stripFakeHyundai(t)) || !CUE.test(t)) return [];
   const out = new Map();
   // 코드명: 영문 1~3자 + 숫자 1~2자 (+소문자 1자) — 예: NX5 · JX1 · LX3 · GV90 · ME1
   for (const m of t.matchAll(/(?<![A-Za-z0-9])([A-Z]{1,3}\d{1,2}[a-z]?)(?![A-Za-z0-9])/g)) {

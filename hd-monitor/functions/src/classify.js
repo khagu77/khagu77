@@ -17,7 +17,7 @@ const FAKE_MODEL = /리포터|레포터|서포터|임포터|익스포터|스포�
 export const stripFakeModel = (s) => String(s || "").replace(FAKE_MODEL, " ");
 // 현대차 제네시스가 아닌 '제네시스' (AI 기업 제네시스네스트·Genesis Nest, 제네시스코텍스에이아이, 미국 정부 AI '제네시스 미션', 스타키 '제네시스 AI' 보청기, 임상시험 'GENESIS-IPF-3')
 const NOT_GENESIS = /제네시스\s*네스트|genesis\s*nest|제네시스\s*코텍스[가-힣a-z]*|genesis\s*cortex\w*|제네시스\s*미션|genesis\s*mission|(?:제네시스|genesis)\s*ai\s*\d+(?:\s*(?:cic|ric|bte|보청기))?|genesis-[a-z]+(?:-\d+)?/gi;
-const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(NOT_GENESIS, " ").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
+export const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(NOT_GENESIS, " ").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
 
 // 사고 말 (카톡 제외어가 사고 자체를 겨냥한 것인지 가릴 때)
 const ACC_WORD = /화재|급발진|돌진|역주행|시동|전소|폭발/;
