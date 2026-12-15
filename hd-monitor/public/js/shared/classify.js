@@ -12,7 +12,10 @@ const NOT_HYUNDAI = /(?<=[가-힣])(?<![범아])현대|현대(?=사(?![장측옥
 // 소설·웹툰·드라마 이야기(무림 판타지 '현대물', '현대로 와서' 등)에서는 '현대차·현대자동차'처럼 차를 콕 집은 말만 현대차로 봄
 const FICTION = /무림|무협|판타지|웹소설|웹툰|회귀|빙의|환생|이세계|소설|드라마|사극|타임슬립|과거로\s*(가|돌아|간)/;
 const FICTION_HD = /현대(?!\s*(차|자동차|모비스|제네시스|기아|그룹|모터))/g;
-const stripFakeHyundai = (s) => { const t = String(s || "").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
+// 차종 이름이 낱말 속에 든 말 ('[리포터]'·'서포터즈'→포터, '코나투스'→코나) — 차종 판단 전에 지움
+const FAKE_MODEL = /리포터|레포터|서포터|임포터|익스포터|스포터|코나투스/g;
+export const stripFakeModel = (s) => String(s || "").replace(FAKE_MODEL, " ");
+const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
 
 // 사고 말 (카톡 제외어가 사고 자체를 겨냥한 것인지 가릴 때)
 const ACC_WORD = /화재|급발진|돌진|역주행|시동|전소|폭발/;
@@ -395,7 +398,7 @@ export function modelOf(p) {
 
 // 동호회·채널 이름에 든 차종 (예: '그랜저리더스클럽' → 그랜저) · one: 이름에 차종이 딱 하나일 때만
 export function sourceModel(p, one = false) {
-  const src = String(p.source || "").replace(/\s+/g, "").toUpperCase();
+  const src = stripFakeModel(p.source).replace(/\s+/g, "").toUpperCase();
   if (!src) return null;
   const alias = Object.keys(MODEL_ALIAS).find((k) => k.length >= 3 && src.includes(k.toUpperCase()));
   const names = MODEL_NAMES.map((x) => x.replace(/\s+/g, "")).sort((a, b) => b.length - a.length);
@@ -412,7 +415,7 @@ export function sourceModel(p, one = false) {
 
 // 글(제목·설명)에 이름이 직접 나온 현대차 차종들 (카톡 알림 '[ 차종 : … ]' · 동호회·채널 이름으로 짐작한 건 뺌 · 타사 차 글이면 없음)
 export function modelsIn(p, max = 3) {
-  const text = norm(`${p.title || ""} ${p.desc || ""}`);
+  const text = norm(stripFakeModel(`${p.title || ""} ${p.desc || ""}`));
   const out = [];
   for (const t of p.targets || []) {
     const w = String(t).replace(/^관심:\s*/, "").trim();

@@ -1245,3 +1245,21 @@ test("카톡 카드: 현대차·제네시스 리콜·무상수리 기사는 '리
   assert.equal(isRecall({ channel: "news", title: "기아 쏘렌토 리콜", targets: ["쏘렌토"] }), false);
   assert.equal(isRecall({ channel: "news", title: "현대차 신형 코나 출시", targets: ["코나"] }), false);
 });
+
+test("차종: 기사 속 '[리포터]'·'서포터즈'는 포터가 아님 (평창 초교 차량 돌진 기사)", async () => {
+  const { modelsIn, sourceModel } = await import("../src/classify.js");
+  const ctx = buildContext(DEFAULT_SETTINGS);
+  const p = classify({ channel: "news", title: "평창 초교 차량 돌진..2명 사상", desc: "[리포터] 승용차가 초등학교 담장을 들이받아 운전자가 숨지고", url: "https://x/g1", source: "G1방송" }, ctx);
+  assert.ok(!p || !(p.targets || []).includes("포터"));
+  assert.deepEqual(modelsIn({ title: "차량 돌진", desc: "[리포터] 승용차가", targets: ["포터"] }), []);
+  assert.equal(sourceModel({ source: "[리포터] 현대 승용차 돌진", title: "" }, true), null);
+  assert.deepEqual(modelsIn({ title: "포터 화물차 돌진", desc: "", targets: ["포터"] }), ["포터"]);
+  assert.deepEqual(modelsIn({ title: "현대 포터 돌진 사고", desc: "서포터즈", targets: ["포터"] }), ["포터"]);
+});
+
+test("사망: '2명 사상'(사망+부상)도 사망 사고 · '사상 최대'는 아님", async () => {
+  const { isDeath } = await import("../src/alerts.js");
+  const base = { channel: "news", kwGroups: ["acc_crash"], targets: [], isIssue: true };
+  assert.equal(isDeath({ ...base, title: "평창 초교 차량 돌진..2명 사상" }), true);
+  assert.equal(isDeath({ ...base, title: "차량 돌진 사상 최대 피해" }), false);
+});
