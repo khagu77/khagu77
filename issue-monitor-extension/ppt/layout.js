@@ -373,7 +373,11 @@
       // 위로 확장하는 대신: 8.03cm 부터 위로 확장했을 때와 같은 크기로 두고, 넘치는 만큼 사진 위아래를 잘라 아래 안내선에 맞춤
       // (담당자 수정 2026-12-08 allfm01/2189591: 사진 줄을 본문 시작 높이에 맞추고 위아래를 잘라 아래까지 채움). 한 장당 35% 까지만 자름
       let cropped = null;
-      if (use === tall && tall.placed.length) {
+      // 단 정사각형·세로 사진이 혼자 반쪽 폭으로 들어간 줄이 섞여 있으면 자르지 않고 5.93cm~17.13cm 전체 높이로 키움
+      // (담당자 수정 2026-12-15 steamgunz/42219: 작은 사진 2장 + 가로 사진 2장 세로 한 줄 → 자르지 않고 맨 위부터 아래까지 꽉 채움.
+      //  가로 사진만 있는 줄은 12/08 규칙대로 8.03cm 부터 위아래 자름)
+      const halfAlone = use === tall && tall.placed.some((p) => tall.placed.filter((q) => q.y === p.y).length === 1 && pairable(images[p.i]));
+      if (use === tall && tall.placed.length && !halfAlone) {
         const rowsY = [...new Set(tall.placed.map((p) => p.y))].sort((a, b) => a - b);
         const rowH = rowsY.map((ry) => Math.max(...tall.placed.filter((p) => p.y === ry).map((p) => p.h)));
         const totalH = rowH.reduce((a, b) => a + b, 0) + (rowsY.length - 1) * IMG_GAP;
