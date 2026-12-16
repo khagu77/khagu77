@@ -314,8 +314,9 @@ export async function finalReview(items, settings, secrets, log = []) {
     const body = { contents: [{ role: "user", parts: [{ text: REVIEW_PROMPT(items, today, revealedNow()) }] }], generationConfig: { responseMimeType: "application/json",
       responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, v: { type: "STRING", enum: ["send", "plain", "drop"] }, reason: { type: "STRING" }, fix: { type: "STRING" } }, required: ["id", "v", "reason"] } } } };
     // 서버가 붐비면(503·500) 가벼운 모델로 한 번 더
-    let r = await gfetch(ai.reviewModel || "gemini-flash-latest", body, secrets, settings, 60000);
-    if (!r.ok && r.status >= 500) { log.push(`최종 검수: 모델 붐빔(${r.status}) → 가벼운 모델로`); r = await gfetch("gemini-flash-lite-latest", body, secrets, settings, 45000); }
+    //  60초 안에 답이 없을 때(시간 초과)도 가벼운 모델로 한 번 더 (30초) — 그래도 안 되면 그대로 보냄
+    let r = await gfetch(ai.reviewModel || "gemini-flash-latest", body, secrets, settings, 60000).catch((e) => ({ ok: false, status: 0, err: e }));
+    if (!r.ok && (r.status >= 500 || r.err)) { log.push(`최종 검수: ${r.err ? "응답 시간 초과" : `모델 붐빔(${r.status})`} → 가벼운 모델로`); r = await gfetch("gemini-flash-lite-latest", body, secrets, settings, r.err ? 30000 : 45000); }
     await setState("ai_review", st);
     if (r.paid) log.push("최종 검수: 무료 한도 초과 → 유료 키");
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
