@@ -1150,10 +1150,27 @@ test("유출: 이미 공식 공개된 차(싼타페 페이스리프트 등)의 �
   assert.equal(revealedText("싼타페 옆에 신형 팰리세이드 위장막 포착", now), false);
   assert.equal(revealedText("싼타페 페이스리프트 내부 문건 유출", now), false);
   assert.equal(revealedText("싼타페 풀체인지 위장막 포착", now), false);
-  // 150일 지나면 목록에서 빠짐
-  assert.equal(revealedText("싼타페 페이스리프트 주행모습", Date.parse("2027-06-01")), false);
+  // 기간이 지나도 계속 공개 차 (150일 제한 없음)
+  assert.equal(revealedText("싼타페 페이스리프트 주행모습", Date.parse("2027-06-01")), true);
+  // 풀체인지·신형으로 공개된 차: 1년 안엔 '차세대' 말이 있어도 유출 아님 · 1년 뒤 페이스리프트 글은 다음 단계라 유출
+  setRevealed({ 아반떼N: { at: "2027-03-01", kind: "full" } }, false);
+  assert.equal(revealedText("차세대 아반떼 N 실물 포착", Date.parse("2027-04-01")), true);
+  assert.equal(revealedText("아반떼 N 페이스리프트 위장막 포착", Date.parse("2028-06-01")), false);
   setRevealed({});
 });
+test("공식 공개 차 자동 기록: 디자인·가격 공개·사전계약 기사 (어떤 차든)", async () => {
+  const { revealFromTitle } = await import("../src/revealed.js");
+  assert.deepEqual(revealFromTitle("현대차, 아반떼 N 디자인 최초 공개"), { model: "아반떼N", kind: "new" });
+  assert.deepEqual(revealFromTitle("현대차 '디 올 뉴 팰리세이드' 가격 공개…4천만원대"), { model: "팰리세이드", kind: "new" });
+  assert.deepEqual(revealFromTitle("차세대 아반떼 N 사전계약 돌입…7월 출시"), { model: "아반떼N", kind: "full" });
+  assert.deepEqual(revealFromTitle("'더 뉴 투싼' 디자인 공개"), { model: "투싼", kind: "pe" });
+  assert.equal(revealFromTitle("아반떼 N 디자인 공개 앞둬…예상도 보니"), null);
+  assert.equal(revealFromTitle("신형 아반떼 N 위장막 포착"), null);
+  assert.equal(revealFromTitle("아반떼 N 출시 예정"), null);
+  assert.equal(revealFromTitle("쏘나타 판매 1위"), null);
+  assert.equal(revealFromTitle("팰리세이드·싼타페 사전계약"), null);
+});
+
 test("공식 공개 차 자동 기록: 기사 제목 속 차종", async () => {
   const { revealedModels } = await import("../src/leak.js");
   assert.deepEqual(revealedModels("현대차, '더 뉴 싼타페' 디자인 최초 공개"), ["싼타페"]);
