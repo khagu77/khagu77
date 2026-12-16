@@ -10,5 +10,11 @@ if (!msg) { console.log(" R 보낼 글 없음"); process.exit(0); }
 const secrets = await getSecrets();
 const q = await db.collection("users").where("status", "==", "active").where("role", "==", "admin").get();
 let n = 0;
-for (const d of q.docs) if (d.data().kakaoConnected) { try { await kakaoSend(d.id, msg, `${SITE_URL}/#/dashboard`, secrets, "시스템 열기"); n++; } catch (e) { console.log(" R 실패", String(e.message).slice(0, 80)); } }
+// 카카오 응답이 늦어(시간 초과) 못 보내는 일이 잦아서: 사람마다 20초 간격으로 3번까지
+for (const d of q.docs) if (d.data().kakaoConnected) {
+  for (let i = 0; i < 3; i++) {
+    try { await kakaoSend(d.id, msg, `${SITE_URL}/#/dashboard`, secrets, "시스템 열기"); n++; break; }
+    catch (e) { console.log(" R 실패", i + 1, String(e.message).slice(0, 80)); if (i < 2) await new Promise((r) => setTimeout(r, 20000)); }
+  }
+}
 console.log(" R 보냄", n, "명 |", msg.replace(/\n/g, " / "));
