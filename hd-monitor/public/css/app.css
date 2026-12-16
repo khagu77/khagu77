@@ -2666,8 +2666,8 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 /* 모바일: 게시물 검색창을 눈에 확 띄게 (굵은 브랜드색 테두리·빛·큰 글씨·돋보기) */
 @media (max-width: 900px), (max-width: 1100px) and (pointer: coarse) {
   .card.filters .qstep .input { height: 48px; font-size: 16px; font-weight: 600; padding-left: 74px; padding-right: 56px; border: 2px solid var(--brand); border-radius: 14px; background: color-mix(in srgb, var(--brand) 12%, var(--bg)); color: var(--text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent), 0 6px 22px color-mix(in srgb, var(--brand) 30%, transparent); }
-  .card.filters .qstep .input::placeholder { color: color-mix(in srgb, var(--brand) 70%, var(--text)); font-size: 13px; font-weight: 500; opacity: 1; }
-  .card.filters .qstep .input { padding-right: 40px; text-overflow: ellipsis; }
+  .card.filters .qstep .input::placeholder { color: color-mix(in srgb, var(--brand) 70%, var(--text)); font-size: 12px; font-weight: 500; opacity: 1; }
+  .card.filters .qstep .input { padding-right: 78px; text-overflow: ellipsis; }
   .card.filters .qstep:first-child .input { padding-right: 64px; }
   .card.filters .qstep .input:focus { outline: none; border-color: var(--brand-2); box-shadow: 0 0 0 5px color-mix(in srgb, var(--brand-2) 30%, transparent), 0 8px 28px color-mix(in srgb, var(--brand) 45%, transparent); }
   .card.filters .qstep .qlv { left: 10px; padding: 4px 8px; border-radius: 8px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 800; }
