@@ -1353,3 +1353,10 @@ test("오류 반복 감시: 같은 오류 2번 이상만 · 외부 서비스 붐
   assert.equal(new Date(nextFixAt(now, 37) + 9 * 3600e3).toISOString().slice(11, 16), "16:37");
   assert.equal(new Date(nextFixAt(now, 10) + 9 * 3600e3).toISOString().slice(11, 16), "17:10");
 });
+
+test("오류 반복 감시: 이미 지난 기록만 있으면 다시 세지 않음 (고친 오류를 또 알리던 문제)", async () => {
+  const { repeatedErrors } = await import("../src/watch.js");
+  const old = ["새 이슈 집계 오류: 3 INVALID_ARGUMENT", "새 이슈 집계 오류: 3 INVALID_ARGUMENT"];
+  assert.equal(repeatedErrors(old).length, 1);
+  assert.equal(repeatedErrors([], 1).length, 0); // 지난 감시 뒤 새 기록이 없으면 알릴 것 없음
+});

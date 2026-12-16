@@ -261,19 +261,29 @@ export function nextFixAt(now, minute = AUTO_FIX_MINUTE) {
 const hm = (t) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16);
 async function watchErrors(settings, site, now, log) {
   const tms = (r) => r.at?.toMillis?.() || +new Date(r.at || 0);
-  const lines = [];
-  for (const [k, nm] of [["runs", "서버"], ["ext_runs", "수집 도우미"]]) for (const r of (await getState(k)).items || []) if (now - tms(r) < 3600e3) for (const l of r.log || []) lines.push(`${String(l)}`);
-  const rep = repeatedErrors(lines);
   const st = await getState("errwatch");
+  const since = st.lastCheck || now - 15 * 60e3;
+  const lines = [], fresh0 = [];
+  for (const k of ["runs", "ext_runs"]) for (const r of (await getState(k)).items || []) {
+    const t = tms(r);
+    if (now - t >= 3600e3) continue;
+    for (const l of r.log || []) { lines.push(String(l)); if (t > since) fresh0.push(String(l)); }
+  }
   const items = st.items || [];
   const fresh = [];
-  for (const e of rep) {
-    const old = items.find((x) => x.k === e.k);
-    if (old) { old.n = (old.n || 0) + e.n; old.last = now; old.sample = e.sample; if (old.fixedAt && now - old.fixedAt > 0) { old.reopened = now; delete old.fixedAt; } }
-    else items.push({ k: e.k, n: e.n, sample: e.sample, first: now, last: now });
-    const it = items.find((x) => x.k === e.k);
+  const seenNew = new Map(repeatedErrors(fresh0, 1).map((e) => [e.k, e.n]));
+  // 1시간 안에 2번 넘게 났고, 지난 감시 뒤에도 또 난 오류만 (이미 고친 옛 기록을 다시 세서 알리던 문제)
+  for (const e of repeatedErrors(lines)) {
+    const add = seenNew.get(e.k) || 0;
+    if (!add) continue;
+    let it = items.find((x) => x.k === e.k);
+    if (!it) { it = { k: e.k, n: 0, sample: e.sample, first: now }; items.push(it); }
+    it.n = (it.n || 0) + add; it.last = now; it.sample = e.sample;
+    if (it.fixedAt) { it.reopened = now; delete it.fixedAt; }
     if (!it.alertedAt || now - it.alertedAt > 6 * 3600e3) { it.alertedAt = now; fresh.push(it); }
   }
+  // 1시간 넘게 다시 안 나면 '고침'으로 닫음
+  for (const it of items) if (!it.fixedAt && now - (it.last || 0) > 3600e3) it.fixedAt = now;
   await setState("errwatch", { items: items.filter((x) => now - x.last < 7 * 86400e3).slice(-50), lastCheck: now });
   if (!fresh.length) return;
   const at = nextFixAt(now, Number(settings.watch?.autoFixMinute ?? AUTO_FIX_MINUTE));
