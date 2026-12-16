@@ -16,4 +16,22 @@ for (const [k, nm] of [["runs", "서버"], ["ext_runs", "도우미"]]) {
 }
 const sc = (await db.doc("status/main").get()).data()?.selfCheck || {};
 for (const x of (sc.items || []).filter((x) => x.level !== "ok")) console.log(" R 자가점검", x.level, x.key, "|", String(x.msg || x.text || JSON.stringify(x)).slice(0, 200));
+// 오류 감시가 멈췄는지 (15분마다 돌아야 함) + 서버 로그의 시간 초과·메모리 초과·오류 (실행 기록에 안 남는 것)
+if (now - (ew.lastCheck || 0) > 35 * 60e3) console.log(" R 경고 오류 감시가", Math.round((now - (ew.lastCheck || 0)) / 60e3), "분째 안 돎 (watch 함수 확인 필요)");
+try {
+  const { GoogleAuth } = await import("google-auth-library");
+  const c = await new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/logging.read"] }).getClient();
+  const since = new Date(now - 3 * 3600e3).toISOString();
+  const r = await c.request({ url: "https://logging.googleapis.com/v2/entries:list", method: "POST", data: { resourceNames: ["projects/linesquare--monitor"], filter: `timestamp>="${since}" AND (severity>=ERROR OR textPayload:"timeout" OR textPayload:"memory limit" OR textPayload:"Function execution took")`, orderBy: "timestamp desc", pageSize: 200 } });
+  const m = new Map();
+  for (const e of r.data.entries || []) {
+    const fn = e.resource?.labels?.function_name || e.resource?.labels?.service_name || "?";
+    const msg = String(e.textPayload || e.jsonPayload?.message || e.protoPayload?.status?.message || "").replace(/\s+/g, " ");
+    if (/finished with status code: 200|status: 'ok'/.test(msg)) continue;
+    const key = fn + "|" + msg.replace(/\d+/g, "#").slice(0, 80);
+    const x = m.get(key) || { fn, msg, n: 0, at: e.timestamp }; x.n++; m.set(key, x);
+  }
+  for (const x of m.values()) console.log(" R 서버로그", x.fn, "| 횟수", x.n, "| 마지막", kst(x.at), "|", x.msg.slice(0, 180));
+  if (!m.size) console.log(" R 서버로그 3시간 오류 없음");
+} catch (e) { console.log(" R 서버로그 못 읽음", String(e.message).slice(0, 120)); }
 console.log(" R 끝");
