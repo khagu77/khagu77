@@ -436,12 +436,13 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 유튜브 숏츠는 맨 뒤로 (같은 묶음에 본 영상이 있으면 본 영상을 먼저 보고 숏츠를 거름)
   cand.sort((a, b) => (isYtShort(a) - isYtShort(b)) || (hasModel(b) - hasModel(a)) || (tms(a) - tms(b)));
   // 관심 유튜버가 본 영상을 카톡으로 보낸 뒤 7일 안에 올린, 같은 내용을 쪼갠 숏츠는 보내지 않음
-  const ytMain = (st.ytMain || []).filter((x) => x.at > now - 7 * 86400e3);
+  //  본 영상 없이 숏츠만 연달아 올리면 같은 채널·같은 내용 숏츠는 하루(24시간) 1건만 (s: 숏츠 기록)
+  const ytMain = (st.ytMain || []).filter((x) => x.at > now - (x.s ? 24 * 3600e3 : 7 * 86400e3));
   for (const p of cand) {
     if (isYtShort(p) && p.fav) {
       const me = ytTopic(p);
       const main = ytMain.find((x) => x.ch === ytCh(p) && sameYtTopic(me, x));
-      if (main) { log.push(`알림: 본 영상 보낸 숏츠 뺌 · ${String(p.title).slice(0, 24)} ← ${String(main.t).slice(0, 24)}`.slice(0, 200)); continue; }
+      if (main) { log.push(`알림: ${main.s ? "같은 내용 숏츠 오늘 이미 보냄" : "본 영상 보낸 숏츠"} 뺌 · ${String(p.title).slice(0, 24)} ← ${String(main.t).slice(0, 24)}`.slice(0, 200)); continue; }
     }
     // 꼭 받을 글(관심 채널 등)은 다른 매체에 비슷한 제목이 이미 나갔어도 보냄 (같은 글만 한 번)
     const sim = findSimilar(p.title, recent, th);
@@ -455,7 +456,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     const prev = kind && recent.find((x) => x.id !== p.id && x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead)); // 같은 글이 전에 보내다 실패한 기록은 빼고
     if (prev) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); missAcc(p, `같은 사고 이미 보냄: ${String(prev.t).slice(0, 24)}`); continue; }
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
-    if (p.channel === "youtube" && p.fav && !isYtShort(p) && ytCh(p)) ytMain.push({ ch: ytCh(p), t: String(p.title).slice(0, 80), at: now, id: p.id, ...ytTopic(p) });
+    if (p.channel === "youtube" && p.fav && ytCh(p)) ytMain.push({ ch: ytCh(p), t: String(p.title).slice(0, 80), at: now, id: p.id, ...ytTopic(p), ...(isYtShort(p) ? { s: 1 } : {}) });
     picked.push(p);
   }
   // ── 구글 뉴스 글 실제 작성일 확인 (모든 종류) ──
@@ -612,7 +613,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
       if (x.u && x.u !== p.url) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
     }
   }
-  await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300), ytMain: ytMain.slice(-200) });
+  await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300), ytMain: ytMain.slice(-300) });
   // 원문 본문을 못 읽은 사고 기사(구글 뉴스 등): 같은 사고를 다룬 다른 기사(네이버 뉴스 등) 본문으로 차종·원인을 읽음 (최대 4건)
   {
     const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && !p._body && (p._relUrls || []).some((u) => !/news\.google\./.test(u))).slice(0, 4);

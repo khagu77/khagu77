@@ -1300,3 +1300,10 @@ test("관심 유튜버: 본 영상을 보낸 뒤 같은 내용을 쪼갠 숏츠�
   assert.equal(sameYtTopic(ytTopic(s2), ytTopic(main)), false);
   assert.equal(sameYtTopic(ytTopic(s3), ytTopic(main)), false);
 });
+
+test("관심 유튜버: 숏츠만 연달아(모크리TV 싼타페 컬러 숏츠들)도 같은 내용으로 묶임", async () => {
+  const { ytTopic, sameYtTopic } = await import("../src/alerts.js");
+  const a = { channel: "youtube", short: true, title: "아트오브스틸 적용된 더 뉴 싼타페 페이스리프트 런칭 하이라이트 #더뉴싼타페", targets: ["싼타페"] };
+  const b = { channel: "youtube", short: true, title: "더 뉴 싼타페 페리 XRT 트림 내장 인테리어 #더뉴싼타페 #싼타페XRT", targets: ["싼타페"] };
+  assert.equal(sameYtTopic(ytTopic(b), ytTopic(a)), true);
+});
