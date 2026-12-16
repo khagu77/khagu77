@@ -12,7 +12,11 @@ async function bumpBadge() {
     if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n);
   } catch {}
 }
+// 옛 주소(*.web.app·*.firebaseapp.com)에서 등록한 알림은 정식 주소(im.linesquare.kr)와 같은 알림이 두 번 오게 함
+//  → 옛 주소의 등록은 이 알림을 마지막으로 스스로 풂 (서버는 다음 발송 때 '없는 등록'으로 지움)
+const OLD_HOST = /\.web\.app$|\.firebaseapp\.com$/.test(self.location.hostname);
 self.addEventListener("push", (e) => {
+  if (OLD_HOST) e.waitUntil(self.registration.pushManager.getSubscription().then((s) => s && s.unsubscribe()).catch(() => {}));
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: "새 이슈 알림", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(Promise.all([bumpBadge(), self.registration.showNotification(d.title || "새 이슈 알림", {

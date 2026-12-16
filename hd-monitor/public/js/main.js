@@ -718,6 +718,7 @@ function kakaoBand(doc) {
 
 // 폰 알림 지킴이: 알림을 허용해 둔 기기인데 폰(아이폰 등)이 등록을 잃어버렸으면 바로 알려 주고 한 번 눌러 다시 켜게 함
 // 등록이 살아 있으면 하루 한 번 서버 목록도 새로 맞춤 (서버에서 빠진 경우 대비)
+const OLD_HOST = /\.web\.app$|\.firebaseapp\.com$/.test(location.hostname);
 const b64Bytes = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
 async function pushGuard() {
   if (IS_DEMO || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
@@ -725,6 +726,8 @@ async function pushGuard() {
   const reg = await navigator.serviceWorker.register("/sw.js").catch(() => null);
   if (!reg) return;
   const sub = await reg.pushManager.getSubscription().catch(() => null);
+  // 옛 주소(*.web.app)에서는 알림을 받지 않음: 정식 주소와 같은 알림이 두 번 와서 → 이 주소의 등록을 풂
+  if (OLD_HOST) { if (sub) { await store.be.pushUnsubscribe(sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); } return; }
   const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   if (sub) {
     if (Date.now() - +(ls("pushSync") || 0) > 12 * 3600e3) { await store.be.pushSubscribe(sub.toJSON(), navigator.userAgent).catch(() => {}); ls("pushSync", String(Date.now())); }

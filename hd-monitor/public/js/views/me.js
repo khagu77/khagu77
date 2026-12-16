@@ -217,6 +217,10 @@ async function drawPush(box, store) {
   const reg = await navigator.serviceWorker.register("/sw.js").catch(() => null);
   const sub = await reg?.pushManager.getSubscription().catch(() => null);
   const perm = Notification.permission;
+  if (/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname)) {
+    box.innerHTML = `<div class="push-state"><span class="dot"></span>폰·컴퓨터 알림은 정식 주소에서 받아요</div><p class="hint">이 주소(${location.hostname})에서는 알림을 받지 않아요 (같은 알림이 두 번 오지 않게). <a href="https://im.linesquare.kr/#/me">im.linesquare.kr</a> 에서 켜 주세요.</p>`;
+    return;
+  }
   box.innerHTML = `
     <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? `이 기기는 알림이 <span class="blk-word">차단</span>되어 있어요` : "이 기기는 아직 알림을 받지 않아요"}</div>
     <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn" id="pTestSpike">🚨 이슈 급증 알림 시험</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
