@@ -7,14 +7,15 @@ const { isLeak } = await import("./src/alerts.js");
 const kst = (t) => t ? new Date((t.toMillis ? t.toMillis() : +t) + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "-";
 const s = await getSettings(true);
 console.log(" R 인스타 감시계정", JSON.stringify(s.instagram?.watchAccounts || "").slice(0, 300), "| 해시태그", JSON.stringify(s.instagram?.hashtags || []).slice(0, 200));
-let qs; try { qs = collectQueries(s); } catch (e) { qs = e.message; }
+let qs; try { const r = collectQueries(s); console.log(" R qs 형태", Array.isArray(r) ? "arr " + r.length : typeof r, JSON.stringify(r).slice(0, 200)); } catch (e) { console.log(" R qs err", e.message); }
+let qs0; try { qs = collectQueries(s); } catch (e) { qs = e.message; }
 console.log(" R 아반떼 검색어", (JSON.stringify(qs).match(/"[^"]*(아반떼|CN8|엘란트라|elantra|avante)[^"]*"/gi) || []).slice(0, 30).join(" "));
 const SPY = /위장\s*막|스파이|테스트\s*(카|차)|camo|spy|spied|prototype|프로토|양산형|포착|erlk|위장/i;
 const NRE = /아반떼\s*n|cn8\s*n|elantra\s*n|avante\s*n|아반떼|cn8|elantra|avante/i;
 const since = Date.now() - 30 * 86400e3;
 const seen = new Map();
 for (const t of ["아반떼N", "CN8", "아반떼", "아반떼 N"]) {
-  const q = await db.collection("posts").where("targets", "array-contains", t).orderBy("collectedAt", "desc").limit(1500).select("title", "desc", "channel", "source", "collectedAt", "isIssue", "alerted", "kw", "kwGroups", "targets", "url", "manualGarbage", "alert", "noAlert", "must").get().catch((e) => ({ size: "ERR " + e.message, docs: [] }));
+  const q = await db.collection("posts").where("targets", "array-contains", t).limit(3000).select("title", "desc", "channel", "source", "collectedAt", "isIssue", "alerted", "kw", "kwGroups", "targets", "url", "manualGarbage", "alert", "noAlert", "must").get().catch((e) => ({ size: "ERR " + e.message, docs: [] }));
   console.log(" R target", t, q.size);
   for (const d of q.docs) seen.set(d.id, d.data());
 }
