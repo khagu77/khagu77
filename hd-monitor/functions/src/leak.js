@@ -18,17 +18,19 @@ export const LEAK_LAUNCHED = /(정식|공식)\s*출시|출시\s*(됐|되었|했|
 const MODELS = { 그랜저: /그랜저|grandeur/i, 쏘나타: /쏘나타|sonata/i, 아반떼: /아반떼(?!\s*n(?![a-z]|\s*라인))|avante(?!\s*n\b)|elantra(?!\s*n\b)/i, 아반떼N: /아반떼\s*n(?![a-z]|\s*라인)|cn8\s*n\b|(?:avante|elantra)\s*n\b(?!\s*line)/i, 싼타페: /싼타페|산타페|santa\s*-?\s*fe/i, 투싼: /투싼|tucson/i, 팰리세이드: /팰리세이드|palisade/i, 코나: /코나|kona/i, 캐스퍼: /캐스퍼|casper/i, 스타리아: /스타리아|staria/i, 넥쏘: /넥쏘|nexo/i, 베뉴: /베뉴|venue/i, 아이오닉5: /아이오닉\s*5|ioniq\s*5/i, 아이오닉6: /아이오닉\s*6|ioniq\s*6/i, 아이오닉9: /아이오닉\s*9|ioniq\s*9/i, G70: /(?<![a-z0-9])g70(?![0-9])/i, G80: /(?<![a-z0-9])g80(?![0-9])/i, G90: /(?<![a-z0-9])g90(?![0-9])/i, GV60: /gv60/i, GV70: /gv70/i, GV80: /gv80/i, GV90: /gv90/i };
 export const revealedModels = (t) => Object.keys(MODELS).filter((m) => MODELS[m].test(t));
 // 직접 적어 둔 공개 차 (at부터 150일) · 기사로 자동 기록되는 것은 status/revealed
-const REVEALED_SEED = { 싼타페: { at: "2026-12-01", kind: "pe" }, 그랜저: { at: "2026-12-01", kind: "pe" }, G90: { at: "2026-12-01", kind: "pe" }, 아반떼: { at: "2026-12-16", kind: "full" } }; // 아반떼: 기본 CN8은 이미 출시(담당자 확인) · 아반떼N(CN8 N)은 2027년 출시 전이라 따로 유출 감시
+const REVEALED_SEED = { 싼타페: { at: "2026-12-01", kind: "pe" }, 그랜저: { at: "2026-12-01", kind: "pe" }, G90: { at: "2026-12-01", kind: "pe" }, 아반떼: { at: "2026-12-16", kind: "full", keep: true } };
+// keep: 기간 없이 계속 공개 차로 봄 (아반떼: 기본 CN8은 이미 출시 · 담당자 확인) · 아반떼N(CN8 N)은 2027년 출시 전이라 따로 유출 감시
+const live = (r, now) => !!r && now >= Date.parse(r.at) && (r.keep || now - Date.parse(r.at) < 150 * 864e5);
 let REVEALED = { ...REVEALED_SEED };
-export const revealedNow = (now = Date.now()) => Object.keys(REVEALED).filter((m) => { const r = REVEALED[m]; return now - Date.parse(r.at) < 150 * 864e5 && now >= Date.parse(r.at); });
-export const setRevealed = (m, seed = true) => { REVEALED = { ...(seed ? REVEALED_SEED : {}), ...(m || {}) }; };
+export const revealedNow = (now = Date.now()) => Object.keys(REVEALED).filter((m) => { return live(REVEALED[m], now); });
+export const setRevealed = (m, seed = true) => { REVEALED = { ...(seed ? REVEALED_SEED : {}), ...(m || {}), ...(seed ? Object.fromEntries(Object.entries(REVEALED_SEED).filter(([, r]) => r.keep)) : {}) }; };
 const LEAK_ALWAYS = /기밀|대외\s*비|내부\s*(문건|문서|자료)|사내\s*(문건|문서|자료)/;
 const NEXT_GEN = /풀\s*체인지|완전\s*변경|차세대|다음\s*세대/;
 export const revealedText = (t, now = Date.now()) => {
   if (LEAK_ALWAYS.test(t)) return false;
   const ms = revealedModels(t);
   if (!ms.length) return false;
-  return ms.every((m) => { const r = REVEALED[m]; return r && now - Date.parse(r.at) < 150 * 864e5 && now >= Date.parse(r.at) && !(r.kind === "pe" && NEXT_GEN.test(t)); });
+  return ms.every((m) => { const r = REVEALED[m]; return live(r, now) && !(r.kind === "pe" && NEXT_GEN.test(t)); });
 };
 // 해시태그(#신차 #신형 #자동차상식 …)는 아무 글에나 붙는 꼬리표라 '신차 말 + 사진·실물' 조합 판단에서는 뺌 (예: 'GV90 실물 보면 문부터 놀람 … #신차')
 const noTags = (t) => String(t).replace(/#[^\s#]+/g, " ");
