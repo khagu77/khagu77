@@ -21,13 +21,17 @@ const CUE_WORDS = ["누수", "누유", "고장", "터짐", "불량", "결함", "
 const TREND_STOP = new Set([...CUE_WORDS, "새요", "문제", "불만", "이슈", "증상", "점검", "입고", "사업소", "무상", "보증", "에러", "오류", "먹통", "떨림", "꺼짐", "멈춤", "깨짐", "질문", "문의", "후기", "공유", "확인", "발생", "현상", "부탁", "드립니다", "있나요", "인가요", "할까요", "어떻게", "어디", "얼마", "비용", "가격", "출고", "신차", "중고", "구매", "계약", "주행", "운전", "충전", "전기차", "전기", "배터리", "타이어", "엔진", "차주", "오너", "회원", "카페", "동호회", "글", "사진", "영상", "오늘", "어제", "저도", "혹시", "다들", "여러분", "이거", "그냥", "진짜", "정말", "너무", "많이", "계속", "다시", "결국", "벌써", "아직"]);
 const CH = new Set(["cafe", "bobae", "clien", "ppomppu", "blog", "youtube"]);
 const MAX_W = 1500;
+// 낱말 집계는 글자 하나(JSON)로 저장 — 맵으로 두면 Firestore가 낱말·날짜마다 색인을 만들어 문서 하나당 색인 한도(4만 개)를 넘음
+//  ('too many index entries for entity /state/trend' 오류)
+const readW = (st) => { try { return st.wj ? JSON.parse(st.wj) : st.w || {}; } catch { return {}; } };
+const packW = (st, w) => { const { w: _old, ...rest } = st; return { ...rest, wj: JSON.stringify(w) }; };
 
 // 수집할 때마다 (문서 1개 읽고 씀)
 export async function tallyTrend(created) {
   const posts = (created || []).filter((p) => CH.has(p.channel) && (p.targets || []).some((t) => !String(t).startsWith("관심:")));
   if (!posts.length) return;
   const st = await getState("trend");
-  const w = st.w || {};
+  const w = readW(st);
   const now = Date.now(), dk = dayKey(now), sk = String(slot(now));
   for (const p of posts) {
     const text = `${p.title || ""} ${String(p.desc || "").slice(0, 300)}`;
@@ -58,7 +62,7 @@ export async function tallyTrend(created) {
   }
   const ks = Object.keys(w);
   if (ks.length > MAX_W) ks.sort((a, b) => (w[a].last || 0) - (w[b].last || 0)).slice(0, ks.length - MAX_W).forEach((k) => delete w[k]);
-  await setState("trend", { ...st, w, since: st.since || now });
+  await setState("trend", packW({ ...st, since: st.since || now }, w));
 }
 
 // 번지는 낱말 찾기 (순수 함수 · 시험용)
@@ -99,6 +103,7 @@ export async function runTrend(log = []) {
   const cfg = settings.autoTune || {};
   if (cfg.trendOn === false) return;
   const st = await getState("trend");
+  const W = readW(st);
   const now = Date.now();
   // 쌓인 지 3일이 안 되면 '평소'를 믿기 어려워 판단하지 않음
   if (!st.since || now - st.since < 3 * 86400e3) return;
@@ -107,7 +112,7 @@ export async function runTrend(log = []) {
   let groups = [...(settings.keywordGroups || [])];
   const issueWords = new Set(groups.filter((g) => g.role === "issue" || g.issue).flatMap((g) => parseRules(g.rules).filter((r) => r.all.length === 1).map((r) => r.all[0])));
   const exclude = new Set([...blocked, ...active.map((a) => a.w)]);
-  const found = findTrends(st.w, now, { exclude }).slice(0, 5);
+  const found = findTrends(W, now, { exclude }).slice(0, 5);
   const added = [], removed = [], qAdded = [];
   let changed = false;
   if (found.length) {
@@ -131,7 +136,7 @@ export async function runTrend(log = []) {
   // 사그라든 이슈: 최근 3일 하루 2건 미만이면 우선 검색에서 뺌 (감지 후 하루는 유지)
   const left = [];
   for (const a of active) {
-    const e = (st.w || {})[a.w];
+    const e = (W || {})[a.w];
     const d3 = e ? [0, 1, 2].reduce((s, i) => s + (e.d[dayKey(now - i * 86400e3)] || 0), 0) : 0;
     if (now - a.at > 86400e3 && d3 < 6) { removed.push(a.w); log.push(`새 이슈 사그라듦: ${a.w} → 우선 검색에서 뺌`); continue; }
     left.push(a);
@@ -139,17 +144,17 @@ export async function runTrend(log = []) {
   // 30일 동안 그 낱말 글이 없으면 이슈어에서도 뺌
   const lg2 = groups.find((g) => g.id === GID);
   if (lg2) {
-    const keep = ruleList(lg2.rules).filter((r) => { const e = (st.w || {})[norm(r)]; const gone = !e && left.every((a) => norm(a.w) !== norm(r)) && (st.seen?.[norm(r)] || now) < now - 30 * 86400e3; return !gone; });
+    const keep = ruleList(lg2.rules).filter((r) => { const e = (W || {})[norm(r)]; const gone = !e && left.every((a) => norm(a.w) !== norm(r)) && (st.seen?.[norm(r)] || now) < now - 30 * 86400e3; return !gone; });
     if (keep.length !== ruleList(lg2.rules).length) {
       for (const r of ruleList(lg2.rules).filter((r) => !keep.includes(r))) await addLog({ action: "remove", group: GID, field: "rules", gid: GID, word: r, reason: "30일 동안 이 낱말이 든 글이 없음" });
       groups = groups.map((g) => (g.id === GID ? { ...g, rules: keep.join(" + ") } : g)); changed = true;
     }
   }
   const seen = { ...(st.seen || {}) };
-  for (const t of Object.keys(st.w || {})) seen[t] = (st.w[t].last || now);
+  for (const t of Object.keys(W || {})) seen[t] = (W[t].last || now);
   for (const k of Object.keys(seen)) if (seen[k] < now - 40 * 86400e3) delete seen[k];
   const s2 = await getState("trend"); // 그사이 집계가 쌓였을 수 있어 다시 읽고 active·blocked만 바꿈
-  await setState("trend", { ...s2, active: left, blocked: [...blocked].slice(-300), seen, lastRun: now });
+  await setState("trend", { ...packW(s2, readW(s2)), active: left, blocked: [...blocked].slice(-300), seen, lastRun: now });
   if (changed) { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ keywordGroups: groups }, "자동 고도화 (새 이슈 감지)"); }
   if ((qAdded.length || added.length) && cfg.kakao !== false) await notifyAdmins(settings, [...added.map((w) => `새 이슈어 ${w}`), ...qAdded.map((q) => `우선 검색 '${q}'`)], removed.map((w) => `우선 검색 ${w}`), [], log, "📈 새 이슈 감지 (자동 고도화)");
 }
