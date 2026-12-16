@@ -6,7 +6,8 @@ on:
     paths: ["hd-monitor/diag/**", ".github/workflows/hd-monitor-diagnose.yml"]
   workflow_dispatch:
     inputs:
-      script: { description: "diag 폴더의 실행할 파일 (errors.mjs = 자동 점검용 오류 보고)", default: "diagnose.mjs", required: false }
+      script: { description: "diag 폴더의 실행할 파일 (errors.mjs = 자동 점검용 오류 보고 · report.mjs = 점검 결과 카톡)", default: "diagnose.mjs", required: false }
+      msg: { description: "report.mjs 로 보낼 글", default: "", required: false }
 jobs:
   diagnose:
     runs-on: ubuntu-latest
@@ -18,11 +19,12 @@ jobs:
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           GCLOUD_PROJECT: linesquare--monitor
+          MSG: ${{ github.event.inputs.msg }}
         run: |
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           cd hd-monitor/functions && npm ci --silent
           S="${{ github.event.inputs.script || 'diagnose.mjs' }}"
-          case "$S" in diagnose.mjs|errors.mjs) ;; *) echo "알 수 없는 파일"; exit 1;; esac
+          case "$S" in diagnose.mjs|errors.mjs|report.mjs) ;; *) echo "알 수 없는 파일"; exit 1;; esac
           cp "../diag/$S" ./_diag.mjs && node _diag.mjs
           rm -f "$RUNNER_TEMP/sa.json"
