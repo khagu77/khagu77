@@ -92,11 +92,13 @@ export async function ingestFromExtension(body, secrets) {
 
 // 사고·화재 검색어를 일반 검색어 3개마다 하나씩 끼워 넣음 → 수집 도우미(네이버)가 사고 기사를 약 50분마다 다시 찾음 (일반 순서대로면 4시간에 한 번)
 const PRIORITY_Q = ["차량 화재", "승용차 화재", "차량 불", "주차장 차량 화재", "전기차 화재", "트럭 화재", "화물차 화재", "버스 화재", "급발진", "차량 돌진"];
-function withPriority(base) {
-  const rest = base.filter((q) => !PRIORITY_Q.includes(q));
+//  extra: 새로 번지는 품질 이슈의 우선 검색어 (trend.js) — 사고 검색어와 번갈아 끼워 넣음
+function withPriority(base, extra = []) {
+  const pri = extra.length ? PRIORITY_Q.flatMap((q, i) => [q, extra[i % extra.length]]) : PRIORITY_Q;
+  const rest = base.filter((q) => !pri.includes(q));
   const out = [];
   let k = 0;
-  rest.forEach((q, i) => { out.push(q); if (i % 3 === 2) out.push(PRIORITY_Q[k++ % PRIORITY_Q.length]); });
+  rest.forEach((q, i) => { out.push(q); if (i % 3 === 2) out.push(pri[k++ % pri.length]); });
   return out;
 }
 
@@ -139,7 +141,7 @@ export async function extensionConfig(secrets) {
     naver: {
       on: useExt,
       kinds: ["news", "blog", "cafe"].filter((k) => settings.collect.naver?.[k]),
-      queries: withPriority(collectQueries(ctx.compiled)),
+      queries: withPriority(collectQueries(ctx.compiled), await (await import("./trend.js")).activeTrendQueries().catch(() => [])),
       perRun: Number(settings.collect.extNaverPerRun) || 12,
       newsLane: settings.collect.extNewsLane === false ? null : newsLane(collectQueries(ctx.compiled)),
     },

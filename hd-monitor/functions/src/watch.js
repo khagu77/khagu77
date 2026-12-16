@@ -23,7 +23,8 @@ export async function noteCreated(created) {
     if (!(p.isIssue || p.must)) continue;
     // 현대차·제네시스가 확실한 글만: 차종명(3글자 이상) → 없으면 '현대차'·'제네시스'라고 적힌 글 ('현대'·'현기' 같은 애매한 말은 제외)
     const ts = (p.targets || []).map((t) => String(t)).filter((t) => !t.startsWith("관심:"));
-    const model = ts.find((t) => !BRAND.has(norm(t)) && norm(t).length >= 3);
+    // 가장 구체적인 차종으로 ('아이오닉'보다 '아이오닉6')
+    const model = ts.filter((t) => !BRAND.has(norm(t)) && norm(t).length >= 3).sort((a, b) => norm(b).length - norm(a).length)[0];
     const brand = ts.some((t) => /^제네시스$|^genesis$/i.test(norm(t))) ? "제네시스" : ts.some((t) => ["현대차", "현대자동차", "hyundai"].includes(norm(t))) ? "현대차" : "";
     const subject = model || brand;
     if (!subject) continue;
@@ -67,6 +68,36 @@ export function safetyKind(kw) {
   const t = String(kw || "");
   for (const [name, re] of SAFETY) if (re.test(t)) return name;
   return "";
+}
+
+// 하루 확산: 오늘(KST) 건수가 8건 이상 · 지난 7일 하루 평균의 3배 + 2 이상 (차종+이슈 종류만 · 매체 수는 보지 않음)
+//  예: 아이오닉6 라디에이터 냉각수 누수 — 2시간에 몰리지 않고 하루 10~40건씩 며칠 이어져 '2시간 급증'에 안 걸리던 문제
+export function findDaySpikes(keys, now = Date.now(), cfg = {}) {
+  const minN = Number(cfg.daySpikeMin) || 8;
+  const today = dayKey(now);
+  const out = [];
+  for (const [k, e] of Object.entries(keys || {})) {
+    if (!k.startsWith("sk:")) continue;
+    const d = (i) => e.d?.[dayKey(now - i * 86400e3)] || 0;
+    const srcs = [...new Set(Object.values(e.src || {}).flat())];
+    const recent = d(0);
+    const pastDays = Object.entries(e.d || {}).filter(([x]) => x < today);
+    const base = pastDays.reduce((a, [, n]) => a + n, 0) / 7;
+    // ① 오늘 하루에 몰림
+    if (recent >= minN && pastDays.length >= 3 && recent >= base * 3 + 2) {
+      out.push({ k, label: label(k), recent, base: Math.round(base * 10) / 10, srcs: srcs.slice(0, 5), titles: (e.t || []).slice(0, 3) });
+      continue;
+    }
+    // ② 며칠째 이어짐: 최근 3일(오늘 포함) 매일 3건 이상 · 합 12건 이상 · 그 전 4~7일 전 하루 평균의 3배 + 2 이상
+    //  (예: 하루 8~10건씩 사흘 이어진 아이오닉6 누수 — 하루로는 기준에 조금 못 미쳐도 알림)
+    const last3 = [0, 1, 2].map(d);
+    const sum3 = last3.reduce((a, b) => a + b, 0);
+    const older = [3, 4, 5, 6, 7].map(d).reduce((a, b) => a + b, 0) / 5;
+    if (Math.min(...last3.slice(1)) >= 3 && recent >= 2 && sum3 >= Math.max(12, minN + 4) && sum3 / 3 >= older * 3 + 2) {
+      out.push({ k, label: label(k), recent: sum3, base: Math.round(older * 30) / 10, srcs: srcs.slice(0, 5), titles: (e.t || []).slice(0, 3), persist: true });
+    }
+  }
+  return out.sort((a, b) => b.recent - a.recent).slice(0, 3);
 }
 
 // 급증 판단: 최근 2시간 건수가 평소(지난 7일 2시간 평균)의 4배 + 3건 이상이고, 6건 이상 · 매체 3곳 이상
@@ -125,28 +156,34 @@ export async function runWatch(log = []) {
 
   // ① 이슈 급증
   if (cfg.spike !== false) {
-    for (const s of findSpikes(st.keys, now, cfg)) {
-      const key = `spike:${s.k}`;
-      if (alerted[key] && now - alerted[key] < 12 * 3600e3) continue; // 같은 급증은 12시간에 한 번
+    // 2시간 급증 + 하루 확산(며칠에 걸쳐 하루 수십 건으로 번지는 이슈 · 한 동호회에서만 나와도)
+    const all = [...findSpikes(st.keys, now, cfg).map((x) => ({ ...x, span: "2시간" })), ...findDaySpikes(st.keys, now, cfg).map((x) => ({ ...x, span: x.persist ? "3일" : "하루", day: true }))].map((x) => ({ ...x, when: x.persist ? "최근 3일 연속" : x.day ? "오늘" : "최근 2시간" }));
+    for (const s of all) {
+      const key = `${s.day ? "spikeday" : "spike"}:${s.k}`;
+      if (alerted[key] && now - alerted[key] < (s.day ? 24 : 12) * 3600e3) continue; // 같은 급증은 12시간(하루 확산은 24시간)에 한 번
+      if (s.day && alerted[`spike:${s.k}`] && now - alerted[`spike:${s.k}`] < 12 * 3600e3) continue; // 방금 2시간 급증으로 알린 건 또 안 알림
       alerted[key] = now;
-      const text = `⚠️ 이슈 급증: ${s.label}\n최근 2시간 ${s.recent}건 (평소 2시간 ${s.base}건)\n매체: ${s.srcs.join(", ")}\n${s.titles.map((t) => `· ${t}`).join("\n")}`;
+      const text = `⚠️ 이슈 ${s.day ? "확산" : "급증"}: ${s.label}\n${s.when} ${s.recent}건 (평소 ${s.span} ${s.base}건)\n매체: ${s.srcs.join(", ")}\n${s.titles.map((t) => `· ${t}`).join("\n")}`;
       // 화면 플로팅 알림용 (최근 24시간 · 10건까지)
       const sp = { id: `${s.k}@${now}`, label: s.label, recent: s.recent, base: s.base, srcs: s.srcs, titles: s.titles, q: s.label.replace(" + ", " "), at: new Date(now) };
       const cur = ((await db.doc("status/main").get()).data()?.spikes || []).filter((x) => /^sk?:/.test(String(x.id)) && now - (x.at?.toMillis?.() || +new Date(x.at)) < 24 * 3600e3);
       await db.doc("status/main").set({ spikes: [sp, ...cur].slice(0, 10) }, { merge: true });
       const link = `${site}/#/posts/all?q=${encodeURIComponent(sp.q)}&period=24h&sort=collectedAt&issue=1`;
-      const c = card(site, "spike", `⚠️ ${s.label}`, [`최근 2시간 ${s.recent}건 · 평소 2시간 ${s.base}건`, `매체: ${s.srcs.join(", ")}`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), link, "관련 글 보기");
+      const c = card(site, "spike", `⚠️ ${s.label}`, [`${s.when} ${s.recent}건 · 평소 ${s.span} ${s.base}건`, `매체: ${s.srcs.join(", ")}`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), link, "관련 글 보기");
       const n = await sendTo((u) => u.alertOn !== false, text, link, log, c);
       // 폰 푸시 (등록한 기기 · 빨간 아이콘 · 누를 때까지 남김)
       try {
         const users = await db.collection("users").where("status", "==", "active").get();
-        const msg = { title: `🚨 이슈 급증 · ${s.label}`, body: [`최근 2시간 ${s.recent}건 (평소 ${s.base}건)`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), url: link, tag: `spike-${s.k}`, icon: "/img/app-spike-192.png?v=4", urgent: true };
+        const msg = { title: `🚨 이슈 ${s.day ? "확산" : "급증"} · ${s.label}`, body: [`${s.when} ${s.recent}건 (평소 ${s.span} ${s.base}건)`, ...s.titles.slice(0, 2).map((t) => `· ${t}`)].join("\n"), url: link, tag: `spike-${s.k}`, icon: "/img/app-spike-192.png?v=4", urgent: true };
         const r = await (await import("./webpush.js")).sendToUsers(Object.fromEntries(users.docs.filter((d) => d.data().alertOn !== false).map((d) => [d.id, [msg]])));
         if (r.devices) log.push(`이슈 급증 폰 알림: 기기 ${r.devices}대`);
       } catch (e) { log.push(`이슈 급증 폰 알림 실패: ${e.message}`.slice(0, 120)); }
       log.push(`이슈 급증 알림: ${s.label} ${s.recent}건 (평소 ${s.base}) → ${n}명`);
     }
   }
+
+  // ①-2 새로 번지는 품질 이슈 낱말 찾기 → 이슈어·우선 검색어 자동 추가 (trend.js)
+  try { const { runTrend } = await import("./trend.js"); await runTrend(log); } catch (e) { log.push(`새 이슈 감지 오류: ${e.message}`.slice(0, 120)); }
 
   // ② 수집 중단 감시 (관리자에게)
   if (cfg.health !== false) {

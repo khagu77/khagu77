@@ -1307,3 +1307,34 @@ test("관심 유튜버: 숏츠만 연달아(모크리TV 싼타페 컬러 숏츠�
   const b = { channel: "youtube", short: true, title: "더 뉴 싼타페 페리 XRT 트림 내장 인테리어 #더뉴싼타페 #싼타페XRT", targets: ["싼타페"] };
   assert.equal(sameYtTopic(ytTopic(b), ytTopic(a)), true);
 });
+
+test("새 이슈 감지: 며칠 조용하던 '라디에이터'가 하루 수십 건 → 감지 · 우선 검색어 '아이오닉6 라디에이터'·'라디에이터 누수'", async () => {
+  const { findTrends, trendQueries } = await import("../src/trend.js");
+  const now = Date.parse("2026-12-15T12:00:00+09:00");
+  const H3 = 3 * 3600e3, sk = (t) => String(Math.floor(t / H3));
+  const w = {
+    라디에이터: { d: { "20261209": 1, "20261210": 0, "20261211": 1, "20261214": 2, "20261215": 18 }, s: { [sk(now)]: 10, [sk(now - H3)]: 8 }, p: 20, n: 22, m: { 아이오닉6: 15 }, c: { 누수: 14, 터짐: 3 }, t: ["아이오닉6 라디에이터 터짐"], src: ["전기차 동호회"] },
+    디자인: { d: { "20261215": 12 }, s: { [sk(now)]: 12 }, p: 2, n: 12, m: {}, c: {}, t: [], src: [] },
+    누수꾼: { d: { "20261209": 9, "20261210": 9, "20261211": 9, "20261212": 9, "20261213": 9, "20261214": 9, "20261215": 10 }, s: { [sk(now)]: 10 }, p: 10, n: 10, m: {}, c: {}, t: [], src: [] },
+  };
+  const f = findTrends(w, now);
+  assert.deepEqual(f.map((x) => x.w), ["라디에이터"]);
+  assert.deepEqual(trendQueries(f[0]), ["아이오닉6 라디에이터", "라디에이터 누수"]);
+});
+
+test("이슈 하루 확산: 2시간에 안 몰려도 오늘 건수가 평소의 3배 넘게 많으면 알림 (아이오닉6 누수)", async () => {
+  const { findDaySpikes } = await import("../src/watch.js");
+  const now = Date.parse("2026-12-15T15:00:00+09:00");
+  const keys = { "sk:아이오닉6|누유·누수": { d: { "20261210": 1, "20261211": 2, "20261212": 3, "20261213": 2, "20261215": 12 }, h: {}, src: {} }, "sk:그랜저|누유·누수": { d: { "20261208": 5, "20261209": 5, "20261210": 5, "20261211": 5, "20261212": 5, "20261213": 5, "20261214": 5, "20261215": 9 }, h: {}, src: {} } };
+  assert.deepEqual(findDaySpikes(keys, now).map((x) => x.k), ["sk:아이오닉6|누유·누수"]);
+});
+
+test("이슈 지속: 하루로는 기준에 못 미쳐도 사흘 연속 이어지면 알림", async () => {
+  const { findDaySpikes } = await import("../src/watch.js");
+  const now = Date.parse("2026-12-15T15:00:00+09:00");
+  const keys = { "sk:아이오닉6|누유·누수": { d: { "20261209": 1, "20261211": 1, "20261213": 6, "20261214": 6, "20261215": 4 }, h: {}, src: {} }, "sk:그랜저|누유·누수": { d: { "20261208": 4, "20261209": 4, "20261210": 4, "20261211": 4, "20261212": 4, "20261213": 4, "20261214": 4, "20261215": 4 }, h: {}, src: {} } };
+  const r = findDaySpikes(keys, now);
+  assert.deepEqual(r.map((x) => x.k), ["sk:아이오닉6|누유·누수"]);
+  assert.equal(r[0].persist, true);
+  assert.equal(r[0].recent, 16);
+});

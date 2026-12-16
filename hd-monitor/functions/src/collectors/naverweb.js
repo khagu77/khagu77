@@ -181,8 +181,12 @@ export async function collectNaverWeb({ queries, settings, log, force = false, k
   //  검색 횟수는 그대로 (일반 순번에서 1번을 내줌)
   let pri = 0;
   if (kinds.includes("cafe") && perTick > 1) {
-    const ca = (st.ca || 0) % CAFE_ACC.length;
-    todo.push({ q: CAFE_ACC[ca], k: "cafe" });
+    // 새로 번지는 품질 이슈의 우선 검색어('아이오닉6 라디에이터' 등 · trend.js)도 같은 줄에서 돌아가며 찾음
+    let tq = [];
+    try { tq = await (await import("../trend.js")).activeTrendQueries(); } catch {}
+    const lane = [...CAFE_ACC, ...tq];
+    const ca = (st.ca || 0) % lane.length;
+    todo.push({ q: lane[ca], k: "cafe" });
     st.ca = ca + 1;
     pri = 1;
   }
@@ -256,6 +260,6 @@ export async function collectNaverWeb({ queries, settings, log, force = false, k
   st.i = i;
   st.day = kstParts().day;
   await Promise.all([setState("naverweb", st), setState("naverweb_seen", seenDoc)]);
-  log.push(`네이버 검색 화면: ${used}쪽 읽음 (전체 ${calls.length}개 중 ${todo.length}개 차례${pri ? ` · 카페 사고 우선 '${todo[0].q}'` : ""}), 받은 글 ${out.length}건`);
+  log.push(`네이버 검색 화면: ${used}쪽 읽음 (전체 ${calls.length}개 중 ${todo.length}개 차례${pri ? ` · 카페 우선 '${todo[0].q}'` : ""}), 받은 글 ${out.length}건`);
   return out;
 }

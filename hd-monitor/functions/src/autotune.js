@@ -78,7 +78,7 @@ export async function tallyAutoTune(created) {
 const sum = (c) => Object.values(c.d || {}).reduce((a, b) => a + b, 0);
 const ruleList = (rules) => String(rules || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean);
 
-async function addLog(e) {
+export async function addLog(e) {
   return db.collection("kwlog").add({ at: FieldValue.serverTimestamp(), by: "auto", undone: false, ...e });
 }
 
@@ -172,7 +172,7 @@ export async function runAutoTune({ log = [], force = false } = {}) {
   return { added: addedNow, removed: removedNow, suggested: suggestedNow };
 }
 
-async function notifyAdmins(settings, added, removed, suggested, log) {
+export async function notifyAdmins(settings, added, removed, suggested, log, head = "🤖 키워드 자동 고도화") {
   try {
     const { kakaoSend } = await import("./kakao.js");
     const { SITE_URL } = await import("./alerts.js");
@@ -180,7 +180,7 @@ async function notifyAdmins(settings, added, removed, suggested, log) {
     if (!secrets.kakaoRestKey) return;
     const q = await db.collection("users").where("status", "==", "active").where("role", "==", "admin").get();
     const text = [
-      "🤖 키워드 자동 고도화",
+      head,
       added.length ? `➕ 추가: ${added.join(", ")}` : "",
       removed.length ? `➖ 삭제: ${removed.join(", ")}` : "",
       suggested.length ? `💡 삭제 추천: ${suggested.join(", ")}` : "",
