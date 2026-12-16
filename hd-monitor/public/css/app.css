@@ -2668,7 +2668,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .card.filters .qstep .input { height: 48px; font-size: 16px; font-weight: 600; padding-left: 74px; padding-right: 56px; border: 2px solid var(--brand); border-radius: 14px; background: color-mix(in srgb, var(--brand) 12%, var(--bg)); color: var(--text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent), 0 6px 22px color-mix(in srgb, var(--brand) 30%, transparent); }
   .card.filters .qstep .input::placeholder { color: color-mix(in srgb, var(--brand) 70%, var(--text)); font-weight: 500; opacity: 1; }
   .card.filters .qstep .input:focus { outline: none; border-color: var(--brand-2); box-shadow: 0 0 0 5px color-mix(in srgb, var(--brand-2) 30%, transparent), 0 8px 28px color-mix(in srgb, var(--brand) 45%, transparent); }
-  .card.filters .qstep .qlv { left: 10px; padding: 4px 8px; border-radius: 8px; background: var(--brand); color: var(--brand-ink); font-size: 12px; font-weight: 800; }
+  .card.filters .qstep .qlv { left: 10px; padding: 4px 8px; border-radius: 8px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 800; }
   .card.filters .qstep .qlv::before { content: "🔍 "; }
   .card.filters .qstep .qcnt { font-size: 12px; font-weight: 700; color: var(--brand); }
   .card.filters #qAdd { height: 40px; padding: 0 14px; font-size: 13px; font-weight: 700; border: 1.5px solid var(--brand); color: var(--brand); border-radius: 12px; }
