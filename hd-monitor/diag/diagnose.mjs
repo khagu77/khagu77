@@ -7,7 +7,7 @@ const now = Date.now();
 for (const k of ["runs", "ext_runs"]) for (const r of (await getState(k)).items || []) {
   const at = r.at?.toMillis?.() || +new Date(r.at || 0);
   if (now - at > 8 * 3600e3) continue;
-  for (const l of r.log || []) if (/카톡|카카오|kakao/i.test(l)) console.log(" R", k, kst(r.at), String(l).slice(0, 160));
+  for (const l of r.log || []) if (/카톡|카카오|kakao|알림|보냄|명\b/i.test(l)) console.log(" R", k, kst(r.at), String(l).slice(0, 160));
 }
 const ar = await getState("alert_recent");
-console.log(" R 마지막 카톡 기록", JSON.stringify(Object.keys(ar)).slice(0, 200));
+const it = (ar.items || []).slice(-8); for (const x of it) console.log(" R 보낸 알림", kst(x.at), String(x.t || x.title || JSON.stringify(x)).slice(0, 80));
