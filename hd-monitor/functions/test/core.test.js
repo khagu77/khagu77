@@ -1288,3 +1288,15 @@ test("성향 사전 자동 학습: 숫자·차종·정비소 이름·흔한 말�
   for (const w of ["9만4584대", "18개", "5개사", "아이오닉6", "봉고3", "블루핸즈", "하이테크", "점검", "또는", "예의"]) assert.ok(!t.includes(w), w);
   for (const w of ["냉각수", "누수", "이물질", "라디에이터", "리콜"]) assert.ok(t.includes(w), w);
 });
+
+test("관심 유튜버: 본 영상을 보낸 뒤 같은 내용을 쪼갠 숏츠는 같은 내용으로 봄 (다른 차종 숏츠는 따로)", async () => {
+  const { ytTopic, sameYtTopic, isYtShort } = await import("../src/alerts.js");
+  const main = { channel: "youtube", title: "신형 싼타페 XRT, 겉모습만 바뀐 줄 알았는데 이 기능까지!?", targets: ["싼타페"], url: "https://www.youtube.com/watch?v=03FKz8pzXKU" };
+  const s1 = { channel: "youtube", short: true, title: "신형 싼타페 한솥도시락 졸업 ?!🤩", targets: ["싼타페"], url: "https://www.youtube.com/shorts/FwVfUVBeqTg" };
+  const s2 = { channel: "youtube", short: true, title: "팰리세이드 풀체인지 힘들게 접지 마세요 3열 전동 폴딩 시트", targets: ["팰리세이드"], url: "https://www.youtube.com/shorts/jA1X7teaUj8" };
+  const s3 = { channel: "youtube", short: true, title: "충전도 테슬라식으로? 왜요?", targets: [], url: "https://www.youtube.com/shorts/br8X9ji23dA" };
+  assert.equal(isYtShort(s1), 1); assert.equal(isYtShort(main), 0);
+  assert.equal(sameYtTopic(ytTopic(s1), ytTopic(main)), true);
+  assert.equal(sameYtTopic(ytTopic(s2), ytTopic(main)), false);
+  assert.equal(sameYtTopic(ytTopic(s3), ytTopic(main)), false);
+});

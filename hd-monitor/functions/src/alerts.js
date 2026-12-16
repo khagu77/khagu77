@@ -348,6 +348,21 @@ const CAR_IN_TITLE = /차량|자동차|승용차|전기차|화물차|트럭|버�
 const tms = (p) => (p.time?.toMillis ? p.time.toMillis() : p.time instanceof Date ? p.time.getTime() : Date.now());
 // opts.resend: 자가 점검이 '놓친 언론 사고 기사'를 다시 보낼 때 — 시간·제외 규칙 거르기는 건너뛰고(이미 골라 둔 글),
 //  같은 사고 중복·해외·AI '사고 아님' 거르기는 그대로 · 보낸 글 id 목록을 돌려줌
+// 유튜브 숏츠 · 채널 · 내용(차종 + 제목 낱말) — 본 영상을 쪼갠 숏츠 거르기용
+export const isYtShort = (p) => p.channel === "youtube" && (p.short === true || /\/shorts\//.test(p.url || "")) ? 1 : 0;
+const ytCh = (p) => String(p.sourceId || p.source || "");
+const YT_STOP = new Set(["신형", "현대", "현대차", "제네시스", "공개", "최초", "리뷰", "실물", "영상", "하이라이트", "shorts", "short", "이거", "진짜", "정말", "과연", "드디어", "출시", "신차", "페이스리프트", "페리", "부분변경", "풀체인지"]);
+export function ytTopic(p) {
+  const m = [...new Set(modelsIn(p, 3).map((x) => String(x).split(" ")[0]))];
+  const w = [...new Set((String(p.title || "").replace(/#[^\s#]+/g, " ").toLowerCase().match(/[가-힣a-z0-9]{2,}/g) || []).filter((x) => !YT_STOP.has(x)))].slice(0, 20);
+  return { m, w };
+}
+// 같은 차종이 나오면 같은 내용 · 차종이 안 나오면 제목 낱말이 2개 이상 겹칠 때
+export function sameYtTopic(a, b) {
+  if (a.m.length && (b.m || []).length) return a.m.some((x) => b.m.includes(x));
+  return a.w.filter((x) => (b.w || []).includes(x)).length >= 2;
+}
+
 export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 동호회·유튜브는 관심 목록(관심 동호회 51곳 · 관심 유튜브)에서 나온 글만 알림 (설정에서 끌 수 있음)
   const favOnly = { cafe: true, youtube: true, ...(ctx.settings.alert?.favOnly || {}) };
@@ -418,8 +433,16 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   const picked = [];
   // 같은 사고 기사가 한 번에 여러 개 들어오면 차종이 확인되는 기사를 대표로 (글에 차종 → 그다음 먼저 나온 순)
   const hasModel = (p) => !!(modelsIn(p, 1).length || (p.channel === "cafe" && sourceModel(p, true)));
-  cand.sort((a, b) => (hasModel(b) - hasModel(a)) || (tms(a) - tms(b)));
+  // 유튜브 숏츠는 맨 뒤로 (같은 묶음에 본 영상이 있으면 본 영상을 먼저 보고 숏츠를 거름)
+  cand.sort((a, b) => (isYtShort(a) - isYtShort(b)) || (hasModel(b) - hasModel(a)) || (tms(a) - tms(b)));
+  // 관심 유튜버가 본 영상을 카톡으로 보낸 뒤 7일 안에 올린, 같은 내용을 쪼갠 숏츠는 보내지 않음
+  const ytMain = (st.ytMain || []).filter((x) => x.at > now - 7 * 86400e3);
   for (const p of cand) {
+    if (isYtShort(p) && p.fav) {
+      const me = ytTopic(p);
+      const main = ytMain.find((x) => x.ch === ytCh(p) && sameYtTopic(me, x));
+      if (main) { log.push(`알림: 본 영상 보낸 숏츠 뺌 · ${String(p.title).slice(0, 24)} ← ${String(main.t).slice(0, 24)}`.slice(0, 200)); continue; }
+    }
     // 꼭 받을 글(관심 채널 등)은 다른 매체에 비슷한 제목이 이미 나갔어도 보냄 (같은 글만 한 번)
     const sim = findSimilar(p.title, recent, th);
     if (sim && (!p.must || sim.item.id === p.id)) { missAcc(p, `비슷한 제목 이미 보냄: ${String(sim.item.t || "").slice(0, 24)}`); continue; }
@@ -432,6 +455,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     const prev = kind && recent.find((x) => x.id !== p.id && x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead)); // 같은 글이 전에 보내다 실패한 기록은 빼고
     if (prev) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); missAcc(p, `같은 사고 이미 보냄: ${String(prev.t).slice(0, 24)}`); continue; }
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
+    if (p.channel === "youtube" && p.fav && !isYtShort(p) && ytCh(p)) ytMain.push({ ch: ytCh(p), t: String(p.title).slice(0, 80), at: now, id: p.id, ...ytTopic(p) });
     picked.push(p);
   }
   // ── 구글 뉴스 글 실제 작성일 확인 (모든 종류) ──
@@ -588,7 +612,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
       if (x.u && x.u !== p.url) p._relUrls = [...new Set([...(p._relUrls || []), x.u])].slice(-4);
     }
   }
-  await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300) });
+  await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300), ytMain: ytMain.slice(-200) });
   // 원문 본문을 못 읽은 사고 기사(구글 뉴스 등): 같은 사고를 다룬 다른 기사(네이버 뉴스 등) 본문으로 차종·원인을 읽음 (최대 4건)
   {
     const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && !p._body && (p._relUrls || []).some((u) => !/news\.google\./.test(u))).slice(0, 4);
