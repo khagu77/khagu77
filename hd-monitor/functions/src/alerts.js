@@ -353,7 +353,8 @@ export const isYtShort = (p) => p.channel === "youtube" && (p.short === true || 
 const ytCh = (p) => String(p.sourceId || p.source || "");
 const YT_STOP = new Set(["신형", "현대", "현대차", "제네시스", "공개", "최초", "리뷰", "실물", "영상", "하이라이트", "shorts", "short", "이거", "진짜", "정말", "과연", "드디어", "출시", "신차", "페이스리프트", "페리", "부분변경", "풀체인지"]);
 export function ytTopic(p) {
-  const m = [...new Set(modelsIn(p, 3).map((x) => String(x).split(" ")[0]))];
+  // 차종은 제목에서만 (설명란에 다른 차 이야기가 섞여 엉뚱한 차종으로 묶이지 않게 · 예: 렉스턴 영상 설명란의 싼타페)
+  const m = [...new Set(modelsIn({ ...p, desc: "" }, 3).map((x) => String(x).split(" ")[0]))];
   const w = [...new Set((String(p.title || "").replace(/#[^\s#]+/g, " ").toLowerCase().match(/[가-힣a-z0-9]{2,}/g) || []).filter((x) => !YT_STOP.has(x)))].slice(0, 20);
   return { m, w };
 }
