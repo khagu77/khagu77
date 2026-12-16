@@ -59,16 +59,23 @@ const ITEM_SCHEMA = {
 // 503(구글 쪽 모델 과부하)·500 은 바로 다시 시도하지 않음 → 그 모델만 15분 쉬고 다음 차례에
 //  · 우리 쪽 하루 사용 수(RPD)는 '처리된 요청'만 셈 (과부하 503 이 몫을 다 잡아먹어 18회가 금방 차고
 //    실제로는 몇 번 분석 못 한 채 오후 5시까지 멈추던 문제) — 정말 한도를 넘으면 Google 이 429 로 알려 줌
+export const asTimeout = (e) => {
+  if (e?.name !== "TimeoutError" && e?.name !== "AbortError") return e;
+  const t = new Error("Gemini 응답 시간 초과"); t.retry = true; t.timeout = true; return t;
+};
 async function gemini(posts, key, model, ex, onTry = () => {}) {
-  try { const r = await geminiOnce(posts, key, model, ex); onTry(); return r; } catch (e) {
+  try { const r = await geminiOnce(posts, key, model, ex).catch((e) => { throw asTimeout(e); }); onTry(); return r; } catch (e) {
     if (!e.retry) onTry();
     throw e;
   }
 }
 
-async function geminiOnce(posts, key, model, ex) {
+// 응답 대기 한도: 구글 서버가 느릴 때 끝없이 기다리다 서버 작업 전체가 시간 초과로 끊기던 문제 (알림 받기·AI 보충)
+//  · 시간 초과는 과부하(503)와 같이 다룸 (그 모델만 잠깐 쉼)
+export async function geminiOnce(posts, key, model, ex, timeoutMs = 90000) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
     method: "POST",
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: promptFor(posts, ex) }] }],
@@ -280,9 +287,11 @@ export async function alertSentiment(posts, settings, secrets, log = []) {
     // 구글 서버 붐빔(503·500)은 잠깐이라: 4초 뒤 같은 모델로 한 번 더 → 그래도 붐비면 다른 모델(flash)로
     const model = settings.ai?.alertModel || "gemini-flash-lite-latest";
     const ex = await manualExamples();
-    const once = (m) => geminiOnce(posts.slice(0, 30), secrets.geminiKey, m, ex);
+    // 알림 직전이라 한 번에 20초까지만 기다림 · 시간 초과면 같은 모델 다시 말고 바로 다른 모델로
+    const once = (m) => geminiOnce(posts.slice(0, 30), secrets.geminiKey, m, ex, 20000).catch((e) => { throw asTimeout(e); });
     const res = await once(model).catch(async (e) => {
       if (!e.retry) throw e;
+      if (e.timeout) { log.push("알림 성향 AI: 응답 시간 초과 → 다른 모델로"); return once(settings.ai?.geminiModel || "gemini-flash-latest"); }
       await new Promise((r) => setTimeout(r, 4000));
       return once(model).catch((e2) => { if (!e2.retry) throw e2; log.push(`알림 성향 AI: 모델 붐빔(${String(e2.message).slice(7, 10)}) → 다른 모델로`); return once(settings.ai?.geminiModel || "gemini-flash-latest"); });
     });

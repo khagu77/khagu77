@@ -473,7 +473,7 @@ export const restoreSettings = onCall({ timeoutSeconds: 540, memory: "2GiB" }, w
 
 
 // ── 크롬 확장(수집 도우미)이 보내는 글 받기: 사이트가 서버 접속을 막는 곳(뽐뿌 등)을 담당자 PC 크롬이 읽어 보냄 ──
-export const ingestExternal = onRequest({ timeoutSeconds: 120, memory: "512MiB", cpu: "gcf_gen1", concurrency: 1, invoker: "public" }, async (req, res) => {
+export const ingestExternal = onRequest({ timeoutSeconds: 300, memory: "512MiB", cpu: "gcf_gen1", concurrency: 1, invoker: "public" }, async (req, res) => {
   if (req.method !== "POST" && req.method !== "GET") { res.status(405).json({ error: "GET·POST 만 받습니다" }); return; }
   const token = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const secrets = await getSecrets();

@@ -1399,3 +1399,20 @@ test("오류 반복 감시: 이미 지난 기록만 있으면 다시 세지 않�
   assert.equal(repeatedErrors(old).length, 1);
   assert.equal(repeatedErrors([], 1).length, 0); // 지난 감시 뒤 새 기록이 없으면 알릴 것 없음
 });
+
+test("Gemini 성향 분석: 응답이 안 오면 정해진 시간에 끊고 '시간 초과(다시 시도 가능)'로 다룸", async () => {
+  const { geminiOnce, asTimeout } = await import("../src/ai.js");
+  const real = globalThis.fetch;
+  globalThis.fetch = (url, opt) => new Promise((_, rej) => opt.signal.addEventListener("abort", () => rej(opt.signal.reason)));
+  try {
+    const t0 = Date.now();
+    const keep = setTimeout(() => {}, 3000); // AbortSignal.timeout 타이머는 이벤트 루프를 붙잡지 않아서
+    const e = await geminiOnce([{ id: "a", title: "t" }], "k", "m", [], 50).then(() => null, (x) => x);
+    clearTimeout(keep);
+    assert.ok(e && Date.now() - t0 < 2000);
+    const t = asTimeout(e);
+    assert.equal(t.retry, true);
+    assert.equal(t.timeout, true);
+    assert.equal(asTimeout(new Error("x")).timeout, undefined);
+  } finally { globalThis.fetch = real; }
+});
