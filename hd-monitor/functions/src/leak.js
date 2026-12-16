@@ -15,7 +15,7 @@ export const LEAK_LAUNCHED = /(정식|공식)\s*출시|출시\s*(됐|되었|했|
 // ── 이미 공식 공개된 차 (디자인·가격 발표·사전계약·출시 뒤) ──
 //  글에 나온 현대차·제네시스 차종이 모두 공개된 차면 유출로 안 봄 (예: 디자인 공개 뒤 '싼타페 페이스리프트 주행 모습')
 //  · 기밀·대외비·내부 문건은 그래도 유출 · 부분변경만 공개된 차의 '풀체인지·차세대' 글은 다음 세대라 그대로 유출로 봄
-const MODELS = { 그랜저: /그랜저|grandeur/i, 쏘나타: /쏘나타|sonata/i, 아반떼: /아반떼|avante|elantra/i, 싼타페: /싼타페|산타페|santa\s*-?\s*fe/i, 투싼: /투싼|tucson/i, 팰리세이드: /팰리세이드|palisade/i, 코나: /코나|kona/i, 캐스퍼: /캐스퍼|casper/i, 스타리아: /스타리아|staria/i, 넥쏘: /넥쏘|nexo/i, 베뉴: /베뉴|venue/i, 아이오닉5: /아이오닉\s*5|ioniq\s*5/i, 아이오닉6: /아이오닉\s*6|ioniq\s*6/i, 아이오닉9: /아이오닉\s*9|ioniq\s*9/i, G70: /(?<![a-z0-9])g70(?![0-9])/i, G80: /(?<![a-z0-9])g80(?![0-9])/i, G90: /(?<![a-z0-9])g90(?![0-9])/i, GV60: /gv60/i, GV70: /gv70/i, GV80: /gv80/i, GV90: /gv90/i };
+const MODELS = { 그랜저: /그랜저|grandeur/i, 쏘나타: /쏘나타|sonata/i, 아반떼: /아반떼(?!\s*n(?![a-z]|\s*라인))|avante(?!\s*n\b)|elantra(?!\s*n\b)/i, 아반떼N: /아반떼\s*n(?![a-z]|\s*라인)|cn8\s*n\b|(?:avante|elantra)\s*n\b(?!\s*line)/i, 싼타페: /싼타페|산타페|santa\s*-?\s*fe/i, 투싼: /투싼|tucson/i, 팰리세이드: /팰리세이드|palisade/i, 코나: /코나|kona/i, 캐스퍼: /캐스퍼|casper/i, 스타리아: /스타리아|staria/i, 넥쏘: /넥쏘|nexo/i, 베뉴: /베뉴|venue/i, 아이오닉5: /아이오닉\s*5|ioniq\s*5/i, 아이오닉6: /아이오닉\s*6|ioniq\s*6/i, 아이오닉9: /아이오닉\s*9|ioniq\s*9/i, G70: /(?<![a-z0-9])g70(?![0-9])/i, G80: /(?<![a-z0-9])g80(?![0-9])/i, G90: /(?<![a-z0-9])g90(?![0-9])/i, GV60: /gv60/i, GV70: /gv70/i, GV80: /gv80/i, GV90: /gv90/i };
 export const revealedModels = (t) => Object.keys(MODELS).filter((m) => MODELS[m].test(t));
 // 직접 적어 둔 공개 차 (at부터 150일) · 기사로 자동 기록되는 것은 status/revealed
 const REVEALED_SEED = { 싼타페: { at: "2026-12-01", kind: "pe" }, 그랜저: { at: "2026-12-01", kind: "pe" }, G90: { at: "2026-12-01", kind: "pe" } };
@@ -32,5 +32,10 @@ export const revealedText = (t, now = Date.now()) => {
 };
 // 해시태그(#신차 #신형 #자동차상식 …)는 아무 글에나 붙는 꼬리표라 '신차 말 + 사진·실물' 조합 판단에서는 뺌 (예: 'GV90 실물 보면 문부터 놀람 … #신차')
 const noTags = (t) => String(t).replace(/#[^\s#]+/g, " ");
-const leakRaw = (t) => { const u = noTags(t); return LEAK_STRONG.test(t) || (LEAK_NEW.test(u) && LEAK_SHOW.test(u) && !LEAK_NOT.test(t) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_DOC.test(u) && !LEAK_DOC_NOT.test(t)); };
+// 출시 전 차의 시험차·위장 차량 목격담: '차세대·풀체인지 + 시험차·포착·목격'이면 '구매·가격·비교' 같은 말이 섞여도 유출로 봄
+//  (예: '차세대 아반떼 N … 빨간 브렘보 브레이크 포착 … 현행 아반떼 N을 구매하시겠어요?') · 시승·출고 후기 같은 출시 뒤 글은 아님
+export const LEAK_SPOT = /시험\s*차|테스트\s*차|위장\s*랩|포착|목격|카\s*스파팅|카\s*스팟팅/;
+const NEXT_NEW = /풀\s*체인지|완전\s*변경|차세대|다음\s*세대|신형|\b[A-Z]{1,3}\d{1,2}\s*N\b/i;
+const SPOT_NOT = /후기|시공|썬팅|선팅|틴팅|\bppf\b|코팅|계약|출고|인수|시승|견적|할인|프로모션|이벤트|딜러|대리점|용품|광택|랩핑|래핑|장착/i;
+const leakRaw = (t) => { const u = noTags(t); return LEAK_STRONG.test(t) || (NEXT_NEW.test(u) && LEAK_SPOT.test(u) && !SPOT_NOT.test(u.replace(/위장\s*랩핑|위장\s*래핑/g, " ")) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_SHOW.test(u) && !LEAK_NOT.test(t) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_DOC.test(u) && !LEAK_DOC_NOT.test(t)); };
 export const leakText = (t) => leakRaw(t) && !revealedText(t);

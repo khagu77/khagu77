@@ -1167,6 +1167,18 @@ test("유출: 해시태그 #신차는 신차 말로 안 봄 (이미 나온 차 �
   setRevealed({});
 });
 
+test("유출: 아반떼N(CN8 N) 시험차·포착 글 · 기본 아반떼가 공개돼도 N은 따로", () => {
+  setRevealed({}, false);
+  assert.equal(leakTextT("차세대 아반떼 N, 무려 355마력? 빨간 브렘보 브레이크 포착 🔥 여러분이라면 현행 아반떼 N을 구매하시겠어요? #아반떼N"), true);
+  assert.equal(leakTextT("[중국 베이징] 위장랩핑한 CN8 신형 아반떼 목격했습니다."), true);
+  assert.equal(leakTextT("신형 아반떼 시승 후기 포착"), false);
+  assert.equal(leakTextT("신형 아반떼 출고 했습니다 실물 사진"), false);
+  setRevealed({ 아반떼: { at: "2026-12-01", kind: "full" } }, false);
+  assert.equal(leakTextT("신형 아반떼 CN8 실물 포착"), false);
+  assert.equal(leakTextT("차세대 아반떼 N 시험차 포착"), true);
+  setRevealed({});
+});
+
 test("유출: 다른 브랜드 차 실물·페리 글은 유출 아님 (예: BMW i7)", async () => {
   const { isLeak } = await import("../src/alerts.js");
   setRevealed({}, false);
