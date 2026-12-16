@@ -1338,3 +1338,18 @@ test("이슈 지속: 하루로는 기준에 못 미쳐도 사흘 연속 이어�
   assert.equal(r[0].persist, true);
   assert.equal(r[0].recent, 16);
 });
+
+test("오류 반복 감시: 같은 오류 2번 이상만 · 외부 서비스 붐빔(503·429)은 빼고 · 다음 자동 점검 시각", async () => {
+  const { repeatedErrors, nextFixAt } = await import("../src/watch.js");
+  const r = repeatedErrors([
+    "새 이슈 집계 오류: 3 INVALID_ARGUMENT: too many index entries for entity /state/trend",
+    "새 이슈 집계 오류: 3 INVALID_ARGUMENT: too many index entries for entity /state/trend",
+    "최종 검수 건너뜀(그대로 보냄): HTTP 429", "최종 검수 건너뜀(그대로 보냄): HTTP 429",
+    "AI 성향 분석 실패: Gemini 503", "AI 성향 분석 실패: Gemini 503", "한 번만 난 오류",
+  ]);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].n, 2);
+  const now = Date.parse("2026-12-16T16:20:00+09:00");
+  assert.equal(new Date(nextFixAt(now, 37) + 9 * 3600e3).toISOString().slice(11, 16), "16:37");
+  assert.equal(new Date(nextFixAt(now, 10) + 9 * 3600e3).toISOString().slice(11, 16), "17:10");
+});

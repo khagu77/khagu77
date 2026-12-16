@@ -185,6 +185,9 @@ export async function runWatch(log = []) {
   // ①-2 새로 번지는 품질 이슈 낱말 찾기 → 이슈어·우선 검색어 자동 추가 (trend.js)
   try { const { runTrend } = await import("./trend.js"); await runTrend(log); } catch (e) { log.push(`새 이슈 감지 오류: ${e.message}`.slice(0, 120)); }
 
+  // ①-3 오류 반복 감시 → 관리자 카톡 (언제 자동 점검이 고쳐 배포하는지까지)
+  if (cfg.errors !== false) { try { await watchErrors(settings, site, now, log); } catch (e) { log.push(`오류 감시 실패: ${e.message}`.slice(0, 120)); } }
+
   // ② 수집 중단 감시 (관리자에게)
   if (cfg.health !== false) {
     const status = (await db.doc("status/main").get()).data() || {};
@@ -229,4 +232,52 @@ export async function runWatch(log = []) {
   }
   await setState("watch", { ...(await getState("watch")), alerted });
   return log;
+}
+
+// ── 오류 반복 감시 ──
+//  최근 1시간 수집 기록(서버 5분 수집 · PC 수집 도우미)에 같은 오류가 2번 넘게 나오면 관리자에게 카톡
+//  → 매시간 도는 자동 점검(Claude Code 예약 작업)이 state/errwatch 를 읽고 원인을 고쳐 테스트 통과 시 배포 · 결과 보고
+//  외부 서비스가 잠깐 붐빈 것(Gemini 503·429 등)과 이미 다른 길로 처리되는 것은 셈하지 않음
+const ERR_RE = /오류|실패|rror|INVALID|막힘|denied|not a function|undefined|Cannot /;
+const ERR_SKIP = /Gemini 503|과부하|high demand|최종 검수 건너뜀|폰 알림 실패|자동 고도화 알림 실패|\b429\b|\b503\b|붐빔|한도|카톡 발송 실패|알림 실패 \(/;
+export const errKey = (l) => String(l).replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 70);
+export function repeatedErrors(lines, min = 2) {
+  const m = new Map();
+  for (const l of lines) {
+    if (!ERR_RE.test(l) || ERR_SKIP.test(l)) continue;
+    const k = errKey(l);
+    const e = m.get(k) || { k, n: 0, sample: String(l).slice(0, 160) };
+    e.n++; m.set(k, e);
+  }
+  return [...m.values()].filter((e) => e.n >= min).sort((a, b) => b.n - a.n);
+}
+// 자동 점검 예약 작업이 도는 분(매시간 · KST) — 예약 작업을 바꾸면 settings.watch.autoFixMinute 로 맞춤
+export const AUTO_FIX_MINUTE = 8; // 예약 작업: 매시간 8분 (KST)
+export function nextFixAt(now, minute = AUTO_FIX_MINUTE) {
+  const d = new Date(now); d.setUTCSeconds(0, 0); d.setUTCMinutes(minute);
+  if (d.getTime() <= now + 60e3) d.setTime(d.getTime() + 3600e3);
+  return d.getTime();
+}
+const hm = (t) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16);
+async function watchErrors(settings, site, now, log) {
+  const tms = (r) => r.at?.toMillis?.() || +new Date(r.at || 0);
+  const lines = [];
+  for (const [k, nm] of [["runs", "서버"], ["ext_runs", "수집 도우미"]]) for (const r of (await getState(k)).items || []) if (now - tms(r) < 3600e3) for (const l of r.log || []) lines.push(`${String(l)}`);
+  const rep = repeatedErrors(lines);
+  const st = await getState("errwatch");
+  const items = st.items || [];
+  const fresh = [];
+  for (const e of rep) {
+    const old = items.find((x) => x.k === e.k);
+    if (old) { old.n = (old.n || 0) + e.n; old.last = now; old.sample = e.sample; if (old.fixedAt && now - old.fixedAt > 0) { old.reopened = now; delete old.fixedAt; } }
+    else items.push({ k: e.k, n: e.n, sample: e.sample, first: now, last: now });
+    const it = items.find((x) => x.k === e.k);
+    if (!it.alertedAt || now - it.alertedAt > 6 * 3600e3) { it.alertedAt = now; fresh.push(it); }
+  }
+  await setState("errwatch", { items: items.filter((x) => now - x.last < 7 * 86400e3).slice(-50), lastCheck: now });
+  if (!fresh.length) return;
+  const at = nextFixAt(now, Number(settings.watch?.autoFixMinute ?? AUTO_FIX_MINUTE));
+  const text = [`🛠 시스템 오류 감지 (최근 1시간 반복)`, ...fresh.slice(0, 3).map((x) => `· ${x.sample.slice(0, 70)}`), `→ ${hm(at)} 자동 점검에서 원인을 찾아 고치고 배포한 뒤 결과를 알려 드려요`].join("\n");
+  const n = await sendTo((u) => u.role === "admin" && u.alertOn !== false, text, `${site}/#/dashboard`, log);
+  log.push(`오류 반복 알림: ${fresh.length}종 → 관리자 ${n}명 (자동 점검 ${hm(at)})`);
 }
