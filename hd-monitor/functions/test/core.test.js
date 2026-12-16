@@ -1177,6 +1177,8 @@ test("유출: 아반떼N(CN8 N) 시험차·포착 글 · 기본 아반떼가 공
   assert.equal(leakTextT("신형 아반떼 CN8 실물 포착"), false);
   assert.equal(leakTextT("차세대 아반떼 N 시험차 포착"), true);
   setRevealed({});
+  assert.equal(leakTextT("8세대 신형 아반떼(CN8), 직접 포착한 실물"), false);
+  assert.equal(leakTextT("차세대 아반떼 N 위장막 시험차 포착"), true);
 });
 
 test("유출: 다른 브랜드 차 실물·페리 글은 유출 아님 (예: BMW i7)", async () => {
