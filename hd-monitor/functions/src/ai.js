@@ -277,7 +277,15 @@ export async function alertSentiment(posts, settings, secrets, log = []) {
   if (st.blockedUntil > Date.now() || (st.used || 0) >= (Number(settings.ai?.alertSentDailyMax) || 150)) return null;
   st.used = (st.used || 0) + 1; st.lastAt = Date.now();
   try {
-    const res = await geminiOnce(posts.slice(0, 30), secrets.geminiKey, settings.ai?.alertModel || "gemini-flash-lite-latest", await manualExamples());
+    // 구글 서버 붐빔(503·500)은 잠깐이라: 4초 뒤 같은 모델로 한 번 더 → 그래도 붐비면 다른 모델(flash)로
+    const model = settings.ai?.alertModel || "gemini-flash-lite-latest";
+    const ex = await manualExamples();
+    const once = (m) => geminiOnce(posts.slice(0, 30), secrets.geminiKey, m, ex);
+    const res = await once(model).catch(async (e) => {
+      if (!e.retry) throw e;
+      await new Promise((r) => setTimeout(r, 4000));
+      return once(model).catch((e2) => { if (!e2.retry) throw e2; log.push(`알림 성향 AI: 모델 붐빔(${String(e2.message).slice(7, 10)}) → 다른 모델로`); return once(settings.ai?.geminiModel || "gemini-flash-latest"); });
+    });
     st.lastErr = null;
     await setState("ai_alert_sent", st);
     const ids = new Set(posts.map((p) => p.id));
