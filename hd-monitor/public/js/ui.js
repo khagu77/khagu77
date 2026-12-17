@@ -89,7 +89,9 @@ export const srcPill = (p) => {
   const club = p.channel === "cafe" ? String((p.sourceId && !String(p.sourceId).startsWith("#") ? p.sourceId : "") || clubFromUrl(p.url)).toLowerCase() : "";
   const fav = club && realName(cafeNames.get(club), club) ? cafeTitle(club) : "";
   const name = String(fav || sourceName(p) || CH[p.channel]?.name || "").replace(/\s*(국산차|자동차당|자동차포럼|자유게시판|새로운소식|모두의공원)$/, "") || CH[p.channel]?.name;
-  return `<span class="src-pill ch-${esc(p.channel)}" title="${esc(p.source || sourceName(p) || (p.channel === "cafe" ? `카페 주소 ID: ${p.sourceId || ""} (이름 확인 중)` : ""))}">${esc(name)}</span>`;
+  // 인싸케이(꼭 받는 핵심 유튜브 채널): 목록에서 바로 눈에 띄게 금빛 반짝임 뱃지
+  const star = p.channel === "youtube" && /인싸\s*케이/i.test(`${name} ${p.source || ""}`) ? " src-star" : "";
+  return `<span class="src-pill ch-${esc(p.channel)}${star}" title="${esc(p.source || sourceName(p) || (p.channel === "cafe" ? `카페 주소 ID: ${p.sourceId || ""} (이름 확인 중)` : ""))}">${esc(name)}</span>`;
 };
 // 숏츠: 저장할 때 표시했거나 주소에 /shorts/ 가 있으면
 export const isShorts = (p) => p.channel === "youtube" && (p.short === true || /\/shorts\//.test(String(p.url || "")));
