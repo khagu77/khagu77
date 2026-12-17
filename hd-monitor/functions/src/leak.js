@@ -23,7 +23,10 @@ const REVEALED_SEED = { 싼타페: { at: "2026-12-01", kind: "pe" }, 그랜저: 
 // 디자인·가격 공개 뒤에는 기간 제한 없이 유출로 안 봄 · 다음 단계 차(다음 부분변경·다음 세대) 글만 다시 유출로
 const live = (r, now) => !!r && now >= Date.parse(r.at);
 const PE_WORD = /페이스\s*리프트|부분\s*변경|페리|\bF\/?L\b|\bPE\b/i;
-const nextStage = (r, t, now) => (r.kind === "pe" && NEXT_GEN.test(t)) || (r.kind !== "pe" && now - Date.parse(r.at) > 365 * 864e5 && PE_WORD.test(t));
+// '차세대 하이브리드·엔진·플랫폼 …'은 부품·기술 얘기라 다음 세대 차가 아님 (예: '더 뉴 싼타페 공개 … 차세대 하이브리드로 242마력')
+const NEXT_PART = /(?:차세대|다음\s*세대)\s*(?:하이브리드|hev|phev|파워\s*트레인|엔진|모터|변속기|배터리|플랫폼|디스플레이|인포테인먼트|운영\s*체제|소프트웨어|os|커넥트|시스템|기술|램프|라이팅|조명|헤드\s*램프|브레이크|서스펜션|타이어|e-?gmp|에어백)/gi;
+const noPart = (t) => String(t).replace(NEXT_PART, " ");
+const nextStage = (r, t, now) => (r.kind === "pe" && NEXT_GEN.test(noPart(t))) || (r.kind !== "pe" && now - Date.parse(r.at) > 365 * 864e5 && PE_WORD.test(t));
 let REVEALED = { ...REVEALED_SEED };
 export const revealedNow = (now = Date.now()) => Object.keys(REVEALED).filter((m) => { return live(REVEALED[m], now); });
 export const setRevealed = (m, seed = true) => { REVEALED = { ...(seed ? REVEALED_SEED : {}), ...(m || {}), ...(seed ? Object.fromEntries(Object.entries(REVEALED_SEED).filter(([, r]) => r.keep)) : {}) }; };
@@ -42,5 +45,5 @@ const noTags = (t) => String(t).replace(/#[^\s#]+/g, " ");
 export const LEAK_SPOT = /시험\s*차|테스트\s*차|위장\s*랩|포착|목격|카\s*스파팅|카\s*스팟팅/;
 const NEXT_NEW = /풀\s*체인지|완전\s*변경|차세대|다음\s*세대|신형|\b[A-Z]{1,3}\d{1,2}\s*N\b/i;
 const SPOT_NOT = /후기|시공|썬팅|선팅|틴팅|\bppf\b|코팅|계약|출고|인수|시승|견적|할인|프로모션|이벤트|딜러|대리점|용품|광택|랩핑|래핑|장착/i;
-const leakRaw = (t) => { const u = noTags(t); return LEAK_STRONG.test(t) || (NEXT_NEW.test(u) && LEAK_SPOT.test(u) && !SPOT_NOT.test(u.replace(/위장\s*랩핑|위장\s*래핑/g, " ")) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_SHOW.test(u) && !LEAK_NOT.test(t) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_DOC.test(u) && !LEAK_DOC_NOT.test(t)); };
+const leakRaw = (t) => { const u = noPart(noTags(t)); return LEAK_STRONG.test(t) || (NEXT_NEW.test(u) && LEAK_SPOT.test(u) && !SPOT_NOT.test(u.replace(/위장\s*랩핑|위장\s*래핑/g, " ")) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_SHOW.test(u) && !LEAK_NOT.test(t) && !LEAK_LAUNCHED.test(t)) || (LEAK_NEW.test(u) && LEAK_DOC.test(u) && !LEAK_DOC_NOT.test(t)); };
 export const leakText = (t) => leakRaw(t) && !revealedText(t);

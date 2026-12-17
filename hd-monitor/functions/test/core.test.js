@@ -1434,3 +1434,11 @@ test("가비지 → 이슈로 올릴 때 통계 차이에 시간대별 이슈도
   assert.equal(d.hourIssue["14"], 1); assert.equal(d.chIssue.cafe, 1);
   assert.equal(d.hour, undefined);
 });
+
+test("공개된 차(PE) 글의 '차세대 하이브리드'는 다음 세대 차로 안 봄 → 유출 아님", () => {
+  setRevealed({ 싼타페: { at: "2026-12-01", kind: "pe" } });
+  assert.equal(leakTextT("뒷모습 대수술, 더 뉴 싼타페 공개 🚙 H램프를 H-엣지 라이팅으로 바꿨습니다. 차세대 하이브리드로 242마력, 연비 15.6km/L. 가격은 아직 미공개예요. #신차"), false);
+  assert.equal(leakTextT("차세대 싼타페 풀체인지 시험차 포착 위장막"), true);
+  assert.equal(leakTextT("차세대 아반떼 N 시험차 포착 브렘보 브레이크"), true);
+  setRevealed({});
+});
