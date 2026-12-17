@@ -33,5 +33,15 @@ try {
   }
   for (const x of m.values()) console.log(" R 서버로그", x.fn, "| 횟수", x.n, "| 마지막", kst(x.at), "|", x.msg.slice(0, 180));
   if (!m.size) console.log(" R 서버로그 3시간 오류 없음");
+  // 메모리 한도 초과 (유튜브 분석 시스템 등): 24시간·7일 횟수 → 자주면 '한도 올리기 권장' (설정은 바꾸지 않고 알리기만)
+  const r7 = await c.request({ url: "https://logging.googleapis.com/v2/entries:list", method: "POST", data: { resourceNames: ["projects/linesquare--monitor"], filter: `timestamp>="${new Date(now - 7 * 864e5).toISOString()}" AND textPayload:"Memory limit of"`, orderBy: "timestamp desc", pageSize: 500 } });
+  const mem = {};
+  for (const e of r7.data.entries || []) {
+    const fn = e.resource?.labels?.service_name || e.resource?.labels?.function_name || "?";
+    const x = mem[fn] || (mem[fn] = { d1: 0, d7: 0, days: new Set(), limit: (String(e.textPayload).match(/of (\d+) MiB/) || [])[1] });
+    x.d7++; x.days.add(kst(e.timestamp).slice(0, 5));
+    if (now - Date.parse(e.timestamp) < 864e5) x.d1++;
+  }
+  for (const [fn, x] of Object.entries(mem)) console.log(" R 메모리초과", fn, "| 24시간", x.d1, "| 7일", x.d7, `(${x.days.size}일)`, "| 한도", x.limit, "MiB", x.d1 >= 3 || x.days.size >= 3 ? "| ⚠ 한도 올리기 권장" : "| 지켜보는 중");
 } catch (e) { console.log(" R 서버로그 못 읽음", String(e.message).slice(0, 120)); }
 console.log(" R 끝");
