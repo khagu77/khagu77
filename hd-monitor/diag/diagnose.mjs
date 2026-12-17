@@ -14,9 +14,10 @@ try {
   for (const f of cf.data.functions || []) if (/youtube/i.test(f.name)) console.log(" R 함수", f.name.split("/").slice(-3).join("/"), "| 메모리", f.serviceConfig?.availableMemory, "| CPU", f.serviceConfig?.availableCpu, "| 시간한도", f.serviceConfig?.timeoutSeconds, "| 최소", f.serviceConfig?.minInstanceCount, "| 최대", f.serviceConfig?.maxInstanceCount, "| 일정", f.eventTrigger ? "이벤트" : "HTTP");
 } catch (e) { console.log(" R 함수 못 읽음", String(e.message).slice(0, 150)); }
 // 7일 요청 기록: 건수·총 실행 시간(초)
+const SINCE = new Date(Date.now() - 7 * 864e5).toISOString();
 let tok = "", n = 0, sec = 0, mx = 0; const byDay = {};
 for (let i = 0; i < 20; i++) {
-  const r = await c.request({ url: "https://logging.googleapis.com/v2/entries:list", method: "POST", data: { resourceNames: [P], filter: `timestamp>="${new Date(Date.now() - 7 * 864e5).toISOString()}" AND resource.labels.service_name="hyundai-youtube-monitor" AND httpRequest.latency:*`, pageSize: 1000, pageToken: tok || undefined } });
+  const r = await c.request({ url: "https://logging.googleapis.com/v2/entries:list", method: "POST", data: { resourceNames: [P], filter: `timestamp>="${SINCE}" AND resource.labels.service_name="hyundai-youtube-monitor" AND httpRequest.latency:*`, pageSize: 1000, pageToken: tok || undefined } });
   for (const e of r.data.entries || []) { const l = parseFloat(String(e.httpRequest?.latency || "0").replace("s", "")) || 0; n++; sec += l; mx = Math.max(mx, l); const d = new Date(+new Date(e.timestamp) + 9 * 3600e3).toISOString().slice(5, 10); byDay[d] = (byDay[d] || 0) + l; }
   tok = r.data.nextPageToken; if (!tok) break;
 }
