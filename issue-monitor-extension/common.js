@@ -213,7 +213,50 @@ function isAttendancePost(text) {
 // 신차 이미지 유출 글 (액체 유출 '냉각수·오일 유출'과 구분: 이미지·사진·광고 촬영 등과 함께 쓰인 '유출')
 const LEAK_RE = /(이미지|사진|실물|실내|외관|디자인|렌더링|카탈로그|광고)\s*(이|가|컷)?\s*유출|유출\s*(된|됐|되었|사진|이미지|샷|컷)|광고\s*촬영\s*(중|현장)/;
 const SEVERE_RE = /시동\s?꺼짐|시동 불가|가속 불가|출력 제한|브레이크|제동|조향|화재|연기|과열|ICCU|고전압|배터리 (이상|불량)|연료\s?전지|누수|도어 열림|에어백|안전벨트|급발진|견인|결품|재발/;
-function keywordReportPick(rows, priorityCars) {
+// ---------------------------------------------------------------------------
+// PPT 작성 이력 비교 (담당자 지정 2026-12-16: 보고 필요는 지금까지 PPT 로 안 쓴 새 이슈 위주)
+// 같은 차종(기본 코드) + 요약 핵심 단어 2개 이상 겹치면 같은 이슈로 본다
+// ---------------------------------------------------------------------------
+const ISSUE_STOP = new Set("발생 불만 문의 관련 차량 증상 현상 문제 내용 경우 이후 이상 오류 불량 및 등 후 중 글 게재 공유 질문 호소 요청 확인 방법 원인 조치 지연 반복".split(" "));
+const ISSUE_JOSA_RE = /(으로|에서|에게|까지|부터|이랑|하고|은|는|이|가|을|를|에|도|만|과|와|의|로)$/;
+function issueTokens(s) {
+  const out = new Set();
+  for (let w of String(s || "").toLowerCase().split(/[^0-9a-z가-힣]+/)) {
+    if (w.length > 2) {
+      const m = w.match(ISSUE_JOSA_RE);
+      if (m && w.length - m[1].length >= 2) w = w.slice(0, -m[1].length);
+    }
+    if (w.length >= 2 && !ISSUE_STOP.has(w) && !/^\d+$/.test(w)) out.add(w);
+  }
+  return [...out];
+}
+const carBase = (c) => String(c || "").trim().split(/\s+/)[0].toUpperCase();
+// row(엑셀 행)와 같은 차종·같은 이슈로 PPT 에 쓴 횟수. hist: [{code, short, date}]
+function pptIssueCount(row, hist) {
+  if (!hist || !hist.length) return 0;
+  const base = carBase(row.car);
+  const q = issueTokens(`${row.summary || ""} ${row.title || ""}`);
+  if (!q.length) return 0;
+  let n = 0;
+  for (const h of hist) {
+    if (base && carBase(h.code) !== base) continue;
+    const ht = h._t || (h._t = issueTokens(h.short));
+    const hit = q.filter((a) => ht.some((b) => a === b || (Math.min(a.length, b.length) >= 2 && (a.includes(b) || b.includes(a))))).length;
+    if (hit >= 2) n++;
+  }
+  return n;
+}
+// 이미 많이 다룬 이슈라도 꼭 고를 글: 불만 강도 높음·반응 큼·언론 제보·공론화 등 (담당자 지정 2026-12-16)
+const PUBLICIZE_RE = /언론|기자|방송|뉴스\s*제보|제보\s*(했|하겠|할|예정|완료)|공론화|국민\s*청원|청원|소비자\s*(원|보호원)|리콜\s*센터|국토부|민원\s*(제기|넣|접수|넣었)|소송|변호사|집단\s*(행동|소송|민원)|불매|1인\s*시위|시위/;
+function mustReportDespiteRepeat(r) {
+  const text = `${r.summary || ""} ${r.title || ""} ${r.excerpt || ""}`;
+  return !!(PUBLICIZE_RE.test(text) || r.harsh || r.views >= 1000 || r.ccount >= 20 || VERY_SEVERE_RE.test(text));
+}
+
+// 보고 필요 키워드 선정. opts: { max, hist } (1인용 4~6건, 전체 8~12건 — 담당자 지정 2026-12-16)
+function keywordReportPick(rows, priorityCars, opts = {}) {
+  const max = opts.max || 6;
+  const hist = opts.hist || [];
   const pri = String(priorityCars || "").split(",").map((x) => x.trim()).filter(Boolean);
   const scored = rows
     .map((r, i) => {
@@ -226,11 +269,15 @@ function keywordReportPick(rows, priorityCars) {
       if (r.views >= 1000 || r.ccount >= 20) score += 2;
       else if (r.views >= 300 || r.ccount >= 8) score += 1;
       if (pri.some((c) => r.car === c || r.car.startsWith(`${c} `))) score += 3;
+      // 이미 PPT 로 여러 번 쓴 이슈는 뒤로 (단 강한 불만·큰 반응·언론 제보·공론화·매우 심각은 그대로)
+      const rep = pptIssueCount(r, hist);
+      if (rep && !mustReportDespiteRepeat(r)) score -= rep >= 2 ? 3 : 1;
+      else if (!rep) score += 1; // 새 이슈 우선
       return score >= 4 ? { i, score } : null;
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score);
-  return new Set(scored.slice(0, 5).map((x) => x.i));
+  return new Set(scored.slice(0, max).map((x) => x.i));
 }
 
 // 코드표에서 코드별 출시(적용 시작) 연도: "LX2: … (1세대, 2018~2024)" → { LX2: 2018 }

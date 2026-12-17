@@ -3153,16 +3153,55 @@ function pushRow(row) {
   return true;
 }
 
-// 보고 필요 4~6건 고르기 (네이버 카페 글만). AI 가 있으면 AI, 없거나 실패하면 키워드
+// 지금까지 오전 보고서 PPT 로 쓴 글 (데일리 DB 그날 최종본 PPT, 최근 90일) → [{date, code, short, url}]
+// 한 번 읽은 PPT 는 결과를 기억해 두고(pptIssueCache), 새로 생긴·바뀐 날만 읽는다 (담당자 지정 2026-12-16)
+async function loadPptHistory(days = 90) {
+  if (typeof DailyPpt === "undefined" || typeof PptRead === "undefined") return [];
+  try {
+    const since = DailyPpt.dateKey(new Date(Date.now() - days * 86400000));
+    const list = (await DailyPpt.byDate()).filter((d) => d.date >= since && d.final);
+    const { pptIssueCache = {} } = await chrome.storage.local.get("pptIssueCache");
+    const next = {};
+    const out = [];
+    for (const d of list) {
+      const f = d.final;
+      let items = pptIssueCache[f.id];
+      if (!items) {
+        try {
+          const det = await PptRead.read(await DailyPpt.bytesOf(f.id));
+          items = det.map((x) => ({ code: x.code || "", short: x.short || String(x.title || "").replace(/^[^)]*\)\s*/, ""), url: x.url || "" }));
+        } catch {
+          items = [];
+        }
+      }
+      next[f.id] = items;
+      for (const it of items) out.push({ date: d.date, ...it });
+    }
+    await chrome.storage.local.set({ pptIssueCache: next }).catch(() => {});
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// 보고 필요 고르기 (네이버 카페 글만): 1인용 4~6건, 전체 8~12건 (담당자 지정 2026-12-16). AI 가 있으면 AI, 없거나 실패하면 키워드
+// 지금까지 PPT 로 쓴 글(같은 주소)은 다시 고르지 않고, 많이 다룬 이슈보다 새 이슈 위주로
 async function pickReports(cafeRows, ai, settings) {
   if (!cafeRows.length) return 0;
-  let picked;
+  const range = settings.collectMode === "solo" ? [4, 6] : [8, 12];
+  const hist = await loadPptHistory();
+  const written = new Set(hist.map((h) => h.url && urlKey(h.url)).filter(Boolean));
+  const pool = cafeRows.map((r, i) => ({ r, i })).filter((x) => !written.has(urlKey(x.r.url)));
+  if (pool.length < cafeRows.length) log(`이미 PPT 로 작성한 글 ${cafeRows.length - pool.length}건은 보고 필요 후보에서 뺌`);
+  const poolRows = pool.map((x) => x.r);
+  let pickedPool;
   try {
-    picked = ai ? await ai.selectReports(cafeRows, settings.priorityCars) : keywordReportPick(cafeRows, settings.priorityCars);
+    pickedPool = ai ? await ai.selectReports(poolRows, settings.priorityCars, { range, hist }) : keywordReportPick(poolRows, settings.priorityCars, { max: range[1], hist });
   } catch (e) {
     log(`AI 보고 필요 선정 실패(${e.message}) → 키워드로 대신 선정`, "err");
-    picked = keywordReportPick(cafeRows, settings.priorityCars);
+    pickedPool = keywordReportPick(poolRows, settings.priorityCars, { max: range[1], hist });
   }
+  const picked = new Set([...pickedPool].map((k) => pool[k].i));
   cafeRows.forEach((r) => (r.report = false));
   picked.forEach((i) => (cafeRows[i].report = !isLeakRow(cafeRows[i]))); // 신차 이미지 유출은 보고 필요 아님
   cafeRows.forEach((r) => (r.aiReport = !!r.report)); // 자동 학습용: AI 가 고른 보고 필요
@@ -3219,7 +3258,7 @@ $("#viewFile").addEventListener("change", async (ev) => {
 });
 
 // 근무일 보고서: 지난 보고서 이후 자동 수집한 회차(휴일 수집분 포함)를 하나로 합친다
-// (같은 게시물은 처음 것만, 보고 필요는 합친 전체에서 다시 4~6건)
+// (같은 게시물은 처음 것만, 보고 필요는 합친 전체에서 다시 고름 (1인용 4~6건, 전체 8~12건))
 async function buildWorkdayReport(ai, settings) {
   const { lastReportAt = 0 } = await chrome.storage.local.get("lastReportAt");
   const since = Math.max(lastReportAt, Date.now() - 10 * 86400000); // 처음이거나 오래 비었으면 최근 10일까지만
@@ -3530,7 +3569,7 @@ async function runCollection() {
   state.cp = null;
 
   // 보고 필요: 이번에 수집한 네이버 카페 글 중 심각한 4~6개 (신차 우선, 단순 정보 공유 제외)
-  // 보고 필요: 이어서 작성한 합본이면 기존 행까지 합친 전체 카페 글에서 다시 4~6건 (기존 체크는 다시 정함)
+  // 보고 필요: 이어서 작성한 합본이면 기존 행까지 합친 전체 카페 글에서 다시 고름 (1인용 4~6건, 전체 8~12건) (기존 체크는 다시 정함)
   await pickReports(state.rows.filter((r) => (state.base ? isCafeRow(r) : r.kind === "cafe" && !r.fromBase)), ai, settings);
 
   sortRows();

@@ -16,7 +16,7 @@ const ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 
 3) 결품: 입고했는데 부품 재고 부족·부품 수급 문제로 정비가 지연되는 불만. (고장으로 입고했더라도 불만의 무게가 부품 결품·정비 지연에 있으면 결품)`;
 
 // 기본 프롬프트(아래 규칙)를 마지막으로 고친 때 - '명령 프롬프트' 화면에 표시
-const PROMPT_BUILT_AT = "2026-12-15 (v1.10.150)";
+const PROMPT_BUILT_AT = "2026-12-17 (v1.10.151)";
 
 // '명령 프롬프트' 화면에서 사용자가 추가한 지시사항 (모든 AI 단계에 붙고, 기본 규칙보다 우선)
 function customInstructions(settings) {
@@ -193,12 +193,17 @@ const CLASSIFY_SCHEMA = {
 
 const REPORT_SCHEMA = TRIAGE_SCHEMA;
 
-function reportSystem(priorityCars, settings) {
+function reportSystem(priorityCars, settings, range = [4, 6]) {
   return `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
 오늘 수집된 네이버 카페 부정 이슈 목록에서, 경영진에게 꼭 보고해야 할 심각한 이슈를 고른다.
 
 규칙:
-- 보통 4~6개를 고른다. 정말 심각한 것이 그보다 적으면 적게 고른다. 7개 이상은 고르지 않는다.
+- 보통 ${range[0]}~${range[1]}개를 고른다 (담당자 지정 2026-12-16: 1인용 수집은 4~6개, 전체 수집은 8~12개). 정말 심각한 것이 그보다 적으면 적게 고른다. ${range[1] + 1}개 이상은 고르지 않는다.
+- [새 이슈 우선] (담당자 지정 2026-12-16) 지금까지 오전 보고서(PPT)에 작성되지 않은 새로운 이슈를 위주로 고른다.
+  user 메시지 끝의 [기존 PPT 작성 이슈] 목록(최근 90일, 차종 | 요약 | 작성 횟수)과 같은 차종·같은 증상이면 이미 다룬 이슈다.
+  각 글에 붙은 "[PPT 기존 이슈 N회]" 는 시스템이 미리 비교해 본 같은 이슈의 작성 횟수다. 많이 작성된 이슈일수록 뒤로 미루고, 비슷하게 심각하면 처음 나오는 이슈를 고른다.
+  단 같은 이슈라도 다음 글은 반드시 후보로 본다: 불만 강도가 높은 글([강한 비판]), 조회수·댓글 수가 많은 글(반응이 큰 글),
+  언론·방송 제보, 공론화, 국민청원, 소비자원·리콜센터·국토부 신고, 소송, 집단 행동처럼 이슈가 커지는 글, 화재·급발진·사고처럼 매우 심각한 글.
 - 우선순위 1: 신규 출시 차종(${priorityCars || "(없음)"})의 심각한 결함·안전 이슈.
 - 심각함의 기준: 주행 중 시동 꺼짐·출력 제한·가속 불가, 제동·조향 이상, 화재·연기·과열, 고전압 배터리·ICCU·연료전지 이상, 누수(실내 유입), 주행 중 도어 열림, 에어백·안전벨트 등 안전 관련, 여러 차주가 같은 증상을 호소하는 경우, 반복 수리에도 해결 안 됨, 장기 정비 지연(결품 등)으로 큰 불편.
 - 같은 정도로 심각하면 다음을 더 우선한다: 심한 욕설·강한 비판이 담긴 글([강한 비판] 표시), 조회수·댓글 수가 많은 글(반응이 큰 글).
@@ -256,17 +261,35 @@ class AiClassifier {
     return JSON.parse(text);
   }
 
-  // 보고 필요: rows 중 심각한 4~6개 → 고른 행 번호(0부터) Set
-  async selectReports(rows, priorityCars) {
+  // 보고 필요: rows 중 심각한 글 (1인용 4~6개, 전체 8~12개) → 고른 행 번호(0부터) Set
+  // opts: { range: [최소, 최대], hist: PPT 작성 이력 [{code, short, date}] }
+  async selectReports(rows, priorityCars, opts = {}) {
     if (!rows.length) return new Set();
+    const range = opts.range || [4, 6];
+    const hist = opts.hist || [];
     const lines = rows
-      .map((r, i) => `${i + 1}\t[${r.community}] 차종 ${r.car} | ${r.category} | ${r.summary}${r.harsh ? " | [강한 비판]" : ""}${r.views != null ? ` | 조회 ${r.views}` : ""}${r.ccount != null ? ` | 댓글 ${r.ccount}` : ""} | 제목: ${r.title || ""} | 본문: ${(r.excerpt || "").replace(/\s+/g, " ").slice(0, 200)}`)
+      .map((r, i) => {
+        const rep = pptIssueCount(r, hist);
+        return `${i + 1}\t[${r.community}] 차종 ${r.car} | ${r.category} | ${r.summary}${r.harsh ? " | [강한 비판]" : ""}${r.views != null ? ` | 조회 ${r.views}` : ""}${r.ccount != null ? ` | 댓글 ${r.ccount}` : ""}${rep ? ` | [PPT 기존 이슈 ${rep}회]` : ""} | 제목: ${r.title || ""} | 본문: ${(r.excerpt || "").replace(/\s+/g, " ").slice(0, 200)}`;
+      })
       .join("\n");
-    const out = await this.callJson(reportSystem(priorityCars, this.settings), `id\t내용\n${lines}`, REPORT_SCHEMA);
+    // 기존 PPT 작성 이슈: 차종 + 요약표 내용으로 묶어 횟수 (많이 쓴 것부터, 최대 150줄)
+    const groups = new Map();
+    for (const h of hist) {
+      const k = `${carBase(h.code)} | ${String(h.short || "").trim()}`;
+      if (!h.short) continue;
+      const g = groups.get(k) || { k, n: 0, last: "" };
+      g.n++;
+      if (h.date > g.last) g.last = h.date;
+      groups.set(k, g);
+    }
+    const histLines = [...groups.values()].sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1)).slice(0, 150).map((g) => `- ${g.k} | ${g.n}회 | 최근 ${g.last}`);
+    const user = `id\t내용\n${lines}${histLines.length ? `\n\n[기존 PPT 작성 이슈 (최근 90일)]\n${histLines.join("\n")}` : ""}`;
+    const out = await this.callJson(reportSystem(priorityCars, this.settings, range), user, REPORT_SCHEMA);
     const picked = new Set();
     for (const id of out.ids || []) {
       const n = +String(id).replace(/\D/g, "") - 1;
-      if (n >= 0 && n < rows.length && picked.size < 6) picked.add(n);
+      if (n >= 0 && n < rows.length && picked.size < range[1]) picked.add(n);
     }
     return picked;
   }
