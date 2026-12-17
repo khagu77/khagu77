@@ -1424,3 +1424,13 @@ test("인스타 유출 감시 계정: HD현대 등 다른 '현대' 회사 얘기
   const car = classify({ ...base, title: "신형 아반떼N 위장막 시험차 포착", desc: "현대차 아반떼 N 테스트카" }, ctx);
   assert.ok(car && car.must);
 });
+
+test("가비지 → 이슈로 올릴 때 통계 차이에 시간대별 이슈도 들어감", async () => {
+  const { statsDiff } = await import("../src/store.js");
+  const at = { toDate: () => new Date("2026-12-17T05:10:00Z") };
+  const old = { channel: "cafe", sentiment: "neutral", collectedAt: at, cats: ["all", "garbage"], kw: ["급발진"], isIssue: false };
+  const d = statsDiff(old, { ...old, isIssue: true, cats: ["all", "issue"] });
+  assert.equal(d.issue, 1); assert.equal(d.garbage, -1);
+  assert.equal(d.hourIssue["14"], 1); assert.equal(d.chIssue.cafe, 1);
+  assert.equal(d.hour, undefined);
+});

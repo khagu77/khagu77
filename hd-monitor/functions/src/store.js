@@ -121,29 +121,15 @@ export async function ingest(items, ctx, log) {
     }
   });
   if (upgraded.length) {
-    // 일별 통계도 가비지 → 이슈로 옮김 (수집한 날 기준)
+    // 일별 통계도 가비지 → 이슈로 옮김 (수집한 날 기준) — statsDiff 로 시간대별 이슈·키워드·지역 등 모든 항목을 함께 맞춤
+    //  (전엔 이슈·채널·성향만 옮겨서 '시간대별 이슈' 그래프 숫자가 어긋났음)
     const inc = {};
-    const bump = (day, f, k, n) => { ((inc[day] ||= {})[f] ||= {})[k] = (inc[day][f][k] || 0) + n; };
+    const add = (dst, src) => { for (const [k, v] of Object.entries(src)) { if (typeof v === "object") add((dst[k] ||= {}), v); else dst[k] = (dst[k] || 0) + v; } };
     for (const { old, next } of upgraded) {
       if (!old.collectedAt) continue;
-      const day = kstParts(old.collectedAt.toDate()).day;
-      for (const c of old.cats || []) if (!next.cats.includes(c)) bump(day, "cat", c, -1);
-      for (const c of next.cats) if (!(old.cats || []).includes(c)) bump(day, "cat", c, 1);
-      bump(day, "_", "issue", 1); bump(day, "_", "garbage", -1);
-      bump(day, "chIssue", old.channel, 1);
-      if (old.sentiment !== next.sentiment) { bump(day, "sent", old.sentiment, -1); bump(day, "sent", next.sentiment, 1); }
-      bump(day, "sentIssue", next.sentiment, 1);
+      add((inc[kstParts(old.collectedAt.toDate()).day] ||= {}), statsDiff(old, next));
     }
-    await Promise.all(Object.entries(inc).map(([day, fields]) => {
-      const data = {};
-      for (const [f, m] of Object.entries(fields)) {
-        if (f === "_") { for (const [k, n] of Object.entries(m)) data[k] = FieldValue.increment(n); continue; }
-        const o = {};
-        for (const [k, n] of Object.entries(m)) if (n && k) o[k] = FieldValue.increment(n);
-        if (Object.keys(o).length) data[f] = o; // 빈 묶음을 merge 로 쓰면 그 칸이 통째로 지워짐
-      }
-      return db.doc(`stats/${day}`).set(data, { merge: true });
-    }));
+    await Promise.all(Object.entries(inc).map(([day, d]) => { const data = asInc(d); return Object.keys(data).length ? db.doc(`stats/${day}`).set(data, { merge: true }) : null; }));
     log.push(`가비지 → 이슈로 올림: ${upgraded.length}건`);
   }
 
