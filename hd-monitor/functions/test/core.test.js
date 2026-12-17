@@ -1416,3 +1416,11 @@ test("Gemini 성향 분석: 응답이 안 오면 정해진 시간에 끊고 '시
     assert.equal(asTimeout(new Error("x")).timeout, undefined);
   } finally { globalThis.fetch = real; }
 });
+
+test("인스타 유출 감시 계정: HD현대 등 다른 '현대' 회사 얘기는 현대차 글 아님", () => {
+  const base = { channel: "instagram", leakWatch: true, url: "https://www.instagram.com/p/x/", publishedAt: new Date().toISOString() };
+  const hs = classify({ ...base, title: "효성중공업 노조 성과급 갈등", desc: "노조 측은 같은 전력기기 업계인 HD현대일렉트릭과 임금 격차가 4,400만 원이라고 했습니다. 전면파업 종료 후 집중교섭" }, ctx);
+  assert.ok(!hs || (!hs.must && !(hs.targets || []).length));
+  const car = classify({ ...base, title: "신형 아반떼N 위장막 시험차 포착", desc: "현대차 아반떼 N 테스트카" }, ctx);
+  assert.ok(car && car.must);
+});

@@ -17,7 +17,9 @@ const FAKE_MODEL = /리포터|레포터|서포터|임포터|익스포터|스포�
 export const stripFakeModel = (s) => String(s || "").replace(FAKE_MODEL, " ");
 // 현대차 제네시스가 아닌 '제네시스' (AI 기업 제네시스네스트·Genesis Nest, 제네시스코텍스에이아이, 미국 정부 AI '제네시스 미션', 스타키 '제네시스 AI' 보청기, 임상시험 'GENESIS-IPF-3')
 const NOT_GENESIS = /제네시스\s*네스트|genesis\s*nest|제네시스\s*코텍스[가-힣a-z]*|genesis\s*cortex\w*|제네시스\s*미션|genesis\s*mission|(?:제네시스|genesis)\s*ai\s*\d+(?:\s*(?:cic|ric|bte|보청기))?|genesis-[a-z]+(?:-\d+)?/gi;
-export const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(NOT_GENESIS, " ").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
+// 현대차그룹이 아닌 '현대' 회사(HD현대 계열·현대백화점 계열 등): '현대'만 보고 현대차 글로 잡지 않게 지움 (예: 효성 노조 글 속 'HD현대일렉트릭')
+const OTHER_HD = /hd\s*현대[가-힣a-z]*|현대\s*(?:중공업|미포(?:조선)?|삼호(?:중공업)?|일렉트릭|건설기계|두산인프라코어|인프라코어|사이트솔루션|마린솔루션|오일뱅크|백화점|아울렛|엘리베이터|해상|리바트|홈쇼핑|그린푸드|l&c|hcn|아산|상선|이지웰)/gi;
+export const stripFakeHyundai = (s) => { const t = stripFakeModel(s).replace(OTHER_HD, " ").replace(NOT_GENESIS, " ").replace(NOT_HYUNDAI, " "); return FICTION.test(t) ? t.replace(FICTION_HD, " ") : t; };
 
 // 사고 말 (카톡 제외어가 사고 자체를 겨냥한 것인지 가릴 때)
 const ACC_WORD = /화재|급발진|돌진|역주행|시동|전소|폭발/;
@@ -103,7 +105,7 @@ export function classify(item, ctx) {
     if (!y && ctx.watchYoutube?.get(item.sourceId)?.noAlert) chNoAlert = true;
   }
   // 인스타 유출 감시 계정 글: 현대차·제네시스(영문 차명 포함) 얘기면 꼭 받을 글로 (스파이샷·광고 촬영 유출은 해외 계정이 먼저 올림)
-  if (item.channel === "instagram" && item.leakWatch && HMG_ANY.test(`${item.title} ${item.desc || ""}`)) must = true;
+  if (item.channel === "instagram" && item.leakWatch && HMG_ANY.test(stripFakeHyundai(`${item.title} ${item.desc || ""}`))) must = true;
   // 제외어: 카페·블로그 잡글 거르기용 — 뉴스 · 관심 유튜브 채널 · 관심 동호회 · 자동차 커뮤니티(보배·클리앙·뽐뿌) 글에는 적용하지 않음
   const exempt = fav || ["news", "bobae", "clien", "ppomppu"].includes(item.channel);
   // 유튜브 설명란의 목차(00:38 투싼 시승 …)·▶ 안내 줄(촬영·출연·협업제안)·해시태그는 제외어 비교에서 뺌 (영상 주제가 아닌 말이 걸려 빠지던 문제)
