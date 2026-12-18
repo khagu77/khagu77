@@ -23,6 +23,23 @@ export function revealFromTitle(title) {
   return { model: ms[0], kind };
 }
 
+// 언론 첫 공개 기사 (엠바고 풀리는 아침 8시~8시 반에 몰림): 디자인 공개 · 가격 공개(○○만원부터) — 차종·종류마다 첫 기사 1건만 카톡
+//  · 출시 전 다른 채널(동호회·인스타)에 먼저 보이면 그건 '보안·유출'로 따로 감
+const R_DESIGN = /디자인\s*(최초\s*)?공개|외관\s*(최초\s*)?공개|실내\s*(디자인\s*)?공개|최초\s*공개|(세계|월드)\s*(최초\s*공개|프리미어)|공식\s*공개|베일\s*(을\s*)?벗|첫\s*선|티저\s*(이미지\s*)?공개/;
+const R_PRICE = /가격\s*(공개|확정|책정|발표)|판매\s*가격|시작\s*가격|\d[\d,.]*\s*(만\s*)?원\s*부터|부터\s*시작|사전\s*계약/;
+// 공개 뒤 후속 기사(계약 대수·흥행·시승기·비교)는 첫 기사가 아님
+const R_LATER = /돌파|흥행|대수|만\s*대|역대|시승|비교|후기|인기|몰려|대박|\bvs\b|대결|라이벌/i;
+export function revealNews(title) {
+  const t = String(title || "");
+  if (NOT_YET.test(t) || R_LATER.test(t)) return null;
+  const types = [R_DESIGN.test(t) && "design", R_PRICE.test(t) && "price"].filter(Boolean);
+  if (!types.length) return null;
+  const ms = revealedModels(t);
+  if (ms.length !== 1) return null;
+  return { model: ms[0], types };
+}
+export const REVEAL_LABEL = { design: "디자인 공개", price: "가격 공개" };
+
 export async function loadRevealed() {
   try { setRevealed((await DOC().get()).data()?.models || {}); } catch {}
 }

@@ -1442,3 +1442,13 @@ test("공개된 차(PE) 글의 '차세대 하이브리드'는 다음 세대 차�
   assert.equal(leakTextT("차세대 아반떼 N 시험차 포착 브렘보 브레이크"), true);
   setRevealed({});
 });
+
+test("언론 신차 첫 공개 기사: 디자인·가격 공개 판단", async () => {
+  const { revealNews } = await import("../src/revealed.js");
+  assert.deepEqual(revealNews("현대자동차 '더 뉴 싼타페' 디자인 최초 공개"), { model: "싼타페", types: ["design"] });
+  assert.deepEqual(revealNews("더 뉴 싼타페, 3,650만원부터 시작…가격 공개"), { model: "싼타페", types: ["price"] });
+  assert.equal(revealNews("더 뉴 싼타페 사전계약 1만대 돌파"), null);
+  assert.equal(revealNews("신형 그랜저 내달 디자인 공개 예정"), null);
+  assert.equal(revealNews("싼타페 vs 쏘렌토 가격 공개"), null);
+  assert.equal(revealNews("신형 팰리세이드 예상도 공개"), null);
+});

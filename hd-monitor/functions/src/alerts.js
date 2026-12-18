@@ -7,6 +7,7 @@ import { findSimilar } from "./similarity.js";
 import { kstParts } from "./util.js";
 import { modelsIn, sourceModel, HMG_ANY, textModel } from "./classify.js";
 import { leakText } from "./leak.js";
+import { revealNews, REVEAL_LABEL } from "./revealed.js";
 
 // 사이트 주소는 여기 하나로 고정(관리자가 어느 주소로 접속해 저장했는지와 상관없이)
 export const SITE_URL = "https://im.linesquare.kr";
@@ -148,6 +149,8 @@ const RECALL = /리콜|무상\s*수리|시정\s*조치/;
 export const isRecall = (p) => !p._plain && RECALL.test(p.title || "") && (HMG_ANY.test(p.title || "") || ((p.targets || []).length > 0 && !OTHER_CAR.test(p.title || "")));
 // 다른 브랜드·차종 (현대차·제네시스 외) — i30 같은 현대 두 자리 i 모델은 안 걸리게 i3~i9 한 자리만
 const OTHER_CAR = /bmw|비엠|벤츠|benz|메르세데스|마이바흐|아우디|audi|테슬라|tesla|볼보|volvo|포르쉐|porsche|폭스바겐|렉서스|lexus|토요타|도요타|toyota|혼다|honda|기아|kia|쉐보레|chevrolet|르노|renault|kgm|쌍용|랜드로버|레인지로버|재규어|링컨|캐딜락|포드|지프|미니\s*쿠퍼|byd|폴스타|(?<![a-z0-9])(i[3-9]|ix[1-3]?|x[1-7]|m[2-8]|q[3-8]|e-?tron|eqs|eqe|ev[3-9]|k[3589])(?![0-9])|[1-8]\s*시리즈|[escg]\s*클래스|모델\s*[3syx](?![a-z0-9])|쏘렌토|스포티지|카니발|셀토스|니로|(?<![가-힣])리오|스팅어|모하비|봉고|(?<![가-힣])모닝(?![가-힣])|(?<![가-힣])레이(?![가-힣])|(?<![a-z0-9])pv[1-9](?![0-9])|타스만|토레스|트랙스|그랑\s*콜레오스|아르카나/i;
+// 언론 신차 첫 공개 기사 (디자인·가격 공개) — 차종·종류마다 첫 기사 1건만 카톡
+export const revealOf = (p) => (p.channel === "news" && !p._plain && !p.manualGarbage ? revealNews(p.title) : null);
 export const isLeak = (p) => {
   if (p._plain) return false;
   const t = p.channel === "instagram" ? `${p.title || ""} ${p.desc || ""}` : String(p.title || "");
@@ -305,7 +308,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
   const srcLine = src && !top.includes(src) ? `[${src}]` : "";
   // 카톡 카드 설명은 제목 아래 2줄 정도만 보여서, 차종·급발진 주장은 한 줄로 합침 (셋째 줄이 '…'로 잘리던 문제)
   const info = infoLines(p, 2).join(" · ");
-  const desc = [note, info, line2, srcLine].filter(Boolean).join("\n");
+  const desc = [note, p._reveal ? `[🆕 첫 기사 : ${p._reveal}]` : "", info, line2, srcLine].filter(Boolean).join("\n");
   const l = { web_url: link, mobile_web_url: link };
   return {
     object_type: "feed",
@@ -336,7 +339,7 @@ const NO_HARM = /(인명\s*피해|사상자|사망자|다친\s*사람|부상자)
 // AI가 본문을 읽고 '부상'·'없음'이라 하면 같은 사고에서 빌려 온 사망은 버림 · '사망'이면 사망 (제목에 사망 말이 있으면 제목 우선)
 export const isDeath = (p) => p._multi ? p._aiHarm === "사망" : (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && !(p._body && NO_HARM.test(p._body) && !DEATH.test(p.title || "")) && !((p._aiHarm === "부상" || p._aiHarm === "없음") && !DEATH.test(p.title || "")) && (p._death || p._aiHarm === "사망" || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
-const headEm = (p) => `${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
+const headEm = (p) => `${p._reveal ? "🆕 " : ""}${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
 // 한 번에 여러 건이면 중요한 것부터: 사망 → 전기차 화재 → 급발진 → 주행 중 시동꺼짐 → 돌진 → 화재 → 그 밖 (한 번에 보내는 수가 넘쳐도 중요한 건 먼저)
 const rank = (p) => { const k = KIND[issueEmoji(p)]; if (isDeath(p)) return 0; if (k === "fire" && /전기차|EV|배터리|열\s*폭주|아이오닉|일렉트릭/i.test(`${p.title} ${p.desc || ""}`)) return 1; return { sudden: 2, stall: 3, crash: 4, wrong: 4, fire: 5 }[k] ?? (/시동\s*꺼/.test(p.title || "") ? 3 : 6); };
 
@@ -388,7 +391,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 날씨·재해 종합 기사 (낙뢰·폭우·강풍 '피해 속출'): 요약에 차 한 대 탔다·차 사고 한 줄이 섞여도 현대차 이슈가 아님
   //  → 제목에 차량·현대차 말이 없으면 알림 안 함 (제목에 '차량 화재'·'아반떼' 등이 있으면 그대로)
   const notWeather = (p) => !(WEATHER.test(p.title || "") && !CAR_IN_TITLE.test(p.title || "") && !(p.targets || []).some((t) => String(t).length >= 2 && String(p.title || "").includes(String(t).replace(/^관심:\s*/, ""))));
-  const cand = opts.resend ? created.filter((p) => !p.alerted && !p.manualGarbage && !p.dupOf) : created.filter((p) => (p.alert || (isLeak(p) && !p.noAlert?.length)) && (p.must || notWeather(p)) && (p.isIssue || p.must || isLeak(p)) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p) || isLeak(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => tms(a) - tms(b));
+  const cand = opts.resend ? created.filter((p) => !p.alerted && !p.manualGarbage && !p.dupOf) : created.filter((p) => (p.alert || revealOf(p) || (isLeak(p) && !p.noAlert?.length)) && (p.must || notWeather(p)) && (p.isIssue || p.must || isLeak(p) || revealOf(p)) && !p.manualGarbage && !p.dupOf && fresh(p) && !(favOnly[p.channel] && !p.fav) && (p.must || !accOnly[p.channel] || isAcc(p) || isLeak(p)) && (p.must || !matchRules(norm(p.title), skipRules).length)).sort((a, b) => tms(a) - tms(b));
   // 꼭 받을 글(관심 유튜브 등)이 빠지면 이유를 남김 — 나중에 '왜 안 왔지?'를 바로 확인
   const mustWhy = (p) => !p.alert ? "알림 대상 아님" : p.manualGarbage ? "가비지" : p.dupOf ? "중복 글" : !fresh(p) ? `올린 지 ${Math.round((Date.now() - tms(p)) / 3600e3)}시간 지남` : favOnly[p.channel] && !p.fav ? "관심 목록 아님" : "";
   const mustOut = created.filter((p) => p.must && !cand.includes(p)).map((p) => `${String(p.title).slice(0, 20)}: ${mustWhy(p) || "?"}`);
@@ -431,6 +434,9 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   const th = Number(cfg.dupThreshold) || 0.8;
   const now = Date.now();
   const st = await getState("alert_recent");
+  // 신차 공개 첫 기사: 차종·종류(디자인/가격)마다 60일에 한 번
+  const rvSent = ((await getState("reveal_alerted")).items || []).filter((x) => x.at > now - 60 * 86400e3);
+  let rvNew = false;
   const recent = (st.items || []).filter((x) => x.at > now - (Number(cfg.dupHours) || 24) * 3600e3);
   const picked = [];
   // 같은 사고 기사가 한 번에 여러 개 들어오면 차종이 확인되는 기사를 대표로 (글에 차종 → 그다음 먼저 나온 순)
@@ -445,6 +451,17 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
       const me = ytTopic(p);
       const main = ytMain.find((x) => x.ch === ytCh(p) && sameYtTopic(me, x));
       if (main) { log.push(`알림: ${main.s ? "같은 내용 숏츠 오늘 이미 보냄" : "본 영상 보낸 숏츠"} 뺌 · ${String(p.title).slice(0, 24)} ← ${String(main.t).slice(0, 24)}`.slice(0, 200)); continue; }
+    }
+    const rv = revealOf(p);
+    if (rv) {
+      const fresh2 = rv.types.filter((t) => !rvSent.some((x) => x.k === `${rv.model}|${t}`));
+      // 신차 공개 규칙으로만 들어온 기사는 첫 기사가 아니면 뺌 (원래 이슈·꼭 받을 글은 그대로 보냄)
+      if (!fresh2.length && !p.alert && !p.must && !isLeak(p)) { log.push(`알림: 신차 공개 첫 기사 이미 보냄 · ${String(p.title).slice(0, 30)}`); continue; }
+      if (fresh2.length) {
+        for (const t of fresh2) rvSent.push({ k: `${rv.model}|${t}`, at: now, t: String(p.title).slice(0, 60) });
+        rvNew = true;
+        p._reveal = `${rv.model} ${fresh2.map((t) => REVEAL_LABEL[t]).join("·")}`;
+      }
     }
     // 꼭 받을 글(관심 채널 등)은 다른 매체에 비슷한 제목이 이미 나갔어도 보냄 (같은 글만 한 번)
     const sim = findSimilar(p.title, recent, th);
@@ -616,6 +633,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     }
   }
   await setState("alert_recent", { items: recent.slice(-500), crashes: crashes.slice(-300), ytMain: ytMain.slice(-300) });
+  if (rvNew) await setState("reveal_alerted", { items: rvSent.slice(-200) }).catch(() => {});
   // 원문 본문을 못 읽은 사고 기사(구글 뉴스 등): 같은 사고를 다룬 다른 기사(네이버 뉴스 등) 본문으로 차종·원인을 읽음 (최대 4건)
   {
     const need = picked.filter((p) => KIND[issueEmoji(p)] && p.channel === "news" && !p._body && (p._relUrls || []).some((u) => !/news\.google\./.test(u))).slice(0, 4);
