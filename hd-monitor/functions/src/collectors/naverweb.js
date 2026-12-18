@@ -153,11 +153,21 @@ export function isEmptyPage(html) {
   return /검색\s*결과가\s*없습니다|일치하는\s*(검색)?\s*결과가\s*없/.test(visible);
 }
 
-export function isBlockedPage(html, status) {
+const BLOCK_RE = /자동입력\s*방지|비정상적인\s*(접근|트래픽)|보안\s*문자를\s*입력/;
+// kind 를 주면: 검색 결과가 정상으로 읽히는 화면은 막힘이 아님 (결과 글 내용에 '비정상적인 접근' 같은 말이 있어 15분씩 쉬던 오탐)
+export function isBlockedPage(html, status, kind = null) {
   if (status === 403 || status === 429) return true;
   // 스크립트 속 'captcha' 같은 글자에 속지 않도록 화면에 보이는 글자만 본다
   const visible = String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ");
-  return /자동입력\s*방지|비정상적인\s*(접근|트래픽)|보안\s*문자를\s*입력/.test(visible);
+  if (!BLOCK_RE.test(visible)) return false;
+  if (kind && status === 200 && parseSearchPage(html, kind).length) return false;
+  return true;
+}
+// 막힘으로 본 화면에서 걸린 말과 그 앞뒤 (원인 확인용)
+export function blockPhrase(html) {
+  const visible = String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const m = visible.match(BLOCK_RE);
+  return m ? visible.slice(Math.max(0, m.index - 40), m.index + m[0].length + 40).trim() : "";
 }
 
 // 카페 사고 우선 검색어 (언론은 수집 도우미의 언론 전용 줄이 따로 자주 찾음)
@@ -211,10 +221,11 @@ export async function collectNaverWeb({ queries, settings, log, force = false, k
         status = r.status;
         html = await r.text();
       } catch (e) { fail++; if (fail <= 2) log.push(`네이버 ${k} "${q}": ${e.message}`); return; }
-      if (isBlockedPage(html, status)) {
+      if (isBlockedPage(html, status, k)) {
         blocked = true;
         const title = (String(html).match(/<title[^>]*>([^<]*)/i) || [])[1] || "";
-        blockInfo ||= `HTTP ${status} · 제목 "${decodeHtml(title).slice(0, 40)}"`;
+        const ph = blockPhrase(html);
+        blockInfo ||= `HTTP ${status} · 제목 "${decodeHtml(title).slice(0, 40)}"${ph ? ` · "${ph.slice(0, 60)}"` : ""}`;
         return;
       }
       if (status >= 400) { fail++; return; }

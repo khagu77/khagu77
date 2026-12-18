@@ -201,6 +201,15 @@ test("네이버 차단 판단: 스크립트 속 captcha 글자는 무시", () =>
   assert.equal(isBlockedPage("<html><div>자동입력 방지 문자를 입력해 주세요</div></html>", 200), true);
   assert.equal(isBlockedPage("", 403), true);
 });
+test("네이버 차단 판단: 검색 결과가 정상으로 읽히면 글 속 '비정상적인 접근'은 막힘 아님", async () => {
+  const { blockPhrase } = await import("../src/collectors/naverweb.js");
+  const html = `<title>카운티 : 네이버 카페검색</title><div class="view_wrap"><div class="user_info"><span class="cafe_name">카운티 동호회</span><span class="sub">1시간 전</span></div>
+    <a class="title_link" href="https://cafe.naver.com/county/123">카운티 블랙박스 비정상적인 접근 경고</a></div>`;
+  assert.equal(isBlockedPage(html, 200, "cafe"), false);
+  assert.equal(isBlockedPage(html, 200), true); // 종류를 안 주면 예전처럼
+  assert.equal(isBlockedPage("<title>카운티 : 네이버 카페검색</title><div>자동입력 방지 문자를 입력해 주세요</div>", 200, "cafe"), true);
+  assert.match(blockPhrase(html), /비정상적인 접근/);
+});
 
 test("네이버 검색 화면: 카페 이름이 링크가 아닌 글자일 때도 읽음", () => {
   const html = `<div class="view_wrap"><div class="user_info"><span class="cafe_name">LX3 클럽</span><span class="sub">3시간 전</span></div>
