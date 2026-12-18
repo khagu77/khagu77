@@ -1455,6 +1455,7 @@ test("언론 신차 첫 공개 기사: 디자인·가격 공개 판단", async (
 
 test("언론 신차 소식(계약 개시·○○만원부터)은 이슈어가 없어도 이슈", () => {
   const mk = (title) => classify({ channel: "news", title, desc: "", url: "https://n.news.naver.com/x" + title.length, publishedAt: new Date().toISOString(), requireMatch: true }, ctx);
-  for (const t of ["현대차, ‘더 뉴 싼타페’ 계약 개시", "확 바뀐 ‘더 뉴 싼타페’, 3856만원부터", "현대차, 상품성 강화한 ‘더 뉴 싼타페’ 판매 돌입…3856만원부터", "신형 싼타페, 시작 가격 200만원 올랐다…3856만원부터", "제네시스 GV90 사전 예약 시작", "현대차 아이오닉 3 사전 계약 개시", "현대차 넥쏘 판매 개시"]) assert.equal(mk(t)?.isIssue, true, t);
+  for (const t of ["현대차, ‘더 뉴 싼타페’ 계약 개시", "확 바뀐 ‘더 뉴 싼타페’, 3856만원부터", "현대차, 상품성 강화한 ‘더 뉴 싼타페’ 판매 돌입…3856만원부터", "신형 싼타페, 시작 가격 200만원 올랐다…3856만원부터", "제네시스 GV90 사전 예약 시작", "현대차 아이오닉 3 사전 계약 개시", "현대차 넥쏘 판매 개시", "현대차 더 뉴 싼타페 공개…복합연비 15.6km/ℓ", "“깜빡이가 드디어 보이네”…더 뉴 싼타페, 방향지시등 위치 조정", "2027년형 현대 싼타페가 공식 출시되었습니다.", "현대차, 신형 싼타페 상품성 높였다…H-Pick 20만원 인상"]) assert.equal(mk(t)?.isIssue, true, t);
+  assert.notEqual(mk("\"아반떼·싼타페까지 제쳤다\"... 40대들이 가장 많이 샀다는 현대차 1위는?")?.kwGroups?.includes("newcar"), true);
   assert.notEqual(mk("\"출시 1시간 만에 3만 대 팔렸다\"... 싼타페 압도하는 '2천만 원대' 1,315km 주행 SUV")?.isIssue, true);
 });
