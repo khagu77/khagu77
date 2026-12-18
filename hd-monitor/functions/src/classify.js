@@ -210,16 +210,18 @@ export function classify(item, ctx) {
     if (w && !kw.includes(w)) kw.push(w);
     kwGroups.push("newcar");
   }
-  if (item.requireMatch && !must && !targets.length && !kw.length && !favMentions.length) return null;
+  // 유튜브 분석 시스템이 수집한 영상(동기화): 그 시스템은 태그까지 보고 거르므로 제목·설명에 현대차 말이 없어도 저장 (가비지로)
+  const ytSys = item.channel === "youtube" && !!item.ytSys;
+  if (item.requireMatch && !ytSys && !must && !targets.length && !kw.length && !favMentions.length) return null;
   // 블로그 가비지는 차종·브랜드명(3글자 이상 · 코나·포터·베뉴 포함)이 있을 때만 저장 (맛집·광택·부동산 글 등으로 쓰기·읽기 사용량이 커서)
   if (item.channel === "blog" && !isIssue && !must && !fav && !favMentions.length
     && !tStrong.length && !tWords.some((w) => ["코나", "포터", "베뉴"].includes(w))) return null;
   // '현대'로 검색돼 들어왔지만 현대차 글이 아닌 것 (압구정 현대아파트·현대건설·현대판 …): 현대차 관련어·이슈어·관심 표시가 하나도 없으면 저장 안 함
-  if (!must && !fav && !targets.length && !kw.length && !favMentions.length && /현대/.test(text)) return null;
+  if (!ytSys && !must && !fav && !targets.length && !kw.length && !favMentions.length && /현대/.test(text)) return null;
   // 유튜브 검색으로 들어왔지만 현대차 관련어·이슈어가 하나도 없는 영상 (성경 'Genesis'·게임·해외 'Hyundai' 굴착기 등): 저장 안 함 (관심 채널 영상은 그대로)
-  if (item.channel === "youtube" && !must && !fav && !targets.length && !kw.length && !favMentions.length) return null;
+  if (!ytSys && item.channel === "youtube" && !must && !fav && !targets.length && !kw.length && !favMentions.length) return null;
   // 유튜브 검색으로 들어온 해외 영상 (제목·설명에 한글이 전혀 없음 · 예: NFL 선수 'Porter'): 저장 안 함 (관심 채널 영상은 그대로)
-  if (item.channel === "youtube" && !must && !fav && !favMentions.length && !/[가-힣]/.test(`${item.title} ${item.desc || ""}`)) return null;
+  if (!ytSys && item.channel === "youtube" && !must && !fav && !favMentions.length && !/[가-힣]/.test(`${item.title} ${item.desc || ""}`)) return null;
 
   // 증시·주식 단순 정보 글 (주가·관련주·특징주·시황·오늘의 시장 …)은 이슈로 보지 않음
   // 예외: 제목에 리콜·화재·결함 같은 품질 이슈어가 있거나, '현대차 주가 하락'처럼 현대차·제네시스 주가가 떨어졌다는 내용

@@ -70,6 +70,19 @@ export async function runCollection({ force = false, parts = null } = {}) {
   }
   // 유튜브 영상: 조회수 · 좋아요 · 댓글수
   try { const { addVideoStats } = await import("./collectors/youtube.js"); await addVideoStats(items, secrets); } catch (e) { log.push(`유튜브 통계: ${e.message}`.slice(0, 100)); }
+  const created = await ingestAndAlert(items, { ctx, settings, secrets, log });
+
+  const run = { at: Timestamp.now(), ms: Date.now() - started, fetched: items.length, created: created.length, log };
+  const prev = await getState("runs");
+  await Promise.all([
+    setState("runs", { items: [run, ...(prev.items || [])].slice(0, 30) }),
+    db.doc("status/main").set({ lastRun: run, queries: queries.length }, { merge: true }),
+  ]);
+  return run;
+}
+
+// 저장 → 공개 차종 · 몰린 차종 · 조회수 TOP · 댓글/닉네임 대기열 · AI 분석 → 카톡 알림 (수집 · 유튜브 분석 시스템 동기화가 같이 씀)
+export async function ingestAndAlert(items, { ctx, settings, secrets, log }) {
   let created = [];
   try {
     created = await ingest(items, ctx, log);
@@ -84,14 +97,7 @@ export async function runCollection({ force = false, parts = null } = {}) {
   } catch (e) {
     log.push(`저장/알림 오류: ${e.message}`);
   }
-
-  const run = { at: Timestamp.now(), ms: Date.now() - started, fetched: items.length, created: created.length, log };
-  const prev = await getState("runs");
-  await Promise.all([
-    setState("runs", { items: [run, ...(prev.items || [])].slice(0, 30) }),
-    db.doc("status/main").set({ lastRun: run, queries: queries.length }, { merge: true }),
-  ]);
-  return run;
+  return created;
 }
 
 // 1회: 날짜를 잘못 읽어(조회수 '1.2' 등) 오래된 글로 저장된 최근 게시판 글의 작성 시각을 수집 시각으로

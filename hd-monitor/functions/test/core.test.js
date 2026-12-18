@@ -1459,3 +1459,41 @@ test("언론 신차 소식(계약 개시·○○만원부터)은 이슈어가 �
   assert.notEqual(mk("\"아반떼·싼타페까지 제쳤다\"... 40대들이 가장 많이 샀다는 현대차 1위는?")?.kwGroups?.includes("newcar"), true);
   assert.notEqual(mk("\"출시 1시간 만에 3만 대 팔렸다\"... 싼타페 압도하는 '2천만 원대' 1,315km 주행 SUV")?.isIssue, true);
 });
+
+import { ytsItem, ytsDate, vidOf, readRecent, kstIso } from "../src/ytSync.js";
+test("유튜브 분석 시스템 동기화: 행 → 항목 · 태그로만 걸린 영상도 저장", async () => {
+  assert.equal(vidOf("https://www.youtube.com/watch?v=8QUa1Up9RKU"), "8QUa1Up9RKU");
+  assert.equal(vidOf("https://youtu.be/8QUa1Up9RKU?t=3"), "8QUa1Up9RKU");
+  assert.equal(vidOf("8QUa1Up9RKU"), "8QUa1Up9RKU");
+  assert.equal(vidOf(null), null);
+  assert.equal(kstIso(Date.parse("2026-12-18T01:00:00Z")), "2026-12-18T10:00:00.000+09:00");
+  assert.equal(ytsDate("2026-12-17").toISOString(), "2026-12-16T15:00:00.000Z");
+  assert.equal(ytsDate("2026-12-18T08:00:31+09:00").toISOString(), "2026-12-17T23:00:31.000Z");
+  const it = ytsItem({ video_id: "8QUa1Up9RKU", title: "운전대를 돌려도 주행보조가 안 꺼져요! 벤츠 신형 CLA 전기차 시승기", channel_name: "김한용의 MOCAR", channel_id: "UCd5CdYxogKBwvv1xyuxhvZA", published_at: "2026-12-18T08:00:31+09:00" }, "설명");
+  assert.equal(it.url, "https://www.youtube.com/watch?v=8QUa1Up9RKU");
+  assert.equal(it.source, "김한용의 MOCAR");
+  assert.equal(it.ytSys, true);
+  assert.equal(ytsItem({ url: "https://www.youtube.com/watch?v=XVJoafUwcBU", title: "t", channel: "강병휘" }).source, "강병휘");
+  assert.equal(ytsItem({ video_id: null, title: "x" }), null);
+  const ctx = buildContext(DEFAULT_SETTINGS);
+  // 우리 규칙만으로는 버려지는 영상 (현대차 말이 제목·설명에 없음) → 동기화로 들어오면 저장 (가비지)
+  assert.equal(classify({ ...it, ytSys: false, requireMatch: true }, ctx), null);
+  const c = classify({ ...it, requireMatch: true }, ctx);
+  assert.ok(c);
+  assert.equal(c.isIssue, false);
+  const { buildPost } = await import("../src/store.js");
+  assert.equal(buildPost(it, c, new Date()).ytSys, true);
+  // DB 읽기
+  const { DatabaseSync } = await import("node:sqlite");
+  const d = new DatabaseSync(":memory:");
+  d.exec("create table collection_items (video_id, url, title, channel_name, channel_id, published_at, collected_at); create table videos (video_id, url, title, channel, published_at, requested_at); create table collection_metadata72 (video_id, data_json)");
+  d.prepare("insert into collection_items values (?,?,?,?,?,?,?)").run("8QUa1Up9RKU", "", "CLA 시승기", "MOCAR", "UC1", "2026-12-18T08:00:31+09:00", "2026-12-18T09:00:00+09:00");
+  d.prepare("insert into collection_items values (?,?,?,?,?,?,?)").run("oldoldold00", "", "옛 영상", "A", "UC2", "2026-12-01", "2026-12-01T09:00:00+09:00");
+  d.prepare("insert into videos values (?,?,?,?,?,?)").run(null, "https://www.youtube.com/watch?v=XVJoafUwcBU", "GR GT3", "강병휘", "2026-12-17", "2026-12-18T08:39:01+09:00");
+  d.prepare("insert into videos values (?,?,?,?,?,?)").run("8QUa1Up9RKU", "", "CLA 시승기", "MOCAR", "2026-12-18", "2026-12-18T09:10:00+09:00");
+  d.prepare("insert into collection_metadata72 values (?,?)").run("8QUa1Up9RKU", JSON.stringify({ snippet: { description: "현대 태그 설명" } }));
+  const r = readRecent(d, "2026-12-17T00:00:00+09:00");
+  assert.deepEqual(r.map((x) => x.vid).sort(), ["8QUa1Up9RKU", "XVJoafUwcBU"]);
+  assert.equal(r.find((x) => x.vid === "8QUa1Up9RKU").desc, "현대 태그 설명");
+  assert.equal(r.find((x) => x.vid === "8QUa1Up9RKU").sourceId, "UC1");
+});

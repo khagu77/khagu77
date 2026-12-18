@@ -47,6 +47,12 @@ export const collectTick = onSchedule(
   async () => { await runCollection(); },
 );
 
+// 유튜브 분석 시스템 동기화 (30분마다): 그 시스템이 수집한 영상 중 우리에게 없는 것을 가져옴 — DB 백업(약 1GB)을 메모리 디스크에 내려받아 읽으므로 메모리 넉넉히
+export const ytSyncTick = onSchedule(
+  { schedule: "17,47 * * * *", timeZone: "Asia/Seoul", timeoutSeconds: 300, memory: "4GiB", cpu: 1, maxInstances: 1, retryCount: 0 },
+  async () => { const { runYtSync } = await import("./src/ytSync.js"); await runYtSync(); },
+);
+
 // 가비지 정리 (매일 새벽 4시 10분): 보관 기간이 지난 가비지 글 삭제 — 일별 통계(가비지 건수)는 그대로 남음
 export const cleanupGarbage = onSchedule(
   { schedule: "10 4 * * *", timeZone: "Asia/Seoul", timeoutSeconds: 540, memory: "512MiB", maxInstances: 1, retryCount: 0 },

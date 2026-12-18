@@ -39,6 +39,7 @@ export function buildPost(item, cls, now) {
     site: item.site || siteOf(item),
     via: item.via || "",
     query: item.query || "",
+    ...(item.ytSys ? { ytSys: true } : {}), // 유튜브 분석 시스템에서 가져온 영상 (다시 분류할 때도 저장 유지)
     ...(item.leakWatch ? { leakWatch: true } : {}), // 인스타 유출 감시 계정 글 (다시 분류할 때도 꼭 받을 글로)
     ...cls,
     dupOf: null,
