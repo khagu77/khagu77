@@ -210,8 +210,10 @@ export function classify(item, ctx) {
     if (w && !kw.includes(w)) kw.push(w);
     kwGroups.push("newcar");
   }
-  // 유튜브 분석 시스템이 수집한 영상(동기화): 그 시스템은 태그까지 보고 거르므로 제목·설명에 현대차 말이 없어도 저장 (가비지로)
+  // 유튜브 분석 시스템이 수집한 영상(동기화): 그 시스템은 태그까지 보고 거르므로 제목·설명에 현대차 말이 없어도 저장하고 이슈로 봄
+  //  (카톡은 원래 기준대로 — 이슈어·현대차 관련어가 있을 때만)
   const ytSys = item.channel === "youtube" && !!item.ytSys;
+  if (ytSys) isIssue = true;
   if (item.requireMatch && !ytSys && !must && !targets.length && !kw.length && !favMentions.length) return null;
   // 블로그 가비지는 차종·브랜드명(3글자 이상 · 코나·포터·베뉴 포함)이 있을 때만 저장 (맛집·광택·부동산 글 등으로 쓰기·읽기 사용량이 커서)
   if (item.channel === "blog" && !isIssue && !must && !fav && !favMentions.length

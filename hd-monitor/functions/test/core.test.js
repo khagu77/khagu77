@@ -1476,11 +1476,13 @@ test("유튜브 분석 시스템 동기화: 행 → 항목 · 태그로만 걸�
   assert.equal(ytsItem({ url: "https://www.youtube.com/watch?v=XVJoafUwcBU", title: "t", channel: "강병휘" }).source, "강병휘");
   assert.equal(ytsItem({ video_id: null, title: "x" }), null);
   const ctx = buildContext(DEFAULT_SETTINGS);
-  // 우리 규칙만으로는 버려지는 영상 (현대차 말이 제목·설명에 없음) → 동기화로 들어오면 저장 (가비지)
+  // 우리 규칙만으로는 버려지는 영상 (현대차 말이 제목·설명에 없음) → 동기화로 들어오면 저장 · 이슈 (카톡은 안 감)
   assert.equal(classify({ ...it, ytSys: false, requireMatch: true }, ctx), null);
   const c = classify({ ...it, requireMatch: true }, ctx);
   assert.ok(c);
-  assert.equal(c.isIssue, false);
+  assert.equal(c.isIssue, true);
+  assert.equal(c.alert, false);
+  assert.ok(c.cats.includes("youtube"));
   const { buildPost } = await import("../src/store.js");
   assert.equal(buildPost(it, c, new Date()).ytSys, true);
   // DB 읽기
