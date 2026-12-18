@@ -1452,3 +1452,9 @@ test("언론 신차 첫 공개 기사: 디자인·가격 공개 판단", async (
   assert.equal(revealNews("싼타페 vs 쏘렌토 가격 공개"), null);
   assert.equal(revealNews("신형 팰리세이드 예상도 공개"), null);
 });
+
+test("언론 신차 소식(계약 개시·○○만원부터)은 이슈어가 없어도 이슈", () => {
+  const mk = (title) => classify({ channel: "news", title, desc: "", url: "https://n.news.naver.com/x" + title.length, publishedAt: new Date().toISOString(), requireMatch: true }, ctx);
+  for (const t of ["현대차, ‘더 뉴 싼타페’ 계약 개시", "확 바뀐 ‘더 뉴 싼타페’, 3856만원부터", "현대차, 상품성 강화한 ‘더 뉴 싼타페’ 판매 돌입…3856만원부터", "신형 싼타페, 시작 가격 200만원 올랐다…3856만원부터"]) assert.equal(mk(t)?.isIssue, true, t);
+  assert.notEqual(mk("\"출시 1시간 만에 3만 대 팔렸다\"... 싼타페 압도하는 '2천만 원대' 1,315km 주행 SUV")?.isIssue, true);
+});
