@@ -1,4 +1,4 @@
-// 사용자 승인 작업: 오늘 가비지로 빠진 '더 뉴 싼타페' 언론 기사를 새 규칙(신차 소식)으로 다시 분류해 이슈로 (카톡은 안 보냄)
+// 사용자 승인 작업: 오늘 가비지로 빠진 '더 뉴 싼타페' 언론 기사를 새 규칙(신차 소식)으로 다시 분류해 이슈로 (카톡은 안 보냄) (2차: 넓힌 규칙)
 import { initializeApp } from "firebase-admin/app";
 initializeApp();
 const { db, FieldValue, getSettings } = await import("./src/db.js");
