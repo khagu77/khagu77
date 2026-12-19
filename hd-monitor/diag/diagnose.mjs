@@ -1,10 +1,10 @@
-// 설정 변경(사용자 요청) — 인스타 유출 감시 계정에 @healer_tv 추가 (볼 수 있을 때만 · 토큰 값은 출력 안 함)
+// 설정 변경(사용자 요청) — 인스타 유출 감시 계정에 @autohausmag 추가 (볼 수 있을 때만 · 토큰 값은 출력 안 함)
 import { initializeApp } from "firebase-admin/app"; initializeApp();
 const { SETTINGS_REF, getSecrets } = await import("./src/db.js");
 const { parseAccounts } = await import("./src/collectors/instagram.js");
 const { saveTracked } = await import("./src/settingsTrack.js");
 const sec = await getSecrets();
-const u = "healer_tv";
+const u = "autohausmag";
 const j = await (await fetch(`https://graph.facebook.com/${sec.igUserId}?${new URLSearchParams({ fields: `business_discovery.username(${u}){username,followers_count,media_count,media.limit(5){caption,timestamp}}`, access_token: sec.igToken })}`)).json();
 if (j.error) { console.log(" R 확인 실패", j.error.code, String(j.error.message).slice(0, 160)); process.exit(0); }
 const bd = j.business_discovery || {};
