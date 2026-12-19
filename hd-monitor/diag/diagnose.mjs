@@ -1,19 +1,10 @@
-// 점검(읽기 전용): 인싸케이 '그랜저 한대씩' 영상 카톡 안 간 이유
+// 점검(읽기 전용): 인싸케이 영상이 알림 고르기에서 빠진 규칙 확인
 const { db } = await import("./src/db.js");
-const s = await db.collection("posts").where("collectedAt", ">=", new Date("2026-12-18T00:00:00+09:00")).where("collectedAt", "<", new Date("2026-12-19T12:00:00+09:00")).get();
-const kst = (d) => d ? new Date(d.toDate().getTime() + 9 * 3600e3).toISOString().slice(5, 16) : "-";
-s.forEach((d) => { const p = d.data(); if (!/인싸/.test(p.source || "")) return;
-  console.log(" R 글", d.id, "|", String(p.title).slice(0, 40), "| via", p.via, "| 게시", kst(p.postedAt), "수집", kst(p.collectedAt), "| must", p.must, "alert", p.alert, "isIssue", p.isIssue, "fav", p.fav, "favOut", p.favOut, "alerted", p.alerted, kst(p.alertedAt), "| dupOf", p.dupOf, "short", p.short, "noAlert", JSON.stringify(p.noAlert || null), "manualGarbage", p.manualGarbage, "cats", (p.cats || []).join(","));
-});
-for (const k of ["must_missed", "review_drops", "acc_missed"]) {
-  const it = ((await db.doc(`state/${k}`).get()).data()?.items || []).filter((x) => x.at > Date.parse("2026-12-18T00:00:00+09:00"));
-  for (const x of it) console.log(" R", k, new Date(x.at + 9 * 3600e3).toISOString().slice(5, 16), x.id, x.t, "|", x.why, x.card || "");
-}
-const ar = (await db.doc("state/alert_recent").get()).data() || {};
-for (const x of (ar.ytMain || []).filter((x) => x.at > Date.parse("2026-12-17T00:00:00+09:00"))) console.log(" R ytMain", new Date(x.at + 9 * 3600e3).toISOString().slice(5, 16), x.ch, x.s || "", "|", x.t);
-const set = (await db.doc("settings/main").get()).data() || {};
-console.log(" R 설정 alert", JSON.stringify({ maxAgeHours: set.alert?.maxAgeHours, favOnly: set.alert?.favOnly, sentOnly: set.alert?.sentOnly }));
-const fy = (set.favYoutube || []).filter((c) => /인싸/.test(c.name || ""));
-console.log(" R 관심유튜브 인싸", JSON.stringify(fy).slice(0, 400));
-const runs = (await db.doc("state/runs").get()).data()?.items || [];
-console.log(" R runs 범위", runs.length, kst(runs.at(-1)?.at), "~", kst(runs[0]?.at));
+const { issueEmoji, _crashTest } = await import("./src/alerts.js");
+const p = (await db.doc("posts/573c9be3d5db2dc21845").get()).data();
+console.log(" R emoji", issueEmoji(p), "| kw", (p.kw || []).join(","), "| kwGroups", (p.kwGroups || []).join(","));
+const at = p.collectedAt.toDate().getTime();
+const al = await db.collection("alerts").where("at", ">=", new Date(at - 30 * 60e3)).where("at", "<=", new Date(at + 30 * 60e3)).get();
+al.forEach((d) => { const x = d.data(); console.log(" R alerts", new Date(x.at.toDate().getTime() + 9 * 3600e3).toISOString().slice(5, 16), x.sent, x.failed, (x.posts || []).map((q) => String(q.title).slice(0, 25)).join(" / ")); });
+const st = (await db.doc("state/alert_recent").get()).data() || {};
+for (const x of (st.items || []).filter((x) => x.k && x.at > at - 24 * 3600e3 && x.at < at)) if (_crashTest(p.title, x.t)) console.log(" R 같은사고로 봄", x.k, new Date(x.at + 9 * 3600e3).toISOString().slice(5, 16), x.t);
