@@ -1508,3 +1508,10 @@ test("유튜브 분석 시스템 동기화: 행 → 항목 · 태그로만 걸�
   assert.equal(r.find((x) => x.vid === "8QUa1Up9RKU").desc, "현대 태그 설명");
   assert.equal(r.find((x) => x.vid === "8QUa1Up9RKU").sourceId, "UC1");
 });
+
+import { crashKindFor } from "../src/alerts.js";
+test("꼭 받을 글(인싸케이)은 같은 사고 중복 거르기에서 빠지지 않음", () => {
+  assert.equal(crashKindFor({ must: true }, "sudden"), null);
+  assert.equal(crashKindFor({ must: false }, "sudden"), "sudden");
+  assert.equal(crashKindFor({}, undefined), null);
+});

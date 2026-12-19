@@ -337,6 +337,8 @@ const NO_DEATH = /(사망자|사상자|인명\s*피해)(는|가)?\s*(없|발생�
 // 본문에 '인명 피해는 없었다'면 같은 사고 다른 기사에서 빌려 온 '사망'도 무시
 const NO_HARM = /(인명\s*피해|사상자|사망자|다친\s*사람|부상자)(는|은|가)?\s*(없|발생하지)/;
 // AI가 본문을 읽고 '부상'·'없음'이라 하면 같은 사고에서 빌려 온 사망은 버림 · '사망'이면 사망 (제목에 사망 말이 있으면 제목 우선)
+// 같은 사고 중복 거르기에 쓸 사고 종류 — 꼭 받을 글은 null (거르지 않음)
+export const crashKindFor = (p, kind) => (p.must ? null : kind || null);
 export const isDeath = (p) => p._multi ? p._aiHarm === "사망" : (!!KIND[issueEmoji(p)] || /시동\s*꺼/.test(p.title || "")) && !(p._body && NO_HARM.test(p._body) && !DEATH.test(p.title || "")) && !((p._aiHarm === "부상" || p._aiHarm === "없음") && !DEATH.test(p.title || "")) && (p._death || p._aiHarm === "사망" || (DEATH.test(p.title || "") && !NO_DEATH.test(p.title || "")));
 // 카톡 제목 앞 표시: 🚨사망 + 사고 종류 아이콘
 const headEm = (p) => `${p._reveal ? "🆕 " : ""}${isDeath(p) ? "🚨사망 " : ""}${issueEmoji(p) ? `${issueEmoji(p)} ` : ""}`;
@@ -467,8 +469,10 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     const sim = findSimilar(p.title, recent, th);
     if (sim && (!p.must || sim.item.id === p.id)) { missAcc(p, `비슷한 제목 이미 보냄: ${String(sim.item.t || "").slice(0, 24)}`); continue; }
     // 제목이 달라도 같은 종류·같은 사고(장소·상황 단어가 겹침)면 이번 묶음에서 한 건만
-    const kind = KIND[issueEmoji(p)];
-    const twin = kind && picked.find((q) => KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)));
+    // 꼭 받을 글(인싸케이 등 필수 수집 채널)은 같은 사고 묶음·이미 보낸 같은 사고로 빼지 않음
+    //  (설명란 '#급발진' 해시태그로 사고 글로 분류돼, 낮에 보낸 다른 '급발진' 글과 '같은 사고'로 묶여 알림이 빠지던 문제)
+    const kind = crashKindFor(p, KIND[issueEmoji(p)]);
+    const twin = kind && picked.find((q) => !q.must && KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)));
     if (twin) { missAcc(p, `같은 사고 묶음: ${String(twin.title).slice(0, 24)}`); continue; }
     // 최근(24시간)에 이미 보낸 같은 사고면 다시 안 보냄 — 단 이번 기사에서 처음 '사망'이 확인되면 한 번 더
     const dead = kind ? isDeath(p) : false;
@@ -651,7 +655,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   }
   // 해외 사고(제목에 해외 지명)는 현대차·제네시스가 분명할 때만 — AI가 안 될 때도 이 규칙은 지킴
   for (const p of [...picked]) {
-    if (!KIND[issueEmoji(p)] || !FOREIGN.test(p.title || "")) continue;
+    if (p.must || !KIND[issueEmoji(p)] || !FOREIGN.test(p.title || "")) continue;
     if (modelsIn(p, 1).length || /현대|제네시스|hyundai|genesis/i.test(`${p.title} ${p.desc || ""}`)) continue;
     picked.splice(picked.indexOf(p), 1);
     missAcc(p, "해외 사고(현대차 아님)");
