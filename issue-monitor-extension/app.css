@@ -418,3 +418,13 @@ button.x-del:hover { border-color: var(--red); }
 @media (prefers-color-scheme: dark) { #sources tr.src-total td { background: #1c2b40; } }
 /* 수집 진행 표: 글자와 상태 뱃지를 줄 높이 가운데로 (담당자 요청 2026-11-08) */
 #sources td, #sources th { vertical-align: middle; }
+
+/* 결과 머리줄 오른쪽 요약 (담당자 요청 2026-12-19) */
+.result-stats { float: right; display: flex; gap: 10px; max-width: calc(100% - 420px); margin: 0 0 8px 12px; }
+.result-stats[hidden] { display: none; }
+.result-stats .rs-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 12px; border: 1px solid #d6e2f0; border-radius: 10px; background: #f5f9fd; }
+.result-stats .rs-label { font-size: 11px; font-weight: 700; color: #5b6b7e; }
+.result-stats .rs-main { font-size: 13.5px; font-weight: 800; color: #002c5f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.result-stats .rs-sub { font-size: 11px; color: #7a8796; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+#results { clear: both; }
+@media (max-width: 900px) { .result-stats { float: none; max-width: none; flex-wrap: wrap; margin: 0 0 10px; } }

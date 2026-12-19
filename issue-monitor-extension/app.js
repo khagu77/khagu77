@@ -881,9 +881,63 @@ function renderResults() {
   $("#resultsTitle").hidden = !state.rows.length;
   $("#resultTools").hidden = !state.rows.length;
   $("#resultCount").textContent = `${state.rows.length}건 · 보고 필요 ${state.rows.filter((r) => r.report).length}건`;
+  renderResultStats();
   updateSelection();
   $("#download").disabled = !state.rows.length && !state.range;
   $("#downloadPlain").disabled = $("#download").disabled;
+}
+
+// 결과 머리줄 오른쪽 요약: 최다 차종 · 최다 유사 이슈 · 최다 동호회 (담당자 요청 2026-12-19)
+function resultStats(rows) {
+  const top = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const cars = new Map();
+  for (const r of rows) {
+    const c = String(r.car || "").trim();
+    if (c && c !== "-") cars.set(c, (cars.get(c) || 0) + 1);
+  }
+  const clubs = new Map();
+  for (const r of rows.filter(isCafeRow)) if (r.community) clubs.set(r.community, (clubs.get(r.community) || 0) + 1);
+  // 유사 이슈: '주요 내용' 핵심 단어가 2개 이상 겹치는 글끼리 (단어가 1개뿐인 글은 그 단어가 같으면)
+  const toks = rows.map((r) => issueTokens(r.summary));
+  const same = (a, b) => {
+    if (!a.length || !b.length) return false;
+    const hit = a.filter((x) => b.some((y) => x === y || (Math.min(x.length, y.length) >= 2 && (x.includes(y) || y.includes(x))))).length;
+    return hit >= Math.min(2, a.length, b.length);
+  };
+  let best = null;
+  rows.forEach((r, i) => {
+    if (!toks[i].length) return;
+    const members = rows.map((_, j) => j).filter((j) => j === i || same(toks[i], toks[j]));
+    if (!best || members.length > best.members.length) best = { i, members };
+  });
+  let issue = null;
+  if (best && best.members.length >= 2) {
+    // 대표 문구: 묶음 안에서 가장 많이 나온 '주요 내용' (같으면 짧은 것)
+    const freq = new Map();
+    for (const j of best.members) {
+      const s = String(rows[j].summary || "").trim();
+      if (s) freq.set(s, (freq.get(s) || 0) + 1);
+    }
+    const label = [...freq.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0];
+    const carsIn = top(new Map(best.members.map((j) => String(rows[j].car || "").trim()).filter((c) => c && c !== "-").reduce((m, c) => m.set(c, (m.get(c) || 0) + 1), new Map())));
+    issue = { label, n: best.members.length, cars: carsIn.slice(0, 3).map((x) => x[0]) };
+  }
+  return { cars: top(cars), issue, clubs: top(clubs) };
+}
+function renderResultStats() {
+  const box = $("#resultStats");
+  if (!box) return;
+  box.hidden = !state.rows.length;
+  box.textContent = "";
+  if (!state.rows.length) return;
+  const st = resultStats(state.rows);
+  const rest = (list) => (list.length > 1 ? list.slice(1, 3).map(([k, n]) => `${k} ${n}`).join(" · ") : "");
+  const item = (label, main, sub, title) => el("div", { class: "rs-item", title: title || "" }, el("span", { class: "rs-label", text: label }), el("span", { class: "rs-main", text: main }), sub ? el("span", { class: "rs-sub", text: sub }) : null);
+  box.append(
+    item("최다 차종", st.cars.length ? `${st.cars[0][0]} ${st.cars[0][1]}건` : "-", rest(st.cars), "차종 칸 값 그대로 센 건수"),
+    item("최다 유사 이슈", st.issue ? `${st.issue.label} ${st.issue.n}건` : "-", st.issue && st.issue.cars.length ? st.issue.cars.join(" · ") : "", "주요 내용의 핵심 단어가 2개 이상 겹치는 글끼리 묶은 수"),
+    item("최다 동호회", st.clubs.length ? `${st.clubs[0][0]} ${st.clubs[0][1]}건` : "-", rest(st.clubs), "네이버 카페 동호회별 건수"),
+  );
 }
 
 const serializeRows = (rows) => rows.map(({ selected, ...r }) => ({ ...r, date: r.date ? r.date.getTime() : null }));
