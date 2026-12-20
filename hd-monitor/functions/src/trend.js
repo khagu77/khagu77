@@ -24,7 +24,28 @@ const MAX_W = 1500;
 // 낱말 집계는 글자 하나(JSON)로 저장 — 맵으로 두면 Firestore가 낱말·날짜마다 색인을 만들어 문서 하나당 색인 한도(4만 개)를 넘음
 //  ('too many index entries for entity /state/trend' 오류)
 const readW = (st) => { try { return st.wj ? JSON.parse(st.wj) : st.w || {}; } catch { return {}; } };
-const packW = (st, w) => { const { w: _old, ...rest } = st; return { ...rest, wj: JSON.stringify(w) }; };
+// 문서 한 개는 1MB까지 — 낱말 집계는 600KB 안으로(오래 안 나온 낱말부터 뺌) · '마지막으로 본 때'(seen)는 3000개까지
+//  (12-20: 낱말 82만 + seen 1만5천 개 41만 = 124만 바이트로 'cannot be written' 오류 → 집계가 멈춤)
+export const W_BUDGET = 600000;
+export const MAX_SEEN = 3000;
+export function fitW(w, budget = W_BUDGET) {
+  for (const e of Object.values(w)) {
+    const top = Object.entries(e.m || {}).sort((a, b) => b[1] - a[1]);
+    if (top.length > 6) e.m = Object.fromEntries(top.slice(0, 6)); // 차종은 많이 나온 6개만
+  }
+  const sizes = Object.entries(w).map(([t, e]) => [t, Buffer.byteLength(JSON.stringify(e)) + t.length * 3 + 4]);
+  let total = sizes.reduce((a, [, n]) => a + n, 0);
+  if (total <= budget) return w;
+  sizes.sort((a, b) => (w[a[0]].last || 0) - (w[b[0]].last || 0));
+  for (const [t, n] of sizes) { if (total <= budget) break; delete w[t]; total -= n; }
+  return w;
+}
+export function slimSeen(seen, max = MAX_SEEN) {
+  const ks = Object.keys(seen || {});
+  if (ks.length <= max) return seen || {};
+  return Object.fromEntries(ks.sort((a, b) => seen[b] - seen[a]).slice(0, max).map((k) => [k, seen[k]]));
+}
+const packW = (st, w) => { const { w: _old, ...rest } = st; return { ...rest, seen: slimSeen(rest.seen), wj: JSON.stringify(fitW(w)) }; };
 
 // 수집할 때마다 (문서 1개 읽고 씀)
 export async function tallyTrend(created) {
@@ -150,9 +171,10 @@ export async function runTrend(log = []) {
       groups = groups.map((g) => (g.id === GID ? { ...g, rules: keep.join(" + ") } : g)); changed = true;
     }
   }
-  const seen = { ...(st.seen || {}) };
-  for (const t of Object.keys(W || {})) seen[t] = (W[t].last || now);
-  for (const k of Object.keys(seen)) if (seen[k] < now - 40 * 86400e3) delete seen[k];
+  // '마지막으로 본 때'는 자동 감지 이슈어(30일 지나면 뺄 말)만 기억하면 됨 — 낱말 집계에 있는 말은 집계의 last를 씀
+  const ruleWords = new Set(ruleList(groups.find((g) => g.id === GID)?.rules).map(norm));
+  const seen = {};
+  for (const r of ruleWords) { const t = W?.[r]?.last || st.seen?.[r]; if (t && t >= now - 40 * 86400e3) seen[r] = t; }
   const s2 = await getState("trend"); // 그사이 집계가 쌓였을 수 있어 다시 읽고 active·blocked만 바꿈
   await setState("trend", { ...packW(s2, readW(s2)), active: left, blocked: [...blocked].slice(-300), seen, lastRun: now });
   if (changed) { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ keywordGroups: groups }, "자동 고도화 (새 이슈 감지)"); }

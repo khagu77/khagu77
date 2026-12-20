@@ -1515,3 +1515,30 @@ test("꼭 받을 글(인싸케이)은 같은 사고 중복 거르기에서 빠�
   assert.equal(crashKindFor({ must: false }, "sudden"), "sudden");
   assert.equal(crashKindFor({}, undefined), null);
 });
+
+// 새 이슈 집계 문서가 1MB를 넘어 저장이 막히지 않게 (12-20 'cannot be written' 오류)
+import { fitW, slimSeen, W_BUDGET } from "../src/trend.js";
+test("trend: 낱말 집계는 크기 한도 안으로 · 오래된 낱말부터 뺌 · 차종은 6개만", () => {
+  const w = {};
+  const m = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`차종${i}`, 20 - i]));
+  for (let i = 0; i < 3000; i++) w[`낱말${i}`] = { d: { 20261220: 1 }, s: {}, p: 1, n: 1, m: { ...m }, c: {}, src: ["카페"], t: ["제목".repeat(30)], last: i };
+  fitW(w, 200000);
+  const size = Object.entries(w).reduce((a, [t, e]) => a + Buffer.byteLength(JSON.stringify(e)) + t.length * 3 + 4, 0);
+  assert.ok(size <= 200000, `size ${size}`);
+  assert.ok(w["낱말2999"], "최근 낱말은 남김");
+  assert.ok(!w["낱말0"], "오래된 낱말부터 뺌");
+  assert.equal(Object.keys(w["낱말2999"].m).length, 6);
+  assert.equal(w["낱말2999"].m["차종0"], 20);
+  const small = { a: { d: { 1: 1 }, m: {}, last: 1 } };
+  assert.deepEqual(fitW(small), small);
+  assert.ok(W_BUDGET < 1048576);
+});
+test("trend: seen은 최근 것 3000개까지만", () => {
+  const seen = Object.fromEntries(Array.from({ length: 15000 }, (_, i) => [`w${i}`, i]));
+  const s = slimSeen(seen);
+  assert.equal(Object.keys(s).length, 3000);
+  assert.equal(s.w14999, 14999);
+  assert.equal(s.w0, undefined);
+  assert.deepEqual(slimSeen(undefined), {});
+  assert.deepEqual(slimSeen({ a: 1 }), { a: 1 });
+});
