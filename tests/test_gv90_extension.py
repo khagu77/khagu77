@@ -941,3 +941,17 @@ def test_gv90_clean_ui_comments(ext, tmp_path: Path):
     )
     assert st["texts"] == ["다음 댓글 확인 부탁해요 GV90 멋져요"], st
     assert st["p"]["ccount"] == 0 and st["p"]["commentStatus"]["n"] == 0, st["p"]
+
+
+def test_gv90_auto_tab_reload_does_not_recollect(ext, tmp_path: Path):
+    """자동 수집 탭을 새로고침해도 같은 자동 수집을 다시 시작하지 않음 (주소에서 auto 를 지우고 지난 결과만)"""
+    ctx, sw, ext_id, requests = ext
+    page = ctx.new_page()
+    page.goto(f"chrome-extension://{ext_id}/gv90.html")
+    page.evaluate("chrome.storage.local.set({ gvAutoStartedTok: '12345' })")
+    page.goto(f"chrome-extension://{ext_id}/gv90.html?auto=1&t=12345")
+    page.wait_for_timeout(1500)
+    assert page.evaluate("[location.search, AUTO, running]") == ["", False, False]
+    page.reload()
+    page.wait_for_timeout(800)
+    assert page.evaluate("[location.search, AUTO, running]") == ["", False, False]

@@ -3,7 +3,7 @@
 //  → 결과 표에서 확인·수정 → 엑셀 만들기(일일동향 RAW 양식 + 성향) · 데일리 DB 저장
 //  자동 수집(?auto=1)·근무일 보고서(휴일 수집분 합본)·수집 기간 기본값은 온라인 오전 일일동향과 같은 규칙
 
-const AUTO = new URLSearchParams(location.search).has("auto");
+let AUTO = new URLSearchParams(location.search).has("auto"); // 새로고침하면 false (주소에서 auto 를 지움)
 const CH_ORDER = ["언론", "유튜브", "동호회", "자동차 커뮤니티"];
 
 let settings = null;
@@ -1532,8 +1532,22 @@ async function init() {
   $("#saveDirName").textContent = dir ? `📁 ${dir.name} (고른 폴더에 바로 저장)` : "고른 폴더 없음 → 크롬 다운로드 폴더에 저장";
   $("#saveDirClear").hidden = !dir;
   if (location.hash === "#settings") $("#settings").open = true;
-  if (AUTO) await runAuto();
-  else await restoreLast();
+  if (AUTO) {
+    // 새로고침·탭 복원 때 자동 수집을 또 하지 않게: 주소에서 auto 를 지우고, 이 자동 수집(t)을 이미 시작했으면 지난 결과만 불러옴
+    const tok = new URLSearchParams(location.search).get("t") || "";
+    try {
+      history.replaceState(null, "", location.pathname + location.hash);
+    } catch {}
+    const { gvAutoStartedTok = "" } = await chrome.storage.local.get("gvAutoStartedTok").catch(() => ({}));
+    if (tok && tok === gvAutoStartedTok) {
+      AUTO = false; // 이미 한 자동 수집 → 이 화면은 보통 화면으로
+      await restoreLast();
+    }
+    else {
+      await chrome.storage.local.set({ gvAutoStartedTok: tok }).catch(() => {});
+      await runAuto();
+    }
+  } else await restoreLast();
 }
 
 $("#start").addEventListener("click", () => collect().catch((e) => {
