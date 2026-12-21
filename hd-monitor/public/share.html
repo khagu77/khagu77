@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>전달용 복사</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #070b16; color: #a6b2d4; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding: 20px 16px; box-sizing: border-box; }
+  .box { width: 100%; max-width: 520px; }
+  h1 { margin: 0 0 4px; font-size: 18px; color: #eef2ff; }
+  p.hint { margin: 0 0 14px; font-size: 13px; }
+  .txt { white-space: pre-wrap; word-break: break-all; background: #111a30; border: 1px solid #24304f; border-radius: 14px; padding: 14px 16px; color: #eef2ff; font-size: 15px; line-height: 1.6; user-select: all; -webkit-user-select: all; }
+  button { width: 100%; margin-top: 14px; padding: 15px; border: 0; border-radius: 14px; background: #2f7bff; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
+  button.ok { background: #1fa774; }
+  .msg { min-height: 20px; margin-top: 10px; text-align: center; font-size: 13px; }
+</style></head>
+<body><div class="box">
+  <h1>📋 전달용 글</h1>
+  <p class="hint">복사한 뒤 카톡 대화방에 붙여넣으면 기사 미리보기가 함께 나와요.</p>
+  <div class="txt" id="t"></div>
+  <button id="b" type="button">복사하기</button>
+  <div class="msg" id="m"></div>
+</div>
+<script>
+  // 카톡 사고 알림 '전달용 복사하기' → 글을 보여 주고 복사 (글은 주소에 담겨 옴 · 서버 조회 없음)
+  const text = (new URLSearchParams(location.search).get("t") || "").slice(0, 1500);
+  const $t = document.getElementById("t"), $b = document.getElementById("b"), $m = document.getElementById("m");
+  $t.textContent = text || "복사할 글이 없어요.";
+  if (!text) $b.hidden = true;
+  const done = () => { $b.textContent = "✅ 복사됐어요"; $b.className = "ok"; $m.textContent = "카톡 대화방에 붙여넣기 하세요"; };
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); return done(); } catch {}
+    // 예전 방식 (카톡 안 브라우저 등 clipboard API가 막힌 경우)
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.append(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy"); ta.remove();
+      if (ok) return done();
+    } catch {}
+    $m.textContent = "자동 복사가 안 돼요. 위 글을 길게 눌러 복사해 주세요.";
+  }
+  $b.onclick = copy;
+</script></body></html>

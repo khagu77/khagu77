@@ -1578,3 +1578,21 @@ test("동호회 차종: 단일 차종 동호회는 글에 차종이 없으면 �
   // 타사(기아) 차 얘기면 넣지 않음
   assert.equal(modelOf({ ...base, title: "쏘렌토 시동꺼짐", desc: "", targets: [] }), null);
 });
+
+test("전달용 복사 글: AI 한 문장 + 확인 차종 + 급발진 주장 여부 + 기사 링크", async () => {
+  const A = await import("../src/alerts.js");
+  const url = "https://n.news.naver.com/mnews/article/003/0014397244";
+  const p = { id: "x", channel: "news", title: "제주 서귀포서 1톤 트럭이 식당 돌진…인명 피해 없어", desc: "", url, kwGroups: ["accident"], issues: ["acc_crash"], kw: ["돌진"], targets: ["포터"], _aiRead: true, _aiClaim: false,
+    _aiBrief: "21일 오전 11시 15분쯤 제주 서귀포시 안덕면 동광리 한 음식점에 {차량}이 돌진한", postedAt: new Date("2026-12-21T11:30:00+09:00") };
+  const t = A.shareText(p);
+  if (t) {
+    assert.match(t, /^21일 오전 11시 15분쯤 제주 서귀포시 안덕면 동광리 한 음식점에 .+[이가] 돌진한 기사 공유합니다\.\(급발진 주장 여부 미확인\)\n\nhttps:\/\/n\.news/);
+    // AI 문장이 없으면 날짜 + 차량 + 사고 종류
+    const f = A.shareText({ ...p, _aiBrief: "" });
+    assert.match(f, /^21일 .+ (돌진 사고|급발진 주장 사고|역주행 사고|차량 화재) 기사 공유합니다\./);
+  }
+  assert.equal(A.josa("1톤 트럭(포터)", "이"), "이");
+  assert.equal(A.josa("승용차(차종 미상)", "이"), "가");
+  assert.equal(A.josa("G80", "이"), "이");
+  assert.match(A.shareLink("https://im.linesquare.kr", "가 나\n다"), /^https:\/\/im\.linesquare\.kr\/share\.html\?t=%EA%B0%80/);
+});

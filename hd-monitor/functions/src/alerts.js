@@ -332,6 +332,39 @@ export async function ytHdThumb(posts) {
     if (ytHdSeen.get(vid)) p._ytHd = true;
   }));
 }
+// ── 전달용 글 (카톡 카드 '전달용 복사하기') ──
+//  "21일 오전 11시 15분쯤 제주 서귀포시 안덕면 동광리 한 음식점에 1톤 트럭(포터)이 돌진한 기사 공유합니다.(급발진 주장 여부 미확인)" + 빈 줄 + 기사 링크
+//  날짜·시각·장소·사건은 AI가 기사 본문에서 읽은 한 문장(brief) · 차량은 시스템이 확인한 차종 · AI가 못 읽었으면 날짜+차량+사고 종류만
+const SHARE_EV = { crash: "돌진 사고", sudden: "급발진 주장 사고", wrong: "역주행 사고", fire: "차량 화재", stall: "주행 중 시동꺼짐 사고" };
+const hasBat = (w) => {
+  const c = String(w || "").replace(/\s*\([^)]*\)\s*$/, "").trim().slice(-1);
+  if (/[가-힣]/.test(c)) return (c.charCodeAt(0) - 0xac00) % 28 !== 0;
+  if (/[0-9]/.test(c)) return "013678".includes(c);
+  return /[LMNR]/i.test(c);
+};
+export const josa = (w, j) => ({ 이: ["이", "가"], 가: ["이", "가"], 은: ["은", "는"], 는: ["은", "는"], 을: ["을", "를"], 를: ["을", "를"] }[j] || [j, j])[hasBat(w) ? 0 : 1];
+export function shareVehicle(p) {
+  const head = String(infoLines(p, 1)[0] || "").replace(/^\[🛞 : |\]$/g, "").trim();
+  if (!head || head === "미상") return "차종 미상 차량";
+  const m = head.match(/^미상\((.+)\)$/);
+  if (m) return `${m[1]}(차종 미상)`;
+  // 차종을 알면 차 종류(1톤 트럭 등)를 앞에: '1톤 트럭(포터)'
+  const vt = vehType(p).match(/^미상\((.+)\)$/);
+  return vt && !head.includes(vt[1]) && !/년식|\(/.test(head) ? `${vt[1]}(${head})` : head;
+}
+export function shareText(p) {
+  const kind = KIND[issueEmoji(p)];
+  if (!kind) return "";
+  const veh = shareVehicle(p);
+  let s = String(p._aiBrief || "").trim();
+  if (!/\{차량\}/.test(s) || !/한$/.test(s)) s = "";
+  if (s) s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
+  else { const w = alertWhen(p); const d = w ? Number(w.slice(8, 10)) : 0; s = `${d ? `${d}일 ` : ""}${veh} ${SHARE_EV[kind] || "사고"}`; }
+  const claim = ["crash", "sudden", "wrong"].includes(kind) ? `(${claimOf(p) ? "급발진 주장" : "급발진 주장 여부 미확인"})` : "";
+  return `${s} 기사 공유합니다.${claim}\n\n${p.url || ""}`.trim();
+}
+export const shareLink = (site, text) => `${site}/share.html?t=${encodeURIComponent(text)}`;
+
 export function alertCard(p, link, site = SITE_URL, note = "") {
   const ch = CHANNELS[p.channel] || { name: p.channel };
   const vid = ytVid(p);
@@ -362,7 +395,7 @@ export function alertCard(p, link, site = SITE_URL, note = "") {
     object_type: "feed",
     content: { title: `${kind !== kind0 ? headEm(p).replace("💥🚘", "🚙💨💨") : headEm(p)}${p.title || ""}`.slice(0, 120), description: desc.slice(0, 200), link: l, ...(img ? { image_url: img, ...imgSize } : {}) },
     item_content: { profile_text: top.slice(0, 16), profile_image_url: channelIcon(p.channel, site) },
-    buttons: [{ title: "게시물 보기", link: l }],
+    buttons: [{ title: "게시물 보기", link: l }, ...(kind0 && p.url ? (() => { const sl = shareLink(site, shareText(p)); return [{ title: "전달용 복사하기", link: { web_url: sl, mobile_web_url: sl } }]; })() : [])],
   };
 }
 
@@ -733,6 +766,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         if (r.cause) p._aiCause = r.cause;
         if (r.body && r.body !== "불명") p._aiBody = r.body;
         if (r.harm) p._aiHarm = r.harm;
+        if (r.brief) p._aiBrief = r.brief;
         // 사건사고 모음 기사(제목은 다른 사건 · 알림 종류 사건은 본문에): 차종·원인·인명 피해는 AI가 읽은 그 사건 기준 · 사진은 다른 사건일 수 있어 사진 차종 판별 안 함
         if (r.multi) {
           p._multi = true; if (!r.body || r.body === "불명") delete p._aiBody;
