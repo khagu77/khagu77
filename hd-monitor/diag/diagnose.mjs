@@ -3,8 +3,8 @@ import { initializeApp } from "firebase-admin/app"; initializeApp();
 const { db } = await import("./src/db.js");
 const A = await import("./src/alerts.js");
 const since = new Date(Date.now() - 2 * 86400e3);
-const snap = await db.collection("posts").where("channel", "==", "news").where("collectedAt", ">=", since).orderBy("collectedAt", "desc").limit(1500).get();
-const hits = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => /평택제천/.test(p.title || "") && /화물차|트럭/.test(p.title || ""));
+const snap = await db.collection("posts").where("collectedAt", ">=", since).orderBy("collectedAt", "desc").limit(3000).get();
+const hits = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.channel === "news" && /평택제천/.test(p.title || "") && /화물차|트럭/.test(p.title || ""));
 console.log(" R 찾은 글", hits.length);
 for (const p of hits.slice(0, 6)) {
   const o = await A.newsOrig(p);
