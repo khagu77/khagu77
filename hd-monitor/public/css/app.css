@@ -2692,3 +2692,6 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .card.filters .qstep .input:focus { border-color: transparent; animation-duration: 1.2s, 1.2s; }
 }
 @media (prefers-reduced-motion: reduce) { .card.filters .qstep .input { animation: none !important; } }
+/* 사용자 관리 · 접속 표시 (녹색: 접속 중 · 빨간색: 접속 안 함) */
+.seen { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.seen .dot.err::after { animation: none; }

@@ -103,6 +103,7 @@ async function boot() {
     }
     if (store.me.status !== "active") return renderPending(document.body, store);
     await startShell();
+    presence();
     pushGuard().catch(() => {});
     versionWatch();
     idleCalm();
@@ -111,6 +112,18 @@ async function boot() {
     pullRefresh();
     if (!IS_DEMO) askInstallOnce();
   });
+}
+
+// 접속 표시 (사용자 관리의 녹색·빨간 점): 화면이 열려 있는 동안 2분마다 + 다시 볼 때 기록
+function presence() {
+  if (!store.be.ping) return;
+  let last = 0;
+  const beat = (force) => { if (!force && Date.now() - last < 60e3) return; last = Date.now(); Promise.resolve(store.be.ping()).catch(() => {}); };
+  beat(true);
+  const t = setInterval(() => beat(true), 2 * 60e3);
+  const onVis = () => { if (!document.hidden) beat(); };
+  document.addEventListener("visibilitychange", onVis);
+  shellSubs.push(() => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); });
 }
 
 let shellSubs = [];
@@ -402,7 +415,7 @@ function buildNav() {
   nav.innerHTML = html;
   drawNavHot();
   if (!refreshHot.t) { refreshHot(); refreshHot.t = setInterval(refreshHot, 30 * 60e3); } // 매일 아침 6:40 고도화 → 30분마다 확인
-  $("#logout").onclick = (e) => { e.preventDefault(); store.be.signOut(); };
+  $("#logout").onclick = async (e) => { e.preventDefault(); await Promise.resolve(store.be.ping?.(true)).catch(() => {}); store.be.signOut(); };
   markNav();
   updateNavAlert();
 }

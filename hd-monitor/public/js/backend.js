@@ -138,6 +138,8 @@ export async function createBackend() {
     createUser: (data) => call("adminCreateUser", data),
     deleteUser: (uid, deleteAccount) => call("adminDeleteUser", { uid, deleteAccount }),
     updateMe: (patch) => updateDoc(doc(db, "users", auth.currentUser.uid), patch),
+    // 접속 표시: 화면을 열어 둔 동안 2분마다 기록 (off 면 지움 — 로그아웃할 때)
+    ping: (off) => auth.currentUser && updateDoc(doc(db, "users", auth.currentUser.uid), { seenAt: off ? null : serverTimestamp() }),
 
     secretsStatus: () => call("secretsStatus"),
     saveSecrets: (patch) => call("saveSecrets", { ...patch, siteUrl: location.origin }),

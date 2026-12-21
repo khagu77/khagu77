@@ -1,5 +1,10 @@
 // 사용자 관리 (관리자): 등록 · 승인 · 권한 · 중지 · 삭제
-import { esc, toast, busy, modal, confirmBox, ROLE, STATUS, fmtTime, CH, CH_ORDER, chIcon } from "../ui.js";
+import { esc, toast, busy, modal, confirmBox, ROLE, STATUS, fmtTime, toDate, ago, CH, CH_ORDER, chIcon } from "../ui.js";
+
+// 접속 중: 화면을 열어 둔 사람은 2분마다 기록 → 5분 안에 기록이 있으면 녹색, 아니면 빨간색
+const ON_MS = 5 * 60e3;
+const online = (u) => { const d = toDate(u.seenAt); return !!d && Date.now() - d.getTime() < ON_MS; };
+const seenDot = (u) => { const on = online(u); return `<span class="dot ${on ? "" : "err"}" data-seen title="${on ? "지금 접속 중" : `접속 안 함${u.seenAt ? ` · 마지막 ${esc(ago(u.seenAt))}` : ""}`}"></span>`; };
 
 export async function render(root, store) {
   root.innerHTML = `
@@ -20,7 +25,7 @@ export async function render(root, store) {
         <label class="toggle-row" title="관리자가 대신 켜고 끌 수 있음 (카카오 계정 연결은 본인이 '내 알림'에서 한 번)"><span class="switch"><input type="checkbox" data-alert ${u.alertOn ? "checked" : ""}><span></span></span>${u.kakaoConnected ? `<span class="badge b-pos">카톡 연결됨</span>` : `<span class="badge b-neu">카톡 미연결</span>`}</label>
         <button class="btn sm ghost" data-chs title="받을 채널">채널 ${u.alertChannels?.length ? `${u.alertChannels.length}개` : "전체"}</button>
       </td>
-      <td class="hint">${esc(fmtTime(u.lastLoginAt) || "-")}</td>
+      <td class="hint"><span class="seen">${seenDot(u)}${esc(fmtTime(u.lastLoginAt) || "-")}</span></td>
       <td>${u.uid === store.me.uid ? `<span class="hint">나</span>` : `<button class="btn sm ghost danger" data-del>삭제</button>`}</td></tr>`).join("");
   }
   // 칩 누르면 켜고 끄기 (채널 고르기 창)
@@ -78,4 +83,15 @@ export async function render(root, store) {
   };
   void busy; void confirmBox;
   await load();
+  // 접속 점만 1분마다 새로 (입력 중인 칸은 건드리지 않음) · 다른 화면으로 가면 멈춤
+  const t = setInterval(async () => {
+    if (!tbody.isConnected) return clearInterval(t);
+    if (document.hidden) return;
+    const fresh = await store.be.listUsers().catch(() => null);
+    if (!fresh || !tbody.isConnected) return;
+    for (const u of fresh) {
+      const el = tbody.querySelector(`tr[data-uid="${CSS.escape(u.uid)}"] [data-seen]`);
+      if (el) el.outerHTML = seenDot(u);
+    }
+  }, 60e3);
 }

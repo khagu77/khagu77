@@ -106,8 +106,8 @@ setInterval(() => {
 }, 7000);
 
 const users = [
-  { uid: "u1", name: "관리자", email: "admin@example.com", dept: "품질", role: "admin", status: "active", kakaoConnected: true, alertOn: true },
-  { uid: "u2", name: "김담당", email: "kim@example.com", dept: "고객", role: "editor", status: "active", kakaoConnected: false, alertOn: false },
+  { uid: "u1", name: "관리자", email: "admin@example.com", dept: "품질", role: "admin", status: "active", kakaoConnected: true, alertOn: true, seenAt: new Date(), lastLoginAt: new Date(Date.now() - 2 * 3600e3) },
+  { uid: "u2", name: "김담당", email: "kim@example.com", dept: "고객", role: "editor", status: "active", kakaoConnected: false, alertOn: false, seenAt: new Date(Date.now() - 3 * 3600e3), lastLoginAt: new Date(Date.now() - 26 * 3600e3) },
   { uid: "u3", name: "이신규", email: "lee@example.com", dept: "홍보", role: "viewer", status: "pending" },
 ];
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
