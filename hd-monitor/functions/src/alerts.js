@@ -335,7 +335,7 @@ export async function ytHdThumb(posts) {
 // ── 전달용 글 (카톡 카드 '전달용 복사하기') ──
 //  "21일 오전 11시 15분쯤 제주 서귀포시 안덕면 동광리 한 음식점에 1톤 트럭(포터)이 돌진한 기사 공유합니다.(급발진 주장 여부 미확인)" + 빈 줄 + 기사 링크
 //  날짜·시각·장소·사건은 AI가 기사 본문에서 읽은 한 문장(brief) · 차량은 시스템이 확인한 차종 · AI가 못 읽었으면 날짜+차량+사고 종류만
-const SHARE_EV = { crash: "돌진 사고", sudden: "급발진 주장 사고", wrong: "역주행 사고", fire: "차량 화재", stall: "주행 중 시동꺼짐 사고" };
+const SHARE_EV = { crash: "돌진 사고", sudden: "급발진 주장 사고", wrong: "역주행 사고", fire: "화재", stall: "주행 중 시동꺼짐 사고" };
 const hasBat = (w) => {
   const c = String(w || "").replace(/\s*\([^)]*\)\s*$/, "").trim().slice(-1);
   if (/[가-힣]/.test(c)) return (c.charCodeAt(0) - 0xac00) % 28 !== 0;
@@ -345,41 +345,67 @@ const hasBat = (w) => {
 export const josa = (w, j) => ({ 이: ["이", "가"], 가: ["이", "가"], 은: ["은", "는"], 는: ["은", "는"], 을: ["을", "를"], 를: ["을", "를"] }[j] || [j, j])[hasBat(w) ? 0 : 1];
 export function shareVehicle(p) {
   const head = String(infoLines(p, 1)[0] || "").replace(/^\[🛞 : |\]$/g, "").trim();
-  if (!head || head === "미상") return "차종 미상 차량";
+  if (!head || head === "미상") return "차량(차종 미상)";
   const m = head.match(/^미상\((.+)\)$/);
   if (m) return `${m[1]}(차종 미상)`;
   // 차종을 알면 차 종류(1톤 트럭 등)를 앞에: '1톤 트럭(포터)'
   const vt = vehType(p).match(/^미상\((.+)\)$/);
   return vt && !head.includes(vt[1]) && !/년식|\(/.test(head) ? `${vt[1]}(${head})` : head;
 }
-// AI 문장이 없을 때(관리자 직접 공유 · AI 한도 등) 기사 첫 문장에서 시각·장소만 규칙으로: '21일 오전 11시 15분쯤 제주 서귀포시 … 한 음식점에'
-const BRIEF_TIME = /(?:(\d{1,2}일|이날|전날|지난\s*\d{1,2}일)\s*)?(?:(오전|오후|새벽|밤|낮|저녁|아침)\s*)?(\d{1,2}시\s*(?:\d{1,2}분\s*)?(?:쯤|께|경))/;
+// AI 문장이 없을 때(관리자 직접 공유 · AI 한도 등) 기사 문장에서 날짜·시각·장소를 규칙으로
+//  '21일 오전 11시 15분쯤 제주 서귀포시 … 한 음식점에' · '어제(20) 오후 9시 반쯤 경남 김해시 진영읍의 한 자동차 매매단지에서'
+//  날짜: '21일'·'어제(20)'·'오늘(21일)'·'이날'·'어제' (어제·그제는 기사 날짜에서 빼서) · 글에 날짜가 없으면 짐작하지 않고 뺌
+const BRIEF_DAY = /(?:(어제|오늘|그제|그저께|지난|이날|전날)\s*\(\s*(\d{1,2})\s*일?\s*\)|(\d{1,2})일|(어제|오늘|그제|그저께|이날|전날))/;
+const BRIEF_AMPM = /(오전|오후|새벽|밤|낮|저녁|아침)/;
+const BRIEF_HM = /(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|(반))?\s*(쯤|께|경)?/;
 const BRIEF_VEH = /\s*(?:\d+(?:\.\d+)?\s*[톤t]\s*)?(?:승용차|SUV|트럭|화물차|버스|차량|택시|승합차|전기차|탑차|포터|봉고)/i;
+function dayWord(m, postDay, postDate) {
+  if (!m) return "";
+  if (m[2]) return `${Number(m[2])}일`;
+  if (m[3]) return `${Number(m[3])}일`;
+  const w = m[1] || m[4];
+  const back = { 어제: 1, 전날: 1, 그제: 2, 그저께: 2 }[w];
+  if (back && postDate) return `${new Date(postDate.getTime() + 9 * 3600e3 - back * 86400e3).getUTCDate()}일`;
+  if (/오늘|이날/.test(w)) return postDay;
+  return "";
+}
 export function ruleBrief(p) {
   const w = alertWhen(p);
-  const day = w ? `${Number(w.slice(8, 10))}일` : "";
-  let best = null;
+  const postDay = w ? `${Number(w.slice(8, 10))}일` : "";
+  const toD = (v) => (v?.toDate ? v.toDate() : v instanceof Date ? v : v ? new Date(v) : null);
+  const postDate = toD(p.postedAt) || toD(p.time) || toD(p.collectedAt);
+  let best = null, bestScore = -1;
   for (const t of [p._body, p.desc, p.title].filter(Boolean).map(String)) {
     for (const sent of t.split(/(?<=다\.)\s+|\n+/)) {
-      const m = sent.match(BRIEF_TIME);
-      if (!m) continue;
-      const d = !m[1] || /이날|전날/.test(m[1]) ? (m[1] === "전날" ? "" : day) : m[1].replace(/지난\s*/, "");
-      const when = [d, m[2], m[3].replace(/(\d)시(\d)/, "$1시 $2").replace(/\s+/g, " ").replace(/께|경$/, "쯤")].filter(Boolean).join(" ");
-      const rest = sent.slice(m.index + m[0].length).replace(/^[\s,]+/, "");
+      const hm = sent.match(BRIEF_HM);
+      const dm = sent.match(BRIEF_DAY);
+      if (!hm && !dm) continue;
+      // 시각 앞쪽 25자 안의 날짜·오전/오후만 (사진 설명·다른 문장 날짜 섞임 방지)
+      const at = hm ? hm.index : dm.index;
+      const pre = sent.slice(Math.max(0, at - 25), at + (hm ? 0 : dm[0].length + 8));
+      const dm2 = pre.match(BRIEF_DAY) || (hm ? null : dm);
+      const ap = (hm ? pre : sent.slice(dm.index, dm.index + dm[0].length + 8)).match(BRIEF_AMPM);
+      const day = dayWord(dm2, postDay, postDate) || (hm && /이날/.test(pre) ? postDay : "");
+      const time = hm ? `${hm[1]}시${hm[2] ? ` ${Number(hm[2])}분` : hm[3] ? " 반" : ""}쯤` : "";
+      const when = [day, ap?.[1], time].filter(Boolean).join(" ");
+      const endAt = hm ? hm.index + hm[0].length : dm.index + dm[0].length + (ap ? sent.slice(dm.index + dm[0].length).indexOf(ap[1]) + ap[1].length : 0);
+      const rest = sent.slice(endAt).replace(/^[\s,]+/, "");
       // 장소: 시각 바로 뒤 '…에'·'…에서'까지 (차 이름이 나오면 그 앞까지)
-      const pm = rest.match(/^(.{2,50}?(?:에서|에))\s/);
+      const pm = rest.match(/^(.{2,50}?(?:에서|에))(?=\s|불|화재)/);
       let place = pm ? pm[1] : "";
       const vm = place.match(BRIEF_VEH);
       if (vm) place = place.slice(0, vm.index).trim();
-      if (/[“"'‘’()]|따르면|신고|당국|경찰/.test(place)) place = "";
-      best = { when, place };
-      if (place) return best;
+      if (/[“"'‘’()]|따르면|신고|당국|경찰|소방/.test(place)) place = "";
+      const score = (time ? 2 : 0) + (day ? 1 : 0) + (place ? 3 : 0);
+      if (score > bestScore) { best = { when, place }; bestScore = score; }
+      if (score >= 6) return best;
     }
-    if (best) return best;
   }
-  return best;
+  return best && (best.when || best.place) ? best : null;
 }
 const BRIEF_VERB = { crash: "돌진한", sudden: "돌진한", wrong: "역주행한", stall: "주행 중 시동이 꺼진" };
+// '자동차 9대가 불에 타' → 9대
+const carCount = (p) => { const m = `${p.title || ""} ${p._body || p.desc || ""}`.match(/(?:차량|자동차|차)\s*(\d{1,3})\s*대/); return m && Number(m[1]) >= 2 ? Number(m[1]) : 0; };
 
 export function shareText(p) {
   const kind = KIND[issueEmoji(p)];
@@ -390,13 +416,18 @@ export function shareText(p) {
   if (s) s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
   else {
     const rb = ruleBrief(p);
-    if (rb?.place || rb?.when) {
-      // 화재: '…에서 승용차에서 불이 난' 처럼 겹치지 않게 '…에 있던' · 장소가 '달리던'처럼 끝나면 그대로 이어 붙임
+    const n = carCount(p);
+    const v = n && /^차량\(/.test(veh) ? `차량 ${n}대(차종 미상)` : veh;
+    if (rb) {
       let place = rb.place || "";
-      if (kind === "fire" && /에서$/.test(place)) place = place.replace(/에서$/, "에 있던");
-      const verb = kind === "fire" ? `${veh}에서 불이 난` : `${veh}${josa(veh, "이")} ${BRIEF_VERB[kind] || "사고가 난"}`;
+      let verb;
+      if (kind === "fire") {
+        // 장소가 '달리던'처럼 끝나면 '달리던 승용차(…)에서 불이 난' · '…에서/에'로 끝나면 '…에서 차량(…) 화재가 발생한'
+        if (place && !/(에서|에)$/.test(place)) verb = `${v}에서 불이 난`;
+        else { place = place.replace(/에$/, "에서"); verb = `${v} 화재가 발생한`; }
+      } else verb = `${v}${josa(v, "이")} ${BRIEF_VERB[kind] || "사고가 난"}`;
       s = [rb.when, place, verb].filter(Boolean).join(" ");
-    } else { const w = alertWhen(p); const d = w ? Number(w.slice(8, 10)) : 0; s = `${d ? `${d}일 ` : ""}${veh} ${SHARE_EV[kind] || "사고"}`; }
+    } else s = `${v} ${kind === "fire" ? "화재" : SHARE_EV[kind] || "사고"}`;
   }
   const claim = ["crash", "sudden", "wrong"].includes(kind) ? `(${claimOf(p) ? "급발진 주장" : "급발진 주장 여부 미확인"})` : "";
   return `${s} 기사 공유합니다.${claim}\n\n${p.url || ""}`.trim();
