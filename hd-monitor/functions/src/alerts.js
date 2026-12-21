@@ -410,9 +410,37 @@ const BRIEF_VERB = { crash: "돌진한", sudden: "돌진한", wrong: "역주행�
 // '자동차 9대가 불에 타' → 9대
 const carCount = (p) => { const m = `${p.title || ""} ${p._body || p.desc || ""}`.match(/(?:차량|자동차|차)\s*(\d{1,3})\s*대/); return m && Number(m[1]) >= 2 ? Number(m[1]) : 0; };
 
-// 구글 뉴스 글의 원문 기사 주소: 네이버 뉴스 검색에서 제목이 같은 기사를 찾아 원문을 열고 작성일까지 (못 찾으면 null)
+// 구글 뉴스 글의 원문 기사 주소: 주소를 바로 풀거나, 네이버 뉴스 검색에서 제목이 같은 기사를 찾아 원문을 열고 작성일까지 (못 찾으면 null)
 //  제목 끝 ' - 언론사'는 빼고 비교 · 한쪽 제목이 잘려 있으면(15자 이상) 앞부분이 같으면 같은 기사
+// 구글 뉴스 기사 주소 → 원문 주소: 구글 뉴스 기사 페이지에 든 서명·시각으로 구글에 원문 주소를 물음 (구글 뉴스 화면이 원문으로 넘길 때 쓰는 방법)
+//  응답: ")]}'\n\n[[\"wrb.fr\",\"Fbv4je\",\"[\\\"garturlres\\\",\\\"https://…\\\",1]\", …]]"
+export function gnewsDecodeRes(text) {
+  try {
+    const rows = JSON.parse(String(text).replace(/^\)\]\}'\s*/, "").split("\n\n")[0]);
+    for (const r of rows) if (r[0] === "wrb.fr" && r[1] === "Fbv4je" && r[2]) { const u = JSON.parse(r[2])[1]; if (/^https?:\/\//.test(u) && !/news\.google\./.test(u)) return u; }
+  } catch {}
+  return "";
+}
+export async function gnewsDecode(url) {
+  try {
+    const id = (String(url).match(/news\.google\.[^/]+\/(?:rss\/)?articles\/([\w-]+)/) || [])[1];
+    if (!id) return "";
+    const r = await fetch(`https://news.google.com/rss/articles/${id}?hl=ko&gl=KR&ceid=KR:ko`, { signal: AbortSignal.timeout(7000) });
+    if (!r.ok) return "";
+    const h = await r.text();
+    const sg = (h.match(/data-n-a-sg="([^"]+)"/) || [])[1], ts = (h.match(/data-n-a-ts="(\d+)"/) || [])[1];
+    if (!sg || !ts) return "";
+    const req = [[["Fbv4je", `["garturlreq",[["X","X",["X","X"],null,null,1,1,"KR:ko",null,1,null,null,null,null,null,0,1],"X","X",1,[1,1,1],1,1,null,0,0,null,0],"${id}",${ts},"${sg}"]`, null, "generic"]]];
+    const r2 = await fetch("https://news.google.com/_/DotsSplashUi/data/batchexecute", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "f.req=" + encodeURIComponent(JSON.stringify(req)), signal: AbortSignal.timeout(7000) });
+    return r2.ok ? gnewsDecodeRes(await r2.text()) : "";
+  } catch { return ""; }
+}
 export async function newsOrig(p) {
+  // 1) 구글 뉴스 주소를 바로 원문 주소로 (같은 기사라 확실) · 2) 못 풀면 네이버 뉴스 검색에서 같은 제목 기사
+  const dec = /news\.google\./.test(p.url || "") ? await gnewsDecode(p.url) : "";
+  if (dec) {
+    try { const { previewUrl } = await import("./preview.js"); const pv = await previewUrl(dec); return { orig: dec, at: pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0, exact: true }; } catch { return { orig: dec, at: 0, exact: true }; }
+  }
   try {
     const [{ parseSearchPage }, { previewUrl }, { UA }] = await Promise.all([import("./collectors/naverweb.js"), import("./preview.js"), import("./util.js")]);
     const tkey = (t) => norm(String(t || "").replace(/(\.{2,}|…)\s*$/, "")).replace(/[^0-9a-z가-힣]/g, "");

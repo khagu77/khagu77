@@ -1638,3 +1638,12 @@ test("전달용 복사 글: 구글 뉴스 글은 찾아 둔 원문 기사 주소
   const t = A.shareText({ ...p, _orig: o });
   if (t) { assert.ok(t.endsWith(o)); assert.doesNotMatch(t, /news\.google/); }
 });
+
+test("구글 뉴스 주소 풀기: 응답에서 원문 주소만", async () => {
+  const A = await import("../src/alerts.js");
+  const o = "https://www.specialtimes.co.kr/news/articleView.html?idxno=501029";
+  const res = ")]}'\n\n" + JSON.stringify([["wrb.fr", "Fbv4je", JSON.stringify(["garturlres", o, 1]), null, null, null, "generic"], ["di", 10], ["af.httprm", 10, "1", 1]]) + "\n\n25\n[[\"e\",4,null,null,1]]";
+  assert.equal(A.gnewsDecodeRes(res), o);
+  assert.equal(A.gnewsDecodeRes(")]}'\n\n[[\"wrb.fr\",\"Fbv4je\",null]]"), "");
+  assert.equal(A.gnewsDecodeRes("garbage"), "");
+});
