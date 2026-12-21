@@ -283,8 +283,13 @@ export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
   // 사고 글: '전달용 복사하기' 글에 시각·장소를 넣으려고 기사 본문을 읽어 둠 (AI 없이 · 본문 첫 문장에서 규칙으로)
   try {
     const { fetchArticle } = await import("./src/alertAi.js");
-    const { shareText } = await import("./src/alerts.js");
-    await Promise.all(posts.filter((p) => p.channel === "news" && !p.aiBrief && /^https?:/.test(p.url || "") && shareText(p)).slice(0, 10).map(async (p) => { const a = await fetchArticle(p.url); if (a.text) p._body = a.text; }));
+    const { shareText, newsOrig } = await import("./src/alerts.js");
+    await Promise.all(posts.filter((p) => p.channel === "news" && /^https?:/.test(p.url || "") && shareText(p) && (!p.aiBrief || (/news\.google\./.test(p.url) && !p.origUrl))).slice(0, 10).map(async (p) => {
+      // 구글 뉴스 글은 원문 기사 주소를 찾아 그 주소로 (전달 글 주소·본문 모두)
+      if (/news\.google\./.test(p.url) && !p.origUrl) { const o = await newsOrig(p); if (o?.orig) p._orig = o.orig; }
+      if (p.aiBrief) return;
+      const a = await fetchArticle(p._orig || p.origUrl || p.url); if (a.text) p._body = a.text;
+    }));
   } catch (e) { console.error("share body", e); }
   let people;
   if (req.data?.to === "all") {

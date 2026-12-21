@@ -1626,3 +1626,15 @@ test("전달용 복사 글: '고천동에 있는 1층짜리 자동차 전시장�
   const t = A.shareText(p);
   if (t) assert.match(t, /^21일 오후 2시 10분쯤 경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서 .+ 화재가 발생한 기사 공유합니다\./);
 });
+
+test("전달용 복사 글: 구글 뉴스 글은 찾아 둔 원문 기사 주소로", async () => {
+  const A = await import("../src/alerts.js");
+  const p = { channel: "news", via: "gnews", url: "https://news.google.com/rss/articles/CBMic0FV?oc=5", kwGroups: ["accident"], kw: ["화물차~화재"], targets: [], postedAt: new Date("2026-12-22T03:20:00+09:00"),
+    title: "[속보] 평택제천고속도로 화물차 화재발생으로 평택방향 차단 중 - 스페셜타임스" };
+  const o = "https://www.specialtimes.co.kr/news/articleView.html?idxno=501029";
+  assert.equal(A.shareUrl({ ...p, _orig: o }), o);
+  assert.equal(A.shareUrl({ ...p, origUrl: o }), o);
+  assert.equal(A.shareUrl(p), p.url);
+  const t = A.shareText({ ...p, _orig: o });
+  if (t) { assert.ok(t.endsWith(o)); assert.doesNotMatch(t, /news\.google/); }
+});

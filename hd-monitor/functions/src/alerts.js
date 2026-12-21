@@ -410,6 +410,27 @@ const BRIEF_VERB = { crash: "돌진한", sudden: "돌진한", wrong: "역주행�
 // '자동차 9대가 불에 타' → 9대
 const carCount = (p) => { const m = `${p.title || ""} ${p._body || p.desc || ""}`.match(/(?:차량|자동차|차)\s*(\d{1,3})\s*대/); return m && Number(m[1]) >= 2 ? Number(m[1]) : 0; };
 
+// 구글 뉴스 글의 원문 기사 주소: 네이버 뉴스 검색에서 제목이 같은 기사를 찾아 원문을 열고 작성일까지 (못 찾으면 null)
+//  제목 끝 ' - 언론사'는 빼고 비교 · 한쪽 제목이 잘려 있으면(15자 이상) 앞부분이 같으면 같은 기사
+export async function newsOrig(p) {
+  try {
+    const [{ parseSearchPage }, { previewUrl }, { UA }] = await Promise.all([import("./collectors/naverweb.js"), import("./preview.js"), import("./util.js")]);
+    const tkey = (t) => norm(String(t || "").replace(/(\.{2,}|…)\s*$/, "")).replace(/[^0-9a-z가-힣]/g, "");
+    const title = String(p.title).replace(/\s+-\s+[^-]+$/, "").slice(0, 100);
+    const k = tkey(title);
+    const r = await fetch(`https://search.naver.com/search.naver?${new URLSearchParams({ where: "news", query: title, sort: "0" })}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const rows = parseSearchPage(await r.text(), "news");
+    const same = rows.find((x) => tkey(x.title) === k);
+    const row = same || rows.find((x) => { const t = tkey(x.title); return Math.min(t.length, k.length) >= 15 && (t.startsWith(k) || k.startsWith(t)); });
+    const orig = row && (row.extUrl || row.url);
+    if (!orig) return null;
+    const pv = await previewUrl(orig);
+    return { orig, at: pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0, exact: !!same };
+  } catch { return null; }
+}
+// 전달 글의 기사 주소: 구글 뉴스 주소면 찾아 둔 원문 기사 주소로
+export const shareUrl = (p) => (/news\.google\./.test(p.url || "") && (p._orig || p.origUrl)) || p.url || "";
 export function shareText(p) {
   const kind = KIND[issueEmoji(p)];
   if (!kind) return "";
@@ -433,7 +454,7 @@ export function shareText(p) {
     } else s = `${v} ${kind === "fire" ? "화재" : SHARE_EV[kind] || "사고"}`;
   }
   const claim = ["crash", "sudden", "wrong"].includes(kind) ? `(${claimOf(p) ? "급발진 주장" : "급발진 주장 여부 미확인"})` : "";
-  return `${s} 기사 공유합니다.${claim}\n\n${p.url || ""}`.trim();
+  return `${s} 기사 공유합니다.${claim}\n\n${shareUrl(p)}`.trim();
 }
 export const shareLink = (site, text) => `${site}/share.html?t=${encodeURIComponent(text)}`;
 
@@ -729,23 +750,10 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   {
     const chk = picked.filter((p) => p.via === "gnews" && p.channel === "news").slice(0, 6);
     if (chk.length) {
-      const [{ parseSearchPage }, { previewUrl }, { UA }] = await Promise.all([import("./collectors/naverweb.js"), import("./preview.js"), import("./util.js")]);
-      const tkey = (t) => norm(t).replace(/[^0-9a-z가-힣]/g, "");
-      const res = await Promise.all(chk.map(async (p) => {
-        try {
-          const title = String(p.title).replace(/\s+-\s+[^-]+$/, "").slice(0, 100);
-          const r = await fetch(`https://search.naver.com/search.naver?${new URLSearchParams({ where: "news", query: title, sort: "0" })}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
-          if (!r.ok) return null;
-          const row = parseSearchPage(await r.text(), "news").find((x) => tkey(x.title) === tkey(title));
-          const orig = row && (row.extUrl || row.url);
-          if (!orig) return null;
-          const pv = await previewUrl(orig);
-          return { p, orig, at: pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0 };
-        } catch { return null; }
-      }));
+      const res = await Promise.all(chk.map(async (p) => { const o = await newsOrig(p); return o && { p, ...o }; }));
       for (const x of res) {
         if (!x) continue;
-        if (x.at && now - x.at > 3 * 86400e3) {
+        if (x.exact && x.at && now - x.at > 3 * 86400e3) {
           const day = new Date(x.at + 9 * 3600e3).toISOString().slice(0, 10);
           picked.splice(picked.indexOf(x.p), 1);
           log.push(`알림: 옛 기사 재노출로 보고 뺌 (원문 작성일 ${day}) · ${String(x.p.title).slice(0, 30)}`);
@@ -964,7 +972,8 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     const batch = db.batch();
     // AI가 읽은 사건 한 문장도 글에 남김 (나중에 관리자가 직접 공유할 때 '전달용 복사하기'에 씀)
     const briefOf = new Map(picked.filter((p) => p._aiBrief).map((p) => [p.id, p._aiBrief]));
-    for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20), ...(briefOf.has(id) ? { aiBrief: briefOf.get(id) } : {}) });
+    const origOf = new Map(picked.filter((p) => p._orig).map((p) => [p.id, p._orig]));
+    for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20), ...(briefOf.has(id) ? { aiBrief: briefOf.get(id) } : {}), ...(origOf.has(id) ? { origUrl: origOf.get(id) } : {}) });
     await batch.commit().catch((e) => log.push(`발송 표시 실패: ${e.message}`));
   }
   // 웹 푸시 (등록한 기기 · 폰이 잠겨 있어도)
