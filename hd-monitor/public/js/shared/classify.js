@@ -352,7 +352,7 @@ export const asModel = (w) => {
 // 타사(기아 포함) 차 이름이 제목·설명에 있는지 — 영문은 단어 경계로 (mini·vw 등이 다른 단어에 섞여 잡히지 않게)
 const OTHER_MODEL_KO = [...OTHER_BRAND_KO, "니로", "모하비", "타스만", "봉고"];
 const OTHER_MODEL_EN = [...OTHER_BRAND_EN, "ev2", "ev4", "ev5", "pv5"];
-function otherBrandIn(p) {
+export function otherBrandIn(p) {
   const t = String(`${p.title || ""} ${p.desc || ""}`).toLowerCase();
   if (OTHER_MODEL_KO.some((w) => t.includes(w))) return true;
   return OTHER_MODEL_EN.some((w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(t));
@@ -411,8 +411,8 @@ export function modelOf(p) {
   }
   // 글에 현대차 차종이 없는데 타사(기아 포함) 차가 적혀 있으면 차종 통계에서 뺌 (동호회 이름으로 짐작하지 않음)
   if (otherBrandIn(p)) return null;
-  // 글에 차종이 없으면 동호회·채널 이름에서 (예: '더뉴 그랜저 공식 동호회' → 그랜저)
-  return sourceModel(p) || "차종 미상";
+  // 글에 차종이 없으면 동호회·채널 이름에서 (예: '더뉴 그랜저 공식 동호회' → 그랜저) — 이름에 차종이 하나뿐일 때만 (단일 차종 동호회 · 화면의 B 배지와 같음)
+  return sourceModel(p, true) || "차종 미상";
 }
 
 // 동호회·채널 이름에 든 차종 (예: '그랜저리더스클럽' → 그랜저) · one: 이름에 차종이 딱 하나일 때만

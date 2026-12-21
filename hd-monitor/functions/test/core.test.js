@@ -1563,3 +1563,18 @@ test("같은 사고 판정: 제목의 지역·사고 장소가 80% 이상 겹치
   assert.deepEqual([...crashPlaces("칠곡군 가산면 중앙고속도로서 화물차 화재")].sort(), ["가산면", "중앙고속도로", "칠곡", "칠곡군"].sort());
   assert.equal(crashPlaces("오작동으로 시동 꺼짐 당시 상황").size, 0);
 });
+
+test("동호회 차종: 단일 차종 동호회는 글에 차종이 없으면 동호회 차종(B)으로 셈 · 다른 차종 얘기면 그 차종", async () => {
+  const { modelOf, sourceModel, modelsIn } = await import("../src/classify.js");
+  const base = { channel: "cafe", source: "그랜저 오너스 클럽", targets: [] };
+  assert.equal(modelOf({ ...base, title: "주행 중 경고등이 떠요", desc: "" }), "그랜저");
+  assert.equal(sourceModel({ ...base, title: "" }, true), "그랜저");
+  // 그랜저 동호회에서 싼타페 얘기 → 싼타페
+  const p = { ...base, title: "와이프 싼타페 시동꺼짐 문의", desc: "", targets: ["싼타페"] };
+  assert.equal(modelsIn(p, 1)[0], "싼타페");
+  assert.equal(modelOf(p), "싼타페");
+  // 여러 차종 동호회는 짐작하지 않음
+  assert.equal(modelOf({ channel: "cafe", source: "아반떼·쏘나타 클럽", title: "경고등 문의", desc: "", targets: [] }), "차종 미상");
+  // 타사(기아) 차 얘기면 넣지 않음
+  assert.equal(modelOf({ ...base, title: "쏘렌토 시동꺼짐", desc: "", targets: [] }), null);
+});

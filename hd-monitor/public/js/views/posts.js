@@ -1,7 +1,7 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
 import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
 import { exportExcel } from "../excel.js";
-import { safeKinds, nickModel, modelsIn } from "../shared/classify.js";
+import { safeKinds, nickModel, modelsIn, sourceModel, otherBrandIn } from "../shared/classify.js";
 import { carImg, mxColor } from "../ui.js";
 
 // 가비지로 이동 · 가비지에서 제외: 고른 글이 왼쪽 메뉴로 엿가락처럼 늘어나며 소용돌이 속으로 '슈우욱' 빨려 들어감 (지니 효과)
@@ -200,10 +200,13 @@ function rangeOf(p, from, to) {
 }
 
 // 관심 동호회 글: 동호회 이름 위에 차종 배지 (대시보드 지역 분포의 차종 칩과 같은 모양·색)
-//  C = 글 내용(제목·본문)으로 파악된 차종 · N = 내용으로 파악이 안 돼 작성자 닉네임으로 확인한 보유 차량
+//  C = 글 내용(제목·본문)으로 파악된 차종 (단일 차종 동호회라도 다른 차종 얘기면 그 차종)
+//  B = 내용에 차종이 없어 단일 차종 동호회의 차종으로 (basic · 대시보드 차종 통계도 이 차종으로 셈)
+//  N = 여러 차종·일반 동호회라 내용으로 파악이 안 돼 작성자 닉네임으로 확인한 보유 차량
 function carChip(p) {
   if (p.channel !== "cafe" || !p.fav) return "";
   let m = modelsIn(p, 1)[0], k = "C", why = "내용으로 파악된 차종";
+  if (!m && !otherBrandIn(p)) { m = sourceModel(p, true); k = "B"; why = "내용에 차종이 없어 동호회 차종으로 (단일 차종 동호회)"; }
   if (!m && p.author) { m = nickModel(p.author); k = "N"; why = "닉네임상 확인 보유 차량"; }
   if (!m) return "";
   const f = carImg(m);
@@ -301,9 +304,10 @@ export async function render(root, store, { arg, qs }) {
         <div class="cg-pop" id="cgPop" hidden role="dialog" aria-label="차종 표기 방식">
           <div class="cg-h">🚗 차종 표기 방식 <small>관심 동호회 글 · 동호회 이름 위</small></div>
           <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#4d8dff"><i class="sc-k sc-c">C</i>투싼</span></span><div><b>내용으로 파악된 차종</b><p>제목·본문에 나온 차종 · <em>수집 즉시</em> 표시</p></div></div>
-          <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#8a6bff"><i class="sc-k sc-n">N</i>싼타페</span></span><div><b>닉네임상 확인 보유 차량</b><p>내용에 차종이 없을 때만 작성자 닉네임에서 · 예) <code>싼타페MX5_수원</code> → 싼타페<br>크롬 수집 도우미가 닉네임을 읽은 뒤 <em>몇 분 늦게</em> 붙음 (새로고침)</p></div></div>
-          <div class="cg-row"><span class="cg-ex"><span class="cg-empty">공란</span></span><div><b>확인 불가</b><p>내용에도 닉네임에도 차종이 없으면 억지로 넣지 않고 비워 둠</p></div></div>
-          <div class="cg-foot"><span><b>우선순위</b> 내용 ＞ 닉네임 <small>(서로 달라도 내용)</small></span><span><b>색</b> 배지 = 대시보드 지역 분포의 차종 색 · <i class="sc-k sc-c">C</i> 파랑 · <i class="sc-k sc-n">N</i> 주황 고정</span><span><b>대시보드 차종 통계</b>는 닉네임 대신 내용 → 동호회 이름으로 셈</span></div>
+          <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#3fbf8f"><i class="sc-k sc-b">B</i>그랜저</span></span><div><b>동호회 차종 (basic)</b><p>내용에 차종이 없을 때 <em>단일 차종 동호회</em>의 차종으로 · 예) 그랜저 동호회 글 → 그랜저<br>다른 차종 얘기면 그 차종(C) · 기아 등 타사 차 얘기면 넣지 않음</p></div></div>
+          <div class="cg-row"><span class="cg-ex"><span class="src-car" style="--c:#8a6bff"><i class="sc-k sc-n">N</i>싼타페</span></span><div><b>닉네임상 확인 보유 차량</b><p>여러 차종·일반 동호회 글에 차종이 없을 때 작성자 닉네임에서 · 예) <code>싼타페MX5_수원</code> → 싼타페<br>크롬 수집 도우미가 닉네임을 읽은 뒤 <em>몇 분 늦게</em> 붙음 (새로고침)</p></div></div>
+          <div class="cg-row"><span class="cg-ex"><span class="cg-empty">공란</span></span><div><b>확인 불가</b><p>내용·동호회 이름·닉네임 어디에도 차종이 없으면 억지로 넣지 않고 비워 둠</p></div></div>
+          <div class="cg-foot"><span><b>우선순위</b> 내용 ＞ 동호회 차종 ＞ 닉네임 <small>(서로 달라도 내용)</small></span><span><b>색</b> 배지 = 대시보드 지역 분포의 차종 색 · <i class="sc-k sc-c">C</i> 파랑 · <i class="sc-k sc-b">B</i> 초록 · <i class="sc-k sc-n">N</i> 주황 고정</span><span><b>대시보드 차종 통계</b>는 내용 → 단일 차종 동호회 차종(B)으로 셈 (닉네임은 안 셈)</span></div>
         </div></span>` : ""}</div>
       <div class="posts" id="list"></div>
       <div class="loadmore" id="more"></div>
