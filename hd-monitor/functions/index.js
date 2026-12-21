@@ -280,6 +280,12 @@ export const kakaoShare = onCall({ timeoutSeconds: 120 }, wrap(async (req) => {
   const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
   const posts = snaps.filter((s) => s.exists).map((s) => ({ id: s.id, ...s.data() }));
   await ytHdThumb(posts);
+  // 사고 글: '전달용 복사하기' 글에 시각·장소를 넣으려고 기사 본문을 읽어 둠 (AI 없이 · 본문 첫 문장에서 규칙으로)
+  try {
+    const { fetchArticle } = await import("./src/alertAi.js");
+    const { shareText } = await import("./src/alerts.js");
+    await Promise.all(posts.filter((p) => p.channel === "news" && !p.aiBrief && /^https?:/.test(p.url || "") && shareText(p)).slice(0, 10).map(async (p) => { const a = await fetchArticle(p.url); if (a.text) p._body = a.text; }));
+  } catch (e) { console.error("share body", e); }
   let people;
   if (req.data?.to === "all") {
     const q = await db.collection("users").where("status", "==", "active").where("alertOn", "==", true).get();

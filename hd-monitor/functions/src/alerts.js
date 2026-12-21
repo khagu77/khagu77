@@ -352,14 +352,52 @@ export function shareVehicle(p) {
   const vt = vehType(p).match(/^미상\((.+)\)$/);
   return vt && !head.includes(vt[1]) && !/년식|\(/.test(head) ? `${vt[1]}(${head})` : head;
 }
+// AI 문장이 없을 때(관리자 직접 공유 · AI 한도 등) 기사 첫 문장에서 시각·장소만 규칙으로: '21일 오전 11시 15분쯤 제주 서귀포시 … 한 음식점에'
+const BRIEF_TIME = /(?:(\d{1,2}일|이날|전날|지난\s*\d{1,2}일)\s*)?(?:(오전|오후|새벽|밤|낮|저녁|아침)\s*)?(\d{1,2}시\s*(?:\d{1,2}분\s*)?(?:쯤|께|경))/;
+const BRIEF_VEH = /\s*(?:\d+(?:\.\d+)?\s*[톤t]\s*)?(?:승용차|SUV|트럭|화물차|버스|차량|택시|승합차|전기차|탑차|포터|봉고)/i;
+export function ruleBrief(p) {
+  const w = alertWhen(p);
+  const day = w ? `${Number(w.slice(8, 10))}일` : "";
+  let best = null;
+  for (const t of [p._body, p.desc, p.title].filter(Boolean).map(String)) {
+    for (const sent of t.split(/(?<=다\.)\s+|\n+/)) {
+      const m = sent.match(BRIEF_TIME);
+      if (!m) continue;
+      const d = !m[1] || /이날|전날/.test(m[1]) ? (m[1] === "전날" ? "" : day) : m[1].replace(/지난\s*/, "");
+      const when = [d, m[2], m[3].replace(/(\d)시(\d)/, "$1시 $2").replace(/\s+/g, " ").replace(/께|경$/, "쯤")].filter(Boolean).join(" ");
+      const rest = sent.slice(m.index + m[0].length).replace(/^[\s,]+/, "");
+      // 장소: 시각 바로 뒤 '…에'·'…에서'까지 (차 이름이 나오면 그 앞까지)
+      const pm = rest.match(/^(.{2,50}?(?:에서|에))\s/);
+      let place = pm ? pm[1] : "";
+      const vm = place.match(BRIEF_VEH);
+      if (vm) place = place.slice(0, vm.index).trim();
+      if (/[“"'‘’()]|따르면|신고|당국|경찰/.test(place)) place = "";
+      best = { when, place };
+      if (place) return best;
+    }
+    if (best) return best;
+  }
+  return best;
+}
+const BRIEF_VERB = { crash: "돌진한", sudden: "돌진한", wrong: "역주행한", stall: "주행 중 시동이 꺼진" };
+
 export function shareText(p) {
   const kind = KIND[issueEmoji(p)];
   if (!kind) return "";
   const veh = shareVehicle(p);
-  let s = String(p._aiBrief || "").trim();
+  let s = String(p._aiBrief || p.aiBrief || "").trim();
   if (!/\{차량\}/.test(s) || !/한$/.test(s)) s = "";
   if (s) s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
-  else { const w = alertWhen(p); const d = w ? Number(w.slice(8, 10)) : 0; s = `${d ? `${d}일 ` : ""}${veh} ${SHARE_EV[kind] || "사고"}`; }
+  else {
+    const rb = ruleBrief(p);
+    if (rb?.place || rb?.when) {
+      // 화재: '…에서 승용차에서 불이 난' 처럼 겹치지 않게 '…에 있던' · 장소가 '달리던'처럼 끝나면 그대로 이어 붙임
+      let place = rb.place || "";
+      if (kind === "fire" && /에서$/.test(place)) place = place.replace(/에서$/, "에 있던");
+      const verb = kind === "fire" ? `${veh}에서 불이 난` : `${veh}${josa(veh, "이")} ${BRIEF_VERB[kind] || "사고가 난"}`;
+      s = [rb.when, place, verb].filter(Boolean).join(" ");
+    } else { const w = alertWhen(p); const d = w ? Number(w.slice(8, 10)) : 0; s = `${d ? `${d}일 ` : ""}${veh} ${SHARE_EV[kind] || "사고"}`; }
+  }
   const claim = ["crash", "sudden", "wrong"].includes(kind) ? `(${claimOf(p) ? "급발진 주장" : "급발진 주장 여부 미확인"})` : "";
   return `${s} 기사 공유합니다.${claim}\n\n${p.url || ""}`.trim();
 }
@@ -890,7 +928,9 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   // 카톡으로 나간 글에 표시 (목록에서 '카톡 발송' 뱃지)
   if (perPost.size) {
     const batch = db.batch();
-    for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20) });
+    // AI가 읽은 사건 한 문장도 글에 남김 (나중에 관리자가 직접 공유할 때 '전달용 복사하기'에 씀)
+    const briefOf = new Map(picked.filter((p) => p._aiBrief).map((p) => [p.id, p._aiBrief]));
+    for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20), ...(briefOf.has(id) ? { aiBrief: briefOf.get(id) } : {}) });
     await batch.commit().catch((e) => log.push(`발송 표시 실패: ${e.message}`));
   }
   // 웹 푸시 (등록한 기기 · 폰이 잠겨 있어도)

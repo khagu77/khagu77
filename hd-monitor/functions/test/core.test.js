@@ -1596,3 +1596,12 @@ test("전달용 복사 글: AI 한 문장 + 확인 차종 + 급발진 주장 여
   assert.equal(A.josa("G80", "이"), "이");
   assert.match(A.shareLink("https://im.linesquare.kr", "가 나\n다"), /^https:\/\/im\.linesquare\.kr\/share\.html\?t=%EA%B0%80/);
 });
+
+test("전달용 복사 글: AI 문장이 없으면 기사 본문 첫 문장에서 시각·장소", async () => {
+  const A = await import("../src/alerts.js");
+  const base = { id: "y", channel: "news", desc: "", url: "https://n.news.naver.com/mnews/article/421/0009357370", kwGroups: ["accident"], issues: ["acc_crash"], kw: ["돌진"], targets: [], postedAt: new Date("2026-12-21T12:00:00+09:00") };
+  const a = A.shareText({ ...base, title: "제주서 1톤 트럭 음식점 돌진…\"인명피해 없어\"", _body: "(제주=뉴스1) 고동명 기자 = 21일 오전 11시 15분쯤 제주 서귀포시 안덕면 동광리 한 음식점에 1톤 트럭이 돌진했다는 신고가 119에 접수됐다. 인명피해는 없었다." });
+  if (a) assert.match(a, /^21일 오전 11시 15분쯤 제주 서귀포시 안덕면 동광리 한 음식점에 .+ 돌진한 기사 공유합니다/);
+  const b = A.shareText({ ...base, title: "제주 서귀포서 트럭이 식당 돌진…인명 피해 없어", _body: "[제주=뉴시스] 21일 오전 제주 서귀포시 안덕면 소재 식당에서 트럭이 돌진해 수습에 나서고 있다. 21일 제주소방안전본부와 서귀포경찰서 등에 따르면 이날 오전 11시15분께 서귀포시 안덕면 동광리 소재 음식점에서 트럭이 건물로 돌진했다는 신고가 접수됐다." });
+  if (b) assert.match(b, /^21일 오전 11시 15분쯤 서귀포시 안덕면 동광리 소재 음식점에서 .+ 돌진한/);
+});
