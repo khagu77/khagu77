@@ -1616,3 +1616,13 @@ test("전달용 복사 글: '어제(20) 오후 9시 반쯤' 날짜·시각 · �
     assert.doesNotMatch(t, /차량 차량|21일/);
   }
 });
+
+test("전달용 복사 글: '고천동에 있는 1층짜리 자동차 전시장에서' 시설 설명까지", async () => {
+  const A = await import("../src/alerts.js");
+  const p = { channel: "news", url: "https://n.news.naver.com/mnews/article/052/0002449879", kwGroups: ["accident"], kw: ["전기차~화재"], targets: [], postedAt: new Date("2026-12-21T16:44:00+09:00"),
+    title: "의왕 자동차 전시장에서 불나 4명 대피...\"전기차 화재 추정\"", desc: "오늘(21일) 오후 2시 10분쯤 경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서 불이 났습니다. 건물 안에 있던 직원 4명이 스스로 대피해 다친 사람은 없었지만 차 3대가 모두 불에 탔고 일부 차량은 그을린 것으로 파악됐습니다." };
+  const r = A.ruleBrief(p);
+  assert.equal(r.place, "경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서");
+  const t = A.shareText(p);
+  if (t) assert.match(t, /^21일 오후 2시 10분쯤 경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서 .+ 화재가 발생한 기사 공유합니다\./);
+});

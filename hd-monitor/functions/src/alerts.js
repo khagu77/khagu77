@@ -393,6 +393,9 @@ export function ruleBrief(p) {
       // 장소: 시각 바로 뒤 '…에'·'…에서'까지 (차 이름이 나오면 그 앞까지)
       const pm = rest.match(/^(.{2,50}?(?:에서|에))(?=\s|불|화재)/);
       let place = pm ? pm[1] : "";
+      // '고천동에 있는 1층짜리 자동차 전시장에서'처럼 지역 뒤 건물·시설 설명까지
+      const ext = pm && /에$/.test(place) && rest.slice(place.length).match(/^\s*(?:있는|위치한|자리한|소재한)\s+.{1,40}?(?:에서|에)(?=\s|불|화재)/);
+      if (ext) place += ext[0];
       const vm = place.match(BRIEF_VEH);
       if (vm) place = place.slice(0, vm.index).trim();
       if (/[“"'‘’()]|따르면|신고|당국|경찰|소방/.test(place)) place = "";
