@@ -2097,7 +2097,9 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (prefers-reduced-motion: reduce) { .blk-word, .os-guide > .cr-help.blk-on { animation: none; } }
 .bulkbar [hidden] { display: none !important; }
 /* 관심 동호회 글: 동호회 이름 위 차종 배지 (대시보드 지역 분포 차종 칩과 같은 모양·색) */
-.post .src .src-car { display: flex; align-items: center; gap: 3px; width: max-content; max-width: 100%; margin-bottom: 4px; padding: 1px 9px 1px 5px; border-radius: 99px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-weight: 700; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.post .src .src-car { display: flex; align-items: center; gap: 3px; width: max-content; max-width: 100%; box-sizing: border-box; margin-bottom: 4px; padding: 1px 9px 1px 5px; border-radius: 10px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-weight: 700; font-size: 12px; line-height: 1.3; white-space: normal; word-break: keep-all; }
+/* 긴 차종 이름(예: 일렉시티 수소전기버스)은 잘리지 않고 칩 안에서 줄바꿈 */
+.post .src .src-car > span { min-width: 0; }
 .post .src .src-car img { flex: none; width: 30px; height: 14px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
 .post .src .src-car .sc-k { flex: none; font-style: normal; font-size: 9px; font-weight: 800; line-height: 1; padding: 2px 3px; border-radius: 4px; }
 /* C(내용)·N(닉네임) 표시는 차종 색과 관계없이 늘 같은 색 */
@@ -2217,7 +2219,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   .post > .pbody { grid-area: body; }
   .post > .src { grid-area: src; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 2px 0 0 !important; font-size: 11.5px; color: var(--text-3); }
   .post > .src small { display: none; }
-  .post .src .src-car { margin: 0; flex: none; }
+  .post .src .src-car { margin: 0; flex: 0 1 auto; min-width: 0; }
   .post > .tm { grid-area: tm; display: block !important; margin: 2px 0 0 !important; text-align: right !important; font-size: 11px; color: var(--text-3); white-space: nowrap; }
   .post > .tm small { display: none; }
   .post > .tm small.tm-kk { display: block; font-size: 10.5px; }
