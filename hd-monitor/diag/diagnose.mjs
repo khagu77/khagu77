@@ -10,7 +10,7 @@ if (site) {
     const u = `${site.replace(/\/$/, "")}${path}${encodeURIComponent("평택제천고속도로 화물차")}`;
     const s = await fetch(u, { signal: AbortSignal.timeout(8000) }).catch((e) => ({ ok: false, status: e.message }));
     const h = s.ok ? await s.text() : "";
-    const links = [...h.matchAll(/href="([^"]*articleView\.html\?idxno=\d+)"[^>]*>([\s\S]{0,200}?)<\/a>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()]).filter((x) => x[1]).slice(0, 4);
-    console.log(" R site", s.status, u.slice(0, 80), JSON.stringify(links).slice(0, 400));
+    const links = [...h.matchAll(/href="([^"]*articleView\.html\?idxno=\d+)"[^>]*>([\s\S]{0,200}?)<\/a>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()]).filter((x) => /평택제천/.test(x[1])).slice(0, 4);
+    console.log(" R site", s.status, "링크", (h.match(/articleView\.html\?idxno=/g) || []).length, "501029있음", h.includes("501029"), u.slice(0, 80), JSON.stringify(links).slice(0, 400));
   }
 }
