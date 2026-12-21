@@ -1542,3 +1542,24 @@ test("trend: seen은 최근 것 3000개까지만", () => {
   assert.deepEqual(slimSeen(undefined), {});
   assert.deepEqual(slimSeen({ a: 1 }), { a: 1 });
 });
+
+test("같은 사고 판정: 제목의 지역·사고 장소가 80% 이상 겹치면 같은 이슈 (대표 1건만 카톡)", async () => {
+  const { _crashTest, crashPlaces } = await import("../src/alerts.js");
+  // 12-20 화성 동탄 화재 4건 · 12-21 김해 화재 3건 (따로따로 카톡이 갔던 기사들)
+  const hs = ["화성서 주행 중이던 승용차에 불… 25분 만에 진화", "화성동탄 도로서 차량에 불…인명피해 없어", "동탄 도로 달리던 승용차서 불…2명 대피", "화성 동탄구서 차량 블랙박스 배터리서 불…차량 전소"];
+  const gh = ["김해서 차량화재 전소…인명피해 없어", "김해 진영읍서 차량 화재… 인명피해 없어", "김해 주차된 승용차서 불…인명피해 없어"];
+  const { _crashPick } = await import("../src/alerts.js");
+  assert.deepEqual(_crashPick(hs), [hs[0]]);
+  assert.deepEqual(_crashPick(gh), [gh[0]]);
+  assert.equal(crashPlaces("화성동탄 도로서 차량에 불").has("성동"), false);
+  assert.equal(crashPlaces("옆 차에 불나면 내 차가 도망간다").size, 0);
+  assert.equal(_crashTest("서울시의원 전기차 화재 조례안", "서울 강남 차량 화재"), false);
+  // 다른 곳 · 시·도만 같음 · 이름 없는 흔한 장소만 같음 → 다른 사고
+  assert.equal(_crashTest("김해 진영읍서 차량 화재", "김해 장유 아파트서 차량 화재"), false);
+  assert.equal(_crashTest("서울 도심서 차량 화재", "서울 강남 차량 화재"), false);
+  assert.equal(_crashTest("고속도로서 화물차 불", "중앙고속도로 화물차 화재"), false);
+  assert.equal(_crashTest("화성동탄 도로서 차량에 불", "김해서 차량화재 전소"), false);
+  assert.equal(_crashTest("인제 44번 국도서 승용차 역주행해 버스와 충돌", "인제서 시외버스와 충돌 역주행 추정 여부 조사"), true);
+  assert.deepEqual([...crashPlaces("칠곡군 가산면 중앙고속도로서 화물차 화재")].sort(), ["가산면", "중앙고속도로", "칠곡", "칠곡군"].sort());
+  assert.equal(crashPlaces("오작동으로 시동 꺼짐 당시 상황").size, 0);
+});

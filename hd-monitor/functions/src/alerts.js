@@ -8,6 +8,7 @@ import { kstParts } from "./util.js";
 import { modelsIn, sourceModel, HMG_ANY, textModel } from "./classify.js";
 import { leakText } from "./leak.js";
 import { revealNews, REVEAL_LABEL } from "./revealed.js";
+import { PLACE_NAMES, SIDO } from "./region.js";
 
 // 사이트 주소는 여기 하나로 고정(관리자가 어느 주소로 접속해 저장했는지와 상관없이)
 export const SITE_URL = "https://im.linesquare.kr";
@@ -72,7 +73,54 @@ export const kindSeg = (title, kind) => {
   if (segs.length < 2 || !KIND_RE[kind]) return String(title || "");
   return segs.find((s) => KIND_RE[kind].test(s)) || String(title || "");
 };
-export const _crashTest = (t1, t2) => sameCrash(crashWords(t1), crashWords(t2));
+// 같은 사고 판정 ②: 제목의 지역·사고 장소가 80% 이상 겹치면 같은 이슈 (사용자 요청 — 대표 기사 1건만 카톡)
+//  예: '화성서 주행 중이던 승용차에 불' · '화성동탄 도로서 차량에 불' · '동탄 도로 달리던 승용차서 불' → 모두 같은 화재
+//  지역: 시·군·구·동네 이름(region.js) + '○○읍·○○면·○○동·○○구·○○군' · 장소: 고속도로·IC·터널·사거리·아파트·주차장·휴게소 등
+//  겹침 = 짧은 쪽 장소 중 긴 쪽에도 있는 비율 · '서울'·'경기' 같은 시·도만 겹치는 건 같은 사고로 보지 않음
+const PLACE_SKIP = new Set(["예산", "의성", "원주", "동작", "구미", "진주", "양주", "여주", "사하", "정선", "대덕", "신안", "영동"]);
+const PLACE_NOUN = /(고속도로|국도|IC|JC|나들목|분기점|터널|교차로|사거리|삼거리|대교|휴게소|톨게이트|요금소|아파트|주차장|주유소|충전소|캠핑장|초등학교|중학교|고등학교|학교|병원|시장|역|터미널)$/;
+const ADMIN_SFX = /^[가-힣]{2,6}(읍|면|군|구|동|시)$/;
+const NOT_ADMIN = /(작동|출동|이동|행동|활동|운동|소동|파동|난동|폭동|진동|연동|변동|발동|가동|구동|시동|자동|노동|감동|공동|충동|당시|즉시|동시|표시|무시|지시|감시|게시|개시|연구|요구|출구|입구|도구|가구|친구|추구|방면|전면|측면|정면|후면|일면|내면|이면|화면|국면|장면)$/;
+const SIDO_SET = new Set(Object.keys(SIDO));
+const isSido = (w) => SIDO_SET.has(w.replace(/(특별시|광역시|특별자치시|특별자치도|시|도)$/, "")) || /^(충청|전라|경상)(남|북)도$/.test(w);
+export function crashPlaces(title) {
+  const out = new Set();
+  const t = String(title || "").replace(/^\s*\[[^\]]*\]\s*/, "");
+  for (let w of t.match(/[가-힣A-Za-z0-9]{2,}/g) || []) {
+    w = w.replace(/(에서|으로|로|에|서|의|가|이|을|를|은|는|선|쪽)$/, "");
+    if (w.length < 2) continue;
+    // 낱말 안 지역 이름은 앞에서부터 겹치지 않게 ('화성동탄' → 화성·동탄 · 가운데 '성동'은 아님)
+    const hits = [];
+    for (const n of PLACE_NAMES) { if (PLACE_SKIP.has(n)) continue; let i = w.indexOf(n); while (i >= 0) { hits.push([i, n]); i = w.indexOf(n, i + 1); } }
+    hits.sort((a, b) => a[0] - b[0] || b[1].length - a[1].length);
+    let end = 0;
+    for (const [i, n] of hits) if (i >= end) { out.add(n); end = i + n.length; }
+    // '○○면'은 '불나면·늘리려면' 같은 말끝과 헷갈려 앞 글자로 거름
+    if (w.length >= 3 && ADMIN_SFX.test(w) && !NOT_ADMIN.test(w) && !/[나려으하되보이라다가오지기거서니우르]면$/.test(w)) out.add(w);
+    // 장소 낱말은 이름이 붙은 것만 ('중앙고속도로'·'나루고교사거리' O · 그냥 '고속도로'·'아파트' X — 너무 흔해 다른 사고까지 묶임)
+    const pn = w.replace(/^(지하|인근)/, "");
+    const m = pn.match(PLACE_NOUN);
+    if (m && pn.length >= m[1].length + 2) out.add(pn);
+  }
+  return out;
+}
+const inSet = (w, set) => [...set].some((x) => x.includes(w) || w.includes(x));
+// true: 같은 곳 · false: 다른 곳이거나 판단 못 함
+export function samePlace(a, b) {
+  const fine = (s) => { const f = [...s].filter((w) => !isSido(w)); return f.length ? f : null; };
+  const A = fine(a), B = fine(b);
+  if (!A || !B) return false;
+  const [small, big] = A.length <= B.length ? [A, new Set(B)] : [B, new Set(A)];
+  const hit = small.filter((w) => inSet(w, big)).length;
+  return hit >= 1 && hit / small.length >= 0.8;
+}
+// extra: 대표 기사로 묶인 다른 기사들의 장소 (화성 → 화성동탄 → 동탄 처럼 이어지는 기사도 같은 이슈로)
+const sameIssue = (t1, t2, extra) => sameCrash(crashWords(t1), crashWords(t2)) || samePlace(crashPlaces(t1), new Set([...crashPlaces(t2), ...(extra || [])]));
+// 묶인 기사의 장소를 대표 기사 기록에 보탬 (최대 12개)
+const addPl = (rep, t) => { rep.pl = [...new Set([...(rep.pl || []), ...crashPlaces(t)])].slice(0, 12); };
+export const _crashTest = (t1, t2) => sameIssue(t1, t2);
+// 테스트용: 기사들을 차례로 넣어 대표 기사만 남김 (알림과 같은 방식)
+export const _crashPick = (titles) => { const reps = []; for (const t of titles) { const r = reps.find((x) => sameIssue(t, x.t, x.pl)); if (r) addPl(r, t); else reps.push({ t }); } return reps.map((x) => x.t); };
 // 겹치는 낱말 수 — 차종을 빌릴 때는 더 깐깐하게 봄
 const crashOverlap = (a, b) => { let n = 0; for (const w of a) if ([...b].some((x) => x.includes(w) || w.includes(x))) n++; return n; };
 // 같은 사고 기사들에서 차종 빌리기: 두 곳 이상이 같은 차종을 적었거나, 한 곳이라도 낱말 3개 이상 겹칠 때만.
@@ -472,12 +520,12 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     // 꼭 받을 글(인싸케이 등 필수 수집 채널)은 같은 사고 묶음·이미 보낸 같은 사고로 빼지 않음
     //  (설명란 '#급발진' 해시태그로 사고 글로 분류돼, 낮에 보낸 다른 '급발진' 글과 '같은 사고'로 묶여 알림이 빠지던 문제)
     const kind = crashKindFor(p, KIND[issueEmoji(p)]);
-    const twin = kind && picked.find((q) => !q.must && KIND[issueEmoji(q)] === kind && sameCrash(crashWords(p.title), crashWords(q.title)));
-    if (twin) { missAcc(p, `같은 사고 묶음: ${String(twin.title).slice(0, 24)}`); continue; }
+    const twin = kind && picked.find((q) => !q.must && KIND[issueEmoji(q)] === kind && sameIssue(p.title, q.title, q._pl));
+    if (twin) { const r0 = recent.find((x) => x.id === twin.id); if (r0) { addPl(r0, p.title); twin._pl = r0.pl; } missAcc(p, `같은 사고 묶음: ${String(twin.title).slice(0, 24)}`); continue; }
     // 최근(24시간)에 이미 보낸 같은 사고면 다시 안 보냄 — 단 이번 기사에서 처음 '사망'이 확인되면 한 번 더
     const dead = kind ? isDeath(p) : false;
-    const prev = kind && recent.find((x) => x.id !== p.id && x.k === kind && sameCrash(crashWords(p.title), crashWords(x.t)) && (x.d || !dead)); // 같은 글이 전에 보내다 실패한 기록은 빼고
-    if (prev) { log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); missAcc(p, `같은 사고 이미 보냄: ${String(prev.t).slice(0, 24)}`); continue; }
+    const prev = kind && recent.find((x) => x.id !== p.id && x.k === kind && sameIssue(p.title, x.t, x.pl) && (x.d || !dead)); // 같은 글이 전에 보내다 실패한 기록은 빼고
+    if (prev) { addPl(prev, p.title); log.push(`알림: 이미 보낸 같은 사고 · ${String(p.title).slice(0, 30)}`); missAcc(p, `같은 사고 이미 보냄: ${String(prev.t).slice(0, 24)}`); continue; }
     recent.push({ t: p.title, at: now, id: p.id, ...(kind ? { k: kind, ...(dead ? { d: 1 } : {}) } : {}) });
     if (p.channel === "youtube" && p.fav && ytCh(p)) ytMain.push({ ch: ytCh(p), t: String(p.title).slice(0, 80), at: now, id: p.id, ...ytTopic(p), ...(isYtShort(p) ? { s: 1 } : {}) });
     picked.push(p);

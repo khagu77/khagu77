@@ -32,6 +32,9 @@ const W = {
 const LIST = Object.entries(W).flatMap(([sido, s]) => s.split(/\s+/).filter(Boolean).map((w) => [w.toLowerCase(), sido]))
   .sort((a, b) => b[0].length - a[0].length);
 
+// 지역 이름 목록 (긴 이름부터) — 사고 기사끼리 같은 지역인지 볼 때도 씀 (알림 중복 거르기)
+export const PLACE_NAMES = LIST.map(([w]) => w).filter((w) => !/^[a-z]+$/.test(w));
+
 // 흔한 낱말과 겹치는 지역명(공주·경주·양산·수지·진도·상주·부여 등)과 여러 곳에 있는 이름(중구·고성 등)은 목록에서 뺌
 const EN = /^[a-z]+$/;
 
