@@ -419,15 +419,27 @@ export function modelOf(p) {
 export function sourceModel(p, one = false) {
   const src = stripFakeModel(p.source).replace(/\s+/g, "").toUpperCase();
   if (!src) return null;
-  const alias = Object.keys(MODEL_ALIAS).find((k) => k.length >= 3 && src.includes(k.toUpperCase()));
+  // 이름에 나온 차종들 (긴 이름부터 · 겹친 자리는 한 번만 · 별칭은 원래 이름으로) → 처음 나온 차종이 대표
   const names = MODEL_NAMES.map((x) => x.replace(/\s+/g, "")).sort((a, b) => b.length - a.length);
-  const raw = names.find((x) => src.includes(x.toUpperCase()));
-  const hit = (raw && (MODEL_ALIAS[raw] || raw)) || (alias && MODEL_ALIAS[alias]);
-  if (!hit) return null;
-  if (one) {
-    // 다른 차종 이름이 또 있으면(예: '아반떼·쏘나타 클럽') 짐작하지 않음 · '캐스퍼 일렉트릭'처럼 겹치는 이름은 하나로 봄
-    const rest = src.split(String(raw || alias).toUpperCase()).join("");
-    if (names.some((x) => rest.includes(x.toUpperCase())) || Object.keys(MODEL_ALIAS).some((k) => k.length >= 3 && rest.includes(k.toUpperCase()) && MODEL_ALIAS[k] !== hit)) return null;
+  const keys = [...names.map((x) => [x.toUpperCase(), MODEL_ALIAS[x] || x]), ...Object.keys(MODEL_ALIAS).filter((k) => k.length >= 3).map((k) => [k.toUpperCase(), MODEL_ALIAS[k]])].sort((a, b) => b[0].length - a[0].length);
+  const taken = new Array(src.length).fill(false), found = new Map();
+  for (const [k, m] of keys) {
+    for (let i = src.indexOf(k); i >= 0; i = src.indexOf(k, i + 1)) {
+      if (taken.slice(i, i + k.length).some(Boolean)) continue;
+      for (let j = i; j < i + k.length; j++) taken[j] = true;
+      const f = found.get(m) || { m, at: i, n: 0 };
+      f.at = Math.min(f.at, i); f.n++; found.set(m, f);
+    }
+  }
+  if (!found.size) return null;
+  const list = [...found.values()].sort((a, b) => a.at - b.at);
+  let hit = list[0].m;
+  if (one && list.length > 1) {
+    // 다른 차종 이름이 또 있으면(예: '아반떼·쏘나타 클럽') 짐작하지 않음
+    //  단 한 차종이 이름에 여러 번 나오고 다른 차종보다 많으면 그 차종 동호회 (예: '★제네시스 GV80 공식동호회[GV80멤버스]페이스리프트 쿠페 GV70' → GV80)
+    const top = [...list].sort((a, b) => b.n - a.n || a.at - b.at)[0];
+    if (top.n < 2 || list.some((x) => x !== top && x.n >= top.n)) return null;
+    hit = top.m;
   }
   return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : evOf(p, hit);
 }

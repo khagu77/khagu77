@@ -1647,3 +1647,11 @@ test("구글 뉴스 주소 풀기: 응답에서 원문 주소만", async () => {
   assert.equal(A.gnewsDecodeRes(")]}'\n\n[[\"wrb.fr\",\"Fbv4je\",null]]"), "");
   assert.equal(A.gnewsDecodeRes("garbage"), "");
 });
+
+test("단일 차종 동호회: 이름 끝에 다른 차종이 붙어도 여러 번 나온 차종으로", async () => {
+  const C = await import("../src/classify.js");
+  assert.equal(C.sourceModel({ source: "★제네시스 GV80 공식동호회[GV80멤버스]페이스리프트 쿠페 GV70" }, true), "GV80");
+  assert.equal(C.sourceModel({ source: "★제네시스 GV80 공식동호회[GV80멤버스]페이스리프트 쿠페 GV70" }), "GV80");
+  assert.equal(C.sourceModel({ source: "아반떼·쏘나타 클럽" }, true), null);
+  assert.equal(C.sourceModel({ source: "그랜저 GN7 동호회" }, true), "그랜저");
+});
