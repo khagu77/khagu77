@@ -1655,3 +1655,9 @@ test("단일 차종 동호회: 이름 끝에 다른 차종이 붙어도 여러 �
   assert.equal(C.sourceModel({ source: "아반떼·쏘나타 클럽" }, true), null);
   assert.equal(C.sourceModel({ source: "그랜저 GN7 동호회" }, true), "그랜저");
 });
+
+test("단일 차종 동호회: 여러 차종 동호회(N 클럽)는 짐작하지 않음", async () => {
+  const C = await import("../src/classify.js");
+  assert.equal(C.sourceModel({ source: "N Club Korea _ 벨로스터N_코나N_아반떼N_아이오닉5N_아이오닉6N" }, true), null);
+  assert.equal(C.sourceModel({ source: "★N커뮤니티[N 크루]아반떼n벨로스터n코나n아이오닉5n아이오닉6n" }, true), null);
+});

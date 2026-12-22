@@ -427,8 +427,10 @@ export function sourceModel(p, one = false) {
     for (let i = src.indexOf(k); i >= 0; i = src.indexOf(k, i + 1)) {
       if (taken.slice(i, i + k.length).some(Boolean)) continue;
       for (let j = i; j < i + k.length; j++) taken[j] = true;
-      const f = found.get(m) || { m, at: i, n: 0 };
-      f.at = Math.min(f.at, i); f.n++; found.set(m, f);
+      // '아이오닉5'·'아이오닉6'은 다른 차종으로 셈 (차종 목록엔 '아이오닉'만 있음)
+      const mm = /^아이오닉$/.test(m) && /[0-9]/.test(src[i + k.length] || "") ? `${m}${src[i + k.length]}` : m;
+      const f = found.get(mm) || { m, at: i, n: 0 };
+      f.at = Math.min(f.at, i); f.n++; found.set(mm, f);
     }
   }
   if (!found.size) return null;
@@ -438,7 +440,8 @@ export function sourceModel(p, one = false) {
     // 다른 차종 이름이 또 있으면(예: '아반떼·쏘나타 클럽') 짐작하지 않음
     //  단 한 차종이 이름에 여러 번 나오고 다른 차종보다 많으면 그 차종 동호회 (예: '★제네시스 GV80 공식동호회[GV80멤버스]페이스리프트 쿠페 GV70' → GV80)
     const top = [...list].sort((a, b) => b.n - a.n || a.at - b.at)[0];
-    if (top.n < 2 || list.some((x) => x !== top && x.n >= top.n)) return null;
+    //  차종이 셋 이상 나오면(예: 'N Club _ 벨로스터N_코나N_아반떼N_아이오닉5N') 여러 차종 동호회로 봄
+    if (list.length > 2 || top.n < 2 || list.some((x) => x !== top && x.n >= top.n)) return null;
     hit = top.m;
   }
   return /^아이오닉/.test(hit) ? ioniqOf({ ...p, title: `${p.source} ${p.title || ""}` }, hit) : evOf(p, hit);
