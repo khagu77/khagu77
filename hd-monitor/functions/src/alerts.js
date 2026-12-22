@@ -301,6 +301,8 @@ export function infoLines(p, maxModels = 3) {
     if (kind === "fire" && !/화재|불|발화|열\s*폭주|과열|방화|폭발/.test(p._aiCause || "")) tags = [...causeTags(t, kind).filter((x) => !/음주|약물/.test(x)), ...tags];
   }
   else { const own = causeTags(t, kind); tags = own.length ? own : [...new Set(p._tags || [])]; }
+  // '화재 발생'·'차량 화재'·'불'처럼 사고 자체를 말하는 건 원인이 아님 → 뺌 (전달용 글에 '화재 발생'이 두 번 들어가던 문제)
+  tags = tags.filter((x) => !/^(?:차량\s*|자동차\s*)?(?:화재|불|불이\s*남|사고)(?:\s*(?:발생|사고))?$/.test(String(x).trim()));
   tags = tags.slice(0, 2);
   // [🛞 : 차종] · [⚠️ : 원인] — 돌진·급발진은 ⚠️ 칸 맨 앞에 급발진 주장(또는 여부 미상)
   // 동호회·커뮤니티 사고 글: 원인 다음에 성향도 → [🛞 : 차종] · [⚠️ : 원인] · [😡 : 부정]
@@ -406,7 +408,8 @@ export function ruleBrief(p) {
       if (ext) place += ext[0];
       const vm = place.match(BRIEF_VEH);
       if (vm) place = place.slice(0, vm.index).trim();
-      if (/[“"'‘’()]|따르면|신고|당국|경찰|소방/.test(place)) place = "";
+      // 따옴표 말·출처 문구는 장소가 아님 · '사거리(신제주입구교차로)'처럼 괄호 속 다른 이름은 장소에 그대로
+      if (/[“"'‘’]|따르면|신고|당국|경찰|소방/.test(place) || /\([^)]*$/.test(place)) place = "";
       const score = (time ? 2 : 0) + (day ? 1 : 0) + (place ? 3 : 0);
       if (score > bestScore) { best = { when, place }; bestScore = score; }
       if (score >= 6) return best;
@@ -473,6 +476,8 @@ export function shareText(p) {
   const veh = shareVehicle(p);
   let s = String(p._aiBrief || p.aiBrief || "").trim();
   if (!/\{차량\}/.test(s) || !/한$/.test(s)) s = "";
+  // AI 문장에 장소가 빠졌는데 기사 문장에서 장소가 찾아지면 규칙 문장으로 (예: '22일 오전 11시 46분쯤 {차량}에 불이 난')
+  if (s) { const rb0 = ruleBrief(p); const k = rb0?.place && rb0.place.replace(/^(?:[가-힣]+(?:도|특별시|광역시)\s+)/, "").split(/\s+/)[0]; if (k && k.length >= 2 && !s.includes(k)) s = ""; }
   if (s) {
     s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
     // 화재는 '…에서 화재 발생'으로 끝맺음 ('불이 난'·'화재가 발생한' → '화재 발생')

@@ -1682,3 +1682,23 @@ test("차 종류: 톤수 + 차 종류는 기사 말 그대로 (25t 화물차 · 
   assert.equal(A.vehType({ title: "1톤 트럭이 식당 돌진" }), "미상(1톤 트럭)");
   assert.equal(A.vehType({ title: "2025년 화물차 화재" }), "미상(트럭)");
 });
+
+test("전달용 복사 글: 괄호 든 장소 '사거리(신제주입구교차로)에서' · AI 문장에 장소가 빠지면 규칙 문장", async () => {
+  const A = await import("../src/alerts.js");
+  const p = { id: "j", channel: "news", url: "https://n.news.naver.com/mnews/article/661/0000088488", title: "제주 해태동산서 주행 중 승용차 화재.. 한때 교통체증", desc: "", kwGroups: ["accident"], kw: ["승용차~화재"], targets: [], postedAt: new Date("2026-12-22T15:59:00+09:00"),
+    _body: "오늘(22일) 오전 11시 46분쯤 제주시 연동 해태동산 사거리(신제주입구교차로)에서 주행 중이던 승용차에 불이 났습니다. 해당 차량은 마리나사거리에서 제주공항 방면으로 이어지는 도로의 3차로를 달리던 중 보닛 부분에서 불이 난 것으로 파악됩니다." };
+  const want = /^22일 오전 11시 46분쯤 제주시 연동 해태동산 사거리\(신제주입구교차로\)에서 승용차\(차종 미상\) 화재 발생 기사 공유합니다\./;
+  const t = A.shareText(p);
+  if (t) {
+    assert.match(t, want);
+    assert.match(A.shareText({ ...p, _aiBrief: "22일 오전 11시 46분쯤 {차량}에 불이 난" }), want);
+  }
+});
+
+test("원인 칸: '화재 발생'처럼 사고 자체를 말하는 건 원인에서 뺌", async () => {
+  const A = await import("../src/alerts.js");
+  const p = { id: "c", channel: "news", url: "https://www.etoday.co.kr/news/view/2664128", title: "경남 창원터널서 차량 화재", desc: "", kwGroups: ["accident"], kw: ["차량~화재"], targets: [], _aiRead: true, _aiCause: "화재 발생", postedAt: new Date("2026-12-22T16:00:00+09:00") };
+  assert.match(A.infoLines(p, 1)[1], /원인 불상/);
+  const t = A.shareText(p);
+  if (t) assert.doesNotMatch(t, /\(화재 발생\)/);
+});
