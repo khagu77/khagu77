@@ -16,7 +16,7 @@ YTDLP="${YTDLP:-$BIN/yt-dlp/yt-dlp_macos}"
 DENO="$BIN/deno"
 VFFMPEG="${VFFMPEG:-$BIN/ffmpeg}" # 영상 합치기용 (테스트에서 바꿔 끼울 수 있음)
 OUT="${OUT:-$HOME/Downloads}"
-VERSION=6 # 2: 영상 빠른 다운로드, 3: 영상 화질 선택, 4: 받은 파일의 출처 정보 지우기, 5: 지운 뒤 확인, 6: Finder 정보 창(검색 색인)도 새로
+VERSION=7 # 2: 영상 빠른 다운로드, 3: 영상 화질 선택, 4: 받은 파일의 출처 정보 지우기, 5: 지운 뒤 확인, 6: Finder 정보 창(검색 색인)도 새로, 7: 맥 권한에 막혀 못 지운 것을 성공으로 알리지 않음
 UPDATE_DAYS=3
 
 # ---- yt-dlp·Deno 설치/업데이트 ----
@@ -156,10 +156,15 @@ clean_meta() {
       ;;
   esac
   if [ -f "$path" ]; then
-    local err
+    local err lst rc
     err=$(xattr -d com.apple.metadata:kMDItemWhereFroms "$path" 2>&1)
-    # 정말 지워졌는지 확인 (맥 권한에 막히면 남아 있음 → 이유를 알려 줌)
-    if xattr -p com.apple.metadata:kMDItemWhereFroms "$path" > /dev/null 2>&1; then
+    # 정말 지워졌는지 확인: 정보 목록을 읽어서 (맥 권한에 막히면 목록도 못 읽음 → '지웠다'고 하지 않고 이유를 알려 줌)
+    #  예전에는 '-p' 가 실패하면 지운 것으로 봤는데, 데스크탑·문서 폴더처럼 보호된 곳은 권한 때문에 '-p' 도 실패해 거짓 성공이 났음
+    lst=$(xattr "$path" 2>&1)
+    rc=$?
+    case "$err" in *"not permitted"*|*"ermission denied"*|*"Operation not permitted"*) rc=1 ;; esac
+    if [ $rc -ne 0 ] || printf '%s' "$lst" | grep -q 'kMDItemWhereFroms'; then
+      [ -n "$err" ] || err="$lst"
       err=$(printf '%s' "$err" | tr -d '"\\' | tr '\n' ' ' | cut -c1-160)
       send "{\"type\":\"cleaned\",\"ok\":false,\"still\":true,\"why\":\"$err\"}"
     else
