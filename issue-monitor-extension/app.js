@@ -2895,6 +2895,48 @@ function applyBoardCars(src, items, judged) {
   }
 }
 
+// 자동차 커뮤니티 글: 현대차·제네시스 결함인데 글자로는 차종을 알 수 없으면 첨부 사진(최대 3장)으로 AI 가 차종 확인
+// (담당자 지적 2026-12-22 clien cm_car/19313107: 싼타페 신차 앞뒤 휠이 다르게 출고 — 차종은 사진에만 있어 수집 안 됨)
+// 사진으로도 모르면 차종 "-" 그대로 수집 (담당자가 엑셀에서 채움)
+async function carsFromImages(src, items, judged, ai) {
+  const targets = items.filter((it) => {
+    const j = judged.get(it.key);
+    return j && j.relevant && (j.car_uncertain || !j.car_code || j.car_code.trim() === "-") && (it.images || []).length;
+  });
+  for (const it of targets.slice(0, 8)) {
+    if (state.stopRequested) break;
+    const j = judged.get(it.key);
+    try {
+      const imgs = [];
+      for (const u of it.images.slice(0, 3)) {
+        const img = await imageForAi(u).catch(() => null);
+        imgs.push(img || { url: u });
+      }
+      const code = await ai.carFromImages(it, imgs);
+      if (code && code !== "-") {
+        log(`${src.name}: 「${it.title}」 글에 차종이 없어 첨부 사진으로 차종 확인 → ${code} ${it.url}`);
+        j.car_code = code;
+        j.car_uncertain = false;
+      } else log(`${src.name}: 「${it.title}」 사진으로도 차종을 알 수 없어 차종 '-' 로 수집 (직접 확인해 주세요) ${it.url}`, "err");
+    } catch (e) {
+      log(`${src.name}: 「${it.title}」 사진으로 차종 확인 실패(${e.message}) → 차종 '-' 로 수집 ${it.url}`, "err");
+    }
+  }
+}
+// 사진을 받아 긴 변 1200px 이하 JPEG(base64)로 (AI 에 보낼 크기)
+async function imageForAi(url) {
+  const res = await fetch(url, { credentials: "omit", cache: "no-store" });
+  if (!res.ok) throw new Error(`${res.status}`);
+  const bmp = await createImageBitmap(await res.blob());
+  const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * k);
+  cv.height = Math.round(bmp.height * k);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+  const data = cv.toDataURL("image/jpeg", 0.85).split(",")[1];
+  return { media_type: "image/jpeg", data };
+}
+
 async function refineUncertainCars(src, items, judged, ctx) {
   const targets = items.filter((it) => {
     const j = judged.get(it.key);
@@ -3104,6 +3146,7 @@ async function processSource(src, posts, readBody, ctx) {
         views: info.views ?? post.views ?? null,
         ccount: info.ccount ?? post.ccount ?? null,
         via: info.via || "",
+        images: info.images || [],
       });
     } catch (e) {
       if (e instanceof StopError || e instanceof BlockedError) throw e;
@@ -3138,6 +3181,7 @@ async function processSource(src, posts, readBody, ctx) {
     // 게시판 이름(예: '아이오닉5 정비')으로 먼저 정하고, 그래도 모르면 작성자의 다른 글로 추적 (담당자 지정 2026-11-14)
     applyBoardCars(src, items, judged);
     if (src.kind === "cafe") await refineUncertainCars(src, items, judged, ctx);
+    else await carsFromImages(src, items, judged, ai);
     applyGenTags(src, items, judged);
     applyBoardCars(src, items, judged);
     for (const it of items) {

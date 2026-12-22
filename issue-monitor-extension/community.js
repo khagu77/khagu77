@@ -279,12 +279,24 @@ class CommunityCollector {
     const ad = communityAdapter(site.url);
     const doc = await this.fetchDoc(post.url);
     let body = "";
+    let bodyEl = null;
     for (const s of ad.bodySelectors) {
       const el = doc.querySelector(s);
       if (el && textOf(el)) {
         body = textOf(el);
+        bodyEl = el;
         break;
       }
+    }
+    // 본문 첨부 사진 (최대 3장): 글에 차종이 안 나오고 사진에만 있을 때 AI 가 사진으로 차종 확인 (담당자 지적 2026-12-22 clien 19313107)
+    const images = [];
+    for (const im of bodyEl ? bodyEl.querySelectorAll("img") : []) {
+      const src = im.getAttribute("src") || im.getAttribute("data-src") || "";
+      const w = +(im.getAttribute("data-img-width") || im.getAttribute("width") || 0);
+      if (!/\.(jpe?g|png|webp)(\?|$)/i.test(src) || (w && w < 200) || /emoticon|emoji|icon|sticker|profile/i.test(src)) continue;
+      const u = safeUrl(src, post.url);
+      if (u && /^https:$/.test(u.protocol) && !images.includes(u.href)) images.push(u.href);
+      if (images.length >= 3) break;
     }
     if (!body) {
       // 가장 글자가 많고 링크가 적은 덩어리
@@ -375,6 +387,6 @@ class CommunityCollector {
       }
     }
     if (ccount == null && /댓글이\s*없|첫\s*댓글|등록된\s*댓글이\s*없/.test(full)) ccount = 0;
-    return { title: post.title || textOf(titleEl), body, ts, comments, views, ccount };
+    return { title: post.title || textOf(titleEl), body, ts, comments, views, ccount, images };
   }
 }
