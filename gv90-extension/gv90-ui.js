@@ -194,7 +194,15 @@ async function cleanSaveFolder(info) {
     return say(`⚠ 저장 폴더를 열지 못했습니다: ${e.message}`, "err");
   }
   const names = [];
-  for await (const [name, h] of dir.entries()) if (h.kind === "file" && /\.(xlsx|txt|json)$/i.test(name) && !name.startsWith("~$")) names.push(name);
+  // 하위 폴더(월별 폴더 등)까지 3단계 안쪽 파일도 (경로는 저장 폴더 기준)
+  const walkDir = async (d, prefix, depth) => {
+    for await (const [name, h] of d.entries()) {
+      if (name.startsWith(".")) continue;
+      if (h.kind === "file" && /\.(xlsx|txt|json)$/i.test(name) && !name.startsWith("~$")) names.push(prefix + name);
+      else if (h.kind === "directory" && depth < 3) await walkDir(h, `${prefix}${name}/`, depth + 1);
+    }
+  };
+  await walkDir(dir, "", 0);
   if (!names.length) return say(`'${dir.name}' 폴더에 엑셀 파일이 없습니다.`);
   let ok = 0;
   const bad = [];
@@ -208,7 +216,7 @@ async function cleanSaveFolder(info) {
     }
   }
   if (!bad.length) return say(`✔ '${dir.name}' 폴더 파일 ${ok}개의 '출처' 정보를 모두 지웠습니다. (Finder 정보 창은 닫았다 다시 열면 바뀝니다)`, "ok");
-  say(`${ok ? `✔ ${ok}개 지움 · ` : ""}⚠ ${bad.length}개 못 지움: ${CLEAN_NOTICE[bad[0].reason] || bad[0].reason} (${bad.slice(0, 3).map((b) => b.name).join(", ")}${bad.length > 3 ? " …" : ""})`, "err");
+  say(`${ok ? `✔ ${ok}개 지움 · ` : ""}⚠ ${bad.length}개 못 지움: ${CLEAN_NOTICE[bad[0].reason] || bad[0].reason} (${bad.slice(0, 3).map((b) => b.name).join(", ")}${bad.length > 3 ? " …" : ""}) · 찾은 경로: ${base}/${bad[0].name}`, "err");
 }
 
 // 맥 '출처' 정보 지우기: 받기 전에 파일 이름을 적어 두면 백그라운드(meta-clean.js)가 받기가 끝난 뒤 도우미로 지움
