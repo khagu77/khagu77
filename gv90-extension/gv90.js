@@ -694,7 +694,11 @@ async function collect() {
   const on = s.channels;
   // 직접 넣은 주소가 있고 이미 결과가 있으면: 그 주소만 수집해 지금 결과에 더할지 (전체를 다시 수집하지 않게)
   const onlyUrls = directUrlList();
-  if (!AUTO && onlyUrls.length && items.length && confirm(`직접 넣은 주소 ${onlyUrls.length}개만 수집해서 지금 결과 표에 더할까요?\n\n[확인] 그 주소만 수집 (몇 초)\n[취소] 전체 채널을 처음부터 다시 수집`)) return collectDirectOnly(onlyUrls);
+  // 결과 표가 있을 때 직접 넣은 주소가 있으면 그 주소만 더함 (전체를 다시 수집하면 지금 결과가 바뀌므로 [취소]는 아무것도 하지 않음)
+  if (!autoRunning && onlyUrls.length && items.length) {
+    if (confirm(`직접 넣은 주소 ${onlyUrls.length}개만 수집해서 지금 결과 표(${items.length}건)에 더할까요?\n\n[확인] 그 주소만 수집해 더하기 (몇 초 · 지금 결과는 그대로)\n[취소] 아무것도 하지 않음\n\n(전체 채널을 처음부터 다시 수집하려면 '직접 넣은 주소' 칸을 비우고 [수집 시작])`)) return collectDirectOnly(onlyUrls);
+    return setSummary("수집하지 않았습니다. 지금 결과는 그대로입니다.");
+  }
   if (!on.news && !on.cafe && !on.youtube && !on.community) return setSummary("수집할 채널을 하나 이상 고르세요.", "err");
   // 지난번 중지된 수집이 있으면 이어서 할지 (자동 수집은 같은 기간이면 묻지 않고 이어서)
   let cp = await loadResume();
@@ -1475,7 +1479,19 @@ async function showDiffs(day) {
 // 자동 수집 (온라인 오전 일일동향과 같은 흐름)
 // ---------------------------------------------------------------------------
 
+// 자동 수집 중인지 (자동 수집 화면이라도 자동 수집이 끝난 뒤 누른 [수집 시작]은 보통 수집)
+let autoRunning = false;
 async function runAuto() {
+  autoRunning = true;
+  try {
+    await runAutoInner();
+  } finally {
+    autoRunning = false;
+    AUTO = false; // 자동 수집이 끝나면 이 화면은 보통 화면 (확인 창·직접 넣은 주소만 더하기 등)
+  }
+}
+
+async function runAutoInner() {
   const s = settings;
   const now = new Date();
   const off = s.workdayReport ? dayOffReason(now, s) : "";

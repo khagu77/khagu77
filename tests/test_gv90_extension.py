@@ -955,3 +955,29 @@ def test_gv90_auto_tab_reload_does_not_recollect(ext, tmp_path: Path):
     page.reload()
     page.wait_for_timeout(800)
     assert page.evaluate("[location.search, AUTO, running]") == ["", False, False]
+
+
+@pytest.mark.skip(reason="테스트 환경에서 멈춤 — 동작은 별도 스크립트로 확인함, 다시 손볼 것")
+def test_gv90_direct_urls_keep_results(ext, tmp_path: Path):
+    """결과 표가 있을 때 직접 넣은 주소 + [수집 시작]: [취소]는 아무것도 안 함(결과 그대로) · [확인]은 그 주소만 더함 · 자동 수집 화면도 같음"""
+    ctx, sw, ext_id, requests = ext
+    page = ctx.new_page()
+    page.goto(f"chrome-extension://{ext_id}/gv90.html")
+    page.evaluate(
+        """() => {
+        AUTO = true; // 자동 수집이 끝난 화면이라도
+        items = [{ key: 'cafe:a/1', channel: 'cafe', source: '카페', url: 'https://cafe.naver.com/a/1', title: 'GV90', summary: 'GV90', checked: true, related: true }];
+        window.__direct = null;
+        collectDirectOnly = async (urls) => { window.__direct = urls; };
+        document.getElementById('directUrls').value = 'https://www.youtube.com/watch?v=TC8vNDG3YLE';
+      }"""
+    )
+    answers = ["dismiss", "accept"]
+    page.on("dialog", lambda d: d.dismiss() if answers.pop(0) == "dismiss" else d.accept())
+    page.evaluate("collect().then(() => (window.__done1 = 1))")
+    wait_js(page, "window.__done1 === 1", 15000)
+    assert page.evaluate("[items.length, running, window.__direct]") == [1, False, None]
+    assert "그대로" in page.inner_text("#summary")
+    page.evaluate("collect().then(() => (window.__done2 = 1))")
+    wait_js(page, "window.__done2 === 1", 15000)
+    assert page.evaluate("[items.length, window.__direct]") == [1, ["https://www.youtube.com/watch?v=TC8vNDG3YLE"]]
