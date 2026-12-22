@@ -436,6 +436,9 @@ export function sourceModel(p, one = false) {
   if (!found.size) return null;
   const list = [...found.values()].sort((a, b) => a.at - b.at);
   let hit = list[0].m;
+  // 대괄호 앞 본 이름에 차종이 둘 이상이면(예: '스타리아 EV & ST1 전기차 EV 동호회 [스타리아 전기차 카페]') 여러 차종 동호회 → 글 내용으로만
+  const cut = src.search(/[\[【(]/);
+  if (one && cut > 0 && list.filter((x) => x.at < cut).length > 1) return null;
   if (one && list.length > 1) {
     // 다른 차종 이름이 또 있으면(예: '아반떼·쏘나타 클럽') 짐작하지 않음
     //  단 한 차종이 이름에 여러 번 나오고 다른 차종보다 많으면 그 차종 동호회 (예: '★제네시스 GV80 공식동호회[GV80멤버스]페이스리프트 쿠페 GV70' → GV80)

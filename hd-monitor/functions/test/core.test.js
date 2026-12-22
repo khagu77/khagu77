@@ -1660,4 +1660,5 @@ test("단일 차종 동호회: 여러 차종 동호회(N 클럽)는 짐작하지
   const C = await import("../src/classify.js");
   assert.equal(C.sourceModel({ source: "N Club Korea _ 벨로스터N_코나N_아반떼N_아이오닉5N_아이오닉6N" }, true), null);
   assert.equal(C.sourceModel({ source: "★N커뮤니티[N 크루]아반떼n벨로스터n코나n아이오닉5n아이오닉6n" }, true), null);
+  assert.equal(C.sourceModel({ source: "스타리아 EV & ST1 전기차 EV 동호회 [스타리아 전기차 카페]" }, true), null);
 });
