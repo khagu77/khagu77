@@ -428,3 +428,7 @@ button.x-del:hover { border-color: var(--red); }
 .result-stats .rs-sub { font-size: 11px; color: #7a8796; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 #results { clear: both; }
 @media (max-width: 900px) { .result-stats { float: none; max-width: none; flex-wrap: wrap; margin: 0 0 10px; } }
+
+/* 글 주소로 한 건 추가 (담당자 요청 2026-12-22) */
+.add-url { display: inline-flex; gap: 6px; align-items: center; }
+.add-url input { width: 330px; max-width: 46vw; padding: 6px 10px; border: 1px solid #c9d6e6; border-radius: 8px; font-size: 12.5px; }

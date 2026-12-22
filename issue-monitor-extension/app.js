@@ -2709,7 +2709,7 @@ function finalizeRow(row, it, src) {
     row.car = "JW";
     if (!/\(마그마\)/.test(row.summary)) row.summary = `${row.summary} (마그마)`;
   }
-  if ((src.requireCar || it.needCar) && (!row.car || row.car === "-")) {
+  if ((src.requireCar || it.needCar) && (!row.car || row.car === "-") && !it.keepNoCar) {
     if (it.needCar) log(`${src.name}: 「${it.title}」 차종을 알 수 없어 제외 (차종 필수 게시판) ${it.url}`);
     return null;
   }
@@ -2917,8 +2917,12 @@ async function carsFromImages(src, items, judged, ai) {
         log(`${src.name}: 「${it.title}」 글에 차종이 없어 첨부 사진으로 차종 확인 → ${code} ${it.url}`);
         j.car_code = code;
         j.car_uncertain = false;
-      } else log(`${src.name}: 「${it.title}」 사진으로도 차종을 알 수 없어 차종 '-' 로 수집 (직접 확인해 주세요) ${it.url}`, "err");
+      } else {
+        it.keepNoCar = true;
+        log(`${src.name}: 「${it.title}」 사진으로도 차종을 알 수 없어 차종 '-' 로 수집 (직접 확인해 주세요) ${it.url}`, "err");
+      }
     } catch (e) {
+      it.keepNoCar = true;
       log(`${src.name}: 「${it.title}」 사진으로 차종 확인 실패(${e.message}) → 차종 '-' 로 수집 ${it.url}`, "err");
     }
   }
@@ -3147,6 +3151,7 @@ async function processSource(src, posts, readBody, ctx) {
         ccount: info.ccount ?? post.ccount ?? null,
         via: info.via || "",
         images: info.images || [],
+        keepNoCar: !!info.keepNoCar,
       });
     } catch (e) {
       if (e instanceof StopError || e instanceof BlockedError) throw e;
@@ -3188,11 +3193,12 @@ async function processSource(src, posts, readBody, ctx) {
       const j = judged.get(it.key);
       let row;
       if (j) {
-        if (!j.relevant) continue;
-        row = { car: j.car_code || (it.needCar ? "" : firstHint(it.carHint)) || "-", category: j.category, summary: j.summary, highlight: !!j.highlight, harsh: !!j.harsh, safety: !!j.safety, leak: !!j.leak, year: j.model_year || findModelYear(`${it.title}\n${it.body}\n${it.comments || ""}`) };
+        if (!j.relevant && !ctx.forceAdd) continue;
+        if (!j.relevant) log(`${src.name}: 「${it.title}」 AI 는 수집 대상이 아니라고 봤지만 담당자가 주소로 넣은 글이라 추가합니다 ${it.url}`);
+        row = { car: j.car_code || (it.needCar ? "" : firstHint(it.carHint)) || "-", category: j.category || "품질", summary: j.summary || (ctx.forceAdd ? it.title : ""), highlight: !!j.highlight, harsh: !!j.harsh, safety: !!j.safety, leak: !!j.leak, year: j.model_year || findModelYear(`${it.title}\n${it.body}\n${it.comments || ""}`) };
       } else {
         const text = `${it.title}\n${it.body}`;
-        const cat = keywordCategory(text);
+        const cat = keywordCategory(text) || (ctx.forceAdd ? "품질" : "");
         if (!cat) continue;
         const car = guessCarCode(text, parseCarCodes(settings.carCodes)) || boardCarCode(it.menu, it.carHint, text) || (it.needCar ? "" : firstHint(it.carHint)) || "-";
         row = { car, category: cat, summary: it.title, highlight: keywordHighlight(car, text, settings.highlights), byKeyword: true, year: findModelYear(`${text}\n${it.comments || ""}`) };
@@ -3205,9 +3211,9 @@ async function processSource(src, posts, readBody, ctx) {
     const codes = parseCarCodes(settings.carCodes);
     for (const it of items) {
       const text = `${it.title}\n${it.body}`;
-      const cat = keywordCategory(text);
+      const cat = keywordCategory(text) || (ctx.forceAdd ? "품질" : "");
       if (!cat) continue;
-      if (src.kind !== "cafe" && !mentionsBrand(text)) continue;
+      if (src.kind !== "cafe" && !mentionsBrand(text) && !ctx.forceAdd) continue;
       const car = guessCarCode(text, codes) || (it.needCar ? "" : firstHint(it.carHint)) || "-";
       const fin = finalizeRow({ car, category: cat, summary: it.title, highlight: keywordHighlight(car, text, settings.highlights), byKeyword: true, year: findModelYear(`${text}\n${it.comments || ""}`) }, it, src);
       if (!fin || !pushRow(fin)) continue;
@@ -3741,6 +3747,105 @@ async function runCollection() {
     kakaoNotify(`${state.stopRequested ? "⏹ 수집 중지됨" : "✅ 수집 끝"}\n${kakaoHm(new Date(finishedAt))} 끝 · ${mins}분\n${kakaoCounts()}${state.naverBlocked ? `\n⚠ ${state.naverBlocked}` : ""}`);
   }
 }
+
+// 글 주소로 한 건 직접 추가 (담당자 요청 2026-12-22): 수집에서 빠진 글을 열어 AI 로 판정해 지금 결과에 넣는다.
+// 목록·제목 선별은 건너뛰고 그 글만 읽는다 ('건너뛴 글 다시 읽기'와 같은 길). AI 가 대상 아니라고 해도 담당자가 넣은 글이라 넣는다.
+async function addPostByUrl(raw) {
+  const url = String(raw || "").trim();
+  if (state.running) return setSummary("수집 중에는 글을 추가할 수 없습니다. 수집이 끝난 뒤에 해 주세요.");
+  if (!/^https?:\/\//i.test(url)) return setSummary("글 주소(https://…)를 넣어 주세요.");
+  const settings = state.settings;
+  state.seenKeys = new Set(state.rows.map((r) => urlKey(r.url)));
+  if (state.seenKeys.has(urlKey(url))) return setSummary("이미 결과에 있는 글입니다.");
+  const delays = DELAYS[settings.speed] || DELAYS.normal;
+  const isStopped = () => state.stopRequested;
+  let src;
+  let post;
+  let naver = null;
+  let community = null;
+  const cm = url.match(/cafe\.naver\.com\/([A-Za-z0-9_\-]+)\/(\d+)/i);
+  if (/naver\.me\//i.test(url) || /cafe\.naver\.com\/(f-e|ca-fe)\//i.test(url)) return setSummary("네이버 카페 글은 'https://cafe.naver.com/카페주소/글번호' 모양의 주소를 넣어 주세요 (글의 'URL 복사' 주소).");
+  if (cm) {
+    const cafe = (settings.cafes || []).find((c) => String(c.id).toLowerCase() === cm[1].toLowerCase());
+    if (!cafe) return setSummary(`설정의 카페 목록에 없는 카페입니다 (${cm[1]}). 설정 → 카페 목록에 넣은 뒤 다시 해 주세요.`);
+    src = { kind: "cafe", key: `cafe:${cafe.id}`, name: cafe.name || cafe.id, car: cafe.car, cafe, order: settings.cafes.indexOf(cafe), requireCar: REQUIRE_CAR_CAFES.includes(cafe.id) };
+    post = { articleId: cm[2], title: "", url: `https://cafe.naver.com/${cafe.id}/${cm[2]}`, ts: null, exact: false };
+  } else {
+    const site = (settings.communities || []).find((c) => {
+      try {
+        return new URL(c.url).hostname.replace(/^m\./, "www.") === new URL(url).hostname.replace(/^m\./, "www.") && communityAdapter(c.url).articleId(url);
+      } catch {
+        return false;
+      }
+    });
+    if (!site) return setSummary("설정의 자동차 커뮤니티 게시판 글이 아닙니다 (보배드림·클리앙·뽐뿌 게시판 글 주소를 넣어 주세요).");
+    const ad = communityAdapter(site.url);
+    const id = ad.articleId(url);
+    src = { kind: "community", key: `comm:${site.url}`, name: site.name || site.url, site, order: 1000 + settings.communities.indexOf(site), requireCar: true };
+    post = { articleId: id, title: "", url: ad.articleUrl(id), ts: null, exact: false };
+  }
+  const useAi = !!settings.apiKey;
+  const ai = useAi ? new AiClassifier(settings, log) : null;
+  state.running = true;
+  state.stopRequested = false;
+  $("#addUrlBtn").disabled = true;
+  $("#start").disabled = true;
+  setSummary(`글 1건 읽는 중… (${post.url})`);
+  log(`주소로 한 건 추가: ${src.name} ${post.url}`);
+  state.codeYears = state.codeYears || codeStartYears(settings.carCodes);
+  state.termPairs = state.termPairs || parseTermReplacements(settings.terms);
+  state.carCodeList = state.carCodeList || parseCarCodes(settings.carCodes);
+  const before = state.rows.length;
+  try {
+    if (src.kind === "cafe") {
+      if (!(await naverLoggedIn())) throw new Error("네이버 로그인이 풀려 있습니다. 로그인한 뒤 다시 해 주세요");
+      naver = new NaverCollector({ delays, log, isStopped });
+      await naver.start();
+    } else community = new CommunityCollector({ delays, log, isStopped });
+    const ctx = {
+      ai,
+      range: { start: new Date(0), end: new Date(8.64e15) }, // 기간과 상관없이 그 글
+      settings,
+      delays,
+      naver,
+      authorLookups: 0,
+      retryPosts: { [src.key]: [post] }, // 제목 선별 없이 그 글만
+      forceAdd: true,
+      naverWait: (r) => (naver ? naver.wait(r) : Promise.resolve()),
+      communityWait: () => Promise.resolve(),
+    };
+    const readBody = src.kind === "cafe" ? (p) => naver.readArticle(p, src.cafe) : (p) => community.readArticle(src.site, p);
+    // 직접 넣은 글은 차종을 몰라도 '-' 로 넣음 (담당자가 채움)
+    // 목록 제목이 없어 페이지 제목을 쓰므로 끝에 붙는 사이트 이름(" : 클리앙" 등)은 뗀다
+    const cleanTitle = (t) => String(t || "").replace(/\s*[:|\-–]\s*(클리앙|보배드림|뽐뿌|네이버\s*카페|naver\s*cafe)[^:|]*$/i, "").trim();
+    await processSource(src, [post], async (p) => {
+      const info = await readBody(p);
+      return { ...info, title: cleanTitle(info.title), keepNoCar: true };
+    }, ctx);
+    const added = state.rows.slice(before).length ? state.rows.length - before : 0;
+    const row = state.rows.find((r) => urlKey(r.url) === urlKey(post.url));
+    if (row) {
+      row.manual = true;
+      await saveLastResult();
+      renderResults();
+      $("#addUrl").value = "";
+      setSummary(`✅ 추가했습니다: [${row.community}] 차종 ${row.car} · ${row.category} · ${row.summary}${row.car === "-" ? " — 차종을 알 수 없어 '-' 로 넣었습니다. 직접 채워 주세요" : ""}${ai ? ` (AI 비용 약 $${ai.costUsd().toFixed(3)})` : " (키워드 기준)"}`);
+      log(`주소로 추가 완료: [${row.community}] ${row.car} · ${row.summary} ${row.url}`);
+    } else setSummary(`추가하지 못했습니다${added ? "" : " (글을 읽지 못했거나 판정에서 빠짐 — 아래 기록을 확인해 주세요)"}.`);
+  } catch (e) {
+    setSummary(`추가하지 못했습니다: ${e.message || e}`);
+    log(`주소로 추가 실패: ${e.message || e}`, "err");
+  } finally {
+    if (naver) await naver.finish().catch(() => {});
+    state.running = false;
+    $("#addUrlBtn").disabled = false;
+    $("#start").disabled = false;
+  }
+}
+$("#addUrlBtn").addEventListener("click", () => addPostByUrl($("#addUrl").value));
+$("#addUrl").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") addPostByUrl($("#addUrl").value);
+});
 
 $("#resumeRun").addEventListener("click", () => {
   $("#resumeBox").hidden = true;
