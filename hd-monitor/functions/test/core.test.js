@@ -1612,7 +1612,7 @@ test("전달용 복사 글: '어제(20) 오후 9시 반쯤' 날짜·시각 · �
     title: "자동차 매매단지서 불.. 자동차 9대 불에 타", desc: "어제(20) 오후 9시 반쯤 경남 김해시 진영읍의 한 자동차 매매단지에서 불이나 30분 만에 꺼졌습니다. 다친 사람은 없었지만 자동차 9대가 불에 타 3백여 만원의 재산피해가 났습니다." };
   const t = A.shareText(p);
   if (t) {
-    assert.match(t, /^20일 오후 9시 반쯤 경남 김해시 진영읍의 한 자동차 매매단지에서 차량 9대\(차종 미상\) 화재가 발생한 기사 공유합니다\./);
+    assert.match(t, /^20일 오후 9시 반쯤 경남 김해시 진영읍의 한 자동차 매매단지에서 차량 9대\(차종 미상\) 화재 발생 기사 공유합니다\./);
     assert.doesNotMatch(t, /차량 차량|21일/);
   }
 });
@@ -1624,7 +1624,7 @@ test("전달용 복사 글: '고천동에 있는 1층짜리 자동차 전시장�
   const r = A.ruleBrief(p);
   assert.equal(r.place, "경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서");
   const t = A.shareText(p);
-  if (t) assert.match(t, /^21일 오후 2시 10분쯤 경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서 .+ 화재가 발생한 기사 공유합니다\./);
+  if (t) assert.match(t, /^21일 오후 2시 10분쯤 경기 의왕시 고천동에 있는 1층짜리 자동차 전시장에서 .+ 화재 발생 기사 공유합니다\./);
 });
 
 test("전달용 복사 글: 구글 뉴스 글은 찾아 둔 원문 기사 주소로", async () => {
@@ -1661,4 +1661,24 @@ test("단일 차종 동호회: 여러 차종 동호회(N 클럽)는 짐작하지
   assert.equal(C.sourceModel({ source: "N Club Korea _ 벨로스터N_코나N_아반떼N_아이오닉5N_아이오닉6N" }, true), null);
   assert.equal(C.sourceModel({ source: "★N커뮤니티[N 크루]아반떼n벨로스터n코나n아이오닉5n아이오닉6n" }, true), null);
   assert.equal(C.sourceModel({ source: "스타리아 EV & ST1 전기차 EV 동호회 [스타리아 전기차 카페]" }, true), null);
+});
+
+test("전달용 복사 글: 화재는 '25t 화물차(차종 미상)에서 화재 발생' + (원인)", async () => {
+  const A = await import("../src/alerts.js");
+  const p = { id: "y", channel: "news", url: "https://n.news.naver.com/mnews/article/659/0000049772", title: "새만금고속도로 달리던 25t 화물차서 불", desc: "", kwGroups: ["accident"], kw: ["화물차~불"], targets: [], _aiRead: true, _aiCar: "25t 화물차", _aiCause: "브레이크 파열 의심",
+    _body: "22일 오전 7시쯤 완주군 봉동읍 새만금 고속도로 완주 나들목 인근을 달리던 25t 화물차에서 불이 났다. 소방당국은 화물차 브레이크 파열로 불이 난 것으로 보고 있다.", postedAt: new Date("2026-12-22T09:00:00+09:00") };
+  const want = /^22일 오전 7시쯤 완주군 봉동읍 새만금 고속도로 완주 나들목 인근을 달리던 25t 화물차\(차종 미상\)에서 화재 발생 기사 공유합니다\.\((?:[^)]* · )?브레이크 파열 의심\)\n\nhttps:\/\/n\.news\.naver\.com\/mnews\/article\/659\/0000049772$/;
+  const t = A.shareText(p);
+  if (t) {
+    assert.match(t, want);
+    // AI 문장이 '불이 난'으로 끝나도 '화재 발생'으로
+    assert.match(A.shareText({ ...p, _aiBrief: "22일 오전 7시쯤 완주군 봉동읍 새만금 고속도로 완주 나들목 인근을 달리던 {차량}에서 불이 난" }), want);
+  }
+});
+
+test("차 종류: 톤수 + 차 종류는 기사 말 그대로 (25t 화물차 · 1톤 트럭)", async () => {
+  const A = await import("../src/alerts.js");
+  assert.equal(A.vehType({ title: "새만금 고속도로서 25t 화물차 화재" }), "미상(25t 화물차)");
+  assert.equal(A.vehType({ title: "1톤 트럭이 식당 돌진" }), "미상(1톤 트럭)");
+  assert.equal(A.vehType({ title: "2025년 화물차 화재" }), "미상(트럭)");
 });

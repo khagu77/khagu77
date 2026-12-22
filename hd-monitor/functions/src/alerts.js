@@ -240,7 +240,8 @@ const VEH_TYPES = [
   [/버스/, () => "미상(버스)"],
   [/SUV/i, () => "미상(SUV)"],
   [/캠핑카/, () => "캠핑카"],
-  [/(\d+(?:\.\d+)?\s*톤)\s*(화물차|트럭|탑차)/, (m) => `미상(${m[1].replace(/\s+/g, "")} 트럭)`],
+  // 톤수 + 차 종류는 기사에 적힌 말 그대로: '25t 화물차' · '1톤 트럭' · '4.5톤 탑차'
+  [/(?<![\d.])(\d{1,3}(?:\.\d+)?\s*(?:톤|t))\s*(화물차|트럭|탑차|덤프\s*트럭|덤프|트레일러|탱크로리)/i, (m) => `미상(${m[1].replace(/\s+/g, "")} ${m[2].replace(/\s+/g, "")})`],
   [/화물차|트럭|탑차|덤프|트레일러|탱크로리|레미콘/, () => "미상(트럭)"],
   [/택시/, () => "미상(택시)"],
   [/승합차|봉고|스타렉스|미니밴/, () => "미상(승합차)"],
@@ -349,8 +350,15 @@ export function shareVehicle(p) {
   const m = head.match(/^미상\((.+)\)$/);
   if (m) return `${m[1]}(차종 미상)`;
   // 차종을 알면 차 종류(1톤 트럭 등)를 앞에: '1톤 트럭(포터)'
+  // 현대차 차종 이름이 없는 차 표기(예: AI가 읽은 '25t 화물차')는 그대로 쓰고 뒤에 (차종 미상)
+  if (!sourceModel({ source: head.replace(/\([^)]*\)/g, "") })) return `${head}(차종 미상)`;
   const vt = vehType(p).match(/^미상\((.+)\)$/);
   return vt && !head.includes(vt[1]) && !/년식|\(/.test(head) ? `${vt[1]}(${head})` : head;
+}
+// 화재 원인 (카드 [⚠️ : …] 칸과 같은 것 · 원인 불상이면 없음) → '(브레이크 파열 의심)'
+function shareCause(p) {
+  const c = String(infoLines(p, 1)[1] || "").replace(/^\[⚠️ : |\]$/g, "").replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
+  return c && !/원인\s*불상/.test(c) ? `(${c})` : "";
 }
 // AI 문장이 없을 때(관리자 직접 공유 · AI 한도 등) 기사 문장에서 날짜·시각·장소를 규칙으로
 //  '21일 오전 11시 15분쯤 제주 서귀포시 … 한 음식점에' · '어제(20) 오후 9시 반쯤 경남 김해시 진영읍의 한 자동차 매매단지에서'
@@ -465,8 +473,11 @@ export function shareText(p) {
   const veh = shareVehicle(p);
   let s = String(p._aiBrief || p.aiBrief || "").trim();
   if (!/\{차량\}/.test(s) || !/한$/.test(s)) s = "";
-  if (s) s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
-  else {
+  if (s) {
+    s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
+    // 화재는 '…에서 화재 발생'으로 끝맺음 ('불이 난'·'화재가 발생한' → '화재 발생')
+    if (kind === "fire") s = s.replace(/(?:불이\s*난|불이\s*붙은|화재가\s*(?:발생|난)한?)$/, "화재 발생");
+  } else {
     const rb = ruleBrief(p);
     const n = carCount(p);
     const v = n && /^차량\(/.test(veh) ? `차량 ${n}대(차종 미상)` : veh;
@@ -474,14 +485,14 @@ export function shareText(p) {
       let place = rb.place || "";
       let verb;
       if (kind === "fire") {
-        // 장소가 '달리던'처럼 끝나면 '달리던 승용차(…)에서 불이 난' · '…에서/에'로 끝나면 '…에서 차량(…) 화재가 발생한'
-        if (place && !/(에서|에)$/.test(place)) verb = `${v}에서 불이 난`;
-        else { place = place.replace(/에$/, "에서"); verb = `${v} 화재가 발생한`; }
+        // 장소가 '달리던'처럼 끝나면 '달리던 25t 화물차(차종 미상)에서 화재 발생' · '…에서/에'로 끝나면 '…에서 차량(…) 화재 발생'
+        if (place && !/(에서|에)$/.test(place)) verb = `${v}에서 화재 발생`;
+        else { place = place.replace(/에$/, "에서"); verb = `${v} 화재 발생`; }
       } else verb = `${v}${josa(v, "이")} ${BRIEF_VERB[kind] || "사고가 난"}`;
       s = [rb.when, place, verb].filter(Boolean).join(" ");
-    } else s = `${v} ${kind === "fire" ? "화재" : SHARE_EV[kind] || "사고"}`;
+    } else s = `${v} ${kind === "fire" ? "화재 발생" : SHARE_EV[kind] || "사고"}`;
   }
-  const claim = ["crash", "sudden", "wrong"].includes(kind) ? `(${claimOf(p) ? "급발진 주장" : "급발진 주장 여부 미확인"})` : "";
+  const claim = ["crash", "sudden", "wrong"].includes(kind) ? `(${claimOf(p) ? "급발진 주장" : "급발진 주장 여부 미확인"})` : kind === "fire" ? shareCause(p) : "";
   return `${s} 기사 공유합니다.${claim}\n\n${shareUrl(p)}`.trim();
 }
 export const shareLink = (site, text) => `${site}/share.html?t=${encodeURIComponent(text)}`;
