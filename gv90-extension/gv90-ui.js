@@ -211,12 +211,24 @@ async function cleanSaveFolder(info) {
     const r = await chrome.runtime.sendMessage({ type: "gvCleanMetaNow", path: `${base}/${names[i]}` }).catch((e) => ({ ok: false, reason: "error", detail: e.message }));
     if (r?.ok) ok++;
     else {
-      bad.push({ name: names[i], reason: r?.reason || "error" });
+      bad.push({ name: names[i], reason: r?.reason || "error", detail: r?.detail || "" });
       if (r?.reason === "none" || r?.reason === "old") break; // 도우미 문제면 나머지도 안 됨
     }
   }
   if (!bad.length) return say(`✔ '${dir.name}' 폴더 파일 ${ok}개의 '출처' 정보를 모두 지웠습니다. (Finder 정보 창은 닫았다 다시 열면 바뀝니다)`, "ok");
-  say(`${ok ? `✔ ${ok}개 지움 · ` : ""}⚠ ${bad.length}개 못 지움: ${CLEAN_NOTICE[bad[0].reason] || bad[0].reason} (${bad.slice(0, 3).map((b) => b.name).join(", ")}${bad.length > 3 ? " …" : ""}) · 찾은 경로: ${base}/${bad[0].name}`, "err");
+  say(`${ok ? `✔ ${ok}개 지움 · ` : ""}⚠ ${bad.length}개 못 지움${bad[0].detail ? ` — 맥 오류: ${bad[0].detail}` : ""} (${bad.slice(0, 3).map((b) => b.name).join(", ")}${bad.length > 3 ? " …" : ""}) · 아래 버튼으로 터미널 명령을 복사해 붙여 넣으면 바로 지워집니다.`, "err");
+  // 도우미가 맥 권한에 막힐 때: 터미널에 붙여 넣을 명령 (터미널은 데스크탑 폴더를 지울 수 있음)
+  const cmd = `xattr -rd com.apple.metadata:kMDItemWhereFroms "${base}"`;
+  const btn = document.createElement("button");
+  btn.className = "small";
+  btn.textContent = "📋 터미널 명령 복사";
+  btn.title = cmd;
+  btn.style.marginLeft = "6px";
+  btn.onclick = async () => {
+    await navigator.clipboard.writeText(cmd).catch(() => {});
+    btn.textContent = "✔ 복사됨 — 터미널에 붙여 넣고(⌘V) 엔터";
+  };
+  info.append(btn);
 }
 
 // 맥 '출처' 정보 지우기: 받기 전에 파일 이름을 적어 두면 백그라운드(meta-clean.js)가 받기가 끝난 뒤 도우미로 지움
