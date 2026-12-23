@@ -252,8 +252,8 @@ const BODY_KO = { "세단": "승용차", "SUV": "SUV", "해치백": "승용차",
 export function vehType(p) {
   const body = p._body ? String(p._body).split(/(?<=다\.)\s+|\n+/).filter((x) => VEH_SENT.test(x)).join(" ") : "";
   const texts = [p.title || "", body || p.desc || "", p._aiCar || ""];
-  // '마을버스'처럼 구체적인 말은 어디에 있든 먼저 (제목엔 '버스'만, 본문에 '마을버스')
-  for (const t of texts) { const m = String(t).match(VEH_TYPES[0][0]); if (m) return VEH_TYPES[0][1](m); }
+  // '마을버스'·'22.5톤 화물차'처럼 구체적인 말은 어디에 있든 먼저 (제목엔 '화물차'만, 본문에 '22.5톤 화물차')
+  for (const k of [0, VEH_TYPES.findIndex(([re]) => /톤/.test(re.source))]) for (const t of texts) { const m = String(t).match(VEH_TYPES[k][0]); if (m) return VEH_TYPES[k][1](m); }
   for (const t of texts) for (const [re, f] of VEH_TYPES.slice(1)) { const m = String(t).match(re); if (m) return f(m); }
   if (BODY_KO[p._aiBody]) return `미상(${BODY_KO[p._aiBody]})`;
   return "미상";
@@ -399,7 +399,8 @@ export function ruleBrief(p) {
       const time = hm ? `${hm[1]}시${hm[2] ? ` ${Number(hm[2])}분` : hm[3] ? " 반" : ""}쯤` : "";
       const when = [day, ap?.[1], time].filter(Boolean).join(" ");
       const endAt = hm ? hm.index + hm[0].length : dm.index + dm[0].length + (ap ? sent.slice(dm.index + dm[0].length).indexOf(ap[1]) + ap[1].length : 0);
-      const rest = sent.slice(endAt).replace(/^[\s,]+/, "");
+      // 시각 뒤에 바로 붙은 따옴표('“제2경인고속도로 …에서 불이 났다”는 신고')는 떼고 장소를 읽음
+      const rest = sent.slice(endAt).replace(/&[a-z]{2,8};|&#\d+;/gi, " ").replace(/^[\s,“"'‘]+/, "");
       // 장소: 시각 바로 뒤 '…에'·'…에서'까지 (차 이름이 나오면 그 앞까지)
       const pm = rest.match(/^(.{2,50}?(?:에서|에))(?=\s|불|화재)/);
       let place = pm ? pm[1] : "";

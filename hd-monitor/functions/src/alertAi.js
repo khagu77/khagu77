@@ -44,7 +44,12 @@ ${JSON.stringify(items)}`;
 // 기사 본문 글자: 문장('…다.')만 모아 앞에서부터 (메뉴·광고·다른 기사 제목은 대개 '다.'로 안 끝나 빠짐)
 export function bodyText(html) {
   const b = String(html).replace(/<(script|style|noscript|svg|header|footer|nav|aside|form|button|select)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d|td)>/gi, "\n").replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&#\d+;/g, " ");
+    .replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+    // 따옴표·가운뎃점 같은 이름 붙은 글자와 번호 글자도 제 글자로 (전달용 글에 '&ldquo;'가 그대로 나오던 문제)
+    .replace(/&(ldquo|rdquo|lsquo|rsquo|middot|hellip|ndash|mdash|bull|lsaquo|rsaquo|laquo|raquo);/g, (_, n) => ({ ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", middot: "·", hellip: "…", ndash: "–", mdash: "—", bull: "·", lsaquo: "‹", rsaquo: "›", laquo: "«", raquo: "»" })[n])
+    .replace(/&#(\d+);/g, (_, d) => { try { return String.fromCodePoint(+d); } catch { return " "; } })
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch { return " "; } })
+    .replace(/&[a-z]{2,8};/gi, " ");
   const out = [];
   for (const line of b.split(/\n+/)) for (const sct of line.split(/(?<=다\.)\s+/)) {
     const t = sct.replace(/\s+/g, " ").trim();

@@ -1702,3 +1702,15 @@ test("원인 칸: '화재 발생'처럼 사고 자체를 말하는 건 원인에
   const t = A.shareText(p);
   if (t) assert.doesNotMatch(t, /\(화재 발생\)/);
 });
+
+test("기사 본문: &ldquo; 같은 글자는 제 글자로 · 시각 뒤 따옴표를 떼고 장소를 읽음", async () => {
+  const AI = await import("../src/alertAi.js");
+  const A = await import("../src/alerts.js");
+  const body = AI.bodyText("<p>23일 오전 8시 29분쯤 &ldquo;인천 남동구 제2경인고속도로 서창분기점 인근을 달리던 22.5톤 화물차에서 불이 났다&rdquo;는 신고가 소방당국에 접수됐다.</p><p>불은 엔진룸에서 시작된 것으로 추정된다.</p>");
+  assert.doesNotMatch(body, /&ldquo;|&rdquo;/);
+  const t = A.shareText({ id: "i", channel: "news", url: "https://www.incheontoday.com/news/articleView.html?idxno=328209", title: "제2경인고속도로 달리던 화물차서 불‥야산 옮겨붙어 진화", desc: "", kwGroups: ["accident"], kw: ["화물차~불"], targets: [], _body: body, postedAt: new Date("2026-12-23T10:07:00+09:00") });
+  if (t) {
+    assert.doesNotMatch(t, /&[a-z]+;|“/);
+    assert.match(t, /^23일 오전 8시 29분쯤 인천 남동구 제2경인고속도로 서창분기점 인근을 달리던 22\.5톤 화물차\(차종 미상\)에서 화재 발생 기사 공유합니다/);
+  }
+});
