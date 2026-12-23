@@ -19,6 +19,7 @@ const PURPOSE = {
   alert: "이 말이 들어간 현대차 글을 담당자에게 카톡으로 바로 알리는 알림어. 담당자가 즉시 알아야 할 위험·결함·사고·논란을 가리키는 구체적인 말이어야 함",
   noalert: "이 말이 들어간 글은 카톡 알림을 보내지 않는 제외어. 광고·이벤트·홍보·판매·중고 매물·단순 후기처럼 알릴 필요 없는 글을 가리키는 말이어야 하며, 사고·결함·리콜 같은 위험 신호를 가릴 수 있는 말이면 안 됨",
   target: "이 말이 있으면 현대차·제네시스 관련 글로 보는 관련어. 현대차·제네시스 차종명·코드명·브랜드명처럼 현대차를 분명히 가리키는 말이어야 함. 일반 명사·타사 차·흔한 말은 안 됨",
+  trend: "갑자기 많이 나와 '새로 번지는 현대차 품질 이슈'로 자동 등록하려는 이슈어. 특정 결함·고장 증상이나 그 증상이 난 부품을 가리키는 말(예: 라디에이터·냉각수 누수)만 true. 일반 명사·동사·말끝·장소·지역·계절·정비소/시공 광고 말(예: 가능·예약·조건·겨울·출장·고객님·설명서·아래)은 false",
   except: "이 말이 있으면 해당 이슈 그룹에서 빼는 예외어. 오탐(다른 뜻으로 쓰인 글)만 골라내는 말이어야 하며, 진짜 이슈 글에도 흔히 나오는 말이면 안 됨",
 };
 export async function aiVet(words, purpose, settings, secrets) {
@@ -30,7 +31,7 @@ export async function aiVet(words, purpose, settings, secrets) {
   const model = settings.ai?.alertModel || "gemini-flash-lite-latest";
   const prompt = `당신은 현대자동차 온라인 이슈 모니터링 시스템의 키워드 관리자입니다. 아래 단어들은 시스템이 담당자 행동에서 자동으로 배운(또는 배우려는) 단어입니다.
 용도: ${PURPOSE[purpose] || purpose}
-각 단어가 이 용도에 맞으면 keep=true, 너무 흔하거나 용도에 안 맞아 오탐을 늘릴 말이면 keep=false. 애매하면 true (함부로 빼지 않음). why는 20자 이내 한국어.
+각 단어가 이 용도에 맞으면 keep=true, 너무 흔하거나 용도에 안 맞아 오탐을 늘릴 말이면 keep=false. ${purpose === "trend" ? "애매하면 false (확실할 때만 true)." : "애매하면 true (함부로 빼지 않음)."} why는 20자 이내 한국어.
 단어 목록(JSON, samples = 그 단어가 나온 글 제목 예):
 ${JSON.stringify(words.slice(0, 30).map((x) => ({ word: x.w, samples: (x.samples || []).slice(0, 3) })))}`;
   try {

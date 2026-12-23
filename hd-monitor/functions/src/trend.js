@@ -66,7 +66,7 @@ export async function tallyTrend(created) {
     for (const t of lexTokens(text)) {
       if (!trendWordOk(t)) continue;
       if (!w[t] && !cue) continue; // 처음 보는 낱말은 문제 단서 글에서만 기록 시작
-      const e = (w[t] ||= { d: {}, s: {}, p: 0, n: 0, m: {}, c: {}, src: [], t: [] });
+      const e = (w[t] ||= { d: {}, s: {}, p: 0, n: 0, m: {}, c: {}, src: [], t: [], f: dk }); // f = 처음 센 날
       e.d[dk] = (e.d[dk] || 0) + 1;
       e.s[sk] = (e.s[sk] || 0) + 1;
       e.n++; if (cue) e.p++;
@@ -101,6 +101,10 @@ export function findTrends(w, now = Date.now(), { minN = 8, ratio = 4, share = 0
   if (pastDays.size < 3) return out;
   for (const [t, e] of Object.entries(w || {})) {
     if (exclude.has(t) || !trendWordOk(t)) continue;
+    // 사흘 넘게 세어 온 낱말만 (낱말 수 한도로 빠졌다 다시 들어온 흔한 말은 평소가 0으로 보여 '갑자기 는 말'처럼 보임)
+    const first = e.f || Object.keys(e.d || {}).sort()[0] || today;
+    if (first > dayKey(now - 3 * 86400e3)) continue;
+    if ((e.src || []).length < 3) continue; // 한두 곳(정비소 블로그 등)에서만 나오면 번지는 이슈가 아님
     const recent = Object.entries(e.s || {}).filter(([k]) => +k >= s0).reduce((a, [, n]) => a + n, 0);
     if (recent < minN) continue;
     const past = Object.entries(e.d || {}).filter(([d]) => d < dayKey(now - 86400e3));
@@ -146,16 +150,19 @@ export async function runTrend(log = []) {
   let changed = false;
   if (found.length) {
     let vet = null;
-    try { const { aiVet } = await import("./selfcheck.js"); vet = await aiVet(found.map((x) => ({ w: x.w, samples: x.samples })), "issue", settings, await getSecrets()); } catch {}
+    try { const { aiVet } = await import("./selfcheck.js"); vet = await aiVet(found.map((x) => ({ w: x.w, samples: x.samples })), "trend", settings, await getSecrets()); } catch {}
     let lg = groups.find((g) => g.id === GID);
     if (!lg) { lg = { id: GID, name: "자동 감지 이슈어 (새로 번지는 품질 이슈)", role: "issue", collect: false, issue: true, alert: false, requireTarget: true, nearTarget: 40, rules: "" }; groups.push(lg); }
     const lr = ruleList(lg.rules);
+    const today = dayKey(now);
+    if (st.addDay !== today) { st.addDay = today; st.addN = 0; }
     for (const x of found.slice(0, 2)) {
+      if ((st.addN || 0) >= 3) { log.push(`새 이슈 감지 보류(하루 3개까지): ${x.w}`); break; } // 하루에 3개까지만 새로 넣음
       if (!vet) { log.push(`새 이슈 감지 보류(AI 검토 못 함): ${x.w}`); continue; } // AI 확인 없이 넣지 않음
       if (!vet.get(x.w)?.keep) { blocked.add(x.w); log.push(`새 이슈 감지 건너뜀(AI: ${vet.get(x.w).why}): ${x.w}`); continue; }
       const q = trendQueries(x);
       const isNew = !issueWords.has(norm(x.w));
-      if (isNew && !lr.some((r) => norm(r) === norm(x.w))) { lr.push(x.w); changed = true; added.push(x.w); }
+      if (isNew && !lr.some((r) => norm(r) === norm(x.w))) { lr.push(x.w); changed = true; added.push(x.w); st.addN = (st.addN || 0) + 1; }
       active.push({ w: x.w, q, at: now, model: x.model, isNew });
       qAdded.push(...q);
       await addLog({ action: "add", group: GID, field: "rules", gid: GID, word: x.w, reason: `새 이슈 감지: 최근 24시간 ${x.recent}건 (평소 하루 ${x.base}건)${x.model ? ` · 주로 ${x.model}` : ""} · 우선 검색 '${q.join("', '")}'${isNew ? "" : " (이미 이슈어라 검색만 늘림)"}`, samples: x.samples.slice(0, 3), sources: x.src.slice(0, 6) });
@@ -195,7 +202,7 @@ export async function runTrend(log = []) {
   const seen = {};
   for (const r of ruleWords) { const t = W?.[r]?.last || st.seen?.[r]; if (t && t >= now - 40 * 86400e3) seen[r] = t; }
   const s2 = await getState("trend"); // 그사이 집계가 쌓였을 수 있어 다시 읽고 active·blocked만 바꿈
-  await setState("trend", { ...packW(s2, readW(s2)), active: left, blocked: [...blocked].slice(-300), seen, lastRun: now });
+  await setState("trend", { ...packW(s2, readW(s2)), active: left, blocked: [...blocked].slice(-300), seen, lastRun: now, addDay: st.addDay, addN: st.addN || 0 });
   if (changed) { const { saveTracked } = await import("./settingsTrack.js"); await saveTracked({ keywordGroups: groups }, "자동 고도화 (새 이슈 감지)"); }
   if (cleaned.length) { const { reclassifyRange } = await import("./settingsTrack.js"); await reclassifyRange(8); } // 그 말로 이슈가 된 글 다시 분류
   if ((qAdded.length || added.length) && cfg.kakao !== false) await notifyAdmins(settings, [...added.map((w) => `새 이슈어 ${w}`), ...qAdded.map((q) => `우선 검색 '${q}'`)], removed.map((w) => `우선 검색 ${w}`), [], log, "📈 새 이슈 감지 (자동 고도화)");
