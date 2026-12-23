@@ -879,6 +879,7 @@ function renderItem(it) {
       drawPreview(it);
       savePptProgress(2000);
       if (kind === "comment" || kind === "image") learnPickItem(it);
+      if (kind === "comment") reactionFromPicks(it);
     });
   }
   $("[data-revise]", it.el).addEventListener("input", (e) => (it.reviseDraft = e.target.value));
@@ -890,6 +891,49 @@ function renderItem(it) {
     savePptProgress();
   });
   drawPreview(it);
+}
+
+// 댓글 체크를 바꾸면 체크된 댓글로 댓글 반응을 다시 씀 (담당자 지적 2026-12-23: 댓글을 바꿔도 댓글 반응이 그대로)
+// 1.2초 모아서 한 번. 체크를 모두 빼면 비움. 키가 없으면 그대로 (직접 고침)
+const reactionTimers = new Map();
+function reactionFromPicks(it) {
+  const apiKey = $("#aiKey").value.trim();
+  if (!apiKey || !it.info) return;
+  const key = normUrl(it.row.url);
+  clearTimeout(reactionTimers.get(key));
+  reactionTimers.set(
+    key,
+    setTimeout(async () => {
+      reactionTimers.delete(key);
+      const picks = [...it.sel.comments].sort((a, b) => a - b);
+      const want = picks.join(",");
+      const box = $('[data-k="reaction"]', it.el);
+      const setVal = (v) => {
+        it.fields.reaction = v;
+        if (box) box.value = v;
+        const c = $('.cnt[data-for="reaction"]', it.el);
+        if (c) {
+          c.textContent = `${v.length}/${c.dataset.max}`;
+          c.classList.toggle("err", v.length > Number(c.dataset.max));
+        }
+        drawPreview(it);
+        savePptProgress(2000);
+      };
+      if (!picks.length) return setVal("");
+      setItemStatus(it, "댓글 반응 다시 쓰는 중");
+      pptWorking++;
+      try {
+        const r = await aiReaction(it.info, picks, { apiKey, model: $("#aiModel").value });
+        // 그사이 체크가 또 바뀌었으면 버림 (다음 호출이 씀)
+        if (r && [...it.sel.comments].sort((a, b) => a - b).join(",") === want) setVal(r);
+        setItemStatus(it, "완료", "ok");
+      } catch (e) {
+        setItemStatus(it, `댓글 반응 다시 쓰기 실패: ${aiErrorMessage(e)} (직접 고쳐 주세요)`, "err");
+      } finally {
+        pptWorking--;
+      }
+    }, 1200)
+  );
 }
 
 // 미리보기에서 고친 값 → 자동 학습 메모 (1.5초 모아 저장, 원래대로 되돌리면 지움)

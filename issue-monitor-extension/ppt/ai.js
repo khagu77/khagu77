@@ -516,9 +516,66 @@ async function aiSummarize(row, info, { apiKey, model, recentBodies = [], titleP
     }
   }
   fixWording(out);
+  // 댓글 반응이 체크된 댓글(comment_picks)과 안 맞으면(체크 안 된 댓글을 인용) 체크된 댓글로 다시 씀
+  // (담당자 지적 2026-12-23 ioniq9owners/54627: 체크 2개와 다른 '세차모드…' 댓글로 댓글 반응을 씀)
+  if (comments.length && !reactionMatches(out.reaction, info.comments, out.comment_picks)) {
+    try {
+      const r = await aiReaction(info, out.comment_picks, { client, model });
+      if (r) out.reaction = r;
+    } catch {
+      /* 못 고치면 원래 문장 */
+    }
+  }
   await fitIssue(client, model, out, titlePrefix);
   return out;
 }
+
+// 댓글 반응 ‘A., B.’ 의 각 조각이 체크된 댓글(index 순)과 글자(두 글자 묶음)가 충분히 겹치는지
+function reactionMatches(reaction, comments, picks) {
+  const sel = (picks || []).map((i) => (comments || []).find((c) => c.index === i)).filter(Boolean);
+  if (!sel.length) return true;
+  const inner = String(reaction || "").replace(/^[‘'"]\s*/, "").replace(/[’'"]?\s*등의\s*여론\s*$/, "");
+  const parts = inner.split(/(?<=[.!?])\s*,\s*/).map((t) => t.trim()).filter(Boolean);
+  if (parts.length < sel.length) return false;
+  const grams = (t) => {
+    const s = String(t).replace(/[^가-힣A-Za-z0-9]/g, "");
+    const g = new Set();
+    for (let i = 0; i < s.length - 1; i++) g.add(s.slice(i, i + 2));
+    return g;
+  };
+  return sel.every((c, k) => {
+    const p = grams(parts[k]);
+    if (!p.size) return false;
+    const cg = grams(c.text);
+    let hit = 0;
+    for (const x of p) if (cg.has(x)) hit++;
+    return hit / p.size >= 0.3;
+  });
+}
+
+// 체크된 댓글로만 댓글 반응 한 줄을 새로 씀 (형식 규칙은 aiSystem 의 reaction 규칙 그대로)
+async function aiReaction(info, picks, { apiKey, model, client }) {
+  const sel = (picks || []).map((i) => (info?.comments || []).find((c) => c.index === i)).filter(Boolean);
+  if (!sel.length) return "";
+  client = client || new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 4 });
+  const out = await askJson(client, model, {
+    model,
+    max_tokens: 600,
+    system: aiSystem(),
+    output_config: { effort: "low", format: { type: "json_schema", schema: REACTION_SCHEMA } },
+    messages: [
+      {
+        role: "user",
+        content:
+          `담당자가 캡처할 댓글을 아래 ${sel.length}개로 골랐습니다. 이 댓글들만으로 reaction(댓글 반응 한 줄)을 규칙대로 새로 써 주세요. ` +
+          `댓글 순서대로(위에 있는 댓글부터) 요약하고, 다른 댓글 내용은 넣지 않습니다. 댓글 말투, 마침표, 쉼표, ‘ ’ 등의 여론 형식, ${REACTION_MAX}자 이내를 지킵니다.\n\n` +
+          JSON.stringify({ title: info.title || "", comments: sel.map((c) => c.text.slice(0, 400)) }),
+      },
+    ],
+  });
+  return fixWording({ reaction: String(out.reaction || "").trim() }).reaction;
+}
+const REACTION_SCHEMA = { type: "object", properties: { reaction: { type: "string" } }, required: ["reaction"], additionalProperties: false };
 
 // 페이지 제목은 될 수 있으면 요약표 내용(short)과 똑같이. 제목 한 줄을 넘으면 융통성 있게 줄인 issue 를 쓴다
 async function fitIssue(client, model, out, prefix) {
