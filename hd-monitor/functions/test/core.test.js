@@ -1714,3 +1714,16 @@ test("기사 본문: &ldquo; 같은 글자는 제 글자로 · 시각 뒤 따옴
     assert.match(t, /^23일 오전 8시 29분쯤 인천 남동구 제2경인고속도로 서창분기점 인근을 달리던 22\.5톤 화물차\(차종 미상\)에서 화재 발생 기사 공유합니다/);
   }
 });
+
+test("새 이슈 감지: '하고'·'사용'·'들어'·'차는'·'렌트'·'세대' 같은 흔한 말은 감지 안 함 · 지난 집계가 사흘 안 되면 판단 안 함", async () => {
+  const { findTrends, trendWordOk } = await import("../src/trend.js");
+  for (const t of ["하고", "사용", "들어", "주행거리", "차는", "차를", "렌트", "세대", "연식", "연식별"]) assert.equal(trendWordOk(t), false, t);
+  for (const t of ["라디에이터", "누수꾼", "도어", "썬루프", "단차"]) assert.equal(trendWordOk(t), true, t);
+  const now = Date.parse("2026-12-15T12:00:00+09:00");
+  const H3 = 3 * 3600e3, sk = (t) => String(Math.floor(t / H3));
+  const hot = { s: { [sk(now)]: 20 }, p: 20, n: 20, m: {}, c: {}, t: [], src: [] };
+  const w = { 하고: { ...hot, d: { "20261209": 1, "20261211": 1, "20261212": 1, "20261215": 20 } }, 라디에이터: { ...hot, d: { "20261209": 1, "20261211": 1, "20261212": 1, "20261215": 20 } } };
+  assert.deepEqual(findTrends(w, now).map((x) => x.w), ["라디에이터"]);
+  // 집계가 멈췄다 다시 쌓인 경우 (지난날 기록 없음) → 아무것도 감지 안 함
+  assert.deepEqual(findTrends({ 라디에이터: { ...hot, d: { "20261215": 20 } } }, now), []);
+});
