@@ -1,2 +1,24 @@
-// 점검(읽기 전용) — 필요할 때만 내용을 바꿔 올림
-console.log("noop");
+// 자동 감지 이슈어 정리(승인됨): 라디에이터·냉각수 규칙 8개만 남기고 비움 → 최근 8일 재분류
+import { getSettings, getState, setState } from "./src/db.js";
+import { norm } from "./src/keywords.js";
+import { addLog } from "./src/autotune.js";
+import { saveTracked, reclassifyRange } from "./src/settingsTrack.js";
+const KEEP = ["라디에이터", "라지에이터", "냉각수*감소", "냉각수*부족", "냉각수*보충", "냉각수*누유", "냉각수*경고", "냉각수*당첨"];
+const s = await getSettings(true);
+const g = (s.keywordGroups || []).find((x) => x.id === "learned_trend");
+const rs = String(g?.rules || "").split(/\s*\+\s*|\n|,/).map((x) => x.trim()).filter(Boolean);
+const drop = rs.filter((r) => !KEEP.includes(r));
+console.log(` R 지금 ${rs.length}개 · 뺄 것 ${drop.length}개`);
+const groups = s.keywordGroups.map((x) => (x.id === "learned_trend" ? { ...x, rules: KEEP.filter((k) => rs.includes(k) || true).join(" + ") } : x));
+await saveTracked({ keywordGroups: groups }, "자동 감지 이슈어 정리: 흔한 말 삭제 (관리자 (사용자 요청))");
+await addLog({ action: "remove", group: "learned_trend", field: "rules", gid: "learned_trend", word: `흔한 말 ${drop.length}개`, by: "관리자 (사용자 요청)", reason: "잘못 감지된 흔한 말 일괄 삭제 (라디에이터·냉각수 규칙 8개만 남김)", samples: drop.slice(0, 40) });
+const st = await getState("trend");
+const bl = new Set(st.blocked || []);
+for (const r of drop) bl.add(norm(r));
+await setState("trend", { ...st, blocked: [...bl].slice(-400), active: (st.active || []).filter((a) => KEEP.includes(a.w)) });
+const s2 = await getSettings(true);
+const g2 = s2.keywordGroups.find((x) => x.id === "learned_trend");
+console.log(` R 남은 규칙: ${g2.rules}`);
+const r = await reclassifyRange(8);
+console.log(` R 재분류 ${JSON.stringify(r)}`);
+console.log(" R 끝");
