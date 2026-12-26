@@ -1192,7 +1192,29 @@ async function readCommunityInfo(post) {
     const t = await ppomppuCommentTotal(post.url);
     if (t != null) ccount = t;
   }
-  return { title: post.title, body: body.slice(0, 3000), date, views, ccount };
+  return { title: post.title || pageTitleOf(doc, ad), body: body.slice(0, 3000), date, views, ccount };
+}
+
+// 직접 넣은 글처럼 목록에서 제목을 모를 때: 사이트 제목 칸 → og:title → 탭 제목 (사이트 이름·댓글 수 [8] 은 뺌)
+function pageTitleOf(doc, ad) {
+  const clean = (t) =>
+    String(t || "")
+      .replace(/\s+/g, " ")
+      .replace(/\s*[\[(]\s*\d+\s*[\])]\s*$/, "") // 제목 옆 댓글 수
+      .replace(/\s*[-|:·]\s*(뽐뿌|ppomppu|클리앙|clien|보배드림|bobaedream)[^]*$/i, "")
+      .replace(/^(뽐뿌|클리앙|보배드림)\s*[-|:·]\s*/i, "")
+      .trim();
+  const cands = [
+    ...(ad?.titleSelectors || []).map((sel) => textOf(doc.querySelector(sel))),
+    doc.querySelector('meta[property="og:title"]')?.getAttribute("content"),
+    doc.querySelector('meta[name="title"]')?.getAttribute("content"),
+    doc.title,
+  ];
+  for (const c of cands) {
+    const t = clean(c);
+    if (t.length >= 2 && !/^(뽐뿌|클리앙|보배드림|자동차 포럼)$/.test(t)) return t.slice(0, 200);
+  }
+  return "";
 }
 
 // 표에서 직접 고친 값 (다시 분석해도 그대로 둠)
