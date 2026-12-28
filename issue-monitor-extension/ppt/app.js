@@ -842,7 +842,7 @@ function renderItem(it) {
   </div>`;
 
   it.el.innerHTML = head + `<div class="item-body"><div class="fields">${fields}</div>
-    <div class="preview"><canvas width="600" height="415"></canvas><div class="buttons"><button data-act="retry" title="AI 요약에 비용이 듭니다">💰 다시 캡처·요약</button></div>
+    <div class="preview"><canvas width="600" height="415"></canvas><div class="buttons"><button data-act="retry" title="AI 요약에 비용이 듭니다">💰 다시 캡처·요약</button><button data-act="recap" title="글자 칸은 그대로 두고 캡처만 새 규칙으로 다시 찍습니다 (AI 비용 없음)">📷 캡처만 다시</button></div>
       <div class="revise">
         <label>✍ 수정 요청 <span class="hint">채팅으로 요청하듯 적으면 이 글에 바로 반영하고, 다른 글에도 해당하면 규칙으로 저장해 같은 실수를 반복하지 않습니다.</span></label>
         <textarea data-revise rows="3" placeholder="예) 제원은 2.5T 야 / 댓글은 '리콜감' 댓글로 바꿔 줘 / 본문 맨 위 '[ 경 고 ]' 안내문은 캡처에서 빼 줘 / 이런 글은 불만 구분 주의로">${esc(it.reviseDraft || "")}</textarea>
@@ -884,6 +884,7 @@ function renderItem(it) {
   }
   $("[data-revise]", it.el).addEventListener("input", (e) => (it.reviseDraft = e.target.value));
   $('[data-act="revise"]', it.el).addEventListener("click", () => reviseItem(it));
+  $('[data-act="recap"]', it.el).addEventListener("click", () => recaptureItem(it));
   $('[data-act="retry"]', it.el).addEventListener("click", async () => {
     refreshButtons(true);
     await processItem(it);
@@ -958,6 +959,35 @@ function learnPptItem(it) {
 window.PptLearn = { load: async () => { await loadPptExamples(); await loadPptRules(); if (typeof PickLearn !== "undefined") await PickLearn.load(); return loadPptLearned(); }, save: savePptLearned, line: pptLearnLine, system: () => aiSystem(), fromPpt: (details) => learnFromPpt(details) };
 
 // 미리보기 카드 '수정 요청' 반영 (담당자 요청 2026-10-30)
+// 캡처만 다시 (담당자 요청 2026-12-28): 바뀐 캡처 규칙(양식 문구 빼기 등)으로 다시 찍는다. 글자 칸·댓글 선택은 그대로, AI 비용 없음
+async function recaptureItem(it) {
+  if (!isCafeUrl(it.row.url)) return setItemStatus(it, "네이버 카페 글만 다시 캡처할 수 있습니다", "err");
+  const btn = $('[data-act="recap"]', it.el);
+  if (btn) btn.disabled = true;
+  pptWorking++;
+  try {
+    setItemStatus(it, "캡처만 다시 하는 중");
+    const cap = await captureCafePost(it.row.url, (step) => setItemStatus(it, step), { cafe: it.row.cafe, title: it.row.title });
+    const oldComments = new Map((it.info?.comments || []).map((c) => [c.index, c.text]));
+    it.cap = cap;
+    it.info = { ...it.info, ...cap.info };
+    it.visuals = await processCaptures(cap);
+    // 댓글 선택: 같은 댓글(글자 같음)이면 그대로
+    const byText = new Map((it.info.comments || []).map((c) => [c.text, c.index]));
+    it.sel.comments = new Set([...it.sel.comments].map((i) => byText.get(oldComments.get(i))).filter((i) => i !== undefined));
+    const n = it.visuals.images.length;
+    it.sel.images = new Set([...it.sel.images].filter((i) => i < n));
+    renderItem(it);
+    setItemStatus(it, "완료 (캡처만 다시 함)", "ok");
+    savePptProgress();
+  } catch (e) {
+    setItemStatus(it, `캡처 다시 하기 실패: ${e.message || e}`, "err");
+    if (btn) btn.disabled = false;
+  } finally {
+    pptWorking--;
+  }
+}
+
 // 글자 칸·캡처할 댓글은 이 글에 바로 반영, 본문 캡처에서 뺄 문구는 저장 후 이 글만 다시 캡처(AI 없이),
 // 다른 글에도 해당하는 요청은 '담당자 규칙'(pptRules)으로 저장해 다음 작성부터 AI 가 반드시 지키게 한다
 async function reviseItem(it) {
@@ -1216,7 +1246,9 @@ async function pictures(it) {
       h = (p.w * item.canvas.height) / item.canvas.width;
     }
     const isPhoto = p.kind === "image";
-    const ppi = Number($("#ppi").value) || 150;
+    let ppi = Number($("#ppi").value) || 150;
+    // 본문 캡처는 작게 놓여도 글자가 뭉개지지 않게 원래 화질 유지 (최대 400ppi) (담당자 지적 2026-12-28)
+    if (p.kind === "body") ppi = Math.min(400, Math.max(ppi, item.canvas.width / (p.w / Layout.CM / 2.54)));
     const enc = await ImageProc.encodeAtPpi(item.canvas, p.w / Layout.CM, h / Layout.CM, { ppi, type: isPhoto ? "image/jpeg" : "image/png" });
     out.push({ blob: enc.blob, ext: isPhoto ? "jpeg" : "png", x: p.x, y: p.y, w: p.w, h, name: "그림" });
   }

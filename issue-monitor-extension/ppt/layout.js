@@ -106,14 +106,20 @@
     const inkW = Math.max(1, body.inkWidth || body.canvas.width);
     const emuPerPx = CSS_PX_EMU / body.dpr;
     let best = null;
-    for (const k of [1, 2]) {
+    // 첨부 사진이 없으면 사진 영역까지 써서 최대 4단 (담당자 수정 2026-12-28 nexocafe 화재 글: 2단이라 글씨가 뭉개짐)
+    for (const k of hasImages ? [1, 2] : [1, 2, 3, 4]) {
       const bounds = [0];
-      if (k === 2) {
-        if (!body.cuts || body.cuts.length < 2) continue;
-        let b = body.cuts[0];
-        for (const c of body.cuts) if (Math.abs(c - H / 2) < Math.abs(b - H / 2)) b = c;
-        if (b <= 0 || b >= H) continue;
-        bounds.push(b);
+      if (k > 1) {
+        if (!body.cuts || body.cuts.length < k) continue;
+        let ok = true;
+        for (let j = 1; j < k; j++) {
+          const want = (H * j) / k;
+          let b = -1;
+          for (const c of body.cuts) if (c > bounds[bounds.length - 1] && c < H && (b < 0 || Math.abs(c - want) < Math.abs(b - want))) b = c;
+          if (b <= 0) ok = false;
+          else bounds.push(b);
+        }
+        if (!ok) continue;
       }
       bounds.push(H);
       const colMax = (areaW - (k - 1) * COL_GAP) / k;
