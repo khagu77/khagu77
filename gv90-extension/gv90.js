@@ -1273,13 +1273,23 @@ async function mergePending() {
   const { gvLastReportAt = 0 } = await chrome.storage.local.get("gvLastReportAt").catch(() => ({}));
   const runs = (await pendingRuns(gvLastReportAt)).filter((r) => r.id !== curRunId);
   if (!runs.length) return;
-  const have = new Set(items.map((x) => x.key));
+  const have = new Map(items.map((x) => [x.key, x]));
   let added = 0;
   for (const r of runs) {
     for (const raw of r.items) {
       const x = deserialize(raw);
-      if (have.has(x.key)) continue;
-      have.add(x.key);
+      const old = have.get(x.key);
+      if (old) {
+        // 같은 글이 여러 수집분에 있으면 하나만 두되, 빈 제목·본문은 채우고 조회수·댓글 수는 최신(큰 값)으로
+        const ed = old.edited || [];
+        if (!old.title && x.title) old.title = x.title;
+        if (!old.body && x.body) old.body = x.body;
+        if ((x.views ?? -1) > (old.views ?? -1)) old.views = x.views;
+        if ((x.ccount ?? -1) > (old.ccount ?? -1)) old.ccount = x.ccount;
+        if (!ed.includes("summary") && !old.summary && x.summary) old.summary = x.summary;
+        continue;
+      }
+      have.set(x.key, x);
       x.fromRun = `${fmtDay(r.range.end)}${r.holiday ? ` ${r.holiday}` : ""} 수집`;
       if (isPrevDb(x) && !x.direct) continue; // 이미 DB 에 들어간 지난 글은 합치지 않음
       x.greeting = isGreeting(x);
@@ -1359,7 +1369,7 @@ function renderResults() {
       el("td", {}, cat),
       el("td", {}, sen),
       el("td", { class: "clip notes", title: noteTitle }, ...notes),
-      el("td", {}, el("button", { class: "small danger", text: "✕", title: "목록에서 지우기", onclick: () => { items = items.filter((y) => y !== x); renderResults(); saveLast(); } })),
+      el("td", {}, el("button", { class: "small danger", text: "✕", title: "목록에서 지우기", onclick: () => { items = items.filter((y) => y !== x); renderResults(); saveLast(); removeFromRuns([x.key]); } })),
     );
     tb.append(tr);
   }
@@ -1645,6 +1655,7 @@ $("#unselDelete").addEventListener("click", () => {
   const n = items.filter((x) => !x.checked).length;
   if (!n) return setSummary("체크 안 된 글이 없습니다.");
   if (!confirm(`체크 안 된 글 ${n}건을 결과 표에서 지울까요?\n(체크한 글 ${items.length - n}건만 남습니다 · 데일리 DB 에 저장된 글은 지워지지 않습니다)`)) return;
+  removeFromRuns(items.filter((x) => !x.checked).map((x) => x.key));
   items = items.filter((x) => x.checked);
   renderResults();
   saveLast();
@@ -1687,6 +1698,16 @@ $("#analyzeAi").addEventListener("click", async () => {
 });
 
 // 결과 표의 지금 값(AI 분석 · 직접 고친 값)을 이번 수집 회차에도 저장 (휴일 합본 · 다시 불러오기 때 그대로)
+// 결과 표에서 지운 글은 아직 엑셀에 담지 않은 수집분(휴일 수집분 등)에서도 빼서, 나중에 합칠 때 다시 나오지 않게
+async function removeFromRuns(keys) {
+  const drop = new Set(keys);
+  if (!drop.size) return;
+  for (const r of await listRuns()) {
+    if (r.reportedAt || !(r.items || []).some((x) => drop.has(x.key))) continue;
+    await saveRun({ ...r, items: r.items.filter((x) => !drop.has(x.key)) });
+  }
+}
+
 async function updateRunItems() {
   if (!curRunId) return;
   const run = (await listRuns()).find((r) => r.id === curRunId);

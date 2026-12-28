@@ -981,3 +981,28 @@ def test_gv90_direct_urls_keep_results(ext, tmp_path: Path):
     page.evaluate("collect().then(() => (window.__done2 = 1))")
     wait_js(page, "window.__done2 === 1", 15000)
     assert page.evaluate("[items.length, window.__direct]") == [1, ["https://www.youtube.com/watch?v=TC8vNDG3YLE"]]
+
+
+def test_gv90_merge_fills_title_and_delete_removes_from_runs(ext, tmp_path: Path):
+    """휴일 수집분 합치기: 같은 글이 두 수집분에 있으면 빈 제목을 채움 · 표에서 지운 글은 수집분에서도 빠져 다시 합쳐지지 않음"""
+    ctx, sw, ext_id, requests = ext
+    page = ctx.new_page()
+    page.goto(f"chrome-extension://{ext_id}/gv90.html")
+    res = page.evaluate(
+        """async () => {
+        const now = Date.now();
+        const it = (title, views) => ({ key: 'ppomppu.co.kr:985875', channel: 'community', source: '뽐뿌', url: 'https://www.ppomppu.co.kr/zboard/view.php?id=car&no=985875', title, views, date: now - 7200e3, checked: true, related: true, direct: true });
+        await chrome.storage.local.set({ gvLastReportAt: 0 });
+        await saveRun({ id: 'r-sat', startedAt: now - 9e6, finishedAt: now - 9e6, range: { start: now - 1e7, end: now - 9e6 }, holiday: '토요일', items: [it('', 900)] });
+        await saveRun({ id: 'r-sun', startedAt: now - 5e6, finishedAt: now - 5e6, range: { start: now - 9e6, end: now - 5e6 }, holiday: '일요일', items: [it('GV90 옆에서 보니', 17122)] });
+        items = []; curRunId = 'r-now'; curRange = { start: now - 3e6, end: now };
+        await loadDbKeys();
+        await mergePending();
+        const merged = items.map((x) => [x.title, x.views]);
+        await removeFromRuns(['ppomppu.co.kr:985875']);
+        items = [];
+        await mergePending();
+        return { merged, again: items.length };
+      }"""
+    )
+    assert res == {"merged": [["GV90 옆에서 보니", 17122]], "again": 0}, res
