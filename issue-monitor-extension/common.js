@@ -253,7 +253,7 @@ function mustReportDespiteRepeat(r) {
   return !!(PUBLICIZE_RE.test(text) || r.harsh || r.views >= 1000 || r.ccount >= 20 || VERY_SEVERE_RE.test(text));
 }
 
-// 보고 필요 키워드 선정. opts: { max, hist } (1인용 4~6건, 전체 8~12건 — 담당자 지정 2026-12-16)
+// 보고 필요 키워드 선정. opts: { max, hist } (1인용 4~7건, 전체 8~14건 — 담당자 지정 2026-12-16)
 function keywordReportPick(rows, priorityCars, opts = {}) {
   const max = opts.max || 6;
   const hist = opts.hist || [];

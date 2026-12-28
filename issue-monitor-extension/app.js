@@ -3288,11 +3288,11 @@ async function loadPptHistory(days = 90) {
   }
 }
 
-// 보고 필요 고르기 (네이버 카페 글만): 1인용 4~6건, 전체 8~12건 (담당자 지정 2026-12-16). AI 가 있으면 AI, 없거나 실패하면 키워드
+// 보고 필요 고르기 (네이버 카페 글만): 1인용 4~7건, 전체 8~14건 (담당자 지정 2026-12-16). AI 가 있으면 AI, 없거나 실패하면 키워드
 // 지금까지 PPT 로 쓴 글(같은 주소)은 다시 고르지 않고, 많이 다룬 이슈보다 새 이슈 위주로
 async function pickReports(cafeRows, ai, settings) {
   if (!cafeRows.length) return 0;
-  const range = settings.collectMode === "solo" ? [4, 6] : [8, 12];
+  const range = settings.collectMode === "solo" ? [4, 7] : [8, 14]; // 2026-12-28 담당자 지정: 1인용 7·전체 14까지
   const hist = await loadPptHistory();
   const written = new Set(hist.map((h) => h.url && urlKey(h.url)).filter(Boolean));
   const pool = cafeRows.map((r, i) => ({ r, i })).filter((x) => !written.has(urlKey(x.r.url)));
@@ -3362,7 +3362,7 @@ $("#viewFile").addEventListener("change", async (ev) => {
 });
 
 // 근무일 보고서: 지난 보고서 이후 자동 수집한 회차(휴일 수집분 포함)를 하나로 합친다
-// (같은 게시물은 처음 것만, 보고 필요는 합친 전체에서 다시 고름 (1인용 4~6건, 전체 8~12건))
+// (같은 게시물은 처음 것만, 보고 필요는 합친 전체에서 다시 고름 (1인용 4~7건, 전체 8~14건))
 async function buildWorkdayReport(ai, settings) {
   const { lastReportAt = 0 } = await chrome.storage.local.get("lastReportAt");
   const since = Math.max(lastReportAt, Date.now() - 10 * 86400000); // 처음이거나 오래 비었으면 최근 10일까지만
@@ -3673,7 +3673,7 @@ async function runCollection() {
   state.cp = null;
 
   // 보고 필요: 이번에 수집한 네이버 카페 글 중 심각한 4~6개 (신차 우선, 단순 정보 공유 제외)
-  // 보고 필요: 이어서 작성한 합본이면 기존 행까지 합친 전체 카페 글에서 다시 고름 (1인용 4~6건, 전체 8~12건) (기존 체크는 다시 정함)
+  // 보고 필요: 이어서 작성한 합본이면 기존 행까지 합친 전체 카페 글에서 다시 고름 (1인용 4~7건, 전체 8~14건) (기존 체크는 다시 정함)
   await pickReports(state.rows.filter((r) => (state.base ? isCafeRow(r) : r.kind === "cafe" && !r.fromBase)), ai, settings);
 
   sortRows();

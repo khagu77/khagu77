@@ -395,8 +395,8 @@ async function loadExcelBytes(bytes, label) {
     saveFullDaily(excelAllRows).catch(() => {});
     // '총 N개' 는 + 표시 개수로 채워 둔다 (작성 개수만 정하면 되게)
     if (marked.length) {
-      $("#countTotal").value = String(Math.min(12, marked.length));
-      if (Number($("#countMine").value) > marked.length) $("#countMine").value = String(Math.min(12, marked.length));
+      $("#countTotal").value = String(Math.min(16, marked.length));
+      if (Number($("#countMine").value) > marked.length) $("#countMine").value = String(Math.min(16, marked.length));
       updateCountUi();
     }
     $("#excelInfo").textContent =
@@ -415,7 +415,7 @@ async function loadExcelBytes(bytes, label) {
 // 작성 개수: 전체 / 총 N칸 중 마지막 K칸 작성 (앞 칸은 연번만 있는 빈 칸)
 function countPlan() {
   if ($("#countAll").checked) return { all: true };
-  const total = Math.min(12, Math.max(1, Number($("#countTotal").value) || 1));
+  const total = Math.min(16, Math.max(1, Number($("#countTotal").value) || 1));
   const mine = Math.min(total, Math.max(1, Number($("#countMine").value) || 1));
   const part = document.querySelector('input[name="countPart"]:checked')?.value === "front" ? "front" : "back";
   return { all: false, total, mine, part, startNo: part === "front" ? 1 : total - mine + 1 };

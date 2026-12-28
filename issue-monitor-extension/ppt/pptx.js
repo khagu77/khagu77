@@ -285,6 +285,18 @@
         const headH = Number(rowsNow[0].getAttribute("h"));
         const each = Math.floor((frameH - headH) / (rowsNow.length - 1));
         if (each > 0) rowsNow.slice(1).forEach((tr) => tr.setAttribute("h", String(each)));
+        // 13칸 이상(담당자 지정 2026-12-28: 14개를 한 페이지에): 칸이 낮아지므로 표 글자를 줄여 표가 페이지 밖으로 늘어나지 않게
+        // 템플릿 칸(12칸 기준) 높이 대비 비율만큼, 최소 75%까지
+        const tmplEach = (frameH - headH) / 12;
+        const k = rowsNow.length - 1 > 12 ? Math.max(0.75, Math.min(1, (each / tmplEach) * 1.05)) : 1;
+        if (k < 1) {
+          for (const tr of rowsNow.slice(1)) {
+            for (const r of [...all(tr, A, "rPr"), ...all(tr, A, "endParaRPr"), ...all(tr, A, "defRPr")]) {
+              const sz = Number(r.getAttribute("sz"));
+              if (sz) r.setAttribute("sz", String(Math.round((sz * k) / 50) * 50));
+            }
+          }
+        }
       }
       files.set(path, ser(d));
     }
