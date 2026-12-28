@@ -3771,17 +3771,34 @@ async function addPostByUrl(raw) {
     src = { kind: "cafe", key: `cafe:${cafe.id}`, name: cafe.name || cafe.id, car: cafe.car, cafe, order: settings.cafes.indexOf(cafe), requireCar: REQUIRE_CAR_CAFES.includes(cafe.id) };
     post = { articleId: cm[2], title: "", url: `https://cafe.naver.com/${cafe.id}/${cm[2]}`, ts: null, exact: false };
   } else {
-    const site = (settings.communities || []).find((c) => {
+    let site = (settings.communities || []).find((c) => {
       try {
         return new URL(c.url).hostname.replace(/^m\./, "www.") === new URL(url).hostname.replace(/^m\./, "www.") && communityAdapter(c.url).articleId(url);
       } catch {
         return false;
       }
     });
-    if (!site) return setSummary("설정의 자동차 커뮤니티 게시판 글이 아닙니다 (보배드림·클리앙·뽐뿌 게시판 글 주소를 넣어 주세요).");
+    // 설정에 없는 게시판이라도 같은 사이트(보배드림·클리앙·뽐뿌)면 그 글의 게시판으로 읽는다
+    // (담당자 지적 2026-12-28: 보배드림 자유게시판 freeb 글이 설정엔 national 만 있어 추가 안 됨)
+    if (!site) {
+      const host = (h) => String(h || "").replace(/^m\./, "www.");
+      let same = null;
+      try {
+        same = (settings.communities || []).find((c) => host(new URL(c.url).hostname) === host(new URL(url).hostname));
+      } catch {
+        same = null;
+      }
+      const known = /(^|\.)(bobaedream\.co\.kr|clien\.net|ppomppu\.co\.kr)$/i.test(new URL(url).hostname);
+      const asSite = { name: same ? same.name : new URL(url).hostname, url: url.replace(/^https?:\/\/m\./i, "https://www.") };
+      if ((same || known) && !communityAdapter(asSite.url).generic && communityAdapter(asSite.url).articleId(asSite.url)) {
+        site = { ...asSite, order: same ? settings.communities.indexOf(same) : (settings.communities || []).length };
+        log(`주소로 추가: 설정에 없는 게시판이라 그 글의 게시판으로 읽습니다 (${site.name})`);
+      }
+    }
+    if (!site) return setSummary("보배드림·클리앙·뽐뿌 게시판 글 주소가 아닙니다 (글 주소를 그대로 넣어 주세요).");
     const ad = communityAdapter(site.url);
     const id = ad.articleId(url);
-    src = { kind: "community", key: `comm:${site.url}`, name: site.name || site.url, site, order: 1000 + settings.communities.indexOf(site), requireCar: true };
+    src = { kind: "community", key: `comm:${site.url}`, name: site.name || site.url, site, order: 1000 + (site.order ?? settings.communities.indexOf(site)), requireCar: true };
     post = { articleId: id, title: "", url: ad.articleUrl(id), ts: null, exact: false };
   }
   const useAi = !!settings.apiKey;
@@ -3817,7 +3834,7 @@ async function addPostByUrl(raw) {
     const readBody = src.kind === "cafe" ? (p) => naver.readArticle(p, src.cafe) : (p) => community.readArticle(src.site, p);
     // 직접 넣은 글은 차종을 몰라도 '-' 로 넣음 (담당자가 채움)
     // 목록 제목이 없어 페이지 제목을 쓰므로 끝에 붙는 사이트 이름(" : 클리앙" 등)은 뗀다
-    const cleanTitle = (t) => String(t || "").replace(/\s*[:|\-–]\s*(클리앙|보배드림|뽐뿌|네이버\s*카페|naver\s*cafe)[^:|]*$/i, "").trim();
+    const cleanTitle = (t) => String(t || "").split(/\s+\|\s+/)[0].replace(/\s*[:|\-–]\s*(클리앙|보배드림|뽐뿌|네이버\s*카페|naver\s*cafe)[^:|]*$/i, "").trim();
     await processSource(src, [post], async (p) => {
       const info = await readBody(p);
       return { ...info, title: cleanTitle(info.title), keepNoCar: true };
