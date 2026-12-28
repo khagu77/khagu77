@@ -61,6 +61,15 @@ function makePost(t) {
     thumb: ch === "youtube" ? null : null };
 }
 
+// 예시용 이슈 구분 (실제 구분은 서버 issuetype.js)
+const DEMO_ACC = [["화재", /화재/], ["급발진", /급발진/], ["끼임", /끼임|끼일/], ["제동 불량", /긴급제동|브레이크/]];
+function demoItype(p) {
+  if (!(p.isIssue || p.must)) return { itype: "", itypeKw: [] };
+  const t = p.title;
+  const kw = DEMO_ACC.filter(([, re]) => re.test(t)).map(([w]) => w);
+  const it = /유출|해킹/.test(t) ? "leak" : /리콜|무상수리/.test(t) ? "recall" : kw.length || /사고/.test(t) ? "accident" : /부품|결품/.test(t) ? "stock" : /블루핸즈|서비스센터|대응/.test(t) ? "service" : (p.kwGroups || []).some((g) => g === "quality" || g === "lx3") || /결함|누수|떨림|소음|잡소리|경고등|오작동|감소/.test(t) ? "quality" : "";
+  return { itype: it, itypeKw: kw };
+}
 const now = Date.now();
 for (let i = 0; i < 900; i++) {
   const ageH = Math.pow(rnd(), 1.6) * 24 * 14;
@@ -68,6 +77,7 @@ for (let i = 0; i < 900; i++) {
   if (d.getHours() < 6 && rnd() < 0.6) continue;
   posts.push(makePost(d));
 }
+posts.forEach((p) => Object.assign(p, demoItype(p)));
 posts.sort((a, b) => b.time - a.time);
 // 예시: 동호회 글 작성자 닉네임 (지역 추정 보기용)
 const NICKS = ["싼타페MX5_수원", "대구팰리", "부산해운대쏘나타", "일산투싼아빠", "그랜저GN7", "천안아산GV80", "서울강남캐스퍼", "청주아이오닉", "제주감귤코나", "광주첨단지구", "창원스타리아", "분당K8", "인천송도팰리", "포항넥쏘", "전주아반떼"];
@@ -89,16 +99,18 @@ function stats() {
     if ((p.isIssue || p.must) && p.region && p.fav && p.channel === "cafe") { inc((s.regionFav ||= {}), p.region); const m = modelOf(p); if (m) inc(((s.regionModelFav ||= {})[p.region] ||= {}), m); }
     if ((p.isIssue || p.must) && p.channel === "cafe") { const m = modelOf(p); if (m && m !== "차종 미상") inc(((s.cafeModel ||= {})[String(p.sourceId || "기타").toLowerCase()] ||= {}), m); }
     if (p.fav && p.channel === "youtube") inc(s.favYt, p.sourceId);
+    { const it = p.itypeManual === "none" ? "" : p.itypeManual || p.itype; if ((p.isIssue || p.must) && it) { inc((s.itype ||= {}), it); inc(((s.itypeCh ||= {})[it] ||= {}), p.channel); if (it === "accident") for (const w of p.itypeKw || []) inc((s.accKw ||= {}), w); } }
   }
   return by;
 }
 
 const live = { items: [], at: new Date() };
 const liveSubs = new Set();
-const toLive = (p) => ({ id: p.id, title: p.title, channel: p.channel, source: p.source, url: p.url, time: p.time, sentiment: p.sentiment, isIssue: p.isIssue || p.must, kw: p.kw.slice(0, 3) });
+const toLive = (p) => ({ id: p.id, title: p.title, channel: p.channel, source: p.source, url: p.url, time: p.time, sentiment: p.sentiment, isIssue: p.isIssue || p.must, kw: p.kw.slice(0, 3), ...((p.itypeManual === "none" ? "" : p.itypeManual || p.itype) ? { it: p.itypeManual || p.itype, itk: p.itypeKw || [] } : {}) });
 live.items = posts.slice(0, 30).map(toLive);
 setInterval(() => {
   const p = makePost(new Date());
+  Object.assign(p, demoItype(p));
   posts.unshift(p);
   live.items = [toLive(p), ...live.items].slice(0, 40);
   live.at = new Date();
@@ -156,6 +168,13 @@ export function createDemoBackend() {
       live.items = (live.items || []).map((p) => (ids.includes(p.id) ? { ...p, sentiment } : p));
       liveSubs.forEach((f) => f({ ...live }));
       return { updated: ids.length, reason: "관리자 지정" };
+    },
+    async setIssueType(ids, itype) {
+      await delay(300);
+      for (const id of ids) { const p = posts.find((x) => x.id === id); if (!p) continue; if (itype) p.itypeManual = itype; else delete p.itypeManual; }
+      live.items = (live.items || []).map((x) => { if (!ids.includes(x.id)) return x; const p = posts.find((y) => y.id === x.id); return p ? toLive(p) : x; });
+      liveSubs.forEach((f) => f({ ...live }));
+      return { changed: ids.length };
     },
     watchLive: (cb) => { liveSubs.add(cb); cb(live); return () => liveSubs.delete(cb); },
     // 예시: 상단 카톡 알림 띠 (6초 뒤 새 카톡 1건 발송)

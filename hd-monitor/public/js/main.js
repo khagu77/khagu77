@@ -3,7 +3,7 @@ import { createBackend, IS_DEMO } from "./backend.js";
 import { askInstallOnce } from "./install.js";
 import { scrollHints } from "./scroll-hint.js";
 import { pullRefresh } from "./pull-refresh.js";
-import { $, $$, h, esc, toast, dayKey, ROLE, setCafeNames, setCafeBook, chIcon, CH_IMG, badLogCount, statusState } from "./ui.js";
+import { $, $$, h, esc, toast, dayKey, ROLE, setCafeNames, setCafeBook, chIcon, CH_IMG, badLogCount, statusState, ITYPE, ITYPE_ORDER } from "./ui.js";
 
 // ── 알림 소리 (사이렌·카톡): 휴대폰은 화면을 한 번 누르기 전엔 소리를 막으므로, 첫 터치 때 소리 없이 한 번 재생해 '허용'을 받아 두고 같은 재생기를 계속 씀 ──
 const SFX = {};
@@ -371,7 +371,7 @@ async function refreshToday(bump = false) {
 }
 function drawNavCounts(prev = {}, bump = false) {
   let shineN = 0;
-  for (const a of $$("#nav a[data-cat]")) {
+  for (const a of $$("#nav a[data-cat]:not(.ity-nav)")) {
     const c = a.querySelector(".cnt");
     const v = store.today.cat?.[a.dataset.cat] || 0;
     const ns = a.querySelector(".cnt-ns");
@@ -409,12 +409,21 @@ function buildNav() {
       html += `<a class="child${ch.fav ? " fav-nav" : ""}" href="#/posts/${esc(ch.id)}?period=today" data-cat="${esc(ch.id)}">${ch.fav ? `<span class="fav-warn">⚠️</span>` : ""}${esc(ch.name)}${ytCat(ch) ? nsBadge(ch.id) : ""}<span class="cnt">${fmtN(store.today?.cat?.[ch.id])}</span></a>`;
     }
   }
+  // 이슈 구분별 (기본은 접힘 · 펼침 상태 기억 · 그 메뉴를 보고 있으면 펼침)
+  const itOpen = (() => { try { return localStorage.getItem("hdmon-itnav") === "1"; } catch { return false; } })() || /^it-/.test(parseHash()[1]);
+  html += `<button type="button" class="nav-sec nav-fold${itOpen ? " open" : ""}" id="itFold" aria-expanded="${itOpen}" title="품질 · 응대 · 결품 · 리콜 · 사건・사고 · 보안・유출 별로 모아 보기">이슈 구분별<span class="nf-ar" aria-hidden="true"></span></button><div class="nav-grp${itOpen ? " open" : ""}" id="itNav"><div class="nav-grp-in">${ITYPE_ORDER.map((t) => `<a class="child ity-nav" href="#/posts/it-${t}?period=today" data-cat="it-${t}" style="--ic:${ITYPE[t].c}"><span class="ity-dot">${ITYPE[t].ic}</span>${esc(ITYPE[t].name)}</a>`).join("")}</div></div>`;
   html += `<div class="nav-sec">관리</div>`;
   if (store.isAdmin()) html += `<a href="#/settings" data-route="settings"><span class="ico">⚙</span>설정<span class="nav-alert ok" id="navAlert" title="최근 수집 상태 (누르면 설정 → 수집 현황)">수집 정상</span><span class="nav-hot" id="navHot" hidden></span></a><a href="#/users" data-route="users"><span class="ico">👥</span>사용자 관리</a>`;
   html += `<a href="#/me" data-route="me"><span class="ico">🔔</span>내 알림 · 정보</a><a href="#" id="logout"><span class="ico">⎋</span>로그아웃</a>`;
   nav.innerHTML = html;
   drawNavHot();
   if (!refreshHot.t) { refreshHot(); refreshHot.t = setInterval(refreshHot, 30 * 60e3); } // 매일 아침 6:40 고도화 → 30분마다 확인
+  $("#itFold").onclick = () => {
+    const g = $("#itNav"), b = $("#itFold"), on = !g.classList.contains("open");
+    g.classList.toggle("open", on); b.classList.toggle("open", on); b.setAttribute("aria-expanded", on);
+    try { localStorage.setItem("hdmon-itnav", on ? "1" : "0"); } catch {}
+    setTimeout(markNav, 320); // 펼침·접힘이 끝난 뒤 선택 표시 위치 다시
+  };
   $("#logout").onclick = async (e) => { e.preventDefault(); await Promise.resolve(store.be.ping?.(true)).catch(() => {}); store.be.signOut(); };
   markNav();
   updateNavAlert();
@@ -428,6 +437,7 @@ function markNav() {
     a.classList.toggle("on", hit);
     if (hit) on = a;
   }
+  if (on?.closest(".nav-grp:not(.open)")) { $("#itNav")?.classList.add("open"); $("#itFold")?.classList.add("open"); } // 접힌 메뉴 안 화면이면 펼침
   const ind = $("#nav .nav-indicator");
   if (ind) {
     ind.style.opacity = on ? 1 : 0;

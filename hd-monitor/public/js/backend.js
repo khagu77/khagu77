@@ -113,6 +113,7 @@ export async function createBackend() {
     moveToGarbage: (ids, undo = false, mode = "") => call("moveToGarbage", { ids, undo, mode }),
     kakaoShare: (ids, to) => call("kakaoShare", { ids, to }),
     setSentiment: (ids, sentiment) => call("setSentiment", { ids, sentiment }),
+    setIssueType: (ids, itype) => call("setIssueType", { ids, itype }),
     pushKey: () => call("pushSubscribe", { keyOnly: true }),
     // dev: 이 브라우저 고유 번호 — 같은 브라우저에서 다시 등록하면 예전 등록을 지워 알림이 두 번 오지 않게
     pushSubscribe: (sub, ua) => {

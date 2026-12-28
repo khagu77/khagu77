@@ -16,6 +16,7 @@ const SENT_LABELS = ["pos", "neu", "neg", "abuse"];
 import { kakaoExchange, kakaoSend, kakaoSendCard, kakaoDisconnect } from "./src/kakao.js";
 import { buildContext, classify, categoriesFor } from "./src/classify.js";
 import { statsDelta, statsDiff } from "./src/store.js";
+import { itypeFields, issueTypeOf, ITYPES } from "./src/issuetype.js";
 import { kstParts } from "./src/util.js";
 import { SITE_URL, formatAlert, alertCard, goLink, ytHdThumb } from "./src/alerts.js";
 
@@ -377,6 +378,7 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
       next = { isIssue: !!cls?.isIssue, must: !!cls?.must, alert: !!cls?.alert, manualGarbage: false };
     }
     next.cats = categoriesFor({ ...p, ...next }, ctx.categories);
+    if (!unFav) Object.assign(next, itypeFields({ ...p, ...next })); // 이슈 ↔ 가비지면 이슈 구분도 다시
     next.editedBy = u.uid;
     next.editedAt = FieldValue.serverTimestamp();
     batch.update(s.ref, next);
@@ -401,6 +403,47 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
     if (!unFav && items.some((x) => ids.includes(x.id))) tx.update(live, { items: items.map((x) => (ids.includes(x.id) ? { ...x, isIssue: undo || toIssue } : x)) });
   });
   return { moved: n };
+}));
+
+// 담당자가 이슈 구분을 직접 바꿈 (품질·응대·결품·리콜·사건・사고·보안・유출 · "none" 구분 없음 · "" 자동으로 되돌림)
+//  itypeManual 로 남겨 다시 분류해도 유지 · 일별 통계(대시보드 이슈 구분별)와 실시간 피드 배지도 함께
+export const setIssueType = onCall({ timeoutSeconds: 60 }, wrap(async (req) => {
+  const u = await requireUser(req, "editor");
+  const ids = [...new Set((req.data?.ids || []).map(String))].slice(0, 300);
+  const t = String(req.data?.itype ?? "");
+  if (!ids.length) throw new HttpsError("invalid-argument", "게시물을 고르세요");
+  if (t && t !== "none" && !ITYPES.includes(t)) throw new HttpsError("invalid-argument", "알 수 없는 이슈 구분");
+  const snaps = await db.getAll(...ids.map((id) => db.doc(`posts/${id}`)));
+  const batch = db.batch();
+  const inc = {};
+  const addDiff = (day, d) => { const o = (inc[day] ||= {}); const go = (src, dst) => { for (const [k, v] of Object.entries(src)) { if (typeof v === "object") go(v, (dst[k] ||= {})); else dst[k] = (dst[k] || 0) + v; } }; go(d, o); };
+  const after = new Map();
+  let n = 0;
+  for (const s of snaps) {
+    if (!s.exists) continue;
+    const p = s.data();
+    const next = { itypeManual: t ? t : FieldValue.delete(), editedBy: u.uid, editedAt: FieldValue.serverTimestamp() };
+    if (!p.itypeKw) next.itypeKw = itypeFields({ ...p, isIssue: true }).itypeKw; // 예전 글: 사고 낱말이 없으면 채움
+    const np = { ...p, itypeManual: t || undefined, itypeKw: next.itypeKw || p.itypeKw };
+    if ((p.itypeManual || "") === t) continue;
+    batch.update(s.ref, next);
+    after.set(s.id, np);
+    n++;
+    if (p.collectedAt) addDiff(kstParts(p.collectedAt.toDate()).day, statsDiff(p, np));
+  }
+  const asInc = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) { if (typeof v === "object") { const sub = asInc(v); if (Object.keys(sub).length) r[k] = sub; } else if (v) r[k] = FieldValue.increment(v); } return r; };
+  for (const [day, fields] of Object.entries(inc)) { const data = asInc(fields); if (Object.keys(data).length) batch.set(db.doc(`stats/${day}`), data, { merge: true }); }
+  if (n) await batch.commit();
+  if (n) {
+    const live = db.doc("status/live");
+    await db.runTransaction(async (tx) => {
+      const s = await tx.get(live);
+      const items = s.exists ? s.data().items || [] : [], issues = s.exists ? s.data().issues || [] : [];
+      const fix = (x) => { const np = after.get(x.id); if (!np) return x; const it = issueTypeOf(np); const { it: _a, itk: _b, ...rest } = x; return it ? { ...rest, it, itk: (np.itypeKw || []).slice(0, 3) } : rest; };
+      if ([...items, ...issues].some((x) => after.has(x.id))) tx.update(live, { items: items.map(fix), issues: issues.map(fix) });
+    });
+  }
+  return { changed: n };
 }));
 
 // '글 직접 추가'에서 주소만 넣으면 제목 · 작성 일시 · 요약 자동 입력

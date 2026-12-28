@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal } from "../ui.js";
+import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal, ITYPE, ITYPE_ORDER, itypeOf, itypeBadge } from "../ui.js";
 import { exportExcel } from "../excel.js";
 import { safeKinds, nickModel, modelsIn, sourceModel, otherBrandIn } from "../shared/classify.js";
 import { carImg, mxColor } from "../ui.js";
@@ -221,7 +221,10 @@ export async function render(root, store, { arg, qs }) {
   const gScope = () => (st.withGarbage && canGarbage ? { channels: cat.channels, fav: !!cat.fav } : null);
   const catId = arg || "all";
   const cats = store.settings.categories || [];
-  const cat = cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
+  // 이슈 구분별 메뉴 (#/posts/it-quality …): 전체 채널의 이슈 글 중 그 구분만
+  const itArg = (/^it-(\w+)$/.exec(catId) || [])[1];
+  const itSel = ITYPE[itArg] ? itArg : "";
+  const cat = itSel ? { id: "all", name: `이슈 구분 · ${ITYPE[itSel].name}`, channels: ["*"], filter: "issue", itype: itSel } : cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
   const chList = cat.channels?.includes("*") ? CH_ORDER : CH_ORDER.filter((c) => cat.channels.includes(c));
   const groups = (store.settings.keywordGroups || []).filter((g) => g.role === "issue");
   const canGarbage = cat.filter === "issue" && (cat.channels || []).length > 0 && !cat.channels.includes("*") && cat.channels.length <= 10;
@@ -229,7 +232,9 @@ export async function render(root, store, { arg, qs }) {
   const ytOnly = (cat.channels || []).length > 0 && cat.channels.every((c) => c === "youtube"); // 유튜브 카테고리에만 '어제 11시~오늘 11시' 버튼
   const st = {
     period: PERIODS.some(([v]) => v === qs.get("period")) ? qs.get("period") : qs.get("q") ? "30d" : "3d", from: qs.get("period") === "custom" ? qs.get("from") || "" : "", to: qs.get("period") === "custom" ? qs.get("to") || "" : "", sort: ["collectedAt", "alertedAt"].includes(qs.get("sort")) ? qs.get("sort") : "time", q: qs.get("q") || "", alertedOnly: qs.get("alerted") === "1",
-    issueOnly: qs.get("issue") === "1",
+    issueOnly: qs.get("issue") === "1" || !!itSel, // 이슈 구분별 메뉴는 이슈 글만
+    itype: itSel,
+    akw: itSel === "accident" ? qs.get("akw") || "" : "", // 대시보드 사건・사고 낱말 (화재 · 급발진 …)
     withGarbage: qs.get("garbage") === "1",
     commented: qs.get("commented") === "1",
     aiOnly: qs.get("ai") === "1",
@@ -258,7 +263,7 @@ export async function render(root, store, { arg, qs }) {
 
   root.innerHTML = `
     <div class="page-head">
-      <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.club ? ` <span class="grad">· ${esc(cafeTitle(st.club))}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
+      <div><h1>${esc(cat.name)}${st.src ? ` <span class="grad">· ${esc(st.src)}</span>` : ""}${st.club ? ` <span class="grad">· ${esc(cafeTitle(st.club))}</span>` : ""}${st.sent.size ? ` <span class="grad">· ${[...st.sent].map((s) => SENT[s].name).join("·")}</span>` : ""}</h1><p>${cat.itype ? `이슈 글 중 '${ITYPE[cat.itype].name}'으로 구분된 게시물 · 구분이 틀리면 배지를 눌러 바꿀 수 있어요 · 위 채널 버튼으로 채널별로` : cat.filter === "garbage" ? "현대차 관련 글 중 설정된 이슈 키워드에 걸리지 않은 글" : cat.filter === "issue" ? "품질·안전 등 이슈 키워드가 걸린 게시물" + (cat.fav ? " · 관심 목록만" : "") : "수집된 현대차 관련 게시물 전체 (가비지 포함)"}</p></div>
       <div class="actions">${store.isEditor() ? `<button class="btn" id="addPost" title="수집이 놓친 글을 주소로 직접 추가">＋ 글 직접 추가</button>` : ""}<button class="btn" id="xlsAll" title="기간 안 전체 글 (화면 필터·검색 그대로)">${XLS_ICON} 전체 엑셀</button></div>
     </div>
     <div class="card filters" id="fCard">
@@ -317,6 +322,7 @@ export async function render(root, store, { arg, qs }) {
       ${store.isEditor() ? `<button class="btn sm kakao" data-a="kakao">💬 카톡 발송</button>` : ""}
       ${store.isEditor() ? `<button class="btn sm" data-a="ai">🤖 AI 성향 재분석</button>
       <select class="input" data-a="sent" style="height:30px"><option value="">성향 지정…</option>${SENT_ORDER.map((s) => `<option value="${s}">${SENT[s].name}</option>`).join("")}</select>
+      <select class="input" data-a="itype" style="height:30px" title="고른 이슈 글의 이슈 구분을 바꿈 (다시 분류해도 유지)"><option value="">이슈 구분 지정…</option>${ITYPE_ORDER.map((t) => `<option value="${t}">${ITYPE[t].name}</option>`).join("")}<option value="none">구분 없음</option><option value="auto">자동 구분으로 되돌림</option></select>
       <button class="btn sm" data-a="star">⭐ 중요</button><button class="btn sm" data-a="hide">🙈 숨김/해제</button>
       <button class="btn sm" data-a="garbage" title="이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)">🗑 가비지로 이동(이슈 제외)</button>
       <button class="btn sm" data-a="toissue" title="이슈 등록 — 가비지 글을 이슈 글로 옮김 · 채널 카테고리(예: 인스타그램)로 이동 · 다시 분류해도 이슈로 남음">✅ 가비지에서 제외 (이슈 등록)</button>` : ""}
@@ -521,7 +527,7 @@ export async function render(root, store, { arg, qs }) {
       // 검색 중이면 결과가 60건을 넘어도 기간 끝까지(최대 15,000건) 다 훑어서 한 번에 보여 줌 — '더 보기'를 계속 누를 필요 없게
       const q = st.qs.some((x) => x.trim());
       // 대시보드에서 눌러 온 조건(안전 이슈 종류·키워드·채널명)도 검색처럼 기간 끝까지 훑음 — 대시보드 숫자와 목록 건수가 맞게
-      const deep = q || !!(st.safe || st.kw || st.src || st.club || st.region || st.ch.size);
+      const deep = q || !!(st.safe || st.kw || st.src || st.club || st.region || st.ch.size || st.itype || st.akw);
       const cap = deep ? (gScope() ? 40000 : 15000) : 3000; // 가비지 포함이면 글이 훨씬 많음 (관심 동호회 1주 ≈ 1만 2천 건)
       while (g === gen && !done && (deep || view.length < 60) && all.length < cap) {
         const before = all.length;
@@ -562,6 +568,8 @@ export async function render(root, store, { arg, qs }) {
       if (st.commented && !(p.comments > 0)) return false;
       if (st.aiOnly && !["gemini", "claude"].includes(p.sentimentBy)) return false;
       if (st.issueOnly && !(p.isIssue || p.must)) return false;
+      if (st.itype && itypeOf(p) !== st.itype) return false;
+      if (st.akw && !(p.itypeKw || []).includes(st.akw)) return false;
       if (st.shorts === "no" && isShorts(p)) return false;
       if (st.shorts === "only" && !isShorts(p)) return false;
       if (hasYt && st.noFavYt && p.channel === "youtube" && p.fav) return false;
@@ -642,6 +650,12 @@ export async function render(root, store, { arg, qs }) {
     }
     return `<span class="thumb"><img loading="lazy" src="${esc(base)}" alt=""></span>`;
   }
+  // 이슈 구분 칸: 배지 (담당자는 눌러서 바꿈) · 구분이 없는 이슈 글은 담당자에게만 '＋ 구분' 자리
+  function itypeCell(p) {
+    const t = itypeOf(p);
+    if (t) return itypeBadge(t, p.itypeKw || [], { manual: !!p.itypeManual });
+    return store.isEditor() && (p.isIssue || p.must) ? `<span class="ity-none" title="이슈 구분 없음 · 눌러서 지정">＋ 구분</span>` : "";
+  }
   function kwKey(k) { return String(k || "").replace(/[.~*/[\]]/g, " ").replace(/\s+/g, " ").trim(); }
   function rowHtml(p, i) {
     const badges = [
@@ -667,6 +681,7 @@ export async function render(root, store, { arg, qs }) {
       ${chIcon(p.channel, false, p)}
       <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<span class="tl"><span class="tl-in"><a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a></span></span>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${regionB}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${regionB.replace("b-region", "b-region r-meta")}${statsHtml(p)}${badges}</div></div></div>
+      <div class="ity-col${store.isEditor() && (p.isIssue || p.must) ? " ity-edit" : ""}" data-ity>${itypeCell(p)}</div>
       <div class="src">${carChip(p)}${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${st.sort === "alertedAt" || p.alerted ? `수집 ${esc(fmtTime(p.collectedAt))}` : `${ago(p.collectedAt)} 수집`}</small>${p.alerted && p.alertedAt ? `<small class="tm-kk">💬 발송 ${esc(fmtTime(p.alertedAt))}</small>` : ""}</div>
       <div class="more"></div>
@@ -735,6 +750,39 @@ export async function render(root, store, { arg, qs }) {
     const r = await store.be.setSentiment(ids, sentiment);
     for (const id of ids) Object.assign(byId(id) || {}, { sentiment, sentimentBy: "manual", sentimentReason: r?.reason || `${store.me.name || "담당자"} 지정` });
   }
+  // 이슈 구분 바꾸기: 서버가 게시물 · 일별 통계 · 실시간 피드 배지를 함께 바꿈 ("" = 자동으로 되돌림 · "none" = 구분 없음)
+  async function setItype(ids, t) {
+    await store.be.setIssueType(ids, t);
+    for (const id of ids) { const p = byId(id); if (!p) continue; if (t) p.itypeManual = t; else delete p.itypeManual; }
+  }
+  // 배지를 누르면 고를 수 있는 작은 메뉴
+  function itypeMenu(cell, id) {
+    document.querySelector(".ity-menu")?.remove();
+    const p = byId(id);
+    if (!p) return;
+    const cur = p.itypeManual || "";
+    const auto = ITYPE[p.itype] ? ITYPE[p.itype].name : "구분 없음";
+    const m = h(`<div class="ity-menu" role="menu"><div class="ity-mh">이슈 구분 바꾸기</div>${ITYPE_ORDER.map((t) => `<button type="button" data-t="${t}" class="${itypeOf(p) === t ? "on" : ""}">${itypeBadge(t, [], { mini: true })}</button>`).join("")}<button type="button" data-t="none" class="ity-mx ${cur === "none" ? "on" : ""}">구분 없음</button>${cur ? `<button type="button" data-t="" class="ity-mx">↺ 자동 구분으로 (${esc(auto)})</button>` : ""}</div>`);
+    document.body.append(m);
+    const r = cell.getBoundingClientRect();
+    const w = m.offsetWidth, hh = m.offsetHeight;
+    m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left))}px`;
+    m.style.top = `${r.bottom + hh + 8 > innerHeight ? Math.max(8, r.top - hh - 6) : r.bottom + 6}px`;
+    const close = (ev) => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("pointerdown", close, true); } };
+    setTimeout(() => document.addEventListener("pointerdown", close, true), 0);
+    m.onclick = async (ev) => {
+      const b = ev.target.closest("button[data-t]");
+      if (!b) return;
+      const t = b.dataset.t;
+      m.remove(); document.removeEventListener("pointerdown", close, true);
+      if (t === cur && t !== "") return;
+      try {
+        await setItype([id], t);
+        toast(t ? `이슈 구분을 '${t === "none" ? "구분 없음" : ITYPE[t].name}'(으)로 바꿨습니다` : "자동 구분으로 되돌렸습니다");
+        if (st.itype && itypeOf(byId(id)) !== st.itype) apply(); else refreshRow(id);
+      } catch (err) { toast(err.message, "err", 6000); }
+    };
+  }
   async function patch(ids, data) {
     for (const id of ids) {
       await store.be.updatePost(id, data);
@@ -760,6 +808,8 @@ export async function render(root, store, { arg, qs }) {
       return updateBulk();
     }
     if (e.target.closest("a, input, select")) return;
+    const ic = e.target.closest(".ity-edit");
+    if (ic) { e.stopPropagation(); return itypeMenu(ic, id); }
     const b = e.target.closest("button");
     if (b) {
       const p = byId(id);
@@ -867,7 +917,19 @@ export async function render(root, store, { arg, qs }) {
       apply();
     } catch (err) { toast(err.message, "err", 6000); }
   });
-  bulk.querySelector("select[data-a]")?.addEventListener("change", async (e) => {
+  bulk.querySelector('select[data-a="itype"]')?.addEventListener("change", async (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    const ids = [...sel].filter((id) => { const p = byId(id); return p && (p.isIssue || p.must); });
+    if (!ids.length) { e.target.value = ""; return toast("이슈 글을 골라 주세요 (가비지 글은 이슈 구분이 없어요)", "err"); }
+    try {
+      await setItype(ids, v === "auto" ? "" : v);
+      toast(`${ids.length}건 이슈 구분을 ${v === "auto" ? "자동 구분으로 되돌렸습니다" : v === "none" ? "'구분 없음'으로 바꿨습니다" : `'${ITYPE[v].name}'(으)로 바꿨습니다`}`);
+    } catch (err) { toast(err.message, "err", 6000); }
+    e.target.value = "";
+    apply();
+  });
+  bulk.querySelector('select[data-a="sent"]')?.addEventListener("change", async (e) => {
     if (!e.target.value) return;
     await setSent([...sel], e.target.value);
     toast(`${sel.size}건 성향을 '${SENT[e.target.value].name}'(으)로 바꿨습니다`);

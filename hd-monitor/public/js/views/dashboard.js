@@ -1,5 +1,5 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
-import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors } from "../ui.js";
+import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors, ITYPE, ITYPE_ORDER, itypeBadge } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
 import { reportPeriod, ymd, ymd as ymdOf } from "../report-period.js";
@@ -77,6 +77,7 @@ export async function render(root, store) {
     </div>
     <details class="basis-wrap"><summary>ⓘ 기준값 안내</summary><div class="basis-note" id="basisNote"></div></details>
     <div class="kpis stagger" id="kpis"></div>
+    <div class="card ity-dash" id="ityDash"><h3>🏷️ 이슈 구분별 현황 <span class="sub" id="itySub"></span></h3><div id="ityBody"><div class="skeleton" style="height:120px"></div></div></div>
     <div class="dash-grid stagger" id="grid">
       <div class="card span-8" style="--i:1"><h3>📈 <span id="trendTitle">채널별 이슈 게시물</span> <span class="sub" id="trendSub"></span></h3><div id="trend" style="min-height:260px"></div><div class="legend" id="trendLegend"></div></div>
       <div class="card span-4 feed-card" style="--i:2;grid-row:span 2"><h3><span class="feed-ttl"><span class="feed-ttl-r"><span class="dot"></span> 실시간 수집 피드</span><span class="feed-live"><span class="fl-t">새 글이 들어오면 바로 표시</span><span class="fl-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></span><span class="top-mode feed-mode" id="feedMode"><button data-f="all">전체 게시물</button><button data-f="issue">이슈 게시물</button></span></h3><div class="feed-wrap"><div class="feed" id="feed"></div></div></div>
@@ -120,7 +121,7 @@ export async function render(root, store) {
     const from = prev[0] < cur[0] ? prev[0] : cur[0];
     const all = await store.be.getStats(from, cur[cur.length - 1]);
     if (seq !== loadSeq) return; // 더 나중 요청이 있으면 그걸로
-    const sig = `${period}|${JSON.stringify(all.map((s) => [s.day, s.total, s.issue, s.garbage, s.cat, s.sentIssue]).sort())}`;
+    const sig = `${period}|${JSON.stringify(all.map((s) => [s.day, s.total, s.issue, s.garbage, s.cat, s.sentIssue, s.itype]).sort())}`;
     if (!first && sig === lastSig) return; // 숫자가 그대로면 다시 그리지 않음
     lastSig = sig;
     const by = Object.fromEntries(all.map((s) => [s.day, s]));
@@ -420,6 +421,47 @@ export async function render(root, store) {
     if (el._h !== html) { el._h = html; el.innerHTML = html; } // 같은 내용이면 다시 그리지 않음(애니메이션 재시작 방지)
     bindMxPlus(el);
   }
+  // 이슈 구분별: 구분 카드 6개(건수 · 이전 기간 대비 · 날짜별 막대) + 채널 × 구분 표 + 사건・사고 낱말
+  function drawItype() {
+    const el = $q("#ityBody");
+    if (!el || !data) return;
+    const ds = data.inPeriod, pv = data.prev;
+    const pq = PQ();
+    const tot = (list, t) => list.reduce((a, d) => a + (data.by[d]?.itype?.[t] || 0), 0);
+    const cnt = Object.fromEntries(ITYPE_ORDER.map((t) => [t, tot(ds, t)]));
+    const all = sum(cnt);
+    const issue = ds.reduce((a, d) => a + (data.by[d]?.issue || 0), 0);
+    $q("#itySub").innerHTML = `<span class="cnt-basis">이슈 게시물 ${fmtNum(issue)}건 중 구분된 글 ${fmtNum(all)}건</span> ${subH(`${PL()} · 수집일 기준 · 담당자가 바꾼 구분 포함`)}`;
+    const spark = period === 1 ? data.cur.slice(-7) : ds;
+    const cards = ITYPE_ORDER.map((t) => {
+      const n = cnt[t], p = tot(pv, t), d = n - p;
+      const vals = spark.map((x) => data.by[x]?.itype?.[t] || 0), mx = Math.max(1, ...vals);
+      const share = all ? Math.round((n / all) * 100) : 0;
+      return `<a class="ity-card" style="--ic:${ITYPE[t].c}" href="#/posts/it-${t}?period=${pq}" title="${ITYPE[t].name} 게시물 보기">
+        <div class="ity-ch">${itypeBadge(t)}<span class="ity-share">${share}%</span></div>
+        <div class="ity-n">${fmtNum(n)}<small>건</small></div>
+        <div class="ity-d ${d > 0 ? "up" : d < 0 ? "down" : ""}">${PREV()} ${d > 0 ? `▲ ${fmtNum(d)}` : d < 0 ? `▼ ${fmtNum(-d)}` : "변동 없음"}</div>
+        <div class="ity-sp">${vals.map((v, i) => `<i style="height:${Math.max(6, (v / mx) * 100)}%" title="${spark[i].slice(5).replace("-", "/")} · ${v}건"></i>`).join("")}</div>
+      </a>`;
+    }).join("");
+    // 채널 × 구분
+    const m = {};
+    for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeCh || {})) for (const [c, v] of Object.entries(o)) ((m[c] ||= {})[t] = (m[c][t] || 0) + v);
+    const chs = CH_ORDER.filter((c) => m[c] && sum(m[c])).sort((a, b) => sum(m[b]) - sum(m[a]));
+    const cmax = Math.max(1, ...chs.map((c) => sum(m[c])));
+    const table = chs.length ? `<div class="ity-mx">${chs.map((c) => {
+      const row = m[c], rs = sum(row);
+      return `<div class="ity-r"><span class="ity-cn">${chIcon(c, true)}${esc(CH[c]?.name || c)}</span><span class="ity-bar" style="width:${(rs / cmax) * 100}%">${ITYPE_ORDER.filter((t) => row[t]).map((t) => `<a href="#/posts/it-${t}?ch=${c}&period=${pq}" style="flex:${row[t]};--ic:${ITYPE[t].c}" title="${esc(CH[c]?.name || c)} · ${ITYPE[t].name} ${row[t]}건 — 눌러서 보기">${(row[t] / rs) >= 0.12 ? row[t] : ""}</a>`).join("")}</span><b>${fmtNum(rs)}</b></div>`;
+    }).join("")}<div class="ity-lg">${ITYPE_ORDER.map((t) => `<span style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}</span>`).join("")}</div></div>` : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
+    // 사건・사고 낱말
+    const ak = {};
+    for (const d of ds) add(ak, data.by[d]?.accKw);
+    const akl = Object.entries(ak).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const amax = Math.max(1, ...akl.map(([, v]) => v));
+    const acc = akl.length ? akl.map(([w, v]) => `<a class="ity-ak" href="#/posts/it-accident?akw=${encodeURIComponent(w)}&period=${pq}" title="사건・사고 중 '${esc(w)}' ${v}건"><span>${esc(w)}</span><i style="width:${(v / amax) * 100}%"></i><b>${fmtNum(v)}</b></a>`).join("") : `<div class="empty">사건・사고 글이 없어요</div>`;
+    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div>`;
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
   function drawSafe() {
     const el = $q("#safe");
     if (!el || !data) return;
@@ -655,6 +697,7 @@ export async function render(root, store) {
     // 부정·단순비난: 기간 전체 비율 게이지 + 날짜별 막대 (오늘이면 최근 7일)
     const gDays = (period === 1 ? data.cur.slice(-7) : data.inPeriod).map((k) => { const s = data.by[k] || {}; const n = neg(s); return { label: k.slice(5).replace("-", "/"), pct: s.issue ? (n / s.issue) * 100 : 0, n, issue: s.issue || 0 }; });
     drawSafe();
+    drawItype();
     drawRegion();
     drawMx();
     negGauge($q("#negline"), { neg: A.sentIssue?.neg || 0, abuse: A.sentIssue?.abuse || 0, issue: A.issue || 0, prevPct: P.issue ? (neg(P) / P.issue) * 100 : null, days: gDays });
@@ -734,7 +777,7 @@ export async function render(root, store) {
     const FEED_COLOR = { news: "#2f7bff", cafe: "#03c75a", blog: "#17b978", post: "#12a5a5", youtube: "#ff3b3b", bobae: "#ff8a1f", clien: "#3a6df0", ppomppu: "#a259ff", instagram: "#d6249f" };
     let k = 0; // 새 글 순서: 위에서부터 차례로 날아오게
     $q("#feed").innerHTML = items.length ? items.slice(0, 30).map((p) => `<a class="feed-item ${animateNew && !shown.has(p.id) ? "new" : ""}" style="--k:${animateNew && !shown.has(p.id) ? k++ : 0};--chc:${FEED_COLOR[p.channel] || "var(--brand)"}" href="${esc(p.url)}" target="_blank" rel="noopener">
-      ${chIcon(p.channel, false, p)}<div style="min-width:0"><div class="t">${srcPill(p)}${naverN(p)}${esc(p.title)}</div><div class="m">${sentBadge(p.sentiment, p.sentimentBy)}${p.isIssue ? `<span class="badge b-warn b-shine">이슈</span>` : ""}<span>${esc(sourceName(p) || p.source || "")}</span><span>· ${ago(p.time)}</span></div></div></a>`).join("")
+      ${chIcon(p.channel, false, p)}<div style="min-width:0"><div class="t">${srcPill(p)}${naverN(p)}${esc(p.title)}</div><div class="m">${sentBadge(p.sentiment, p.sentimentBy)}${p.isIssue ? `<span class="badge b-warn b-shine">이슈</span>` : ""}${p.it ? itypeBadge(p.it, p.itk || [], { mini: true }) : ""}<span>${esc(sourceName(p) || p.source || "")}</span><span>· ${ago(p.time)}</span></div></div></a>`).join("")
       : `<div class="empty"><div class="big">📡</div>${feedMode === "issue" ? "새 이슈 게시물을 기다리는 중…" : "수집을 기다리는 중…"}</div>`;
     items.forEach((p) => shown.add(p.id));
   }

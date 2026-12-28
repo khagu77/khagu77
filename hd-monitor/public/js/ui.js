@@ -261,3 +261,23 @@ export const carImg = (m) => CAR_FILE[m] || CAR_FILE[String(m).replace(/\s+/g, "
 let MX_COL = (() => { try { return JSON.parse(localStorage.getItem("mxCol") || "{}"); } catch { return {}; } })();
 export const setMxColors = (m) => { MX_COL = { ...m }; try { localStorage.setItem("mxCol", JSON.stringify(MX_COL)); } catch {} };
 export const mxColor = (m) => MX_COL[m] || "#8e9bbd";
+
+// ── 이슈 구분 (품질 · 응대 · 결품 · 리콜 · 사건・사고 · 보안・유출) ──
+//  서버가 글마다 정한 구분(itype) · 담당자가 바꾼 구분(itypeManual, "none" = 구분 없음)
+export const ITYPE = {
+  quality: { name: "품질", c: "#14b8a6", ic: `<svg viewBox="0 0 16 16"><path d="M10.6 1.6a3.6 3.6 0 0 0-3.4 4.8L2 11.6a1.5 1.5 0 0 0 2.1 2.1l5.2-5.2a3.6 3.6 0 0 0 4.8-3.4l-2 2-2-.6-.6-2 2-2a3.6 3.6 0 0 0-.9-.1Z"/></svg>` },
+  service: { name: "응대", c: "#8b5cf6", ic: `<svg viewBox="0 0 16 16"><path d="M8 1.5a5.5 5.5 0 0 0-5.5 5.5v3A1.5 1.5 0 0 0 4 11.5h1V7.3H3.8a4.2 4.2 0 0 1 8.4 0H11v4.2h.9a3 3 0 0 1-2.4 1.6 1 1 0 1 0 0 1.3 4.3 4.3 0 0 0 3.8-3.1A1.5 1.5 0 0 0 13.5 10V7A5.5 5.5 0 0 0 8 1.5Z"/></svg>` },
+  stock: { name: "결품", c: "#f59e0b", ic: `<svg viewBox="0 0 16 16"><path d="M8 1 2 4v8l6 3 6-3V4L8 1Zm0 1.5L12.4 4.7 8 6.9 3.6 4.7 8 2.5ZM3.3 5.9l4 2v5.4l-4-2V5.9Zm9.4 0v5.4l-4 2V7.9l4-2Z"/><path d="m5.2 9.6 1.6 1.6M6.8 9.6l-1.6 1.6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>` },
+  recall: { name: "리콜", c: "#3b82f6", ic: `<svg viewBox="0 0 16 16"><path d="M8 2.2a5.8 5.8 0 0 0-5.3 3.4l-1-.6-.4 3.3 3-1.4-1-.6A4.4 4.4 0 1 1 3.7 10H2.3A5.8 5.8 0 1 0 8 2.2Z"/><path d="M7.3 4.8h1.4v3.6l2.2 1.3-.7 1.2-2.9-1.7Z"/></svg>` },
+  accident: { name: "사건・사고", c: "#ef4444", ic: `<svg viewBox="0 0 16 16"><path d="M8 1.2 15 14H1L8 1.2Zm-.8 4.6.2 4.4h1.2l.2-4.4H7.2Zm.8 5.4a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/></svg>` },
+  leak: { name: "보안・유출", c: "#ec4899", ic: `<svg viewBox="0 0 16 16"><path d="M8 1.3 2.5 3.4v4c0 3.3 2.3 6.2 5.5 7.3 3.2-1.1 5.5-4 5.5-7.3v-4L8 1.3Zm0 3.4a1.9 1.9 0 0 1 1.9 1.9v.9h.4c.4 0 .7.3.7.7v2.6c0 .4-.3.7-.7.7H5.7a.7.7 0 0 1-.7-.7V8.2c0-.4.3-.7.7-.7h.4v-.9A1.9 1.9 0 0 1 8 4.7Zm0 1.1a.8.8 0 0 0-.8.8v.9h1.6v-.9a.8.8 0 0 0-.8-.8Z"/></svg>` },
+};
+export const ITYPE_ORDER = ["quality", "service", "stock", "recall", "accident", "leak"];
+export const itypeOf = (p) => { const m = p?.itypeManual; if (m === "none") return ""; if (ITYPE[m]) return m; return ITYPE[p?.itype] ? p.itype : ""; };
+// 배지: 왼쪽 색 칸(아이콘) + 이름 · 사건・사고는 아래 작게 사고 낱말 (화재 · 급발진 …)
+export function itypeBadge(t, kw = [], { manual = false, mini = false } = {}) {
+  const m = ITYPE[t];
+  if (!m) return "";
+  const k = t === "accident" && kw.length ? `<small class="ity-kw">${kw.slice(0, 3).map(esc).join(" · ")}</small>` : "";
+  return `<span class="ity ity-${t}${mini ? " ity-mini" : ""}" style="--ic:${m.c}" title="이슈 구분: ${m.name}${manual ? " (담당자 지정)" : ""}"><span class="ity-tag"><i class="ity-ic">${m.ic}</i><b>${m.name}</b>${manual ? `<em class="ity-m">✎</em>` : ""}</span>${k}</span>`;
+}

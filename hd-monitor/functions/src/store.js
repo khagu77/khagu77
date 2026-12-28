@@ -5,6 +5,7 @@ import { findSimilar, normTitle } from "./similarity.js";
 import { canonicalUrl, hash, kstParts, pool } from "./util.js";
 
 import { siteOf } from "./site.js";
+import { itypeFields, issueTypeOf } from "./issuetype.js";
 export { siteOf };
 
 // 같은 기사 판단 (언론사 + 제목이 같음) · 'KBS 뉴스'와 'KBS', '노컷뉴스'와 '노컷'은 같은 언론사로
@@ -19,7 +20,7 @@ export function buildPost(item, cls, now) {
   let posted = item.postedAt instanceof Date && !isNaN(item.postedAt) ? item.postedAt : null;
   if (posted && posted.getTime() > now.getTime() + 10 * 60e3) posted = null; // 미래 시각(잘못 읽은 날짜)은 버림
   if (posted && item.via === "community" && now.getTime() - posted.getTime() > 3 * 86400e3) posted = null; // 게시판 최신 목록인데 오래된 날짜 = 잘못 읽음
-  return {
+  const out = {
     channel: item.channel,
     title: String(item.title || "").slice(0, 300),
     desc: String(item.desc || "").slice(0, 400),
@@ -48,6 +49,8 @@ export function buildPost(item, cls, now) {
     star: false,
     hidden: false,
   };
+  // 이슈 구분 (품질·응대·결품·리콜·사건・사고·보안・유출) + 사고 낱말
+  return { ...out, ...itypeFields(out) };
 }
 
 export async function ingest(items, ctx, log) {
@@ -111,7 +114,7 @@ export async function ingest(items, ctx, log) {
         const ref = db.doc(`posts/${id}`);
         const old = (await ref.get()).data();
         if (old && !(old.isIssue || old.must) && !old.manualGarbage) {
-          const patch = { targets: data.targets, kw: data.kw, kwGroups: data.kwGroups, isIssue: data.isIssue, must: data.must, alert: data.alert, fav: data.fav, cats: data.cats };
+          const patch = { targets: data.targets, kw: data.kw, kwGroups: data.kwGroups, isIssue: data.isIssue, must: data.must, alert: data.alert, fav: data.fav, cats: data.cats, itype: data.itype || "", itypeKw: data.itypeKw || [] };
           if (String(data.desc || "").length > String(old.desc || "").length) patch.desc = data.desc;
           if (data.descFull) patch.descFull = data.descFull;
           if (old.sentimentBy === "rule") patch.sentiment = data.sentiment;
@@ -171,7 +174,7 @@ export const cafeClub = (p) => {
 
 export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
-  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, region: {}, regionModel: {}, cafeModel: {}, regionFav: {}, regionModelFav: {} };
+  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, itype: {}, itypeCh: {}, accKw: {}, region: {}, regionModel: {}, cafeModel: {}, regionFav: {}, regionModelFav: {} };
   for (const p of posts) {
     const hr = String(kstParts(p.collectedAt?.toDate ? p.collectedAt.toDate() : new Date()).hour).padStart(2, "0");
     d.total++;
@@ -190,6 +193,8 @@ export function statsDelta(posts) {
     for (const k of p.kw || []) inc(d.kw, k.replace(/[.~*/[\]]/g, " ").trim() || "기타");
     // 대시보드 '차량 안전 이슈 추이': 이슈 글을 화재 · 급발진/돌진 · 시동꺼짐으로 (글 하나는 종류마다 한 번만)
     if (p.isIssue || p.must) for (const k of safeKinds(p)) inc(d.safe, k);
+    // 대시보드 '이슈 구분별': 구분별 · 구분×채널 · 사건・사고 낱말 (담당자가 바꾼 구분 그대로)
+    { const it = issueTypeOf(p); if (it) { inc(d.itype, it); inc((d.itypeCh[it] ||= {}), p.channel); if (it === "accident") for (const w of p.itypeKw || []) inc(d.accKw, w); } }
     if ((p.isIssue || p.must) && p.region) { inc(d.region, p.region); const m = modelOf(p); if (m) inc((d.regionModel[p.region] ||= {}), m); }
     // 대시보드 지도·차종·동호회 순위는 관심 동호회 글만 (관심 동호회 몫을 따로 셈)
     if ((p.isIssue || p.must) && p.region && p.fav && p.channel === "cafe") { inc(d.regionFav, p.region); const m = modelOf(p); if (m) inc((d.regionModelFav[p.region] ||= {}), m); } // 동호회 닉네임으로 추정한 지역 · 지역별 차종
@@ -251,7 +256,7 @@ async function updateStats(created, now) {
   const snap = await liveRef.get();
   const prev = snap.exists ? snap.data().items || [] : [];
   const prevIss = snap.exists ? snap.data().issues || prev.filter((x) => x.isIssue) : [];
-  const row = (p) => ({ id: p.id, site: p.site || null, sourceId: p.sourceId || "", title: p.title, channel: p.channel, source: p.source, url: p.url, time: p.time, sentiment: p.sentiment, sentimentBy: p.sentimentBy || "rule", isIssue: !!(p.isIssue || p.must), kw: (p.kw || []).slice(0, 3) });
+  const row = (p) => ({ id: p.id, site: p.site || null, sourceId: p.sourceId || "", title: p.title, channel: p.channel, source: p.source, url: p.url, time: p.time, sentiment: p.sentiment, sentimentBy: p.sentimentBy || "rule", isIssue: !!(p.isIssue || p.must), kw: (p.kw || []).slice(0, 3), ...(issueTypeOf(p) ? { it: issueTypeOf(p), itk: (p.itypeKw || []).slice(0, 3) } : {}) });
   const next = pickForFeed(created, 40).map(row);
   // 피드 '이슈' 탭용: 이슈 글만 따로 40건 (전체 목록에 섞이면 금방 밀려나서)
   const iss = created.filter((p) => (p.isIssue || p.must) && !p.excluded);
