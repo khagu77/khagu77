@@ -1736,3 +1736,33 @@ test("새 이슈 감지: 세기 시작한 지 사흘 안 된 낱말·한두 곳�
   const w = { 라디에이터: { ...base, src: ["a", "b", "c"] }, 출장: { ...base, src: ["정비소 블로그"] }, 시공: { ...base, src: ["a", "b", "c"], f: "20261214" } };
   assert.deepEqual(findTrends(w, now).map((x) => x.w), ["라디에이터"]);
 });
+
+test("사건사고 모음 제목: 다른 사건의 '전복'·'교통사고'와 '차량화재'를 이어 '충돌 후 화재'로 보지 않음", () => {
+  const t = "용인 아파트 화재 80대 심정지·화성 107가구 단수·고양 차량 전복…성남 교통사고·수원 차량화재 출동";
+  assert.deepEqual(causeTags(t, "fire").filter((x) => /충돌|사고 후/.test(x)), []);
+  // 한 사건 기사는 그대로
+  assert.ok(causeTags("승용차가 가드레일 충돌 후 화재", "fire").includes("충돌 후 화재"));
+  assert.ok(causeTags("트럭과 추돌한 승용차에서 불이 나", "fire").includes("충돌 후 화재"));
+});
+
+test("구글 뉴스 원문 주소 풀기: 한 번 실패하면 다시 시도", async () => {
+  const { gnewsDecode } = await import("../src/alerts.js");
+  const real = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = async (u) => {
+    n++;
+    if (String(u).includes("/rss/articles/")) {
+      if (n === 1) return { ok: false, text: async () => "" };
+      return { ok: true, text: async () => '<div data-n-a-sg="SG" data-n-a-ts="123"></div>' };
+    }
+    return { ok: true, text: async () => ')]}\'\n\n[["wrb.fr","Fbv4je","[\\"garturlres\\",\\"https://www.kgnews.net/news/articleView.html?idxno=1\\",1]"]]' };
+  };
+  try {
+    assert.equal(await gnewsDecode("https://news.google.com/rss/articles/CBMiABC?oc=5", 3, 1), "https://www.kgnews.net/news/articleView.html?idxno=1");
+    assert.ok(n >= 3);
+    n = 0;
+    globalThis.fetch = async () => { n++; return { ok: false, text: async () => "" }; };
+    assert.equal(await gnewsDecode("https://news.google.com/rss/articles/CBMiABC?oc=5", 3, 1), "");
+    assert.equal(n, 3);
+  } finally { globalThis.fetch = real; }
+});

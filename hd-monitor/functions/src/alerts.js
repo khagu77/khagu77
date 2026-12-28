@@ -140,13 +140,20 @@ const NEG = (w) => new RegExp(`${w}[^.。\n]{0,10}(없|여부)|${w}[^.。\n]{0,5
 const DRUNK = /음주|만취|술에\s*취|혈중\s*알코올|면허\s*(취소|정지)\s*수치|숙취\s*운전/;
 const DRUG = /마약|약물|투약|필로폰|대마|졸피뎀|프로포폴|환각/;
 const has = (t, re, neg) => re.test(t) && !NEG(neg).test(t);
+// 한 문장(줄)에 '·'·'…'·'..' 나눔표가 3개 이상이면 사건사고 모음으로 보고 조각으로 나눔 · 아니면 그대로
+export function roundupSegs(t) {
+  return String(t || "").split(/\n+|(?<=다)\.\s+/).flatMap((x) => ((x.match(/[·…]|\.{2,}/g) || []).length >= 3 ? x.split(/[·…]|\.{2,}/) : [x]));
+}
 export function causeTags(t, kind) {
   const out = [];
   const wrong = /역주행/.test(t);
   const drunk = has(t, DRUNK, "(음주|만취)"), drug = has(t, DRUG, "(마약|약물)");
   const fire = kind === "fire";
   if (fire) {
-    const crash = /(충돌|추돌|들이받|전복|부딪|사고)[^.。\n]{0,20}(화재|불이|불길|불타|불나|전소|폭발)|(화재|불)[^.。\n]{0,6}(충돌|추돌)\s*후/.test(t);
+    // 사건사고 모음 제목('…심정지·화성 107가구 단수·고양 차량 전복…성남 교통사고·수원 차량화재 출동')은 '·'·'…'마다 다른 사건
+    //  → 한 문장에 나눔표가 3개 넘으면 조각마다 따로 봄 (다른 사건의 '전복'과 '차량화재'가 이어져 '충돌 후 화재'로 나가던 문제)
+    const CR = /(충돌|추돌|들이받|전복|부딪|사고)[^.。\n]{0,20}(화재|불이|불길|불타|불나|전소|폭발)|(화재|불)[^.。\n]{0,6}(충돌|추돌)\s*후/;
+    const crash = roundupSegs(t).some((x) => CR.test(x));
     if (/(셀프|스스로|자신의|자기|본인)[^.。\n]{0,12}(방화|불\s*(을|질)|불을\s*질)|차에\s*불을\s*지른|(방화|불을\s*지른)[^.。\n]{0,10}(차주|운전자|본인)/.test(t) || (/방화/.test(t) && /차주|자신의|본인/.test(t))) out.push("셀프 방화");
     else if (/방화|불을\s*지른|불\s*질러/.test(t)) out.push("방화");
     if (drunk && crash) out.push("음주 사고 후 화재");
@@ -433,7 +440,16 @@ export function gnewsDecodeRes(text) {
   } catch {}
   return "";
 }
-export async function gnewsDecode(url) {
+// 구글이 가끔 한 번씩 응답을 안 주거나 늦게 줌 → 실패하면 잠깐 쉬고 다시 (최대 3번) — 한 번 실패로 구글 뉴스 주소가 전달용 글에 그대로 나가던 문제
+export async function gnewsDecode(url, tries = 3, wait = 800) {
+  for (let i = 0; i < tries; i++) {
+    const u = await gnewsDecodeOnce(url);
+    if (u || !/news\.google\.[^/]+\/(?:rss\/)?articles\//.test(String(url))) return u;
+    if (i < tries - 1) await new Promise((r) => setTimeout(r, wait * (i + 1)));
+  }
+  return "";
+}
+async function gnewsDecodeOnce(url) {
   try {
     const id = (String(url).match(/news\.google\.[^/]+\/(?:rss\/)?articles\/([\w-]+)/) || [])[1];
     if (!id) return "";
@@ -791,9 +807,9 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
   }
   // 구글 뉴스 글은 주소만으로 원문·작성일을 알 수 없고, 몇 년 전 기사를 오늘 날짜로 내보낼 때가 있음 (예: 2022년 FPN 양천 돌진 기사가 오늘 날짜로)
   // → 네이버 뉴스 검색에서 제목이 똑같은 기사를 찾아 원문을 열고 작성일 확인: 3일 넘은 기사면 '옛 기사 재노출'로 보고 보내지 않음
-  //   찾은 원문 주소는 아래 본문·사진 읽기에 씀 · 못 찾으면 그대로 둠 (최대 6건 · 동시에)
+  //   찾은 원문 주소는 아래 본문·사진 읽기에 씀 · 못 찾으면 그대로 둠 (최대 12건 · 동시에)
   {
-    const chk = picked.filter((p) => p.via === "gnews" && p.channel === "news").slice(0, 6);
+    const chk = picked.filter((p) => p.via === "gnews" && p.channel === "news").slice(0, 12); // 보낼 구글 뉴스 기사는 모두 (6건만 보던 때 뒤쪽 기사는 원문을 못 찾고 나감)
     if (chk.length) {
       const res = await Promise.all(chk.map(async (p) => { const o = await newsOrig(p); return o && { p, ...o }; }));
       for (const x of res) {
