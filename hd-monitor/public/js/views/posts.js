@@ -204,11 +204,15 @@ function rangeOf(p, from, to) {
 //  B = 내용에 차종이 없어 단일 차종 동호회의 차종으로 (basic · 대시보드 차종 통계도 이 차종으로 셈)
 //  N = 여러 차종·일반 동호회라 내용으로 파악이 안 돼 작성자 닉네임으로 확인한 보유 차량
 function carChip(p) {
-  if (p.channel !== "cafe" || !p.fav) return "";
   let m = modelsIn(p, 1)[0], k = "C", why = "내용으로 파악된 차종";
+  // 관심 동호회가 아닌 글(언론·블로그·유튜브·커뮤니티 등)도 제목·내용에 차종이 나오면 표기 (동호회 차종·닉네임 추정은 관심 동호회만)
+  if (p.channel !== "cafe" || !p.fav) return m ? carChipHtml(m, k, why) : "";
   if (!m && !otherBrandIn(p)) { m = sourceModel(p, true); k = "B"; why = "내용에 차종이 없어 동호회 차종으로 (단일 차종 동호회)"; }
   if (!m && p.author) { m = nickModel(p.author); k = "N"; why = "닉네임상 확인 보유 차량"; }
   if (!m) return "";
+  return carChipHtml(m, k, why);
+}
+function carChipHtml(m, k, why) {
   const f = carImg(m);
   return `<span class="src-car" style="--c:${mxColor(m)}" title="${why} · ${esc(m)}"><i class="sc-k sc-${k.toLowerCase()}">${k}</i>${f ? `<img src="/img/cars/${f}.webp" alt="" loading="lazy" decoding="async">` : ""}<span>${esc(m.replace(/\s*수소전기버스$/, ""))}</span></span>`;
 }
