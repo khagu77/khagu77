@@ -467,11 +467,23 @@ export async function render(root, store) {
     // 구분별 성향 (부정 · 단순비난 · 중립 · 긍정 비율)
     const ss = {};
     for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeSent || {})) add((ss[t] ||= {}), o);
-    const sentRows = ITYPE_ORDER.filter((t) => sum(ss[t])).map((t) => {
-      const o = ss[t], n = sum(o), bad = (o.neg || 0) + (o.abuse || 0);
-      return `<div class="ity-sr"><span class="ity-sn" style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}</span><span class="ity-sb">${SENT_ORDER.filter((k) => o[k]).map((k) => `<a href="#/posts/it-${t}?sent=${k}&period=${pq}" style="flex:${o[k]};background:var(${SENT[k].color})" title="${ITYPE[t].name} · ${SENT[k].name} ${o[k]}건 (${Math.round((o[k] / n) * 100)}%) — 눌러서 보기"></a>`).join("")}</span><b class="${bad / n >= 0.5 ? "hot" : ""}" title="부정·단순비난 비율">${Math.round((bad / n) * 100)}%</b></div>`;
-    }).join("");
-    const sents = sentRows ? `${sentRows}<div class="ity-lg">${SENT_ORDER.map((k) => `<span style="--ic:var(${SENT[k].color})"><i></i>${SENT[k].name}</span>`).join("")}<span class="ity-lg-r">오른쪽 % = 부정·단순비난</span></div>` : `<div class="empty">구분된 이슈 글이 없어요</div>`;
+    // 구분별 성향: 가운데 기준 왼쪽 = 부정·단순비난 · 오른쪽 = 긍정 · 중립은 가운데 흐리게 (위: 전체 고리)
+    const types = ITYPE_ORDER.filter((t) => sum(ss[t]));
+    const sTot = {}; for (const t of types) add(sTot, ss[t]);
+    const tn = sum(sTot), tBad = (sTot.neg || 0) + (sTot.abuse || 0);
+    let sents = `<div class="empty">구분된 이슈 글이 없어요</div>`;
+    if (tn) {
+      const R0 = 26, C = 2 * Math.PI * R0; let off = 0;
+      const ring = SENT_ORDER.filter((k) => sTot[k]).map((k) => { const l = (sTot[k] / tn) * C; const el = `<circle r="${R0}" cx="32" cy="32" fill="none" stroke="var(${SENT[k].color})" stroke-width="9" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}"><title>${SENT[k].name} ${sTot[k]}건</title></circle>`; off += l; return el; }).join("");
+      const head = `<div class="ity-sh"><svg class="ity-ring" viewBox="0 0 64 64"><g transform="rotate(-90 32 32)">${ring}</g><text x="32" y="36" text-anchor="middle">${Math.round((tBad / tn) * 100)}%</text></svg><div class="ity-sh-t"><b>부정·비난 ${fmtNum(tBad)}건</b><span>이슈 글 ${fmtNum(tn)}건 중</span><div class="ity-lg">${SENT_ORDER.map((k) => `<span style="--ic:var(${SENT[k].color})"><i></i>${SENT[k].name}</span>`).join("")}</div></div></div>`;
+      const mx = Math.max(...types.map((t) => { const o = ss[t], n = sum(o); return Math.max(((o.neg || 0) + (o.abuse || 0) + (o.neu || 0) / 2) / n, ((o.pos || 0) + (o.neu || 0) / 2) / n); }));
+      const seg = (t, k, v, n) => v ? `<a href="#/posts/it-${t}?sent=${k}&period=${pq}" class="s-${k}" style="width:${(v / n / mx) * 100}%;background:var(${SENT[k].color})" title="${ITYPE[t].name} · ${SENT[k].name} ${v}건 (${Math.round((v / n) * 100)}%) — 눌러서 보기"></a>` : "";
+      const rows = types.map((t, i) => {
+        const o = ss[t], n = sum(o), bad = (o.neg || 0) + (o.abuse || 0), h = (o.neu || 0) / 2;
+        return `<div class="ity-dv" style="--d:${i * 70}ms"><span class="ity-sn" style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}<small>${fmtNum(n)}</small></span><b class="ity-pl${bad / n >= 0.5 ? " hot" : ""}">${Math.round((bad / n) * 100)}%</b><span class="ity-dl">${seg(t, "neu", h, n)}${seg(t, "abuse", o.abuse || 0, n)}${seg(t, "neg", o.neg || 0, n)}</span><span class="ity-dr">${seg(t, "neu", h, n)}${seg(t, "pos", o.pos || 0, n)}</span><b class="ity-pr">${Math.round(((o.pos || 0) / n) * 100)}%</b></div>`;
+      }).join("");
+      sents = `${head}<div class="ity-dvs"><div class="ity-dv-ax"><span>← 부정·비난</span><span>긍정 →</span></div>${rows}</div>`;
+    }
     // 품질 이슈 많은 차종 TOP 8
     const qm = {};
     for (const d of ds) add(qm, data.by[d]?.qModel);
