@@ -611,6 +611,7 @@ export async function render(root, store) {
               + `<circle class="sf-gfoot" cx="${fx}" cy="${fy}" r="2" style="--gc:${col}"/><circle class="sf-gend" cx="${cx}" cy="${cy}" r="2.4" style="--gc:${col}"/><circle class="sf-gend" cx="${tx}" cy="${ty}" r="2.4" style="--gc:${col}"/>`;
             svg.classList.add("sf-hov"); svg.style.setProperty("--gc", col);
             svg.querySelectorAll(".sf-chi, .sf-tl").forEach((n) => n.classList.toggle("on", n.dataset.c === c || n.dataset.t === t));
+            svg.querySelectorAll(".sf-pt").forEach((n) => n.classList.toggle("on", n === a));
           };
           clearTimeout(el._sfOut);
           // 앞 선이 남아 있으면(다른 점으로 바로 옮김): 빠르게 되감은 뒤 새 점 선을 그림
@@ -628,7 +629,7 @@ export async function render(root, store) {
           document.querySelector("body > .sf-tip")?.classList.remove("on");
           const svg = a.closest("svg"); svg?.classList.remove("sf-hov");
           // 안내선: 그릴 때와 반대 순서로 되감기듯 사라짐 (끝점 → 바닥 선 → 내려온 선)
-          if (svg) { const gd = svg.querySelector(".sf-guide"); if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 270); } svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on")); }
+          if (svg) { const gd = svg.querySelector(".sf-guide"); if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 270); } svg.querySelectorAll(".sf-chi.on, .sf-tl.on, .sf-pt.on").forEach((n) => n.classList.remove("on")); }
         }
       });
     }
