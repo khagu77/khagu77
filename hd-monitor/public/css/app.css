@@ -2859,3 +2859,23 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-lg .ity-lg-r { margin-left: auto; }
 @media (max-width: 1400px) { .ity-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 720px) { .ity-row2 { grid-template-columns: 1fr; } }
+
+/* 이슈 구분 아래 줄: 채널 · 성향 · 품질 차종 TOP · (응대 / 사고 위아래) */
+.ity-row2 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .95fr); }
+.ity-stack { display: grid; grid-template-rows: auto 1fr; gap: 14px; min-width: 0; }
+.ity-stack .ity-box { padding: 10px 14px; }
+.ity-stack .ity-box h4 { margin-bottom: 8px; }
+.ity-stack .ity-aks { gap: 4px; }
+.ity-qms { display: flex; flex-direction: column; gap: 6px; }
+.ity-qm { display: grid; grid-template-columns: 18px 38px 76px minmax(0, 1fr) 58px; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); text-decoration: none; }
+.ity-qm em { font-style: normal; font-weight: 800; font-size: 11px; color: var(--text-3); text-align: center; }
+.ity-qm em.top { color: #14b8a6; }
+.ity-qm .ity-qcar { width: 38px; height: 20px; object-fit: contain; }
+.ity-qm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ity-qm i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, #14b8a6 45%, transparent), #14b8a6); }
+.ity-qm b { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.ity-qm b small { margin-left: 4px; font-size: 10.5px; font-weight: 600; color: var(--text-3); }
+.ity-qm:hover span { color: var(--text); }
+.ity-dash .empty small { color: var(--text-3); font-size: 11px; }
+@media (max-width: 1400px) { .ity-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 720px) { .ity-row2 { grid-template-columns: 1fr; } }

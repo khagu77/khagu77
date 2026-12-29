@@ -456,14 +456,14 @@ export async function render(root, store) {
     // 사건・사고 낱말
     const ak = {};
     for (const d of ds) add(ak, data.by[d]?.accKw);
-    const akl = Object.entries(ak).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const akl = ["화재", "폭발", "급발진", "시동꺼짐"].map((w) => [w, ak[w] || 0]); // 사건・사고 유형은 이 4가지만 (순서 고정)
     const amax = Math.max(1, ...akl.map(([, v]) => v));
-    const acc = akl.length ? akl.map(([w, v]) => `<a class="ity-ak" href="#/posts/it-accident?akw=${encodeURIComponent(w)}&period=${pq}" title="사건・사고 중 '${esc(w)}' ${v}건"><span>${esc(w)}</span><i style="width:${(v / amax) * 100}%"></i><b>${fmtNum(v)}</b></a>`).join("") : `<div class="empty">사건・사고 글이 없어요</div>`;
+    const acc = akl.some(([, v]) => v) ? akl.map(([w, v]) => `<a class="ity-ak" href="#/posts/it-accident?akw=${encodeURIComponent(w)}&period=${pq}" title="사건・사고 중 '${esc(w)}' ${v}건"><span>${esc(w)}</span><i style="width:${(v / amax) * 100}%"></i><b>${fmtNum(v)}</b></a>`).join("") : `<div class="empty">사건・사고 글이 없어요</div>`;
     // 응대 · 어디서 (블루핸즈 · 하이테크센터 · 카마스터 · 기타)
     const sv = {};
     for (const d of ds) add(sv, data.by[d]?.svcAt);
     const svs = sum(sv), svMax = Math.max(1, ...Object.values(sv));
-    const svc = svs ? ITYPE_SUB.service.items.map(([k, n]) => `<a class="ity-ak ity-sv" href="#/posts/it-service?svc=${k}&period=${pq}" title="응대 중 ${esc(n)} ${sv[k] || 0}건"><span>${esc(n)}</span><i style="width:${((sv[k] || 0) / svMax) * 100}%"></i><b>${fmtNum(sv[k] || 0)}<small>${Math.round(((sv[k] || 0) / svs) * 100)}%</small></b></a>`).join("") : `<div class="empty">응대 글이 없어요</div>`;
+    const svc = svs ? ITYPE_SUB.service.items.map(([k, n]) => `<a class="ity-ak ity-sv" href="#/posts/it-service?svc=${k}&period=${pq}" title="응대 중 ${esc(n)} ${sv[k] || 0}건"><span>${esc(n)}</span><i style="width:${((sv[k] || 0) / svMax) * 100}%"></i><b>${fmtNum(sv[k] || 0)}<small>${Math.round(((sv[k] || 0) / svs) * 100)}%</small></b></a>`).join("") : `<div class="empty">${cnt.service ? `응대 글 ${fmtNum(cnt.service)}건 · 어디서 통계는 새로 쌓이는 중` : "응대 글이 없어요"}</div>`;
     // 구분별 성향 (부정 · 단순비난 · 중립 · 긍정 비율)
     const ss = {};
     for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeSent || {})) add((ss[t] ||= {}), o);
@@ -472,7 +472,14 @@ export async function render(root, store) {
       return `<div class="ity-sr"><span class="ity-sn" style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}</span><span class="ity-sb">${SENT_ORDER.filter((k) => o[k]).map((k) => `<a href="#/posts/it-${t}?sent=${k}&period=${pq}" style="flex:${o[k]};background:var(${SENT[k].color})" title="${ITYPE[t].name} · ${SENT[k].name} ${o[k]}건 (${Math.round((o[k] / n) * 100)}%) — 눌러서 보기"></a>`).join("")}</span><b class="${bad / n >= 0.5 ? "hot" : ""}" title="부정·단순비난 비율">${Math.round((bad / n) * 100)}%</b></div>`;
     }).join("");
     const sents = sentRows ? `${sentRows}<div class="ity-lg">${SENT_ORDER.map((k) => `<span style="--ic:var(${SENT[k].color})"><i></i>${SENT[k].name}</span>`).join("")}<span class="ity-lg-r">오른쪽 % = 부정·단순비난</span></div>` : `<div class="empty">구분된 이슈 글이 없어요</div>`;
-    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향</h4><div class="ity-srs">${sents}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div>`;
+    // 품질 이슈 많은 차종 TOP 8
+    const qm = {};
+    for (const d of ds) add(qm, data.by[d]?.qModel);
+    const qml = Object.entries(qm).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const qmax = Math.max(1, ...qml.map(([, v]) => v));
+    const qtot = sum(qm);
+    const qual = qml.length ? qml.map(([m, v], i) => `<a class="ity-qm" href="#/posts/it-quality?q=${encodeURIComponent(m)}&period=${pq}" title="품질 이슈 · ${esc(m)} ${v}건 — 눌러서 보기"><em class="${i < 3 ? "top" : ""}">${i + 1}</em>${mxCar(m, " ity-qcar")}<span>${esc(m)}</span><i style="width:${(v / qmax) * 100}%"></i><b>${fmtNum(v)}<small>${qtot ? Math.round((v / qtot) * 100) : 0}%</small></b></a>`).join("") : `<div class="empty">차종이 확인된 품질 글이 아직 없어요<br><small>(통계가 새로 쌓이는 중)</small></div>`;
+    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향</h4><div class="ity-srs">${sents}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.quality.c}">🔧 품질 이슈 차종 TOP</h4><div class="ity-qms">${qual}</div></div><div class="ity-stack"><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div></div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
   }
   function drawSafe() {
