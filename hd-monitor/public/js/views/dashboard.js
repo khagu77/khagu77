@@ -472,7 +472,7 @@ export async function render(root, store) {
       for (let i = 0; i < nI; i++) g += ln(P(i, 0, 0), P(i, nJ - 1, 0), "sf-grid");
       for (let j = 0; j < nJ; j++) g += ln(P(0, j, 0), P(nI - 1, j, 0), "sf-grid");
       const o = P(0, 0, 0);
-      g += ln(o, [o[0], o[1] - hz - 6], "sf-ax") + ln(o, P(nI - 0.4, 0, 0), "sf-ax") + ln(o, P(0, nJ - 0.4, 0), "sf-ax");
+      g += ln(o, [o[0], o[1] - hz - 6], "sf-ax") + ln(o, P(nI - 1, 0, 0), "sf-ax") + ln(o, P(0, nJ - 1, 0), "sf-ax");
       const quads = [];
       for (let i = 0; i < Math.max(1, nI - 1); i++) for (let j = 0; j < nJ - 1; j++) quads.push([i, j]);
       quads.sort((x, y) => (x[0] + x[1]) - (y[0] + y[1]));
