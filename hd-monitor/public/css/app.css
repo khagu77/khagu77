@@ -122,7 +122,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand-text b { display: block; font-size: 14.5px; line-height: 1; font-weight: 800; letter-spacing: -.4px; white-space: nowrap; } /* 자간은 화면이 뜰 때 폭(158px)에 맞춰 다시 계산 (main.js fitBrand) */
 /* 'HYUNDAI · GENESIS' 폭을 타이틀과 맞춤 (마지막 글자 뒤 자간은 빼서 오른쪽 끝도 맞게) */
 .brand-text span { display: block; margin-top: 8px; line-height: 1; font-size: 14px; color: var(--text-3); letter-spacing: .6px; white-space: nowrap; } /* 자간은 화면이 뜰 때 타이틀 폭에 맞춰 다시 계산 (main.js fitBrand) */
-.nav-sec { font-size: 11px; color: var(--text-3); letter-spacing: 1.2px; text-transform: uppercase; padding: 8px 10px 3px; }
+.nav-sec { font-size: 11px; color: var(--text-3); letter-spacing: .2px; text-transform: uppercase; padding: 8px 10px 3px; }
 .nav { position: relative; display: flex; flex-direction: column; gap: 2px; letter-spacing: -.03em; }
 .nav-indicator {
   position: absolute; left: 0; right: 0; height: 38px; border-radius: 11px; z-index: 0;
