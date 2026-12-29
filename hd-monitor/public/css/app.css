@@ -3289,3 +3289,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ity-surf .sf-guide.out.fast .sf-gend, .ity-surf .sf-guide.out.fast .sf-gfoot { animation-duration: .04s; }
 .ity-surf .sf-guide.out.fast .sf-gl.run { animation-duration: .08s; animation-delay: .01s !important; }
 .ity-surf .sf-guide.out.fast .sf-gl.drop { animation-duration: .05s; animation-delay: .09s !important; }
+/* 하위 카테고리(관심 동호회 · 관심 유튜브 등) 숫자도 이슈 구분 하위 메뉴처럼: 들여쓰기 + 어두운 박스 */
+.nav a.child:not(.ity-nav) .cnt { margin-right: 22px; background: rgba(4, 7, 16, .55); color: var(--text-3); box-shadow: inset 0 0 0 1px rgba(127, 150, 220, .08); }
+:root[data-theme="light"] .nav a.child:not(.ity-nav) .cnt { background: rgba(20, 30, 60, .1); }
