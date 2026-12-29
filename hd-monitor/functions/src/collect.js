@@ -5,7 +5,7 @@ import { collectQueries } from "./keywords.js";
 import { collectNaver, parseKeys } from "./collectors/naver.js";
 import { collectNaverWeb } from "./collectors/naverweb.js";
 import { collectYoutubeRss, collectYoutubeSearch } from "./collectors/youtube.js";
-import { kstParts } from "./util.js";
+import { kstParts, statDay } from "./util.js";
 import { collectCommunity } from "./collectors/community.js";
 import { collectGoogleNews, collectDaumBlog, collectPpomppuRss } from "./collectors/official.js";
 import { collectInstagram } from "./collectors/instagram.js";
@@ -146,7 +146,7 @@ async function backfillShorts(log) {
   for (const d of again.docs) {
     const p = d.data();
     if (!p.collectedAt) continue;
-    const day = kstParts(p.collectedAt.toDate()).day;
+    const day = statDay(p);
     for (const c of p.cats || []) ((byDay[day] ||= {})[c] = (byDay[day][c] || 0) + 1);
     if (p.fav) { const k = String(p.sourceId || p.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 100) || "기타"; ((favDay[day] ||= {})[k] = (favDay[day][k] || 0) + 1); }
   }
@@ -192,7 +192,7 @@ export async function refreshYoutubeStats(secrets, log, ctx) {
     const pd = d.data();
     if (pd.short !== true && /#shorts?(?![a-z0-9])/i.test(`${pd.title} ${pd.desc || ""} ${s.desc || ""}`)) {
       patch.short = true;
-      const day = kstParts(pd.collectedAt.toDate()).day;
+      const day = statDay(pd);
       const inc = { shortCat: {}, favYtShort: {} };
       for (const c of pd.cats || []) inc.shortCat[c] = FieldValue.increment(1);
       if (pd.fav) inc.favYtShort[String(pd.sourceId || pd.source || "기타").replace(/[.~*/[\]]/g, " ").trim().slice(0, 100) || "기타"] = FieldValue.increment(1);

@@ -12,7 +12,7 @@ const NAMES = { keywordGroups: "키워드", categories: "카테고리", favCafes
 async function reclassDay(day, ctx) {
   const start = new Date(Date.parse(`${day}T00:00:00+09:00`));
   const end = new Date(start.getTime() + 86400e3);
-  const snap = await db.collection("posts").where("collectedAt", ">=", start).where("collectedAt", "<", end).get();
+  const snap = await db.collection("posts").where("time", ">=", start).where("time", "<", end).get(); // 그날 쓰인 글 (통계는 작성일 기준)
   const keep = [];
   const writer = db.bulkWriter();
   let changed = 0;

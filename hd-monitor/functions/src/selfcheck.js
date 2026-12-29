@@ -230,8 +230,8 @@ export async function runSelfCheck({ force = false } = {}) {
       if (off((s.issue || 0) + (s.garbage || 0), s.total)) bad.push("split");
       if (!bad.length) continue;
       const start = new Date(Date.parse(`${day}T00:00:00+09:00`));
-      const snap = await db.collection("posts").where("collectedAt", ">=", start).where("collectedAt", "<", new Date(start.getTime() + 86400e3))
-        .select("channel", "sentiment", "isIssue", "must", "excluded", "collectedAt").get();
+      const snap = await db.collection("posts").where("time", ">=", start).where("time", "<", new Date(start.getTime() + 86400e3))
+        .select("channel", "sentiment", "isIssue", "must", "excluded", "collectedAt", "time").get();
       const { statsDelta } = await import("./store.js");
       const d = statsDelta(snap.docs.map((x) => x.data()).filter((p) => !p.excluded));
       // 다시 센 결과도 기록과 같으면(=통계가 아니라 기준 차이) 고치지 않음

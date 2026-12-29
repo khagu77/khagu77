@@ -1,7 +1,7 @@
 // 동호회 이슈 글 작성자 닉네임 → 지역 추정
 // 이슈 글(카페)을 대기열에 넣어 두면 크롬 수집 도우미가 글을 열어 닉네임을 읽어 옴 (서버는 네이버가 막음)
 import { db, getState, setState, FieldValue } from "./db.js";
-import { kstParts } from "./util.js";
+import { kstParts, statDay } from "./util.js";
 import { regionOf } from "./region.js";
 import { modelOf } from "./classify.js";
 
@@ -82,7 +82,7 @@ export async function applyCafeAuthors(map) {
     saved++;
     // 지역 분포 통계 (이슈 글만 · 글이 수집된 날짜에 더함)
     if (r && (p.isIssue || p.must) && !p.excluded && p.collectedAt?.toDate) {
-      const day = kstParts(p.collectedAt.toDate()).day;
+      const day = statDay(p);
       const m = modelOf(p); batch.set(db.doc(`stats/${day}`), { region: { [r.sido]: FieldValue.increment(1) }, ...(m ? { regionModel: { [r.sido]: { [m]: FieldValue.increment(1) } } } : {}),
         ...(p.fav && p.channel === "cafe" ? { regionFav: { [r.sido]: FieldValue.increment(1) }, ...(m ? { regionModelFav: { [r.sido]: { [m]: FieldValue.increment(1) } } } : {}) } : {}) }, { merge: true });
       withRegion++;
@@ -95,7 +95,7 @@ export async function applyCafeAuthors(map) {
 // 1회용: 지난 며칠 이슈 동호회 글 중 닉네임을 아직 모르는 글을 대기열에 넣음
 export async function backfillCafe(days = 31) {
   const start = new Date(Date.now() - days * 86400e3);
-  const snap = await db.collection("posts").where("collectedAt", ">=", start).where("channel", "==", "cafe").select("channel", "url", "isIssue", "must", "author", "excluded", "collectedAt").get();
+  const snap = await db.collection("posts").where("collectedAt", ">=", start).where("channel", "==", "cafe").select("channel", "url", "isIssue", "must", "author", "excluded", "collectedAt", "time").get();
   const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => isCafe(p) && p.author == null && !p.excluded)
     .sort((a, b) => b.collectedAt.toMillis() - a.collectedAt.toMillis());
   return queueCafe(list);

@@ -17,6 +17,9 @@ export function decodeHtml(s) {
 }
 
 // 한국 시간 기준 날짜 키 (YYYY-MM-DD) / 시(0~23)
+// 대시보드 일별 통계에 넣을 날짜·시각: 글이 쓰인 때(time = 작성일, 모르면 수집일) 기준 — 게시물 목록 '작성일 기준'과 같은 숫자
+export const statTime = (p) => { const t = p?.time || p?.collectedAt; return t?.toDate ? t.toDate() : t instanceof Date ? t : new Date(); };
+export const statDay = (p) => kstParts(statTime(p)).day;
 export function kstParts(d = new Date()) {
   const k = new Date(d.getTime() + 9 * 3600e3);
   return { day: k.toISOString().slice(0, 10), hour: k.getUTCHours(), minute: k.getUTCMinutes() };

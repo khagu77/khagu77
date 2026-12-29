@@ -2,7 +2,7 @@
 import { db, FieldValue, Timestamp, getState, setState } from "./db.js";
 import { classify, safeKinds, modelOf } from "./classify.js";
 import { findSimilar, normTitle } from "./similarity.js";
-import { canonicalUrl, hash, kstParts, pool } from "./util.js";
+import { canonicalUrl, hash, kstParts, pool, statDay, statTime } from "./util.js";
 
 import { siteOf } from "./site.js";
 import { itypeFields, issueTypeOf, svcOf } from "./issuetype.js";
@@ -130,8 +130,7 @@ export async function ingest(items, ctx, log) {
     const inc = {};
     const add = (dst, src) => { for (const [k, v] of Object.entries(src)) { if (typeof v === "object") add((dst[k] ||= {}), v); else dst[k] = (dst[k] || 0) + v; } };
     for (const { old, next } of upgraded) {
-      if (!old.collectedAt) continue;
-      add((inc[kstParts(old.collectedAt.toDate()).day] ||= {}), statsDiff(old, next));
+      add((inc[statDay(old)] ||= {}), statsDiff(old, next));
     }
     await Promise.all(Object.entries(inc).map(([day, d]) => { const data = asInc(d); return Object.keys(data).length ? db.doc(`stats/${day}`).set(data, { merge: true }) : null; }));
     log.push(`가비지 → 이슈로 올림: ${upgraded.length}건`);
@@ -176,7 +175,7 @@ export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
   const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, itype: {}, itypeCh: {}, itypeSent: {}, svcAt: {}, qModel: {}, accKw: {}, region: {}, regionModel: {}, cafeModel: {}, regionFav: {}, regionModelFav: {} };
   for (const p of posts) {
-    const hr = String(kstParts(p.collectedAt?.toDate ? p.collectedAt.toDate() : new Date()).hour).padStart(2, "0");
+    const hr = String(kstParts(statTime(p)).hour).padStart(2, "0");
     d.total++;
     inc(d.ch, p.channel);
     inc(d.sent, p.sentiment);
@@ -249,8 +248,10 @@ export function pickForFeed(created, n) {
 }
 
 async function updateStats(created, now) {
-  const { day } = kstParts(now);
-  await db.doc(`stats/${day}`).set({ day, ...asInc(statsDelta(created)), updatedAt: Timestamp.fromDate(now) }, { merge: true });
+  // 글이 쓰인 날로 나눠 그날 통계에 더함 (어제 쓰이고 오늘 수집된 글은 어제 통계로)
+  const byDay = {};
+  for (const p of created) (byDay[statDay(p)] ||= []).push(p);
+  await Promise.all(Object.entries(byDay).map(([day, ps]) => db.doc(`stats/${day}`).set({ day, ...asInc(statsDelta(ps)), updatedAt: Timestamp.fromDate(now) }, { merge: true })));
   // 실시간 피드 (대시보드 화면이 문서 하나만 구독)
   const liveRef = db.doc("status/live");
   const snap = await liveRef.get();

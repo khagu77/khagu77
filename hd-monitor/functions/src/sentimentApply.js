@@ -1,6 +1,6 @@
 // 성향 바꾸기 (담당자 지정 · AI 분석 공통): 게시물 + 일별 통계의 성향 건수 + 대시보드 실시간 피드를 한꺼번에
 import { db, FieldValue } from "./db.js";
-import { kstParts } from "./util.js";
+import { kstParts, statDay } from "./util.js";
 
 // updates: [{ id, sentiment, by, reason }] · known: 이미 읽어 둔 게시물 (id → 데이터, 없으면 읽음)
 export async function applySentiment(updates, known = new Map(), extra = {}) {
@@ -15,8 +15,8 @@ export async function applySentiment(updates, known = new Map(), extra = {}) {
     const p = known.get(u.id);
     if (!p) continue;
     batch.update(db.doc(`posts/${u.id}`), { sentiment: u.sentiment, sentimentBy: u.by, sentimentReason: u.reason || "", ...extra, ...(u.by === "manual" ? { sentimentAt: FieldValue.serverTimestamp() } : { analyzedAt: FieldValue.serverTimestamp() }) });
-    if (u.sentiment !== p.sentiment && p.collectedAt) {
-      const day = kstParts(p.collectedAt.toDate()).day;
+    if (u.sentiment !== p.sentiment && (p.time || p.collectedAt)) {
+      const day = statDay(p);
       bump(day, "sent", p.sentiment, -1); bump(day, "sent", u.sentiment, 1);
       if (p.isIssue || p.must) { bump(day, "sentIssue", p.sentiment, -1); bump(day, "sentIssue", u.sentiment, 1); }
     }

@@ -79,3 +79,12 @@ test("커뮤니티: 고장·정비 제목이면 본문 읽기 대상 · 게시�
   assert.ok(!TROUBLE_TITLE.test("오늘 점심 뭐 먹지"));
   assert.equal(boardBody('<div class="post_article"><p>gv70 소음</p><script>x</script> 재고도 없고</div>'), "gv70 소음 재고도 없고");
 });
+
+test("통계 날짜: 작성일(time) 기준 · 없으면 수집일", async () => {
+  const { statDay } = await import("../src/util.js");
+  const ts = (iso) => ({ toDate: () => new Date(iso) });
+  assert.equal(statDay({ time: ts("2026-12-28T04:11:12Z"), collectedAt: ts("2026-12-29T02:00:00Z") }), "2026-12-28");
+  assert.equal(statDay({ collectedAt: ts("2026-12-29T02:00:00Z") }), "2026-12-29");
+  const { statsDelta } = await import("../src/store.js");
+  assert.deepEqual(statsDelta([{ time: ts("2026-12-28T04:11:12Z"), collectedAt: ts("2026-12-29T02:00:00Z"), channel: "clien", sentiment: "neg" }]).hour, { "13": 1 });
+});

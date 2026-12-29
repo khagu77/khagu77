@@ -17,7 +17,7 @@ import { kakaoExchange, kakaoSend, kakaoSendCard, kakaoDisconnect } from "./src/
 import { buildContext, classify, categoriesFor } from "./src/classify.js";
 import { statsDelta, statsDiff } from "./src/store.js";
 import { itypeFields, issueTypeOf, ITYPES } from "./src/issuetype.js";
-import { kstParts } from "./src/util.js";
+import { kstParts, statDay } from "./src/util.js";
 import { SITE_URL, formatAlert, alertCard, goLink, ytHdThumb } from "./src/alerts.js";
 
 setGlobalOptions({ region: "asia-northeast3", maxInstances: 5 });
@@ -384,7 +384,7 @@ export const moveToGarbage = onCall({ timeoutSeconds: 120 }, wrap(async (req) =>
     batch.update(s.ref, next);
     n++;
     // 일별 통계: 이 글이 바뀌기 전과 뒤의 차이를 그대로 (카테고리·이슈/가비지·채널·성향·시간대·지역·차종·안전 모두)
-    if (p.collectedAt) addDiff(kstParts(p.collectedAt.toDate()).day, statsDiff(p, { ...p, ...next }));
+    addDiff(statDay(p), statsDiff(p, { ...p, ...next }));
   }
   const asInc = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) { if (typeof v === "object") { const sub = asInc(v); if (Object.keys(sub).length) r[k] = sub; } else if (v) r[k] = FieldValue.increment(v); } return r; };
   for (const [day, fields] of Object.entries(inc)) { const data = asInc(fields); if (Object.keys(data).length) batch.set(db.doc(`stats/${day}`), data, { merge: true }); }
@@ -429,7 +429,7 @@ export const setIssueType = onCall({ timeoutSeconds: 60 }, wrap(async (req) => {
     batch.update(s.ref, next);
     after.set(s.id, np);
     n++;
-    if (p.collectedAt) addDiff(kstParts(p.collectedAt.toDate()).day, statsDiff(p, np));
+    addDiff(statDay(p), statsDiff(p, np));
   }
   const asInc = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) { if (typeof v === "object") { const sub = asInc(v); if (Object.keys(sub).length) r[k] = sub; } else if (v) r[k] = FieldValue.increment(v); } return r; };
   for (const [day, fields] of Object.entries(inc)) { const data = asInc(fields); if (Object.keys(data).length) batch.set(db.doc(`stats/${day}`), data, { merge: true }); }
