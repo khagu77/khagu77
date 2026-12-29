@@ -36,3 +36,9 @@ test("이슈 구분: 응대는 불만 말이 있어야 · 장소만 나오면 �
   assert.equal(autoIssueType(P({ title: "냉각수 보충", desc: "냉각수 터짐이슈때문에 확인했는데", channel: "cafe", kwGroups: ["learned_trend"] })), "quality");
   assert.equal(autoIssueType(P({ title: "출시하자마자 5관왕 GV90 올해의 차", channel: "blog", kwGroups: ["newcar"] })), "");
 });
+
+test("이슈 구분: 품질 증상 글은 감정 말만으로 응대가 되지 않음", () => {
+  assert.equal(autoIssueType(P({ title: "정신 나갈거 같은 브레이크 소음 짜증", desc: "블루핸즈 아침에 방문", channel: "cafe", kwGroups: ["q_symptom"] })), "quality");
+  assert.equal(autoIssueType(P({ title: "블루핸즈 정말 최악이네요", channel: "cafe" })), "service");
+  assert.equal(autoIssueType(P({ title: "하이테크센터 불친절해서 소음 못 고침", channel: "cafe", kwGroups: ["q_symptom"] })), "service");
+});
