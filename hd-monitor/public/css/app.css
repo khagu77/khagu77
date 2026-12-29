@@ -3048,3 +3048,18 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-qm .ity-qcar { height: 18px; }
 .ity-qms { justify-content: flex-start; }
 .ity-qm { flex: 0 0 10%; } /* 10줄이 칸을 꼭 채움 · 적으면 위에서부터 같은 간격 */
+/* 채널별 이슈 구분 막대: 꽉 찬 색 대신 반투명 면 + 얇은 테두리 선 + 흐린 사선 (와이어프레임 느낌) */
+.ity-b-ch .ity-r { position: relative; }
+.ity-b-ch .ity-r::before { content: ""; position: absolute; left: 92px; right: 42px; top: 50%; height: 14px; transform: translateY(-50%); border-radius: 5px; border: 1px dashed rgba(127, 150, 220, .12); pointer-events: none; }
+.ity-bar { height: 14px; gap: 2px; overflow: visible; border-radius: 0; position: relative; }
+.ity-bar a { position: relative; border-radius: 4px; color: color-mix(in srgb, var(--ic) 55%, #fff); font-size: 10px; font-weight: 700; letter-spacing: -.02em;
+  background:
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--ic) 22%, transparent) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, color-mix(in srgb, var(--ic) 34%, transparent), color-mix(in srgb, var(--ic) 14%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 85%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45); transition: background .2s, transform .2s; }
+.ity-bar a:hover { filter: none; transform: translateY(-1px); background:
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--ic) 34%, transparent) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, color-mix(in srgb, var(--ic) 52%, transparent), color-mix(in srgb, var(--ic) 24%, transparent)); }
+:root[data-theme="light"] .ity-bar a { color: color-mix(in srgb, var(--ic) 80%, #000); text-shadow: none; }
+.ity-bar a { overflow: hidden; white-space: nowrap; text-overflow: clip; }
