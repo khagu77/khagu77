@@ -3230,3 +3230,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 /* 점 숫자: 얇은 어두운 테두리로 그래프 위에서도 잘 보이게 */
 .ity-surf .sf-v { paint-order: stroke fill; stroke: rgba(12, 16, 30, .85); stroke-width: 2px; stroke-linejoin: round; }
 :root[data-theme="light"] .ity-surf .sf-v { stroke: rgba(255, 255, 255, .9); }
+/* 이슈 구분 하위 메뉴 숫자: 안쪽으로 들여쓰고 박스 색 짙게 */
+.nav a.acc-nav .cnt { margin-right: 12px; background: rgba(127, 150, 220, .2); color: var(--text-2, #c3cbe0); }
+:root[data-theme="light"] .nav a.acc-nav .cnt { background: rgba(60, 80, 140, .16); }
