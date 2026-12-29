@@ -503,7 +503,7 @@ export async function render(root, store) {
         let bj = 0; ITYPE_ORDER.forEach((t, j) => { if (Z(i, j) > Z(i, bj)) bj = j; });
         ITYPE_ORDER.forEach((t, j) => {
           const z = Z(i, j); if (!z) return;
-          const [x, y] = P(i, j, z), top = j === bj;
+          const [x, y] = P(i, j, z), top = z === tmax[j]; // 구분마다 가장 많은 점(빛 번지는 점)만 크게
           g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}">${z === tmax[j] ? `<circle class="sf-pulse" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/><circle class="sf-pulse d2" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/>` : ""}<circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/><text class="sf-v${top ? " top" : ""}" x="${f1(x + 4)}" y="${f1(y - 4)}" style="fill:${ITYPE[t].c}">${z}</text></a>`;
         });
       });
