@@ -499,6 +499,7 @@ export async function render(root, store) {
         for (let j = 0; j < nJ; j++) for (let i = 0; i < nI - 1; i++) g += seg(P(i, j, Z(i, j)), P(i + 1, j, Z(i + 1, j)), ITYPE[ITYPE_ORDER[j]].c, "sf-li");
       }
       // 점: 모든 칸 (마우스 = 숫자 · 누르면 목록) · 채널마다 가장 많은 구분은 숫자 표시
+      g += `<g class="sf-guide"></g>`; // 안내선 층: 면·선 위, 점·숫자 아래
       const tmax = ITYPE_ORDER.map((t, j) => Math.max(0, ...C.map((c, i) => Z(i, j))));
       C.forEach((c, i) => {
         let bj = 0; ITYPE_ORDER.forEach((t, j) => { if (Z(i, j) > Z(i, bj)) bj = j; });
@@ -512,7 +513,7 @@ export async function render(root, store) {
       C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<foreignObject class="sf-chi" data-c="${esc(c)}" x="${f1(x - 21)}" y="${f1(y + 1)}" width="15" height="15"><div xmlns="http://www.w3.org/1999/xhtml" title="${esc(CH[c]?.name || c)}">${chIcon(c, true)}</div></foreignObject>`; });
       const tfs = Math.max(8, Math.min(10, sx * 0.4)); // 구분 이름 글자: 칸이 좁으면 작게 (두 줄 이름끼리 안 겹치게)
       ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a class="sf-tl" data-t="${t}" href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c};font-size:${tfs}px">${(() => { const w = ITYPE[t].name.split(/\s*・\s*/); return w.length > 1 ? `<tspan x="${f1(x + 6)}" dy="${f1(-tfs * 0.4)}">${w[0]}</tspan><tspan x="${f1(x + 6)}" dy="${f1(tfs * 1.02)}">${w[1]}</tspan>` : w[0]; })()}</text></a>`; });
-      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}<g class="sf-guide"></g></svg></div>`;
+      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
     })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
     const ak = {};
