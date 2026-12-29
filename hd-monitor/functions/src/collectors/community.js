@@ -101,7 +101,11 @@ export function parseBoardList(html, ad) {
 // 제목에 차종·브랜드는 없지만 차 고장·정비 이야기로 보이는 글 (예: '차량 주행 소음 잡기 힘드네요' — GV70은 본문에만 있음)
 //  → 본문을 한 번 읽어서 차종·이슈어를 본문까지 보고 거름 (게시판마다 한 번에 최대 4건)
 export const TROUBLE_TITLE = /소음|잡소리|고장|결함|불량|누수|누유|떨림|진동|경고등|방전|시동|변속|미션|엔진|브레이크|제동|정비|수리|교체|블루\s*핸즈|하이\s*테크|서비스\s*센터|센터|부품|재고|결품|리콜|무상|보증|AS\b|에이에스|화재|급발진|사고|문제|증상|이상해|이상한|말썽|하자|녹|부식|도장|단차|에어컨|히터|배터리/i;
-const BODY_MAX = 4;
+const BODY_MAX = 6;
+// 자동차 전용 게시판 (클리앙 자동차당 · 보배드림 국산차): 제목에 고장 말이 없어도 새 글은 본문까지 읽음 ('이거 정상인가요?' 같은 글도 빠짐없이)
+export const CAR_BOARD = new Set(["clien:cm_car", "bobae:national"]);
+// 제목에 이미 차종·브랜드가 있으면 제목만으로 걸러지므로 본문은 고장 말이 있을 때만 읽음
+const HAS_CAR = /현대|제네시스|genesis|hyundai|그랜저|쏘나타|아반떼|싼타페|팰리세이드|투싼|코나|캐스퍼|스타리아|포터|아이오닉|넥쏘|베뉴|G[789]0|GV[0-9]{2}|EQ900/i;
 export function boardBody(html) {
   const $ = cheerio.load(html);
   const el = $(".post_article, .post_content, .bodyCont, .board-contents, #bodyCont, article").first();
@@ -139,7 +143,7 @@ export async function collectCommunity({ settings, log }) {
     if (top.length) seenDoc[b.ad.key] = top.slice(0, 120);
     // 고장·정비 이야기로 보이는 새 글은 본문을 읽어 둠 (처음 읽는 게시판은 건너뜀)
     if (!first && b.ad.channel !== "ppomppu") {
-      const want = out.filter((x) => x.sourceId === b.ad.key && TROUBLE_TITLE.test(x.title)).slice(0, BODY_MAX);
+      const want = out.filter((x) => x.sourceId === b.ad.key && (TROUBLE_TITLE.test(x.title) || (CAR_BOARD.has(b.ad.key) && !HAS_CAR.test(x.title)))).slice(0, BODY_MAX);
       for (const x of want) {
         try { x.desc = boardBody(await fetchHtml(x.url, { Referer: b.ad.listUrl(1) })); bodies++; } catch { /* 못 읽으면 제목만으로 */ }
         await sleep(700 + Math.random() * 900);

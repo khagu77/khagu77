@@ -1,11 +1,18 @@
-// 점검(읽기 전용): 클리앙 19316334 글이 수집됐는지 · 오늘 클리앙 수집 현황
-import { db } from "./src/db.js";
-const since = new Date(Date.now() - 30 * 3600e3);
-const s = await db.collection("posts").where("collectedAt", ">=", since).get();
-let n = 0;
-for (const d of s.docs) { const p = d.data(); if (p.channel !== "clien") continue; n++;
-  if (String(p.url || "").includes("19316334") || /주행 소음 잡기/.test(p.title || "")) console.log(" R 찾음", d.id, JSON.stringify({ t: p.title, isIssue: p.isIssue, excluded: p.excluded, garbage: p.garbage, itype: p.itype, kw: p.kw, kwGroups: p.kwGroups, sent: p.sentiment, at: p.collectedAt?.toDate?.(), pub: p.publishedAt?.toDate?.(), reason: p.reason || p.dropReason || p.exReason }));
-}
-console.log(" R 클리앙 30시간", n);
-const st = (await db.doc("state/clien").get()).data(); if (st) console.log(" R 상태", JSON.stringify(st).slice(0, 400));
+// 사용자 승인: 빠졌던 클리앙 자동차당 글 1건 수집 (본문까지 읽어 분류 · 관리자 (사용자 요청))
+import { db, getSettings } from "./src/db.js";
+import { buildContext } from "./src/classify.js";
+import { fetchHtml } from "./src/util.js";
+import { boardBody } from "./src/collectors/community.js";
+import { ingest } from "./src/store.js";
+const url = "https://www.clien.net/service/board/cm_car/19316334";
+const html = await fetchHtml(url, { Referer: "https://www.clien.net/service/board/cm_car" });
+const desc = boardBody(html);
+const tm = html.match(/<title>([^<]+)<\/title>/); const title = (tm ? tm[1] : "").replace(/\s*:\s*클리앙\s*$/, "").trim();
+const dm = html.match(/(20\d\d-\d\d-\d\d \d\d:\d\d:\d\d)/); const postedAt = dm ? new Date(dm[1].replace(" ", "T") + "+09:00") : null;
+console.log(" R 읽음", title, "본문", desc.length, "작성", postedAt?.toISOString());
+const ctx = buildContext(await getSettings());
+const log = [];
+const created = await ingest([{ channel: "clien", title, desc, url, source: "클리앙 자동차당", sourceId: "clien:cm_car", postedAt, requireMatch: true, via: "community" }], ctx, log);
+console.log(" R 저장", created.length, log.join(" | ").slice(0, 300));
+for (const c of created) { await db.doc(`posts/${c.id}`).update({ addedBy: "관리자 (사용자 요청)" }).catch(() => {}); const p = (await db.doc(`posts/${c.id}`).get()).data(); console.log(" R 글", c.id, JSON.stringify({ isIssue: p.isIssue, itype: p.itype, kw: p.kw, targets: p.targets, sent: p.sentiment, cats: p.cats })); }
 process.exit(0);
