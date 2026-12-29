@@ -579,6 +579,7 @@ export async function render(root, store) {
       el.addEventListener("mouseover", (e) => {
         const a = e.target.closest?.(".sf-pt"), box = a?.closest(".ity-b-ch");
         if (!a || !box) return;
+        clearTimeout(el._sfHideT);
         // 말풍선은 화면 맨 위층(body)에 띄워 카드 밖으로도 나올 수 있게 · 그래프를 덜 가리게 기본은 점 위쪽
         let tip = document.querySelector("body > .sf-tip");
         if (!tip) { tip = document.createElement("div"); tip.className = "sf-tip"; tip.setAttribute("aria-hidden", "true"); document.body.appendChild(tip); }
@@ -640,7 +641,10 @@ export async function render(root, store) {
       };
       el.addEventListener("mouseout", (e) => {
         const a = e.target.closest?.(".sf-pt");
-        if (a && !a.contains(e.relatedTarget) && el._ptr !== "touch") sfHide(a.closest("svg"));
+        // 바로 다른 점으로 옮겨 가면 끄지 않고 바로 바꿈 (껐다 켜면서 그래프 전체가 밝아졌다 어두워져 번쩍임)
+        if (a && !a.contains(e.relatedTarget) && el._ptr !== "touch") { const svg = a.closest("svg"); clearTimeout(el._sfHideT);
+          // 그래프 밖으로 나가면 바로 끄고, 그래프 안에서 점 사이를 지나는 중이면 잠깐 기다림
+          if (!e.relatedTarget?.closest?.(".ity-surf")) sfHide(svg); else el._sfHideT = setTimeout(() => sfHide(svg), 400); }
       });
       // 터치(모바일): 첫 번째 탭 = 말풍선 · 안내선만 · 같은 점을 한 번 더 탭 = 그 글 목록으로
       el.addEventListener("pointerdown", (e) => { el._ptr = e.pointerType; }, true);
