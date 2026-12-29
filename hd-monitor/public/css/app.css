@@ -3041,3 +3041,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-accident .ity-tag { animation: none; }
 .ity-accident .ity-tag::after { animation: ityPulse2 2.6s ease-in-out infinite; }
 @keyframes ityPulse2 { 50% { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ic) 75%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--ic) 75%, transparent), inset -1px 0 0 color-mix(in srgb, var(--ic) 75%, transparent), 0 0 10px color-mix(in srgb, var(--ic) 35%, transparent); } }
+/* 품질 이슈 차종 TOP 10: 칸 높이에 맞춰 줄 간격 자동 (10줄까지) */
+.ity-row2 > .ity-box:nth-child(3) { display: flex; flex-direction: column; }
+.ity-qms { flex: 1; min-height: 0; gap: 0; justify-content: space-between; }
+.ity-qm { min-height: 0; }
+.ity-qm .ity-qcar { height: 18px; }
+.ity-qms { justify-content: flex-start; }
+.ity-qm { flex: 0 0 10%; } /* 10줄이 칸을 꼭 채움 · 적으면 위에서부터 같은 간격 */

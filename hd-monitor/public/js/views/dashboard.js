@@ -485,10 +485,10 @@ export async function render(root, store) {
       return `<a href="#/posts/it-${t}?sent=neg,abuse&period=${pq}"><title>${ITYPE[t].name} ${n}건 중 부정·단순비난 ${v}% — 눌러서 보기</title><text class="rd-l${n ? "" : " rd-none"}" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anc}"><tspan class="rd-n" style="fill:${ITYPE[t].c}">${ITYPE[t].name}</tspan><tspan class="rd-v${v >= 60 ? " hot" : ""}" dx="5">${n ? `${v}%` : "–"}</tspan></text></a>`;
     }).join("");
     const sents = tn ? `<div class="ity-radar"><div class="ity-rd-box"><svg viewBox="0 0 ${RW} ${RH}" preserveAspectRatio="xMidYMid meet">${grid}<g class="rd-shape"><polygon class="rd-pos" points="${poly((t) => rate(t, ["pos"]))}"/><polygon class="rd-neg" points="${poly((t) => rate(t, ["neg", "abuse"]))}"/>${dots}</g>${labels}</svg></div><div class="ity-rd-lg"><span class="neg"><i></i>부정·단순비난</span><span class="pos"><i></i>긍정</span><span class="mut">바깥 선 = 100%</span></div></div>` : `<div class="empty">구분된 이슈 글이 없어요</div>`;
-    // 품질 이슈 많은 차종 TOP 8
+    // 품질 이슈 많은 차종 TOP 10
     const qm = {};
     for (const d of ds) add(qm, data.by[d]?.qModel);
-    const qml = Object.entries(qm).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const qml = Object.entries(qm).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const qmax = Math.max(1, ...qml.map(([, v]) => v));
     const qtot = sum(qm);
     const qual = qml.length ? qml.map(([m, v], i) => `<a class="ity-qm" href="#/posts/it-quality?q=${encodeURIComponent(m)}&period=${pq}" title="품질 이슈 · ${esc(m)} ${v}건 — 눌러서 보기"><em class="${i < 3 ? "top" : ""}">${i + 1}</em>${mxCar(m, " ity-qcar")}<span>${esc(m)}</span><i style="width:${(v / qmax) * 100}%"></i><b>${fmtNum(v)}<small>${qtot ? Math.round((v / qtot) * 100) : 0}%</small></b></a>`).join("") : `<div class="empty">차종이 확인된 품질 글이 아직 없어요<br><small>(통계가 새로 쌓이는 중)</small></div>`;
