@@ -3276,3 +3276,8 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ity-surf .sf-guide.out .sf-gend, .ity-surf .sf-guide.out .sf-gfoot { animation-duration: .1s; }
 .ity-surf .sf-guide.out .sf-gl.run { animation-duration: .24s; animation-delay: .03s !important; }
 .ity-surf .sf-guide.out .sf-gl.drop { animation-duration: .13s; animation-delay: .26s !important; }
+
+/* 다른 점으로 바로 옮길 때: 더 빠른 되감기 (약 0.22초) 뒤 새 선 */
+.ity-surf .sf-guide.out.fast .sf-gend, .ity-surf .sf-guide.out.fast .sf-gfoot { animation-duration: .06s; }
+.ity-surf .sf-guide.out.fast .sf-gl.run { animation-duration: .13s; animation-delay: .02s !important; }
+.ity-surf .sf-guide.out.fast .sf-gl.drop { animation-duration: .07s; animation-delay: .15s !important; }

@@ -601,14 +601,24 @@ export async function render(root, store) {
         tip.classList.add("on");
         // 안내선: 점 → 바닥으로 내려가서 → 바닥 격자를 따라 채널 아이콘 쪽 · 구분 이름 쪽으로 쭉 뻗음
         const svg = a.closest("svg"), gd = svg.querySelector(".sf-guide"), v = (a.dataset.g || "").split(",").map(Number);
-        if (gd) { clearTimeout(el._sfOut); gd.classList.remove("out"); }
         if (gd && v.length === 8) {
           const [px, py, fx, fy, cx, cy, tx, ty] = v, col = ITYPE[t]?.c || "#fff";
-          const seg = (d, cls, delay) => `<path class="sf-gl ${cls}" d="${d}" style="--gc:${col};animation-delay:${delay}ms" pathLength="1"/>`;
-          gd.innerHTML = seg(`M${px} ${py}V${fy}`, "drop", 0) + seg(`M${fx} ${fy}L${cx} ${cy}`, "run", 180) + seg(`M${fx} ${fy}L${tx} ${ty}`, "run", 180)
-            + `<circle class="sf-gfoot" cx="${fx}" cy="${fy}" r="2" style="--gc:${col}"/><circle class="sf-gend" cx="${cx}" cy="${cy}" r="2.4" style="--gc:${col}"/><circle class="sf-gend" cx="${tx}" cy="${ty}" r="2.4" style="--gc:${col}"/>`;
-          svg.classList.add("sf-hov"); svg.style.setProperty("--gc", col);
-          svg.querySelectorAll(".sf-chi, .sf-tl").forEach((n) => n.classList.toggle("on", n.dataset.c === c || n.dataset.t === t));
+          const draw = () => {
+            gd.classList.remove("out", "fast");
+            const seg = (d, cls, delay) => `<path class="sf-gl ${cls}" d="${d}" style="--gc:${col};animation-delay:${delay}ms" pathLength="1"/>`;
+            gd.innerHTML = seg(`M${px} ${py}V${fy}`, "drop", 0) + seg(`M${fx} ${fy}L${cx} ${cy}`, "run", 180) + seg(`M${fx} ${fy}L${tx} ${ty}`, "run", 180)
+              + `<circle class="sf-gfoot" cx="${fx}" cy="${fy}" r="2" style="--gc:${col}"/><circle class="sf-gend" cx="${cx}" cy="${cy}" r="2.4" style="--gc:${col}"/><circle class="sf-gend" cx="${tx}" cy="${ty}" r="2.4" style="--gc:${col}"/>`;
+            svg.classList.add("sf-hov"); svg.style.setProperty("--gc", col);
+            svg.querySelectorAll(".sf-chi, .sf-tl").forEach((n) => n.classList.toggle("on", n.dataset.c === c || n.dataset.t === t));
+          };
+          clearTimeout(el._sfOut);
+          // 앞 선이 남아 있으면(다른 점으로 바로 옮김): 빠르게 되감은 뒤 새 점 선을 그림
+          if (gd.innerHTML) {
+            svg.classList.add("sf-hov");
+            svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on"));
+            gd.classList.remove("out", "fast"); void gd.getBoundingClientRect(); gd.classList.add("out", "fast");
+            el._sfOut = setTimeout(draw, 230);
+          } else draw();
         }
       });
       el.addEventListener("mouseout", (e) => {
