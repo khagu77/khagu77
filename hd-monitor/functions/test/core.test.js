@@ -1780,3 +1780,13 @@ test("전달용 복사 글: 한 기사에 별개 화재 여러 건이면 건마�
   const r = A.ruleBrief({ ...base, _body: "YTN 24시간 뉴스 채널입니다. 퇴근길 강변북로에서 승용차에 불이 났습니다." });
   assert.ok(!r || !/24시/.test(r.when || ""));
 });
+
+test("카톡 카드: 시간 초과 대비 그림 뺀 카드", async () => {
+  const K = await import("../src/kakao.js");
+  const c = { object_type: "feed", content: { title: "t", image_url: "https://x/y.jpg", image_width: 800, image_height: 400, link: {} }, buttons: [] };
+  const b = K.noImage(c);
+  assert.equal(b.content.image_url, undefined);
+  assert.equal(b.content.image_width, undefined);
+  assert.equal(c.content.image_url, "https://x/y.jpg");
+  assert.equal(K.noImage({ object_type: "feed", content: { title: "t" } }), null);
+});

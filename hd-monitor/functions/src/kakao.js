@@ -81,20 +81,35 @@ export async function kakaoSend(uid, text, linkUrl, secrets, buttonTitle = "게�
 
 // 카드(피드) 메시지: 채널 아이콘 · (유튜브는 썸네일) · 제목 · 날짜 · 버튼. 안 되면 글자 메시지로 대신 보냄
 export async function kakaoSendCard(uid, card, fallbackText, linkUrl, secrets) {
-  try { return await sendTemplate(uid, card, secrets); }
+  try { return await sendTemplate(uid, card, secrets, 2); } // 그림 카드는 2번까지 · 그다음은 그림 없이 (수집 시간 한도 안에 끝나게)
   catch (e) {
-    if (/토큰|만료|로그인|권한|KOE|401/.test(e.message) || netErr(e)) throw e; // 연결 문제·네트워크 오류는 글자로 보내도 안 되므로 그대로 알림 // 연결 문제는 글자로 보내도 안 되므로 그대로 알림
+    if (/토큰|만료|로그인|권한|KOE|401/.test(e.message)) throw e;
+    // 시간 초과: 카카오가 카드 그림(기사 사진)을 가져오다 늦어지는 경우가 있음 → 그림 없는 카드로 한 번, 그래도 안 되면 글자 메시지로
+    //  (같은 글이 18:05·18:25·19:02 계속 시간 초과로 두 사람 모두 못 받던 문제 · 카카오 자체가 안 되면 글자도 실패해 그대로 알림)
+    if (netErr(e)) {
+      const bare = noImage(card);
+      if (bare) { try { await sendOnce(uid, bare, secrets); return { fallback: `그림 없이 보냄 (${e.message})` }; } catch (e2) { if (!netErr(e2)) throw e2; } }
+      await sendOnce(uid, { object_type: "text", text: String(fallbackText).slice(0, 200), link: { web_url: linkUrl, mobile_web_url: linkUrl }, button_title: "게시물 보기" }, secrets);
+      return { fallback: `글자로 보냄 (${e.message})` };
+    } // 연결 문제·네트워크 오류는 글자로 보내도 안 되므로 그대로 알림 // 연결 문제는 글자로 보내도 안 되므로 그대로 알림
     await kakaoSend(uid, fallbackText, linkUrl, secrets);
     return { fallback: e.message };
   }
 }
 
+// 카드에서 바깥 그림(기사 사진)만 뺀 것 · 뺄 그림이 없으면 null
+export function noImage(card) {
+  if (!card?.content?.image_url) return null;
+  const c = JSON.parse(JSON.stringify(card));
+  delete c.content.image_url; delete c.content.image_width; delete c.content.image_height;
+  return c;
+}
 // 카카오 서버에 잠깐 연결이 안 될 때(fetch failed · 시간 초과)는 1.5초·4초 쉬고 다시 (최대 3번)
 const netErr = (e) => /fetch failed|aborted|timeout|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket/i.test(`${e?.message} ${e?.cause?.code || ""}`);
-async function sendTemplate(uid, tpl, secrets) {
+async function sendTemplate(uid, tpl, secrets, tries = 3) {
   for (let i = 0; ; i++) {
     try { return await sendOnce(uid, tpl, secrets); }
-    catch (e) { if (i >= 2 || !netErr(e)) throw e; await new Promise((ok) => setTimeout(ok, i ? 4000 : 1500)); }
+    catch (e) { if (i >= tries - 1 || !netErr(e)) throw e; await new Promise((ok) => setTimeout(ok, i ? 4000 : 1500)); }
   }
 }
 async function sendOnce(uid, tpl, secrets) {
