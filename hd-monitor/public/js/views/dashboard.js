@@ -467,23 +467,24 @@ export async function render(root, store) {
     // 구분별 성향 (부정 · 단순비난 · 중립 · 긍정 비율)
     const ss = {};
     for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeSent || {})) add((ss[t] ||= {}), o);
-    // 구분별 성향: 가운데 기준 왼쪽 = 부정·단순비난 · 오른쪽 = 긍정 · 중립은 가운데 흐리게 (위: 전체 고리)
-    const types = ITYPE_ORDER.filter((t) => sum(ss[t]));
-    const sTot = {}; for (const t of types) add(sTot, ss[t]);
+    // 구분별 부정 비율: 구분마다 큰 숫자 하나 (부정+단순비난 ÷ 그 구분 글) + 얇은 막대 하나
+    const sTot = {}; for (const t of ITYPE_ORDER) add(sTot, ss[t]);
     const tn = sum(sTot), tBad = (sTot.neg || 0) + (sTot.abuse || 0);
-    let sents = `<div class="empty">구분된 이슈 글이 없어요</div>`;
-    if (tn) {
-      const R0 = 26, C = 2 * Math.PI * R0; let off = 0;
-      const ring = SENT_ORDER.filter((k) => sTot[k]).map((k) => { const l = (sTot[k] / tn) * C; const el = `<circle r="${R0}" cx="32" cy="32" fill="none" stroke="var(${SENT[k].color})" stroke-width="9" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}"><title>${SENT[k].name} ${sTot[k]}건</title></circle>`; off += l; return el; }).join("");
-      const head = `<div class="ity-sh"><svg class="ity-ring" viewBox="0 0 64 64"><g transform="rotate(-90 32 32)">${ring}</g><text x="32" y="36" text-anchor="middle">${Math.round((tBad / tn) * 100)}%</text></svg><div class="ity-sh-t"><b>부정·비난 ${fmtNum(tBad)}건</b><span>이슈 글 ${fmtNum(tn)}건 중</span><div class="ity-lg">${SENT_ORDER.map((k) => `<span style="--ic:var(${SENT[k].color})"><i></i>${SENT[k].name}</span>`).join("")}</div></div></div>`;
-      const mx = Math.max(...types.map((t) => { const o = ss[t], n = sum(o); return Math.max(((o.neg || 0) + (o.abuse || 0) + (o.neu || 0) / 2) / n, ((o.pos || 0) + (o.neu || 0) / 2) / n); }));
-      const seg = (t, k, v, n) => v ? `<a href="#/posts/it-${t}?sent=${k}&period=${pq}" class="s-${k}" style="width:${(v / n / mx) * 100}%;background:var(${SENT[k].color})" title="${ITYPE[t].name} · ${SENT[k].name} ${v}건 (${Math.round((v / n) * 100)}%) — 눌러서 보기"></a>` : "";
-      const rows = types.map((t, i) => {
-        const o = ss[t], n = sum(o), bad = (o.neg || 0) + (o.abuse || 0), h = (o.neu || 0) / 2;
-        return `<div class="ity-dv" style="--d:${i * 70}ms"><span class="ity-sn" style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}<small>${fmtNum(n)}</small></span><b class="ity-pl${bad / n >= 0.5 ? " hot" : ""}">${Math.round((bad / n) * 100)}%</b><span class="ity-dl">${seg(t, "neu", h, n)}${seg(t, "abuse", o.abuse || 0, n)}${seg(t, "neg", o.neg || 0, n)}</span><span class="ity-dr">${seg(t, "neu", h, n)}${seg(t, "pos", o.pos || 0, n)}</span><b class="ity-pr">${Math.round(((o.pos || 0) / n) * 100)}%</b></div>`;
-      }).join("");
-      sents = `${head}<div class="ity-dvs"><div class="ity-dv-ax"><span>← 부정·비난</span><span>긍정 →</span></div>${rows}</div>`;
-    }
+    const sentAll = tn ? Math.round((tBad / tn) * 100) : null;
+    // 방사형(육각형): 축 6개 = 이슈 구분 · 빨간 면 = 부정·단순비난 비율 · 파란 선 = 긍정 비율 (바깥 테두리 = 100%)
+    const RW = 340, RH = 232, cx = RW / 2, cy = 112, rr = 72;
+    const pt = (i, v) => { const a = (-90 + i * 60) * Math.PI / 180; return [cx + Math.cos(a) * rr * v, cy + Math.sin(a) * rr * v]; };
+    const poly = (fn) => ITYPE_ORDER.map((t, i) => pt(i, fn(t)).map((x) => x.toFixed(1)).join(",")).join(" ");
+    const rate = (t, ks) => { const o = ss[t] || {}, n = sum(o); return n ? ks.reduce((x, k) => x + (o[k] || 0), 0) / n : 0; };
+    const grid = [0.25, 0.5, 0.75, 1].map((v) => `<polygon class="rd-g${v === 1 ? " rd-o" : ""}" points="${poly(() => v)}"/>`).join("") + ITYPE_ORDER.map((t, i) => { const [x, y] = pt(i, 1); return `<line class="rd-ax" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join("");
+    const dots = ITYPE_ORDER.map((t, i) => { const v = rate(t, ["neg", "abuse"]); const [x, y] = pt(i, v); return sum(ss[t]) ? `<circle class="rd-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" style="--ic:${ITYPE[t].c}"/>` : ""; }).join("");
+    const labels = ITYPE_ORDER.map((t, i) => {
+      const [x, y] = pt(i, 1.24), n = sum(ss[t]), v = Math.round(rate(t, ["neg", "abuse"]) * 100);
+      const anc = Math.abs(x - cx) < 4 ? "middle" : x > cx ? "start" : "end";
+      const dy = y < cy - rr * 0.9 ? -6 : y > cy + rr * 0.9 ? 12 : 0;
+      return `<a href="#/posts/it-${t}?sent=neg,abuse&period=${pq}"><title>${ITYPE[t].name} ${n}건 중 부정·단순비난 ${v}% — 눌러서 보기</title><text class="rd-l${n ? "" : " rd-none"}" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anc}"><tspan class="rd-n" style="fill:${ITYPE[t].c}">${ITYPE[t].name}</tspan><tspan class="rd-v${v >= 60 ? " hot" : ""}" dx="5">${n ? `${v}%` : "–"}</tspan></text></a>`;
+    }).join("");
+    const sents = tn ? `<div class="ity-radar"><div class="ity-rd-box"><svg viewBox="0 0 ${RW} ${RH}" preserveAspectRatio="xMidYMid meet">${grid}<g class="rd-shape"><polygon class="rd-pos" points="${poly((t) => rate(t, ["pos"]))}"/><polygon class="rd-neg" points="${poly((t) => rate(t, ["neg", "abuse"]))}"/>${dots}</g>${labels}</svg></div><div class="ity-rd-lg"><span class="neg"><i></i>부정·단순비난</span><span class="pos"><i></i>긍정</span><span class="mut">바깥 선 = 100%</span></div></div>` : `<div class="empty">구분된 이슈 글이 없어요</div>`;
     // 품질 이슈 많은 차종 TOP 8
     const qm = {};
     for (const d of ds) add(qm, data.by[d]?.qModel);
@@ -491,7 +492,7 @@ export async function render(root, store) {
     const qmax = Math.max(1, ...qml.map(([, v]) => v));
     const qtot = sum(qm);
     const qual = qml.length ? qml.map(([m, v], i) => `<a class="ity-qm" href="#/posts/it-quality?q=${encodeURIComponent(m)}&period=${pq}" title="품질 이슈 · ${esc(m)} ${v}건 — 눌러서 보기"><em class="${i < 3 ? "top" : ""}">${i + 1}</em>${mxCar(m, " ity-qcar")}<span>${esc(m)}</span><i style="width:${(v / qmax) * 100}%"></i><b>${fmtNum(v)}<small>${qtot ? Math.round((v / qtot) * 100) : 0}%</small></b></a>`).join("") : `<div class="empty">차종이 확인된 품질 글이 아직 없어요<br><small>(통계가 새로 쌓이는 중)</small></div>`;
-    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향</h4><div class="ity-srs">${sents}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.quality.c}">🔧 품질 이슈 차종 TOP</h4><div class="ity-qms">${qual}</div></div><div class="ity-stack"><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div></div>`;
+    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향${sentAll != null ? `<span class="ity-h-r">전체 <b>${sentAll}%</b></span>` : ""}</h4>${sents}</div><div class="ity-box"><h4 style="--ic:${ITYPE.quality.c}">🔧 품질 이슈 차종 TOP</h4><div class="ity-qms">${qual}</div></div><div class="ity-stack"><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div></div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
   }
   function drawSafe() {

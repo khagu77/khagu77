@@ -2939,3 +2939,53 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-dl, .ity-dr { align-self: stretch; } .ity-dl a, .ity-dr a { height: 14px; align-self: center; }
 .ity-dv { grid-template-columns: 110px 38px minmax(0, 1fr) minmax(0, 1fr) 34px; }
 .ity-dv-ax { padding-left: 148px; }
+
+/* 구분별 부정 비율: 2×3 칸 · 큰 숫자 + 얇은 막대 */
+.ity-row2 > .ity-box:nth-child(2) { display: flex; flex-direction: column; }
+.ity-box h4 .ity-h-r { margin-left: auto; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+.ity-box h4 .ity-h-r b { font-size: 13px; color: var(--text); margin-left: 3px; }
+.ity-box h4:has(.ity-h-r) { display: flex; align-items: center; }
+.ity-ng { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 8px; }
+.ity-nt { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 8px 10px; border-radius: 10px; background: rgba(127, 150, 220, .05); text-decoration: none; color: var(--text-2); transition: background .2s, transform .2s; min-height: 0; }
+.ity-nt:hover { background: rgba(127, 150, 220, .11); transform: translateY(-1px); }
+.ity-nt-h { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.ity-nt-h i { width: 7px; height: 7px; border-radius: 50%; background: var(--ic); flex: none; }
+.ity-nt-h small { margin-left: auto; font-size: 10.5px; color: var(--text-3); }
+.ity-nt b { font-size: 22px; font-weight: 800; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.ity-nt b em { font-style: normal; font-size: 12px; font-weight: 600; margin-left: 1px; color: var(--text-3); }
+.ity-nt.lv-hi b { color: #ff6b6b; } .ity-nt.lv-mid b { color: #f5a524; } .ity-nt.lv-none b { color: var(--text-3); }
+.ity-nt-bar { height: 4px; border-radius: 2px; background: rgba(127, 150, 220, .14); overflow: hidden; }
+.ity-nt-bar s { display: block; height: 100%; border-radius: 2px; background: var(--ic); animation: ityBar .8s var(--ease) both; transform-origin: left; }
+.ity-nt.lv-none { pointer-events: none; opacity: .55; }
+@keyframes ityBar { from { transform: scaleX(0); } }
+:root[data-theme="light"] .ity-nt { background: rgba(30, 50, 110, .04); }
+.ity-ng { gap: 6px; }
+.ity-nt { padding: 6px 10px; gap: 2px; }
+.ity-nt b { font-size: 20px; }
+.ity-row2 > .ity-box:nth-child(2) h4 { margin-bottom: 8px; }
+
+/* 구분별 성향: 방사형(육각형) */
+.ity-radar { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ity-radar svg { flex: 1; min-height: 0; width: 100%; overflow: visible; }
+.ity-radar .rd-g { fill: none; stroke: rgba(127, 150, 220, .13); stroke-width: 1; }
+.ity-radar .rd-g.rd-o { stroke: rgba(127, 150, 220, .28); fill: rgba(127, 150, 220, .035); }
+.ity-radar .rd-ax { stroke: rgba(127, 150, 220, .12); stroke-dasharray: 2 3; }
+.ity-radar .rd-shape { transform-box: view-box; transform-origin: 50% 48.3%; animation: rdIn 1s var(--ease) both; }
+.ity-radar .rd-neg { fill: rgba(255, 93, 108, .26); stroke: #ff5d6c; stroke-width: 1.8; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(255, 93, 108, .45)); }
+.ity-radar .rd-pos { fill: rgba(76, 141, 255, .10); stroke: #4c8dff; stroke-width: 1.2; stroke-dasharray: 3 2; stroke-linejoin: round; }
+.ity-radar .rd-dot { fill: var(--ic); stroke: var(--bg-2, #0f1830); stroke-width: 1.5; }
+.ity-radar .rd-l { font-size: 11.5px; font-weight: 600; }
+.ity-radar .rd-v { fill: var(--text); font-weight: 800; font-size: 12.5px; }
+.ity-radar .rd-v.hot { fill: #ff6b6b; }
+.ity-radar .rd-none { opacity: .45; }
+.ity-radar a:hover .rd-n { text-decoration: underline; }
+.ity-rd-lg { display: flex; gap: 12px; justify-content: center; font-size: 11px; color: var(--text-3); }
+.ity-rd-lg i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.ity-rd-lg .neg i { background: #ff5d6c; } .ity-rd-lg .pos i { background: #4c8dff; }
+@keyframes rdIn { from { transform: scale(0); opacity: 0; } }
+:root[data-theme="light"] .ity-radar .rd-g { stroke: rgba(30, 50, 110, .14); }
+.ity-radar { position: relative; }
+.ity-radar .ity-rd-box { position: relative; flex: 1; min-height: 0; }
+.ity-radar .ity-rd-box svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ity-rd-lg { margin-top: 2px; }
+.ity-radar .rd-l { font-size: 14px; } .ity-radar .rd-v { font-size: 15px; }
