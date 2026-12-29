@@ -98,12 +98,25 @@ export function parseBoardList(html, ad) {
   return [...best.values()];
 }
 
+// 제목에 차종·브랜드는 없지만 차 고장·정비 이야기로 보이는 글 (예: '차량 주행 소음 잡기 힘드네요' — GV70은 본문에만 있음)
+//  → 본문을 한 번 읽어서 차종·이슈어를 본문까지 보고 거름 (게시판마다 한 번에 최대 4건)
+export const TROUBLE_TITLE = /소음|잡소리|고장|결함|불량|누수|누유|떨림|진동|경고등|방전|시동|변속|미션|엔진|브레이크|제동|정비|수리|교체|블루\s*핸즈|하이\s*테크|서비스\s*센터|센터|부품|재고|결품|리콜|무상|보증|AS\b|에이에스|화재|급발진|사고|문제|증상|이상해|이상한|말썽|하자|녹|부식|도장|단차|에어컨|히터|배터리/i;
+const BODY_MAX = 4;
+export function boardBody(html) {
+  const $ = cheerio.load(html);
+  const el = $(".post_article, .post_content, .bodyCont, .board-contents, #bodyCont, article").first();
+  if (!el.length) return "";
+  el.find("script, style, .attached_file, .post_ccls").remove();
+  return decodeHtml(el.text()).replace(/\s+/g, " ").trim().slice(0, 2000);
+}
+
 export async function collectCommunity({ settings, log }) {
   // 뽐뿌는 서버 접속을 막아서 크롬 수집 도우미가 담당 (설정에서 서버 수집을 다시 켤 수 있음)
   const boards = (settings.boards || []).map((b) => ({ ...b, ad: boardAdapter(b.url) })).filter((b) => b.ad && (b.ad.channel !== "ppomppu" || settings.collect.serverPpomppu));
   if (!boards.length) return [];
   const seenDoc = await getState("community_seen");
   const out = [];
+  let bodies = 0;
   const res = await pool(boards, 3, async (b) => {
     const seen = new Set(seenDoc[b.ad.key] || []);
     const first = !seenDoc[b.ad.key];
@@ -124,11 +137,19 @@ export async function collectCommunity({ settings, log }) {
       await sleep(800 + Math.random() * 1200);
     }
     if (top.length) seenDoc[b.ad.key] = top.slice(0, 120);
+    // 고장·정비 이야기로 보이는 새 글은 본문을 읽어 둠 (처음 읽는 게시판은 건너뜀)
+    if (!first && b.ad.channel !== "ppomppu") {
+      const want = out.filter((x) => x.sourceId === b.ad.key && TROUBLE_TITLE.test(x.title)).slice(0, BODY_MAX);
+      for (const x of want) {
+        try { x.desc = boardBody(await fetchHtml(x.url, { Referer: b.ad.listUrl(1) })); bodies++; } catch { /* 못 읽으면 제목만으로 */ }
+        await sleep(700 + Math.random() * 900);
+      }
+    }
   });
   let fail = 0;
   for (const r of res) if (!r.ok) { fail++; if (fail <= 2) log.push(`커뮤니티: ${r.error.message}`); }
   await setState("community_seen", seenDoc);
-  log.push(`커뮤니티 게시판 ${boards.length}곳, 새 글 ${out.length}건${fail ? `, 실패 ${fail}` : ""}`);
+  log.push(`커뮤니티 게시판 ${boards.length}곳, 새 글 ${out.length}건${bodies ? ` (본문 읽음 ${bodies})` : ""}${fail ? `, 실패 ${fail}` : ""}`);
   return out;
 }
 

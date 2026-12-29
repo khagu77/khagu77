@@ -14,6 +14,9 @@ const SECURITY = /(개인\s*정보|고객\s*정보|정보|기술|기밀|자료|�
 // 신차 유출 글로 보는 채널 (자동차 커뮤니티·동호회·인스타그램 — 카톡 '유출 의심'과 같은 범위)
 const LEAK_CH = new Set(["bobae", "clien", "ppomppu", "cafe", "instagram"]);
 // 결품: 부품이 없어 정비가 늦어짐
+// '재고도 없고 · 재고가 없어서 · 전국 재고 부족' — 정비·교체 이야기 안에서만 결품 (신차 출고 재고 이야기는 뺌)
+const STOCK_NO = /(전국\s*(적으로)?\s*)?재고\s*(도|가|는|를)?\s*(없|부족|바닥|품절)/;
+const REPAIR_CTX = /교체|수리|정비|부품|블루\s*핸즈|하이\s*테크|서비스\s*센터|센터|입고|공임|AS|에이에스/i;
 const STOCK = /결품|부품\s*(이|을|은)?\s*(수급|부족|품절|재고\s*(없|부족)|없어|없다|없음|없대|없어서|없다고|안\s*(와|들어|나와)|미입고|입고\s*(대기|지연|안\s*돼|안\s*됨|안\s*된)|기다리|대기)|부품\s*난|수급\s*(지연|문제|부족|난|불안)|백\s*오더|backorder|입고\s*대기|부품\s*때문에\s*(몇|한)\s*(달|주)/i;
 // 응대: 블루핸즈·하이테크센터·직영 서비스·카마스터·영업점 등 정비·구매 응대 '불만'
 //  장소 이름만 나오는 글(블루핸즈 가서 고쳤어요 · 대리점 출고 홍보)은 응대가 아님 → 불만 말이 같이 있어야 함
@@ -66,7 +69,9 @@ export function autoIssueType(p) {
   const figOnly = boomKw.length > 0 && realKw(p).length < (p.kw || []).length && !realKw(p).some((k) => /화재|불|급발진|돌진|역주행|시동|전소|사고|충돌|추돌|사망|부상|전복|끼임|협착|추락|중상/.test(k));
   if (((g.includes("accident") || g.includes("work_safety")) && !figOnly) || safeKinds(p).length || ACC_CORE.test(kwT)) return "accident";
   const b = body(p);
-  if (STOCK.test(b)) return "stock";
+  // 커뮤니티·동호회 글은 본문 전체로 봄 (정비 이야기 끝에 '재고도 없고'가 나오는 경우가 많음) · 그 밖은 앞부분만
+  const full = ["clien", "bobae", "ppomppu", "cafe"].includes(p.channel) ? noFigBoom(`${title} ${String(p.descFull || p.desc || "").slice(0, 2000)}`) : b;
+  if (STOCK.test(full) || (STOCK_NO.test(full) && REPAIR_CTX.test(full))) return "stock";
   const qual = g.some((x) => QUALITY_G.has(x)) || QUALITY.test(b);
   if (SERVICE.test(b) && (SERVICE_BAD.test(b) || (!qual && SERVICE_WEAK.test(b)))) return "service";
   if (qual) return "quality";

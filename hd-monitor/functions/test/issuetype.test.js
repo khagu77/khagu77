@@ -66,3 +66,16 @@ test("이슈 구분: 비유로 쓴 '폭발'(관심 폭발 등)은 사건・사�
   assert.equal(autoIssueType(real), "accident");
   assert.deepEqual(safeKinds(real), ["fire"]);
 });
+
+test("결품: 커뮤니티 정비 글 본문 끝 '재고도 없고' · 신차 재고 이야기는 아님", () => {
+  const desc = "22년식 gv70 2.5 후륜 타는 중인데 87-95킬로에서 위이잉 소리가 나요. 블루핸즈에서 리어 디퍼런셜 교체했는데 소리가 안 잡혀서 하이테크 센터로 갔습니다. ".repeat(3) + "e-lsd 전국적으로 재고도 없고 1월쯤 교체하라며 오일만 교체해주더라구요";
+  assert.equal(autoIssueType(P({ title: "차량 주행 소음 잡기 힘드네요ㅠㅠ", desc: desc.slice(0, 400), descFull: desc, channel: "clien", kwGroups: ["quality"] })), "stock");
+  assert.notEqual(autoIssueType(P({ title: "그랜저 하이브리드 재고 없어서 출고 3개월", desc: "계약했는데 재고가 없대요", channel: "news" })), "stock");
+});
+
+test("커뮤니티: 고장·정비 제목이면 본문 읽기 대상 · 게시판 본문 뽑기", async () => {
+  const { TROUBLE_TITLE, boardBody } = await import("../src/collectors/community.js");
+  assert.ok(TROUBLE_TITLE.test("차량 주행 소음 잡기 힘드네요ㅠㅠ"));
+  assert.ok(!TROUBLE_TITLE.test("오늘 점심 뭐 먹지"));
+  assert.equal(boardBody('<div class="post_article"><p>gv70 소음</p><script>x</script> 재고도 없고</div>'), "gv70 소음 재고도 없고");
+});
