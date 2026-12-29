@@ -431,7 +431,7 @@ export async function render(root, store) {
     const cnt = Object.fromEntries(ITYPE_ORDER.map((t) => [t, tot(ds, t)]));
     const all = sum(cnt);
     const issue = ds.reduce((a, d) => a + (data.by[d]?.issue || 0), 0);
-    $q("#itySub").innerHTML = `<span class="cnt-basis">이슈 게시물 ${fmtNum(issue)}건 중 구분된 글 ${fmtNum(all)}건</span> ${subH(`${PL()} · 수집일 기준 · 담당자가 바꾼 구분 포함`)}`;
+    $q("#itySub").innerHTML = `<span class="cnt-basis">이슈 게시물 ${fmtNum(issue)}건 중 구분된 글 ${fmtNum(all)}건</span><span class="ity-info" tabindex="0" role="button" aria-label="구분된 글 설명">ⓘ<span class="ity-tipbox" role="tooltip"><b>구분된 ${fmtNum(all)}건</b> 이슈 글 중 내용을 보고 품질 · 응대 · 결품 · 사건・사고 · 보안・유출 · 리콜 6가지 중 하나로 나눈 글이에요.<br><b>나머지 ${fmtNum(Math.max(0, issue - all))}건</b> 이슈어에 걸렸지만 6가지 어디에도 딱 맞지 않는 글이에요. 예) 신차·가격 소식, 출고·시승 후기, 판매 실적, 업계 일반 기사, 관심 채널·동호회의 일상 글<br><small>구분이 틀리면 게시물 목록에서 배지를 눌러 바꿀 수 있어요.</small></span></span> ${subH(`${PL()} · 작성일 기준 · 담당자가 바꾼 구분 포함`)}`;
     const spark = period === 1 ? data.cur.slice(-7) : ds;
     const cards = ITYPE_ORDER.map((t) => {
       const n = cnt[t], p = tot(pv, t), d = n - p;
