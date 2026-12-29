@@ -374,7 +374,8 @@ function shareCause(p) {
 //  날짜: '21일'·'어제(20)'·'오늘(21일)'·'이날'·'어제' (어제·그제는 기사 날짜에서 빼서) · 글에 날짜가 없으면 짐작하지 않고 뺌
 const BRIEF_DAY = /(?:(어제|오늘|그제|그저께|지난|이날|전날)\s*\(\s*(\d{1,2})\s*일?\s*\)|(\d{1,2})일|(어제|오늘|그제|그저께|이날|전날))/;
 const BRIEF_AMPM = /(오전|오후|새벽|밤|낮|저녁|아침)/;
-const BRIEF_HM = /(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|(반))?\s*(쯤|께|경)?/;
+// '24시간'·'YTN 24'처럼 시간 길이·이름은 시각이 아님 (0~23시만 · '시간'·'시청'·'시내' 등 제외)
+const BRIEF_HM = /(?<!\d)([01]?\d|2[0-3])\s*시(?![간청내장민의작대])\s*(?:(\d{1,2})\s*분|(반))?\s*(쯤|께|경)?/;
 const BRIEF_VEH = /\s*(?:\d+(?:\.\d+)?\s*[톤t]\s*)?(?:승용차|SUV|트럭|화물차|버스|차량|택시|승합차|전기차|탑차|포터|봉고)/i;
 function dayWord(m, postDay, postDate) {
   if (!m) return "";
@@ -487,16 +488,35 @@ export async function newsOrig(p) {
 }
 // 전달 글의 기사 주소: 구글 뉴스 주소면 찾아 둔 원문 기사 주소로
 export const shareUrl = (p) => (/news\.google\./.test(p.url || "") && (p._orig || p.origUrl)) || p.url || "";
+// AI가 차량 자리 표시를 '***차량***'·'**차량**'·'[차량]'·'{{차량}}'처럼 흔들어 써도 {차량}으로 (AI 문장이 버려지고 규칙 문장으로 떨어지던 문제)
+// AI 문장 끝이 '돌진한'·'불이 난'·'꺼진'처럼 받침 ㄴ으로 끝나는 꾸밈말인가 ('불이 난'이 '~한'이 아니라고 버려지던 문제)
+const endsN = (t) => { const c = String(t).trim().slice(-1).charCodeAt(0) - 0xac00; return c >= 0 && c < 11172 && c % 28 === 4; };
+const carSlot = (b) => String(b || "").trim().replace(/(?:\*+|\{+|\[|［|【|<)\s*차량\s*(?:\*+|\}+|\]|］|】|>)/g, "{차량}");
+// 화재는 '{차량}이 불이 난'·'{차량}에 불이 난' → '{차량} 화재 발생' (조사 없이)
+const fireEnd = (b) => b.replace(/\{차량\}\s*(이|가|에서|에)?\s*(?:불이\s*난|불이\s*붙은|화재가\s*(?:발생|난)한?)$/, (_, j) => j === "에서" ? "{차량}에서 화재 발생" : "{차량} 화재 발생");
 export function shareText(p) {
   const kind = KIND[issueEmoji(p)];
   if (!kind) return "";
   const veh = shareVehicle(p);
-  let s = String(p._aiBrief || p.aiBrief || "").trim();
-  if (!/\{차량\}/.test(s) || !/한$/.test(s)) s = "";
+  let s = carSlot(p._aiBrief || p.aiBrief);
+  if (!/\{차량\}/.test(s) || !endsN(s)) s = "";
+  // 한 기사에 별개 사건이 여러 건(예: 서로 다른 곳 차량 화재 2건): 사건마다 한 줄씩 묶어 한 글로
+  const many = (p._aiBriefs || p.aiBriefs || []).map(carSlot).filter((b) => b.length >= 8 && endsN(b));
+  if (many.length >= 2) {
+    const one = (b) => {
+      // 건마다 차가 달라 AI가 그 사건에 적힌 차 표기를 직접 씀 (혹시 {차량}이 남으면 '차량')
+      let t = b.replace(/\{차량\}/g, "차량");
+      if (kind === "fire") t = t.replace(/\s*(이|가|에서|에)?\s*(?:불이\s*난|불이\s*붙은|화재가\s*(?:발생|난)한?)$/, (_, j) => (j === "에서" ? "에서 화재 발생" : " 화재 발생"));
+      return t;
+    };
+    const name = { fire: "차량 화재", crash: "돌진 사고", sudden: "급발진 주장 사고", wrong: "역주행 사고", stall: "주행 중 시동꺼짐 사고" }[kind] || "사고";
+    return `${name} ${many.length}건 기사 공유합니다.\n${many.map((b, i) => `${"①②③④⑤"[i]} ${one(b)}`).join("\n")}\n\n${shareUrl(p)}`.trim();
+  }
   // AI 문장에 장소가 빠졌는데 기사 문장에서 장소가 찾아지면 규칙 문장으로 (예: '22일 오전 11시 46분쯤 {차량}에 불이 난')
   if (s) { const rb0 = ruleBrief(p); const k = rb0?.place && rb0.place.replace(/^(?:[가-힣]+(?:도|특별시|광역시)\s+)/, "").split(/\s+/)[0]; if (k && k.length >= 2 && !s.includes(k)) s = ""; }
   if (s) {
-    s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)?/, (_, j) => `${veh}${j ? josa(veh, j) : ""}`).replace(/\{차량\}/g, veh);
+    if (kind === "fire") s = fireEnd(s);
+    s = s.replace(/\{차량\}\s*(이|가|은|는|을|를)(?=\s|$)/, (_, j) => `${veh}${josa(veh, j)}`).replace(/\{차량\}/g, veh);
     // 화재는 '…에서 화재 발생'으로 끝맺음 ('불이 난'·'화재가 발생한' → '화재 발생')
     if (kind === "fire") s = s.replace(/(?:불이\s*난|불이\s*붙은|화재가\s*(?:발생|난)한?)$/, "화재 발생");
   } else {
@@ -908,6 +928,7 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
         if (r.body && r.body !== "불명") p._aiBody = r.body;
         if (r.harm) p._aiHarm = r.harm;
         if (r.brief) p._aiBrief = r.brief;
+        if (r.briefs?.length >= 2) p._aiBriefs = r.briefs;
         // 사건사고 모음 기사(제목은 다른 사건 · 알림 종류 사건은 본문에): 차종·원인·인명 피해는 AI가 읽은 그 사건 기준 · 사진은 다른 사건일 수 있어 사진 차종 판별 안 함
         if (r.multi) {
           p._multi = true; if (!r.body || r.body === "불명") delete p._aiBody;
@@ -1034,7 +1055,8 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
     // AI가 읽은 사건 한 문장도 글에 남김 (나중에 관리자가 직접 공유할 때 '전달용 복사하기'에 씀)
     const briefOf = new Map(picked.filter((p) => p._aiBrief).map((p) => [p.id, p._aiBrief]));
     const origOf = new Map(picked.filter((p) => p._orig).map((p) => [p.id, p._orig]));
-    for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20), ...(briefOf.has(id) ? { aiBrief: briefOf.get(id) } : {}), ...(origOf.has(id) ? { origUrl: origOf.get(id) } : {}) });
+    const briefsOf = new Map(picked.filter((p) => p._aiBriefs?.length >= 2).map((p) => [p.id, p._aiBriefs]));
+    for (const [id, names] of perPost) batch.update(db.doc(`posts/${id}`), { alerted: true, alertedAt: new Date(), alertedTo: names.slice(0, 20), ...(briefOf.has(id) ? { aiBrief: briefOf.get(id) } : {}), ...(briefsOf.has(id) ? { aiBriefs: briefsOf.get(id) } : {}), ...(origOf.has(id) ? { origUrl: origOf.get(id) } : {}) });
     await batch.commit().catch((e) => log.push(`발송 표시 실패: ${e.message}`));
   }
   // 웹 푸시 (등록한 기기 · 폰이 잠겨 있어도)

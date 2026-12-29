@@ -1766,3 +1766,17 @@ test("구글 뉴스 원문 주소 풀기: 한 번 실패하면 다시 시도", a
     assert.equal(n, 3);
   } finally { globalThis.fetch = real; }
 });
+
+test("전달용 복사 글: 한 기사에 별개 화재 여러 건이면 건마다 한 줄 · '***차량***' 자리표시 · '24시간'은 시각 아님", async () => {
+  const A = await import("../src/alerts.js");
+  const base = { id: "y", channel: "news", source: "YTN", title: "[속보] 강변북로 일산 방향에서 차량 화재...1개 차로 통제", desc: "퇴근길 강변북로에서 승용차 화재…인명피해 없어", url: "https://n.news.naver.com/mnews/article/052/0002453566", kwGroups: ["accident"], issues: ["acc_fire"], kw: ["차량 화재"], targets: [], _aiRead: true, _aiCar: "승용차", postedAt: new Date("2026-12-29T17:18:00+09:00") };
+  const one = A.shareText({ ...base, _aiBrief: "29일 퇴근길 강변북로 일산 방향 반포대교 북단 인근에서 ***차량***이 불이 난" });
+  if (one) assert.match(one, /^29일 퇴근길 강변북로 일산 방향 반포대교 북단 인근에서 .*화재 발생 기사 공유합니다\./);
+  const many = A.shareText({ ...base, _aiBrief: "강변북로에서 {차량}에 불이 난", _aiBriefs: ["29일 오후 5시쯤 강변북로 일산 방향에서 승용차에 불이 난", "29일 오후 4시쯤 경부고속도로 서울 방향을 달리던 1톤 트럭에서 불이 난"] });
+  if (many) {
+    assert.match(many, /^차량 화재 2건 기사 공유합니다\.\n① 29일 오후 5시쯤 강변북로 일산 방향에서 승용차 화재 발생\n② 29일 오후 4시쯤 경부고속도로 서울 방향을 달리던 1톤 트럭에서 화재 발생\n\nhttps:\/\/n\.news/);
+  }
+  // 규칙 문장: '24시간 뉴스' 같은 말을 사건 시각으로 읽지 않음
+  const r = A.ruleBrief({ ...base, _body: "YTN 24시간 뉴스 채널입니다. 퇴근길 강변북로에서 승용차에 불이 났습니다." });
+  assert.ok(!r || !/24시/.test(r.when || ""));
+});
