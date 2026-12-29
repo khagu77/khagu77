@@ -3083,3 +3083,24 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 :root[data-theme="light"] .ity-bar a { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .ity-bar a::before { z-index: -1; }
 .ity-b-ch .ity-r::before { opacity: .6; }
+
+/* 채널별 이슈 구분: 3D 면 그래프 */
+.ity-b-ch { display: flex; flex-direction: column; }
+.ity-surf { position: relative; flex: 1; min-height: 0; }
+.ity-surf svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ity-surf .sf-grid { stroke: rgba(140, 160, 210, .14); stroke-width: 1; }
+.ity-surf .sf-ax { stroke: rgba(170, 185, 220, .5); stroke-width: 1; }
+.ity-surf .sf-q { stroke-width: 1; stroke-opacity: .9; stroke-linejoin: round; animation: sfIn .7s var(--ease) both; animation-delay: var(--d); transition: fill-opacity .2s; }
+@keyframes sfIn { from { opacity: 0; } }
+.ity-surf .sf-hit { fill: transparent; cursor: pointer; }
+.ity-surf .sf-dot { fill: #fff; stroke: var(--ic); stroke-width: 1.4; pointer-events: none; opacity: .85; }
+.ity-surf .sf-dot.top { opacity: 1; }
+.ity-surf a:hover .sf-dot { r: 3.6; opacity: 1; filter: drop-shadow(0 0 4px var(--ic)); }
+.ity-surf .sf-v { font-size: 10px; font-weight: 800; pointer-events: none; }
+.ity-surf .sf-ch { font-size: 10px; fill: rgba(200, 210, 235, .75); }
+.ity-surf .sf-t { font-size: 10px; font-weight: 600; }
+.ity-surf a:hover .sf-t { text-decoration: underline; }
+:root[data-theme="light"] .ity-surf .sf-ch { fill: rgba(40, 50, 80, .75); }
+:root[data-theme="light"] .ity-surf .sf-grid { stroke: rgba(30, 50, 110, .14); }
+:root[data-theme="light"] .ity-surf .sf-ax { stroke: rgba(30, 50, 110, .4); }
+.ity-surf { min-height: 226px; }

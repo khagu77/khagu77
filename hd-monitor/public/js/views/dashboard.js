@@ -448,11 +448,48 @@ export async function render(root, store) {
     const m = {};
     for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeCh || {})) for (const [c, v] of Object.entries(o)) ((m[c] ||= {})[t] = (m[c][t] || 0) + v);
     const chs = CH_ORDER.filter((c) => m[c] && sum(m[c])).sort((a, b) => sum(m[b]) - sum(m[a]));
-    const cmax = Math.max(1, ...chs.map((c) => sum(m[c])));
-    const table = chs.length ? `<div class="ity-mx">${chs.map((c) => {
-      const row = m[c], rs = sum(row);
-      return `<div class="ity-r"><span class="ity-cn">${chIcon(c, true)}${esc(CH[c]?.name || c)}</span><span class="ity-bar" style="width:${(rs / cmax) * 100}%">${ITYPE_ORDER.filter((t) => row[t]).map((t) => `<a href="#/posts/it-${t}?ch=${c}&period=${pq}" style="flex:${row[t]};--ic:${ITYPE[t].c}" title="${esc(CH[c]?.name || c)} · ${ITYPE[t].name} ${row[t]}건 — 눌러서 보기">${(row[t] / rs) >= 0.12 ? row[t] : ""}</a>`).join("")}</span><b>${fmtNum(rs)}</b></div>`;
-    }).join("")}<div class="ity-lg">${ITYPE_ORDER.map((t) => `<span style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}</span>`).join("")}</div></div>` : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
+    // 3D 면 그래프: 바닥 = 채널 × 이슈 구분 · 높이 = 글 수 (반투명 면 + 얇은 선) · 점에 마우스 = 숫자 · 누르면 그 글 목록
+    const table = chs.length ? (() => {
+      const C = chs.slice(0, 7), nI = C.length, nJ = ITYPE_ORDER.length;
+      const Z = (i, j) => m[C[i]]?.[ITYPE_ORDER[j]] || 0;
+      const max = Math.max(1, ...C.flatMap((c) => Object.values(m[c])));
+      const W = 460, H = 228, span = nI - 1 + nJ - 1;
+      // 채널 수에 맞춰 크기·위치를 정함 (왼쪽 채널 이름 · 오른쪽 구분 이름 · 아래 글자가 잘리지 않게)
+      const sx = (W - 124) / Math.max(1, span), sy = Math.min(14, 128 / Math.max(1, span));
+      const ox = 64 + (nJ - 1) * sx, oy = H - 16 - span * sy, hz = Math.min(92, oy - 14);
+      const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
+      const f1 = (n) => n.toFixed(1);
+      const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
+      let g = "";
+      for (let i = 0; i < nI; i++) g += ln(P(i, 0, 0), P(i, nJ - 1, 0), "sf-grid");
+      for (let j = 0; j < nJ; j++) g += ln(P(0, j, 0), P(nI - 1, j, 0), "sf-grid");
+      const o = P(0, 0, 0);
+      g += ln(o, [o[0], o[1] - hz - 6], "sf-ax") + ln(o, P(nI - 0.4, 0, 0), "sf-ax") + ln(o, P(0, nJ - 0.4, 0), "sf-ax");
+      const quads = [];
+      for (let i = 0; i < Math.max(1, nI - 1); i++) for (let j = 0; j < nJ - 1; j++) quads.push([i, j]);
+      quads.sort((x, y) => (x[0] + x[1]) - (y[0] + y[1]));
+      const ii = (i) => Math.min(i, nI - 1);
+      for (const [i, j] of quads) {
+        const zs = [Z(i, j), Z(ii(i + 1), j), Z(ii(i + 1), j + 1), Z(i, j + 1)];
+        const hi = zs.indexOf(Math.max(...zs));
+        const col = ITYPE[ITYPE_ORDER[hi === 0 || hi === 1 ? j : j + 1]].c;
+        const op = 0.12 + (zs.reduce((x, y) => x + y, 0) / 4 / max) * 0.55;
+        const ps = [P(i, j, zs[0]), P(ii(i + 1), j, zs[1]), P(ii(i + 1), j + 1, zs[2]), P(i, j + 1, zs[3])];
+        g += `<polygon class="sf-q" style="--d:${(i + j) * 40}ms" points="${ps.map((p) => p.map(f1).join(",")).join(" ")}" fill="${col}" fill-opacity="${op.toFixed(2)}" stroke="${col}"/>`;
+      }
+      // 점: 모든 칸 (마우스 = 숫자 · 누르면 목록) · 채널마다 가장 많은 구분은 숫자 표시
+      C.forEach((c, i) => {
+        let bj = 0; ITYPE_ORDER.forEach((t, j) => { if (Z(i, j) > Z(i, bj)) bj = j; });
+        ITYPE_ORDER.forEach((t, j) => {
+          const z = Z(i, j); if (!z) return;
+          const [x, y] = P(i, j, z), top = j === bj;
+          g += `<a href="#/posts/it-${t}?ch=${c}&period=${pq}"><title>${esc(CH[c]?.name || c)} · ${ITYPE[t].name} ${z}건 — 눌러서 보기</title><circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/>${top ? `<text class="sf-v" x="${f1(x + 5)}" y="${f1(y - 5)}" style="fill:${ITYPE[t].c}">${z}</text>` : ""}</a>`;
+        });
+      });
+      C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<text class="sf-ch" x="${f1(x - 6)}" y="${f1(y + 12)}" text-anchor="end">${esc(CH[c]?.name || c)}</text>`; });
+      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c}">${ITYPE[t].name}</text></a>`; });
+      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
+    })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
     const ak = {};
     for (const d of ds) add(ak, data.by[d]?.accKw);
