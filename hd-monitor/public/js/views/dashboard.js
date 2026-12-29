@@ -488,6 +488,12 @@ export async function render(root, store) {
         const ps = [P(i, j, zs[0]), P(ii(i + 1), j, zs[1]), P(ii(i + 1), j + 1, zs[2]), P(i, j + 1, zs[3])];
         g += `<polygon class="sf-q" style="--d:${(i + j) * 40}ms" points="${ps.map((p) => p.map(f1).join(",")).join(" ")}" fill="${col}" fill-opacity="${op.toFixed(2)}" stroke="${col}"/>`;
       }
+      // 선: 채널별(한 채널 안에서 구분끼리 잇는 선) = 실선 · 이슈별(같은 구분을 채널끼리 잇는 선) = 얇고 촘촘한 점선
+      {
+        const seg = (p, q, col, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}"/>`;
+        for (let i = 0; i < nI; i++) for (let j = 0; j < nJ - 1; j++) { const k = Z(i, j) >= Z(i, j + 1) ? j : j + 1; g += seg(P(i, j, Z(i, j)), P(i, j + 1, Z(i, j + 1)), ITYPE[ITYPE_ORDER[k]].c, "sf-lc"); }
+        for (let j = 0; j < nJ; j++) for (let i = 0; i < nI - 1; i++) g += seg(P(i, j, Z(i, j)), P(i + 1, j, Z(i + 1, j)), ITYPE[ITYPE_ORDER[j]].c, "sf-li");
+      }
       // 점: 모든 칸 (마우스 = 숫자 · 누르면 목록) · 채널마다 가장 많은 구분은 숫자 표시
       C.forEach((c, i) => {
         let bj = 0; ITYPE_ORDER.forEach((t, j) => { if (Z(i, j) > Z(i, bj)) bj = j; });

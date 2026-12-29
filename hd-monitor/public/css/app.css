@@ -3201,3 +3201,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic { width: 12px; height: 12px; flex: none; dis
 body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg * { fill: #fff; }
 /* 3D 면 그래프: 이슈별 면을 잇는 선은 얇고 촘촘한 점선 */
 .ity-surf .sf-q { stroke-width: .75; stroke-dasharray: 1.6 1.4; stroke-linecap: round; stroke-opacity: 1; }
+/* 면 테두리 대신 선을 따로: 채널별 = 실선 · 이슈별 = 점선 */
+.ity-surf .sf-q { stroke: none !important; stroke-dasharray: none; }
+.ity-surf .sf-lc { stroke-width: 1; stroke-opacity: .9; stroke-linecap: round; animation: sfIn .7s var(--ease) both; }
+.ity-surf .sf-li { stroke-width: .75; stroke-dasharray: 1.6 1.4; stroke-linecap: round; animation: sfIn .7s var(--ease) both; }
