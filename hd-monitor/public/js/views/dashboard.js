@@ -546,7 +546,8 @@ export async function render(root, store) {
         const a = e.target.closest?.(".sf-pt"), box = a?.closest(".ity-surf"), tip = box?.querySelector(".sf-tip");
         if (!a || !tip) return;
         const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
-                tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div>`;
+                let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
+        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
         const r = a.querySelector(".sf-dot").getBoundingClientRect(), br = box.getBoundingClientRect();
         tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
         tip.style.left = `${r.left + r.width / 2 - br.left}px`;
