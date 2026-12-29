@@ -462,9 +462,15 @@ export function modelsIn(p, max = 3) {
     if (!m0) continue;
     const m = (/^(아이오닉|IONIQ)/i.test(m0) ? ioniqOf(p, m0) : evOf(p, m0)).slice(0, 30);
     if (!out.includes(m)) out.push(m);
-    if (out.length >= max) break;
+    // (모두 모은 뒤 글에 먼저 나온 순서로 자름)
   }
   // 아5·아6·아9 (현대차 관련 기본어에는 없어도 글에 이렇게 쓰는 사람이 많음)
   if (out.length < max) { const io = ioniqShort(`${p.title || ""} ${p.desc || ""}`); if (io && !out.some((m) => m.startsWith("아이오닉"))) out.push(io); }
-  return out;
+  // 제네시스 차명(G70~GV90·EQ900)은 대상 키워드에 없어도 글에 그대로 나오면 차종으로 (예: GV90 — 대상 키워드엔 GV80까지만)
+  const raw = `${p.title || ""} ${p.desc || ""}`;
+  for (const g of GEN_CODES) if (!out.includes(g) && new RegExp(`(^|[^a-z0-9])${g}(?![0-9])`, "i").test(raw)) out.push(g);
+  // 글에 먼저 나온 차종부터 (제목 '제네시스 GV90 … GV80·EX90 비교' → GV90)
+  const pos = (m) => { const i = raw.toLowerCase().replace(/\s+/g, "").indexOf(String(m).replace(/\s*(EV|\(.*\))$/i, "").toLowerCase().replace(/\s+/g, "")); return i < 0 ? 1e9 : i; };
+  return out.map((m, i) => [m, pos(m), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]).slice(0, max);
 }
+const GEN_CODES = ["GV90", "GV80", "GV70", "GV60", "G90", "G80", "G70", "EQ900"];

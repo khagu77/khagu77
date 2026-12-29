@@ -42,3 +42,9 @@ test("이슈 구분: 품질 증상 글은 감정 말만으로 응대가 되지 �
   assert.equal(autoIssueType(P({ title: "블루핸즈 정말 최악이네요", channel: "cafe" })), "service");
   assert.equal(autoIssueType(P({ title: "하이테크센터 불친절해서 소음 못 고침", channel: "cafe", kwGroups: ["q_symptom"] })), "service");
 });
+
+test("차종: 대상 키워드에 없는 제네시스 차명(GV90)도 · 글에 먼저 나온 차종부터", async () => {
+  const { modelsIn } = await import("../src/classify.js");
+  assert.deepEqual(modelsIn({ title: "제네시스 GV90 가격표, GV80·EX90·EV9 비교", desc: "", targets: ["GV80", "제네시스"] }, 1), ["GV90"]);
+  assert.deepEqual(modelsIn({ title: "팰리세이드 vs 싼타페", desc: "", targets: ["싼타페", "팰리세이드"] }, 2), ["팰리세이드", "싼타페"]);
+});
