@@ -26,3 +26,13 @@ test("이슈 구분: 담당자가 고른 구분 우선 · none = 구분 없음 �
   assert.deepEqual(accidentWords(P({ title: "코나 추돌 후 화재…운전자 사망" })), ["화재", "추돌", "사망"]);
   assert.deepEqual(itypeFields(P({ title: "역주행 차량과 충돌 사고" })), { itype: "accident", itypeKw: ["역주행", "충돌"] });
 });
+
+test("이슈 구분: 응대는 불만 말이 있어야 · 장소만 나오면 품질 · 품질은 증상 그룹·말로 넓게", () => {
+  assert.equal(autoIssueType(P({ title: "하이브리드, 냉각수 경고등 이후 엔진 경고등", desc: "엔진경고등이 떠서 블루핸즈 갔더니", channel: "cafe", kwGroups: ["q_symptom"] })), "quality");
+  assert.equal(autoIssueType(P({ title: "블루핸즈 배터리 정보를 믿지 마세요..", desc: "배터리 방전", channel: "cafe", kwGroups: ["q_symptom"] })), "service");
+  assert.equal(autoIssueType(P({ title: "더 뉴 싼타페 전시차 빠른 입고!", desc: "연희IC대리점 전시차 입고", channel: "blog", kwGroups: ["newcar"] })), "");
+  assert.equal(autoIssueType(P({ title: "블루핸즈 예약이 너무 어렵네요", channel: "cafe" })), "service");
+  assert.equal(autoIssueType(P({ title: "코나 전기차 감속기 소음 수리하고", channel: "cafe", kwGroups: ["q_symptom"] })), "quality");
+  assert.equal(autoIssueType(P({ title: "냉각수 보충", desc: "냉각수 터짐이슈때문에 확인했는데", channel: "cafe", kwGroups: ["learned_trend"] })), "quality");
+  assert.equal(autoIssueType(P({ title: "출시하자마자 5관왕 GV90 올해의 차", channel: "blog", kwGroups: ["newcar"] })), "");
+});
