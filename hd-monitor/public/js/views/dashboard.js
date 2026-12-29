@@ -505,13 +505,14 @@ export async function render(root, store) {
         ITYPE_ORDER.forEach((t, j) => {
           const z = Z(i, j); if (!z) return;
           const [x, y] = P(i, j, z), top = z === tmax[j]; // 구분마다 가장 많은 점(빛 번지는 점)만 크게
-          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}">${z === tmax[j] ? `<circle class="sf-pulse" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/><circle class="sf-pulse d2" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/>` : ""}<circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/><text class="sf-v${top ? " top" : ""}" x="${f1(x + 4)}" y="${f1(y - 4)}" style="fill:${ITYPE[t].c}">${z}</text></a>`;
+          const fl = P(i, j, 0), ce = P(i, nJ - 1, 0), te = P(nI - 1, j, 0);
+          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}" data-g="${[x, y, ...fl, ...ce, ...te].map(f1).join(",")}">${z === tmax[j] ? `<circle class="sf-pulse" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/><circle class="sf-pulse d2" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/>` : ""}<circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/><text class="sf-v${top ? " top" : ""}" x="${f1(x + 4)}" y="${f1(y - 4)}" style="fill:${ITYPE[t].c}">${z}</text></a>`;
         });
       });
-      C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<foreignObject class="sf-chi" x="${f1(x - 21)}" y="${f1(y + 1)}" width="15" height="15"><div xmlns="http://www.w3.org/1999/xhtml" title="${esc(CH[c]?.name || c)}">${chIcon(c, true)}</div></foreignObject>`; });
+      C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<foreignObject class="sf-chi" data-c="${esc(c)}" x="${f1(x - 21)}" y="${f1(y + 1)}" width="15" height="15"><div xmlns="http://www.w3.org/1999/xhtml" title="${esc(CH[c]?.name || c)}">${chIcon(c, true)}</div></foreignObject>`; });
       const tfs = Math.max(8, Math.min(10, sx * 0.4)); // 구분 이름 글자: 칸이 좁으면 작게 (두 줄 이름끼리 안 겹치게)
-      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c};font-size:${tfs}px">${(() => { const w = ITYPE[t].name.split(/\s*・\s*/); return w.length > 1 ? `<tspan x="${f1(x + 6)}" dy="${f1(-tfs * 0.4)}">${w[0]}</tspan><tspan x="${f1(x + 6)}" dy="${f1(tfs * 1.02)}">${w[1]}</tspan>` : w[0]; })()}</text></a>`; });
-      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
+      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a class="sf-tl" data-t="${t}" href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c};font-size:${tfs}px">${(() => { const w = ITYPE[t].name.split(/\s*・\s*/); return w.length > 1 ? `<tspan x="${f1(x + 6)}" dy="${f1(-tfs * 0.4)}">${w[0]}</tspan><tspan x="${f1(x + 6)}" dy="${f1(tfs * 1.02)}">${w[1]}</tspan>` : w[0]; })()}</text></a>`; });
+      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}<g class="sf-guide"></g></svg></div>`;
     })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
     const ak = {};
@@ -598,10 +599,26 @@ export async function render(root, store) {
         tip.style.setProperty("--ax", `${Math.max(12, Math.min(w - 12, x - left))}px`);
         tip.classList.toggle("below", below);
         tip.classList.add("on");
+        // 안내선: 점 → 바닥으로 내려가서 → 바닥 격자를 따라 채널 아이콘 쪽 · 구분 이름 쪽으로 쭉 뻗음
+        const svg = a.closest("svg"), gd = svg.querySelector(".sf-guide"), v = (a.dataset.g || "").split(",").map(Number);
+        if (gd) { clearTimeout(el._sfOut); gd.classList.remove("out"); }
+        if (gd && v.length === 8) {
+          const [px, py, fx, fy, cx, cy, tx, ty] = v, col = ITYPE[t]?.c || "#fff";
+          const seg = (d, cls, delay) => `<path class="sf-gl ${cls}" d="${d}" style="--gc:${col};animation-delay:${delay}ms" pathLength="1"/>`;
+          gd.innerHTML = seg(`M${px} ${py}V${fy}`, "drop", 0) + seg(`M${fx} ${fy}L${cx} ${cy}`, "run", 180) + seg(`M${fx} ${fy}L${tx} ${ty}`, "run", 180)
+            + `<circle class="sf-gfoot" cx="${fx}" cy="${fy}" r="2" style="--gc:${col}"/><circle class="sf-gend" cx="${cx}" cy="${cy}" r="2.4" style="--gc:${col}"/><circle class="sf-gend" cx="${tx}" cy="${ty}" r="2.4" style="--gc:${col}"/>`;
+          svg.classList.add("sf-hov"); svg.style.setProperty("--gc", col);
+          svg.querySelectorAll(".sf-chi, .sf-tl").forEach((n) => n.classList.toggle("on", n.dataset.c === c || n.dataset.t === t));
+        }
       });
       el.addEventListener("mouseout", (e) => {
         const a = e.target.closest?.(".sf-pt");
-        if (a && !a.contains(e.relatedTarget)) document.querySelector("body > .sf-tip")?.classList.remove("on");
+        if (a && !a.contains(e.relatedTarget)) {
+          document.querySelector("body > .sf-tip")?.classList.remove("on");
+          const svg = a.closest("svg"); svg?.classList.remove("sf-hov");
+          // 안내선: 그릴 때와 반대 순서로 되감기듯 사라짐 (끝점 → 바닥 선 → 내려온 선)
+          if (svg) { const gd = svg.querySelector(".sf-guide"); if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 620); } svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on")); }
+        }
       });
     }
   }
