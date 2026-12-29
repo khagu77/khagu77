@@ -1790,3 +1790,19 @@ test("카톡 카드: 시간 초과 대비 그림 뺀 카드", async () => {
   assert.equal(c.content.image_url, "https://x/y.jpg");
   assert.equal(K.noImage({ object_type: "feed", content: { title: "t" } }), null);
 });
+
+test("관심 동호회: 이슈어 없어도 정비 응대 불만(정상이라니까 · 그냥 타라)이면 응대 이슈 · 단순 방문 후기는 아님", async () => {
+  const { autoIssueType } = await import("../src/issuetype.js");
+  const fctx = { ...ctx, favCafes: new Map([["allfm01", { name: "전기차 동호회" }]]) };
+  const mk = (title, desc) => classify({ channel: "cafe", sourceId: "allfm01", source: "전기차 동호회", title, desc, url: "https://cafe.naver.com/allfm01/1" }, fctx);
+  const a = mk("오늘 블루핸즈갔었는데,(출고후처음)", "정비사님이 본넷 열더라구요 제가 \"부동액이 적은거같아요~\" 정비사 \"네~ 정상입니다~\" 그래도 불안하니 부충해주시면 안되나요? 정비사님 \" 정상이이라니까~\" 하며 부동액 진심 정말 조금 보충해줌");
+  assert.ok(a.isIssue); assert.equal(autoIssueType({ ...a, channel: "cafe", title: "x" }), "service");
+  const b = mk("페리오닉 bms초기화(soh초기화) 안되는데 그냥 타랍니다 ㅎㅎ", "셀전압이상없으면 키로수 얼마나 뜨던 모르니 하이테크가봐라 라는 답변입니다. 그냥 셀전압 이상없으니 그냥 타라니깐 이건 어째야 하나 싶네요.");
+  assert.ok(b.isIssue); assert.equal(autoIssueType({ ...b, channel: "cafe", title: "x" }), "service");
+  // 단순 방문 후기 · 칭찬은 이 규칙으로 응대가 되지 않음
+  const c = mk("블루핸즈 엔진오일 교환 다녀왔어요", "정비사님이 친절하게 점검해 주셔서 좋았습니다.");
+  assert.ok(!c || !(c.kwGroups || []).includes("fav_service"));
+  // 관심 동호회가 아니면 적용 안 함
+  const d = classify({ channel: "cafe", sourceId: "other", source: "다른 카페", title: "블루핸즈 갔는데 그냥 타랍니다", desc: "", url: "u" }, fctx);
+  assert.ok(!d || !(d.kwGroups || []).includes("fav_service"));
+});

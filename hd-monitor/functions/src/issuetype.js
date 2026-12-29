@@ -73,6 +73,7 @@ export function autoIssueType(p) {
   const full = ["clien", "bobae", "ppomppu", "cafe"].includes(p.channel) ? noFigBoom(`${title} ${String(p.descFull || p.desc || "").slice(0, 2000)}`) : b;
   if (STOCK.test(full) || (STOCK_NO.test(full) && REPAIR_CTX.test(full))) return "stock";
   const qual = g.some((x) => QUALITY_G.has(x)) || QUALITY.test(b);
+  if (g.includes("fav_service")) return "service";
   if (SERVICE.test(b) && (SERVICE_BAD.test(b) || (!qual && SERVICE_WEAK.test(b)))) return "service";
   if (qual) return "quality";
   return "";

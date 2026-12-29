@@ -81,6 +81,14 @@ function commTitleHit(title, rules, tk) {
     return false;
   }));
 }
+// 관심 동호회 글: 이슈어가 없어도 정비 장소(블루핸즈·하이테크·정비사 …) + 고객 걱정을 흘려 넘긴 말이 같이 있으면 응대 이슈
+//  예: '정비사님 정상이라니까~ 하며 부동액 조금 보충' · '셀전압 이상 없으니 그냥 타라니깐' (응대 0건으로 빠지던 문제)
+const FAV_SVC_PLACE = /블루\s*핸즈|하이\s*테크|직영\s*(서비스|센터|정비|점)|서비스\s*센터|오토\s*큐|정비\s*(사|소|기사|센터|직원)|서비스\s*기사|카\s*마스터|영업\s*(사원|직원)|딜러|voc/i;
+const FAV_SVC_BRUSH = /그냥\s*타\s*(라|래|랍|란|라니|라고|시라)|정상\s*이+\s*(라|래)\s*(니까|니깐|네|요|고\s*(만|하|함|해))|원래\s*(다\s*)?그렇(다|대|답|다고)|문제\s*없다고\s*(만|하|함)|이상\s*없(다|으니)\s*(고|그냥|타)|모르니\s*.{0,20}가\s*봐|가\s*보(라|래)는|알아서\s*하(라|래)|해\s*주시면\s*안\s*되나|안\s*해\s*주(더|네|고)/;
+// 직원·센터 대응을 직접 탓하는 말 (issuetype.js SERVICE_BAD 중 짧은 것)
+const FAV_SVC_BAD = /불친절|무성의|성의\s*(가\s*)?없|떠넘|핑계|책임\s*회피|모르쇠|과잉\s*정비|바가지|덤터기|헛걸음|오진|(수리|정비)\s*(를\s*)?(못|안)\s*해|고쳐\s*(주지|줄\s*생각)/;
+export const favServiceComplaint = (t) => FAV_SVC_PLACE.test(t) && (FAV_SVC_BRUSH.test(t) || FAV_SVC_BAD.test(t));
+
 export function classify(item, ctx) {
   // 보험사 이름 속 '화재'(삼성화재·메리츠화재·현대해상화재…)와 '화재보험'은 불이 난 이야기가 아니므로 지우고 비교
   const text = norm(`${item.title} ${item.desc || ""}`).replace(INSURER_FIRE, " ").replace(NO_ACCIDENT, " ");
@@ -228,6 +236,11 @@ export function classify(item, ctx) {
   // 증시·주식 단순 정보 글 (주가·관련주·특징주·시황·오늘의 시장 …)은 이슈로 보지 않음
   // 예외: 제목에 리콜·화재·결함 같은 품질 이슈어가 있거나, '현대차 주가 하락'처럼 현대차·제네시스 주가가 떨어졌다는 내용
   if (isIssue && !must && STOCK_RE.test(item.title || "") && !REAL_ISSUE_RE.test(item.title || "") && !HMC_DROP_RE.test(item.title || "")) isIssue = false;
+  // 관심 동호회 글: 이슈어가 없어도 정비 장소 + 응대 불만(정상이라니까 · 그냥 타라 …)이 같이 있으면 응대 이슈 (issuetype.js)
+  if (!isIssue && item.channel === "cafe" && fav && favServiceComplaint(`${item.title || ""} ${String(item.desc || "").slice(0, 1500)}`)) {
+    isIssue = true;
+    kwGroups.push("fav_service");
+  }
   // 동호회 일상 글(가입인사·출석체크·등업 신청·인사만 있는 제목)은 이슈가 아님 — 제목에 사고·결함 같은 품질 이슈어가 있으면 그대로
   const routine = item.channel === "cafe" && !must && cafeRoutine(item.title) && !REAL_ISSUE_RE.test(item.title || "");
   if (routine) { isIssue = false; alert = false; }
