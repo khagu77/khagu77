@@ -3179,3 +3179,7 @@ body > .sf-tip svg { position: static; inset: auto; overflow: visible; }
 body > .sf-tip .sf-tip-f { margin-top: 3px; font-size: 9px; line-height: 1.2; white-space: nowrap; color: rgba(200, 210, 235, .62); }
 :root[data-theme="light"] body > .sf-tip { background: rgba(255, 255, 255, .62); box-shadow: 0 10px 28px rgba(20,30,60,.16), 0 0 14px color-mix(in srgb, var(--ic) 18%, transparent); }
 :root[data-theme="light"] body > .sf-tip .sf-tip-f { color: rgba(40, 50, 80, .6); }
+/* 말풍선 구분 칩: 아이콘은 흰색, 구분 색 동그라미 위에 */
+.sf-tip-it { padding-left: 2px; }
+.sf-tip-it i { width: 12px; height: 12px; border-radius: 50%; align-items: center; justify-content: center; background: var(--ic); box-shadow: 0 0 6px color-mix(in srgb, var(--ic) 55%, transparent); }
+.sf-tip-it svg, body > .sf-tip .sf-tip-it svg { width: 8px; height: 8px; fill: #fff; color: #fff; }
