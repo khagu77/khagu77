@@ -3199,3 +3199,5 @@ body > .sf-tip .sf-tip-f { margin-top: 3px; font-size: 9px; line-height: 1.2; wh
 /* 말풍선 구분 아이콘: 동그라미 + 흰 아이콘 한 그림 */
 body > .sf-tip .sf-tip-it svg.sf-ic { width: 12px; height: 12px; flex: none; display: block; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ic) 55%, transparent)); }
 body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg * { fill: #fff; }
+/* 3D 면 그래프: 이슈별 면을 잇는 선은 얇고 촘촘한 점선 */
+.ity-surf .sf-q { stroke-width: .75; stroke-dasharray: 1.6 1.4; stroke-linecap: round; stroke-opacity: 1; }
