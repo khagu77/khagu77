@@ -409,9 +409,12 @@ function buildNav() {
       html += `<a class="child${ch.fav ? " fav-nav" : ""}" href="#/posts/${esc(ch.id)}?period=today" data-cat="${esc(ch.id)}">${ch.fav ? `<span class="fav-warn">⚠️</span>` : ""}${esc(ch.name)}${ytCat(ch) ? nsBadge(ch.id) : ""}<span class="cnt">${fmtN(store.today?.cat?.[ch.id])}</span></a>`;
     }
   }
+  // 사건・사고 아래 하위 메뉴 (기본은 접힘 · 그 하위 화면을 보고 있으면 펼침)
+  const ACC_SUB = ["화재", "급발진", "시동꺼짐", "역주행"];
+  const accOpen = (() => { try { return localStorage.getItem("hdmon-accnav") === "1"; } catch { return false; } })() || !!parseHash()[2].get("akw");
   // 이슈 구분별 (기본은 접힘 · 펼침 상태 기억 · 그 메뉴를 보고 있으면 펼침)
   const itOpen = (() => { try { return localStorage.getItem("hdmon-itnav") === "1"; } catch { return false; } })() || /^it-/.test(parseHash()[1]);
-  html += `<button type="button" class="nav-sec nav-fold${itOpen ? " open" : ""}" id="itFold" aria-expanded="${itOpen}" title="품질 · 응대 · 결품 · 리콜 · 사건・사고 · 보안・유출 별로 모아 보기">이슈 구분별<span class="nf-ar" aria-hidden="true"></span></button><div class="nav-grp${itOpen ? " open" : ""}" id="itNav"><div class="nav-grp-in">${ITYPE_ORDER.map((t) => `<a class="child ity-nav" href="#/posts/it-${t}?period=today" data-cat="it-${t}" style="--ic:${ITYPE[t].c}"><span class="ity-dot">${ITYPE[t].ic}</span>${esc(ITYPE[t].name)}</a>`).join("")}</div></div>`;
+  html += `<button type="button" class="nav-sec nav-fold${itOpen ? " open" : ""}" id="itFold" aria-expanded="${itOpen}" title="품질 · 응대 · 결품 · 리콜 · 사건・사고 · 보안・유출 별로 모아 보기">이슈 구분별<span class="nf-ar" aria-hidden="true"></span></button><div class="nav-grp${itOpen ? " open" : ""}" id="itNav"><div class="nav-grp-in">${ITYPE_ORDER.map((t) => `<a class="child ity-nav" href="#/posts/it-${t}?period=today" data-cat="it-${t}" style="--ic:${ITYPE[t].c}"><span class="ity-dot">${ITYPE[t].ic}</span>${esc(ITYPE[t].name)}${t === "accident" ? `<button type="button" class="acc-fold${accOpen ? " open" : ""}" id="accFold" aria-expanded="${accOpen}" title="화재 · 급발진 · 시동꺼짐 · 역주행 별로 보기"><span class="nf-ar"></span></button>` : ""}</a>${t === "accident" ? `<div class="nav-grp acc-grp${accOpen ? " open" : ""}" id="accNav"><div class="nav-grp-in">${ACC_SUB.map((w) => `<a class="child ity-nav acc-nav" href="#/posts/it-accident?akw=${encodeURIComponent(w)}&period=today" data-cat="it-accident" data-akw="${esc(w)}" style="--ic:${ITYPE.accident.c}">${esc(w)}</a>`).join("")}</div></div>` : ""}`).join("")}</div></div>`;
   html += `<div class="nav-sec">관리</div>`;
   if (store.isAdmin()) html += `<a href="#/settings" data-route="settings"><span class="ico">⚙</span>설정<span class="nav-alert ok" id="navAlert" title="최근 수집 상태 (누르면 설정 → 수집 현황)">수집 정상</span><span class="nav-hot" id="navHot" hidden></span></a><a href="#/users" data-route="users"><span class="ico">👥</span>사용자 관리</a>`;
   html += `<a href="#/me" data-route="me"><span class="ico">🔔</span>내 알림 · 정보</a><a href="#" id="logout"><span class="ico">⎋</span>로그아웃</a>`;
@@ -425,6 +428,15 @@ function buildNav() {
     markNav();
     setTimeout(() => markNav(), 360); // 움직임 끝 알림이 없는 브라우저 대비
   };
+  $("#accFold").onclick = (e) => {
+    e.preventDefault(); e.stopPropagation(); // 사건・사고 화면으로 가지 않고 하위 메뉴만 펼침·접힘
+    const g = $("#accNav"), b = $("#accFold"), on = !g.classList.contains("open");
+    g.classList.toggle("open", on); b.classList.toggle("open", on); b.setAttribute("aria-expanded", on);
+    try { localStorage.setItem("hdmon-accnav", on ? "1" : "0"); } catch {}
+    markNav();
+    setTimeout(() => markNav(), 360);
+  };
+  $("#accNav").addEventListener("transitionend", (e) => { if (e.target.id === "accNav") markNav(); });
   // 펼침·접힘 움직임이 끝난 뒤 선택 표시 위치를 다시 맞춤 (움직이는 중에 재면 한 줄 어긋남)
   $("#itNav").addEventListener("transitionend", (e) => { if (e.target.id === "itNav") markNav(); });
   $("#logout").onclick = async (e) => { e.preventDefault(); await Promise.resolve(store.be.ping?.(true)).catch(() => {}); store.be.signOut(); };
@@ -433,17 +445,20 @@ function buildNav() {
 }
 
 function markNav(autoOpen = false) {
-  const [route, arg] = parseHash();
+  const [route, arg, qs] = parseHash();
+  const akw = qs.get("akw") || "";
   let on = null;
   for (const a of $$("#nav a")) {
-    const hit = (route === "posts" && a.dataset.cat === (arg || "all")) || (route !== "posts" && a.dataset.route === route);
+    const hit = (route === "posts" && a.dataset.cat === (arg || "all") && (a.dataset.akw || "") === (arg === "it-accident" ? akw : "")) || (route !== "posts" && a.dataset.route === route);
     a.classList.toggle("on", hit);
     if (hit) on = a;
   }
   // 접힌 '이슈 구분별' 안 화면: 화면을 옮겨 왔을 때만 펼침 (담당자가 접은 것은 그대로 · 선택 표시는 숨김)
   if (on?.closest(".nav-grp:not(.open)")) {
-    if (autoOpen) { $("#itNav")?.classList.add("open"); $("#itFold")?.classList.add("open"); $("#itFold")?.setAttribute("aria-expanded", "true"); setTimeout(() => markNav(), 360); }
-    else on = null;
+    if (autoOpen) {
+      for (const [g, b] of [["#itNav", "#itFold"], ["#accNav", "#accFold"]]) if (on.closest(g)) { $(g)?.classList.add("open"); $(b)?.classList.add("open"); $(b)?.setAttribute("aria-expanded", "true"); }
+      setTimeout(() => markNav(), 360);
+    } else on = null;
   }
   const ind = $("#nav .nav-indicator");
   if (ind) {

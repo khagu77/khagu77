@@ -224,7 +224,8 @@ export async function render(root, store, { arg, qs }) {
   // 이슈 구분별 메뉴 (#/posts/it-quality …): 전체 채널의 이슈 글 중 그 구분만
   const itArg = (/^it-(\w+)$/.exec(catId) || [])[1];
   const itSel = ITYPE[itArg] ? itArg : "";
-  const cat = itSel ? { id: "all", name: `이슈 구분 · ${ITYPE[itSel].name}`, channels: ["*"], filter: "issue", itype: itSel } : cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
+  const akwQ = itSel === "accident" ? qs.get("akw") || "" : "";
+  const cat = itSel ? { id: "all", name: `이슈 구분 · ${ITYPE[itSel].name}${akwQ ? ` · ${akwQ}` : ""}`, channels: ["*"], filter: "issue", itype: itSel } : cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
   const chList = cat.channels?.includes("*") ? CH_ORDER : CH_ORDER.filter((c) => cat.channels.includes(c));
   const groups = (store.settings.keywordGroups || []).filter((g) => g.role === "issue");
   const canGarbage = cat.filter === "issue" && (cat.channels || []).length > 0 && !cat.channels.includes("*") && cat.channels.length <= 10;

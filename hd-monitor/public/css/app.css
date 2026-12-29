@@ -2814,3 +2814,16 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (max-width: 1280px) { .ity-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .ity-row2 { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .ity-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ity-n { font-size: 22px; } .ity-r { grid-template-columns: 78px minmax(0, 1fr) 36px; } }
+/* '이슈 구분별' 접기 버튼: 구분선은 버튼 바깥 위로 띄우고, 글자는 위아래 가운데 (마우스를 올린 배경이 구분선에 붙지 않게) */
+.nav .nav-fold.nav-sec { position: relative; border-top: 0; margin-top: 19px; padding: 7px 10px; }
+.nav .nav-fold.nav-sec::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; border-top: 1px solid var(--line); pointer-events: none; }
+@media (max-height: 820px) { .nav .nav-fold.nav-sec { margin-top: 11px; padding: 5px 10px; } .nav .nav-fold.nav-sec::before { top: -5px; } }
+/* 사건・사고 아래 하위 메뉴 (화재 · 급발진 · 시동꺼짐 · 역주행) */
+.nav a .acc-fold { margin-left: auto; display: grid; place-items: center; width: 22px; height: 22px; margin-right: -6px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-3); cursor: pointer; transition: background .2s, color .2s; }
+.nav a .acc-fold:hover { background: rgba(127, 150, 220, .14); color: var(--text); }
+.nav a .acc-fold .nf-ar { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .3s var(--ease); }
+.nav a .acc-fold.open .nf-ar { transform: rotate(45deg); margin-top: -3px; }
+.nav a.acc-nav { font-size: 12.5px; height: var(--nav-ch, 28px); }
+.nav a.acc-nav::before { left: 49px; }
+.nav a.acc-nav::after { content: ""; position: absolute; left: 60px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--ic); opacity: .8; }
+.nav a.acc-nav { padding-left: 72px; }

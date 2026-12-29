@@ -1,4 +1,4 @@
-// 점검(읽기 전용): 새 이슈 구분 규칙을 어제 이슈 글에 적용했을 때 분포 (저장 안 함)
+// 점검(읽기 전용): 새 이슈 구분 규칙(응대 강·약 불만 말)을 어제 이슈 글에 적용했을 때 분포 (저장 안 함)
 import { db } from "./src/db.js";
 import { autoIssueType } from "./src/issuetype.js";
 const start = new Date(Date.parse("2026-12-28T00:00:00+09:00")), end = new Date(start.getTime() + 86400e3);
