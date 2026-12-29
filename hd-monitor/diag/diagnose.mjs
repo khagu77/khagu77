@@ -5,10 +5,12 @@ const s = await db.collection("posts").orderBy("collectedAt", "desc").limit(2500
 const seen = new Set();
 for (const d of s.docs) {
   const x = d.data(); const u = String(x.url || "");
-  const hit = ids.find((i) => u.includes(i.split("/")[0]) && new RegExp(`(?:/|articleid=|articles/)${i.split("/")[1]}(?!\\d)`).test(u));
+  const hit = ids.find((i) => new RegExp(`\\D${i.split("/")[1]}(?!\\d)`).test(u));
   if (!hit || seen.has(hit)) continue; seen.add(hit);
   console.log(" R", hit, "| it", JSON.stringify(x.itype || ""), "| 이슈", !!x.isIssue, "| 가비지", !!x.garbage, "| 제외", !!x.excluded, "| 성향", x.sentiment, "| kw", JSON.stringify(x.kw || []).slice(0, 80), "| grp", JSON.stringify(x.kwGroups || []), "| 작성", x.postedAt?.toDate?.().toISOString(), "|", String(x.title).slice(0, 40));
 }
 for (const i of ids) if (!seen.has(i)) console.log(" R 없음", i);
+const last = s.docs[s.docs.length - 1]?.data(); console.log(" R 범위 끝", last?.collectedAt?.toDate?.().toISOString());
+const ex = s.docs.find((d) => String(d.data().url).includes("cafe.naver")); console.log(" R 동호회 주소 예", ex?.data().url);
 for (const day of ["2026-12-29", "2026-12-30"]) { const st = (await db.doc(`stats/${day}`).get()).data() || {}; console.log(" R 통계", day, JSON.stringify(st.itype || {}), "svc", JSON.stringify(st.svcAt || {})); }
 process.exit(0);
