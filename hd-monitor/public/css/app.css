@@ -3233,3 +3233,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 /* 이슈 구분 하위 메뉴 숫자: 안쪽으로 들여쓰고 박스 색 짙게 */
 .nav a.acc-nav .cnt { margin-right: 12px; background: rgba(127, 150, 220, .2); color: var(--text-2, #c3cbe0); }
 :root[data-theme="light"] .nav a.acc-nav .cnt { background: rgba(60, 80, 140, .16); }
+/* 하위 메뉴 숫자: 박스를 더 어둡게 · 더 안쪽으로 */
+.nav a.acc-nav .cnt { margin-right: 22px; background: rgba(4, 7, 16, .55); color: var(--text-3); box-shadow: inset 0 0 0 1px rgba(127, 150, 220, .08); }
+:root[data-theme="light"] .nav a.acc-nav .cnt { background: rgba(20, 30, 60, .1); }
