@@ -21,11 +21,13 @@ export function normalizeExternal(body) {
     const d = it.postedAt ? new Date(it.postedAt) : null;
     // 네이버 검색 결과(검색어로 찾은 글)는 서버 네이버 수집과 같게 전부 '전체'에 넣고, 게시판 목록 글은 현대차 관련어가 있어야 저장
     const fromSearch = !!it.fromSearch && ["news", "blog", "cafe"].includes(channel);
+    // 관심 동호회 게시판 목록 글 (수집 도우미가 로그인된 크롬으로 읽음 · 본문 앞부분 포함): 이슈 글만 저장 (classify favList)
+    const favList = !!it.favList && channel === "cafe";
     const extUrl = /^https?:\/\//.test(String(it.extUrl || "")) ? String(it.extUrl) : "";
     out.push({
-      channel, url, extUrl, title, desc: String(it.desc || "").slice(0, 400), source: String(it.source || "").slice(0, 80),
+      channel, url, extUrl, title, desc: String(it.desc || "").slice(0, favList ? 1500 : 400), favList, source: String(it.source || "").slice(0, 80),
       sourceId: String(it.sourceId || "").slice(0, 120), postedAt: d && !isNaN(d) ? d : null,
-      requireMatch: !fromSearch, via: fromSearch ? `ext:naver:${channel}` : `ext:${channel}`, query: String(it.query || "").slice(0, 80),
+      requireMatch: !fromSearch && !favList, via: favList ? "ext:cafelist" : fromSearch ? `ext:naver:${channel}` : `ext:${channel}`, query: String(it.query || "").slice(0, 80),
       views: Number.isFinite(+it.views) && it.views !== null ? +it.views : null, comments: Number.isFinite(+it.comments) && it.comments !== null ? +it.comments : null,
     });
     // 게시판 목록에서 조회수는 읽었는데 댓글 표시가 없으면 = 댓글 0개
@@ -146,6 +148,7 @@ export async function extensionConfig(secrets) {
       newsLane: settings.collect.extNewsLane === false ? null : newsLane(collectQueries(ctx.compiled)),
     },
     favCafes: (settings.favCafes || []).map((c) => ({ id: c.id, name: c.name })),
+    favCafeList: settings.collect.favCafeList !== false, // 관심 동호회 게시판 목록 직접 읽기 (검색에 안 나오는 글)
     cafeLookup: await (await import("./cafeNames.js")).unknownCafes(15), // 이름을 알아 와 줄 카페
     newsFind: await (await import("./newsComments.js")).dueFind(3), // 구글·언론사 주소 기사의 네이버 뉴스 판을 네이버 뉴스 검색으로 찾음
     newsComments: await (await import("./newsComments.js")).dueNews(6), // 수집 도우미가 기사를 실제로 열어 댓글 수를 읽음
@@ -161,6 +164,7 @@ async function refreshCounts(items, created, log) {
   const changed = [];
   for (const it of items) {
     if (it.views === null && it.comments === null) continue;
+    if (it.favList) continue; // 관심 동호회 목록 글은 새 글만 오므로 저장 때 숫자가 같이 들어감 (매번 고치면 쓰기가 늘어남)
     const id = hash(canonicalUrl(it.url));
     const key = `${it.views ?? ""}|${it.comments ?? ""}`;
     if (m[id] === key) continue;

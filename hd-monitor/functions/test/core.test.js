@@ -1806,3 +1806,13 @@ test("관심 동호회: 이슈어 없어도 정비 응대 불만(정상이라니
   const d = classify({ channel: "cafe", sourceId: "other", source: "다른 카페", title: "블루핸즈 갔는데 그냥 타랍니다", desc: "", url: "u" }, fctx);
   assert.ok(!d || !(d.kwGroups || []).includes("fav_service"));
 });
+
+test("관심 동호회 게시판 목록 글: 이슈 글만 저장 · 본문 1500자로 분류", () => {
+  const fctx = { ...ctx, favCafes: new Map([["allfm01", { name: "전기차 동호회" }]]) };
+  const [it] = normalizeExternal({ items: [{ channel: "cafe", favList: true, url: "https://cafe.naver.com/allfm01/9", title: "오늘 블루핸즈갔었는데,(출고후처음)", desc: "가".repeat(500) + " 정비사님 \" 정상이이라니까~\" 하며 부동액 조금 보충해줌", sourceId: "allfm01" }] });
+  assert.equal(it.requireMatch, false); assert.equal(it.via, "ext:cafelist"); assert.ok(it.desc.length > 400);
+  const a = classify(it, fctx);
+  assert.ok(a && a.isIssue && a.kwGroups.includes("fav_service"));
+  const [d] = normalizeExternal({ items: [{ channel: "cafe", favList: true, url: "https://cafe.naver.com/allfm01/10", title: "오늘 날씨 좋네요 드라이브 다녀왔어요", desc: "아이오닉5 타고 바다 다녀왔습니다", sourceId: "allfm01" }] });
+  assert.equal(classify(d, fctx), null);
+});

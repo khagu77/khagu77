@@ -244,6 +244,8 @@ export function classify(item, ctx) {
   // 동호회 일상 글(가입인사·출석체크·등업 신청·인사만 있는 제목)은 이슈가 아님 — 제목에 사고·결함 같은 품질 이슈어가 있으면 그대로
   const routine = item.channel === "cafe" && !must && cafeRoutine(item.title) && !REAL_ISSUE_RE.test(item.title || "");
   if (routine) { isIssue = false; alert = false; }
+  // 관심 동호회 게시판 목록에서 직접 읽은 글: 이슈 글만 저장 (일상 글까지 저장하면 쓰기가 크게 늘어남)
+  if (item.favList && !isIssue && !must) return null;
   // 카톡 발송 제외어(제목·내용)에 걸리면 알림만 끔
   //  단, 언론 사고 기사(화재·돌진·역주행·급발진·시동꺼짐 그룹에 걸림)는 '도주'·'정부' 같은 일반 제외어로 빠지지 않게 —
   //  제외어 자체에 사고 말이 들어 있는 것(예: '화재*소화 장비' — 소화 장비 신제품 기사)만 적용 (대구 음주 역주행 '도주' 기사가 모두 빠지던 문제)

@@ -1,4 +1,4 @@
-// 수집 도우미: 5분마다 뽐뿌 게시판 목록 + 네이버 검색(뉴스·블로그·카페)을 평소 크롬으로 보는 것처럼 읽어 새 글만 모니터링 시스템으로 보냄
+// 수집 도우미: 5분마다 뽐뿌 게시판 목록 + 관심 동호회 게시판 목록 + 네이버 검색(뉴스·블로그·카페)을 평소 크롬으로 보는 것처럼 읽어 새 글만 모니터링 시스템으로 보냄
 importScripts("parse.js", "naver-parse.js");
 
 const DEF = {
@@ -168,7 +168,7 @@ async function collectNaver(cfg, items, status, names) {
   // 이름 모르는 카페 · 번호 모르는 관심 동호회를 몇 곳씩 알아 둠 (다음 수집부터 이름 표시·관심 동호회 확인)
   const favNoNum = (cfg.favCafes || []).map((c) => c.id).filter((id) => !dict[String(id).toLowerCase()]?.num);
   const ask = (cfg.cafeLookup || []).filter((club) => !dict[String(club).toLowerCase()]?.name);
-  for (const club of [...new Set([...unknown].slice(0, 5).concat(ask.slice(0, 15), favNoNum.slice(0, 3)))]) {
+  for (const club of [...new Set([...unknown].slice(0, 5).concat(ask.slice(0, 15), favNoNum.slice(0, 6)))]) {
     try { await lookupCafe(dict, club); } catch {}
     await sleep(800 + Math.random() * 900);
   }
@@ -181,6 +181,91 @@ async function collectNaver(cfg, items, status, names) {
   }
   await chrome.storage.local.set({ naverCursor: i, naverSeen: seen, cafeDict: dict });
   status.naver ||= `네이버 검색 ${done}회 (블로그·카페 ${calls.length}개 중${lane ? ` · 언론 전용 새 글 ${laneGot}건` : ""}), 새 글 ${got}건`;
+}
+
+// ── 관심 동호회 게시판 목록: 검색에 안 나오는 글(검색 비노출 게시판·검색어 없는 글)도 받도록 로그인된 크롬으로 최신 글 목록을 읽음 ──
+//  한 번에 6곳까지 돌아가며 · 새 글만 · 본문 앞부분은 한 번에 8건까지 (정비·응대 글은 제목만으로 알 수 없어서) · 막히면 30분 쉼
+//  시스템은 이슈 글만 저장함
+const FAV_PRI = /블루\s*핸즈|하이\s*테크|센터|정비|서비스|카\s*마|딜러|영업|수리|교체|결함|고장|불량|누수|소음|경고|오류|리콜|보증|부품|재고|입고|냉각|부동액|라디|iccu|충전|배터리|화재|사고|급발진|시동|불만|최악|황당|답답|그냥\s*타/i;
+async function cafeListRows(num) {
+  const urls = [
+    `https://apis.naver.com/cafe-web/cafe2/ArticleListV2dot1.json?search.clubid=${num}&search.queryType=lastArticle&search.menuid=&search.page=1&search.perPage=50`,
+    `https://apis.naver.com/cafe-web/cafe-boardlist-api/v1/cafes/${num}/menus/0/articles?page=1&pageSize=50&sortBy=TIME&viewType=L`,
+  ];
+  let last = "";
+  for (const u of urls) {
+    const r = await fetch(u, { credentials: "include", cache: "no-store" });
+    if (r.status === 429 || r.status === 403) return { blocked: true, err: `HTTP ${r.status}` };
+    if (!r.ok) { last = `HTTP ${r.status}`; continue; }
+    const j = await r.json().catch(() => null);
+    const list = j?.message?.result?.articleList || j?.result?.articleList || [];
+    const rows = list.map((a) => a?.item || a).filter((a) => a && a.articleId && a.subject).map((a) => ({
+      aid: String(a.articleId), title: String(a.subject).replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, " ").trim(),
+      at: Number(a.writeDateTimestamp || a.writeDate) || null, views: Number.isFinite(+a.readCount) ? +a.readCount : null, comments: Number.isFinite(+a.commentCount) ? +a.commentCount : null,
+      notice: !!(a.noticeArticle || a.isNotice || a.notice),
+    }));
+    if (rows.length) return { rows };
+    last = "목록 비어 있음";
+  }
+  return { rows: [], err: last };
+}
+async function cafeBody(num, aid) {
+  const r = await fetch(`https://apis.naver.com/cafe-web/cafe-articleapi/v2.1/cafes/${num}/articles/${aid}?useCafeId=true`, { credentials: "include", cache: "no-store" });
+  if (r.status === 429 || r.status === 403) return { blocked: true };
+  if (!r.ok) return {};
+  const j = await r.json().catch(() => null);
+  const h = String(j?.result?.article?.contentHtml || "");
+  return { text: h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/p>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim().slice(0, 1500) };
+}
+async function collectFavCafes(cfg, items, status) {
+  const favs = cfg.favCafeList === false ? [] : cfg.favCafes || [];
+  if (!favs.length) return;
+  const st = await chrome.storage.local.get(["favCur", "favSeen", "favPauseUntil"]);
+  if (st.favPauseUntil > Date.now()) { status.fav = `관심 동호회 목록 잠시 쉼 (${Math.ceil((st.favPauseUntil - Date.now()) / 60000)}분)`; return; }
+  const dict = await cafeDict();
+  const seen = st.favSeen || {};
+  let cur = (st.favCur || 0) % favs.length;
+  const fresh = [];
+  let read = 0, noNum = 0, errs = [], blocked = false;
+  for (let x = 0; x < Math.min(6, favs.length) && !blocked; x++) {
+    const c = favs[cur]; cur = (cur + 1) % favs.length;
+    const club = String(c.id || "").toLowerCase();
+    if (!dict[club]?.num && noNum < 2) { try { await lookupCafe(dict, club); } catch {} await sleep(800 + Math.random() * 900); }
+    const num = dict[club]?.num;
+    if (!num) { noNum++; continue; } // 카페 번호를 못 알아냄 (다음 차례에 다시)
+    const { rows = [], err, blocked: b } = await cafeListRows(num);
+    if (b) { blocked = true; errs.push(`${c.name || club} ${err}`); break; }
+    if (err) errs.push(`${c.name || club} ${err}`);
+    read++;
+    const first = !seen[club];
+    const prev = new Set(seen[club] || []);
+    const cut = Date.now() - 6 * 3600e3; // 처음 읽는 카페는 최근 6시간 글만
+    for (const r of rows) {
+      if (prev.has(r.aid) || r.notice) continue;
+      if (first && !(r.at && r.at >= cut)) continue;
+      fresh.push({ c, club, num, r });
+    }
+    if (rows.length) seen[club] = [...new Set([...rows.map((r) => r.aid), ...(seen[club] || [])])].slice(0, 300);
+    await sleep(1500 + Math.random() * 1500);
+  }
+  // 본문 앞부분: 정비·결함 말이 제목에 있는 글부터 8건까지
+  fresh.sort((a, b) => (FAV_PRI.test(b.r.title) ? 1 : 0) - (FAV_PRI.test(a.r.title) ? 1 : 0));
+  let bodies = 0;
+  for (const f of fresh) {
+    let desc = "";
+    if (!blocked && bodies < 8) {
+      const res = await cafeBody(f.num, f.r.aid).catch(() => ({}));
+      if (res.blocked) blocked = true;
+      else { desc = res.text || ""; bodies++; await sleep(1000 + Math.random() * 1200); }
+    }
+    items.push({
+      channel: "cafe", title: f.r.title, desc, url: `https://cafe.naver.com/${f.club}/${f.r.aid}`, source: f.c.name || dict[f.club]?.name || "", sourceId: f.club,
+      postedAt: f.r.at ? new Date(f.r.at).toISOString() : null, views: f.r.views, comments: f.r.comments, favList: true,
+    });
+  }
+  if (blocked) await chrome.storage.local.set({ favPauseUntil: Date.now() + 30 * 60e3 });
+  await chrome.storage.local.set({ favCur: cur, favSeen: seen, cafeDict: dict });
+  status.fav = `관심 동호회 목록 ${read}곳, 새 글 ${fresh.length}건 (본문 ${bodies})${noNum ? ` · 번호 모름 ${noNum}` : ""}${blocked ? " · 막혀서 30분 쉼" : ""}${errs.length ? ` · 오류 ${errs.slice(0, 2).join(", ")}` : ""}`;
 }
 
 // ── 네이버 뉴스 댓글 수: 시스템이 물어본 이슈 기사를 배경 탭에서 실제로 열어, 화면에 표시된 댓글 수를 읽음 ──
@@ -324,6 +409,7 @@ async function run() {
     } catch (e) {
       status.naver = `네이버 오류: ${e.message || e}`;
     }
+    try { await collectFavCafes(rcfg, items, status); } catch (e) { status.fav = `관심 동호회 목록 오류: ${e.message || e}`; }
     const newsFind = {};
     try { await collectNewsFind(rcfg, newsFind, status); } catch (e) { status.find = `네이버판 찾기 오류: ${e.message || e}`; }
     try { await collectNewsComments(rcfg, newsComments, status); } catch (e) { status.news = `뉴스 댓글수 오류: ${e.message || e}`; }
@@ -368,7 +454,7 @@ async function run() {
       const r = await fetch(c.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
-        body: JSON.stringify({ items, counts: counts.slice(0, 300), debugRows, cafeNames, newsComments, newsFind, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.find, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
+        body: JSON.stringify({ items, counts: counts.slice(0, 300), debugRows, cafeNames, newsComments, newsFind, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.fav, status.find, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `시스템 응답 ${r.status}`);
