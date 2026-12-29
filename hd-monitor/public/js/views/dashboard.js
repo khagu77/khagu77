@@ -508,7 +508,8 @@ export async function render(root, store) {
         });
       });
       C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<foreignObject class="sf-chi" x="${f1(x - 21)}" y="${f1(y + 1)}" width="15" height="15"><div xmlns="http://www.w3.org/1999/xhtml" title="${esc(CH[c]?.name || c)}">${chIcon(c, true)}</div></foreignObject>`; });
-      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c}">${ITYPE[t].name.replace(/\s*・\s*/g, "·")}</text></a>`; });
+      const tfs = Math.max(8, Math.min(10, sx * 0.4)); // 구분 이름 글자: 칸이 좁으면 작게 (두 줄 이름끼리 안 겹치게)
+      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c};font-size:${tfs}px">${(() => { const w = ITYPE[t].name.split(/\s*・\s*/); return w.length > 1 ? `<tspan x="${f1(x + 6)}" dy="${f1(-tfs * 0.4)}">${w[0]}</tspan><tspan x="${f1(x + 6)}" dy="${f1(tfs * 1.02)}">${w[1]}</tspan>` : w[0]; })()}</text></a>`; });
       return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
     })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
