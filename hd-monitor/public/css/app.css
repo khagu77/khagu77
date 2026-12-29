@@ -3312,3 +3312,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ity-surf .sf-chi > div { transition: opacity .35s, transform .25s; }
 .ity-surf svg.sf-hov .sf-chi:not(.on) { opacity: 1; }
 .ity-surf svg.sf-hov .sf-chi:not(.on) > div { opacity: .16; }
+/* 그래프 안 사이트 로고 아이콘(보배드림 · 클리앙 · 뽐뿌): 사파리 foreignObject 안에서 absolute 위치가 어긋남 → 일반 배치로 */
+.ity-surf .sf-chi .ch-ico.logo { display: block; font-size: 0 !important; line-height: 0; overflow: hidden; background: #fff; }
+.ity-surf .sf-chi .ch-ico.logo img { position: static; display: block; width: 100%; height: 100%; padding: 2px; }
