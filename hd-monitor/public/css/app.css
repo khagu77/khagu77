@@ -3271,3 +3271,8 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 /* 흐려졌던 면·아이콘·이름은 천천히 되돌아옴 */
 .ity-surf .sf-q { transition: fill-opacity .35s; }
 .ity-surf .sf-chi, .ity-surf .sf-tl { transition: opacity .35s; }
+
+/* 마우스 아웃 되감기: 조금 더 빠르게 (전체 약 0.6초 → 0.4초) */
+.ity-surf .sf-guide.out .sf-gend, .ity-surf .sf-guide.out .sf-gfoot { animation-duration: .1s; }
+.ity-surf .sf-guide.out .sf-gl.run { animation-duration: .24s; animation-delay: .03s !important; }
+.ity-surf .sf-guide.out .sf-gl.drop { animation-duration: .13s; animation-delay: .26s !important; }
