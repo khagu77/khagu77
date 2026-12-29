@@ -489,7 +489,8 @@ export async function render(root, store) {
         const col = ITYPE[ITYPE_ORDER[hi === 0 || hi === 1 ? j : j + 1]].c;
         const op = 0.12 + (zs.reduce((x, y) => x + y, 0) / 4 / max) * 0.55;
         const ps = [P(i, j, zs[0]), P(ii(i + 1), j, zs[1]), P(ii(i + 1), j + 1, zs[2]), P(i, j + 1, zs[3])];
-        g += `<polygon class="sf-q" style="--d:${(i + j) * 40}ms" points="${ps.map((p) => p.map(f1).join(",")).join(" ")}" fill="${col}" fill-opacity="${op.toFixed(2)}" stroke="${col}"/>`;
+        const zero = zs.every((z) => !z); // 네 꼭짓점이 모두 0인 칸은 어느 구분 색도 아님 → 옅은 회색
+        g += `<polygon class="sf-q${zero ? " z0" : ""}" style="--d:${(i + j) * 40}ms" points="${ps.map((p) => p.map(f1).join(",")).join(" ")}" fill="${zero ? "rgb(140,160,210)" : col}" fill-opacity="${zero ? "0.05" : op.toFixed(2)}" stroke="${col}"/>`;
       }
       // 선: 한 채널 안에서 구분끼리 잇는 선(이슈별 연결, sf-lc) = 얇고 촘촘한 점선 · 같은 구분을 채널끼리 잇는 선(sf-li) = 실선
       {
