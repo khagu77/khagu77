@@ -3315,3 +3315,9 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 /* 그래프 안 사이트 로고 아이콘(보배드림 · 클리앙 · 뽐뿌): 사파리 foreignObject 안에서 absolute 위치가 어긋남 → 일반 배치로 */
 .ity-surf .sf-chi .ch-ico.logo { display: block; font-size: 0 !important; line-height: 0; overflow: hidden; background: #fff; }
 .ity-surf .sf-chi .ch-ico.logo img { position: static; display: block; width: 100%; height: 100%; padding: 2px; }
+/* 모바일 출처 줄: 차종 칩은 줄지 않고, 출처 이름이 남은 자리에서 '…'로 줄어듦 (차종 칩이 출처 이름 위로 겹치던 문제) */
+@media (max-width: 720px) {
+  .post .src .src-car { flex: none; max-width: 60%; white-space: nowrap; }
+  .post .src .src-car > span { overflow: hidden; text-overflow: ellipsis; }
+  .post > .src .src-nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

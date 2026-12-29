@@ -691,7 +691,7 @@ export async function render(root, store, { arg, qs }) {
       <div class="pbody">${thumbHtml(p)}<div class="ptext">${srcPill(p)}${naverN(p)}<span class="tl"><span class="tl-in"><a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${highlight(p.title, w)}</a></span></span>${isShorts(p) ? `<span class="badge b-shorts">🎬 shorts</span>` : ""}${regionB}
         ${p.desc ? `<div class="desc">${highlight(p.desc, w)}</div>` : ""}<div class="meta">${regionB.replace("b-region", "b-region r-meta")}${statsHtml(p)}${badges}</div></div></div>
       <div class="ity-col${store.isEditor() && (p.isIssue || p.must) ? " ity-edit" : ""}" data-ity>${itypeCell(p)}</div>
-      <div class="src">${carChip(p)}${esc(sourceName(p) || CH[p.channel]?.name || "")}<small>${esc(CH[p.channel]?.name || "")}</small></div>
+      <div class="src">${carChip(p)}<span class="src-nm">${esc(sourceName(p) || CH[p.channel]?.name || "")}</span><small>${esc(CH[p.channel]?.name || "")}</small></div>
       <div class="tm">${esc(tm)}<small>${st.sort === "alertedAt" || p.alerted ? `수집 ${esc(fmtTime(p.collectedAt))}` : `${ago(p.collectedAt)} 수집`}</small>${p.alerted && p.alertedAt ? `<small class="tm-kk">💬 발송 ${esc(fmtTime(p.alertedAt))}</small>` : ""}</div>
       <div class="more"></div>
     </div>`;
