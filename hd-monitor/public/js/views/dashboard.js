@@ -496,7 +496,7 @@ export async function render(root, store) {
       });
       C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<text class="sf-ch" x="${f1(x - 6)}" y="${f1(y + 12)}" text-anchor="end">${esc(CH[c]?.name || c)}</text>`; });
       ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c}">${ITYPE[t].name}</text></a>`; });
-      return `<div class="ity-surf"><div class="sf-tip" aria-hidden="true"></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
+      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
     })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
     const ak = {};
@@ -543,21 +543,30 @@ export async function render(root, store) {
     if (!el._sfTip) {
       el._sfTip = true;
       el.addEventListener("mouseover", (e) => {
-        const a = e.target.closest?.(".sf-pt"), box = a?.closest(".ity-surf"), tip = box?.querySelector(".sf-tip");
-        if (!a || !tip) return;
+        const a = e.target.closest?.(".sf-pt"), box = a?.closest(".ity-b-ch");
+        if (!a || !box) return;
+        // 말풍선은 화면 맨 위층(body)에 띄워 카드 밖으로도 나올 수 있게 · 그래프를 덜 가리게 기본은 점 위쪽
+        let tip = document.querySelector("body > .sf-tip");
+        if (!tip) { tip = document.createElement("div"); tip.className = "sf-tip"; tip.setAttribute("aria-hidden", "true"); document.body.appendChild(tip); }
         const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
                 let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
         tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
-        const r = a.querySelector(".sf-dot").getBoundingClientRect(), br = box.getBoundingClientRect();
         tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
-        tip.style.left = `${r.left + r.width / 2 - br.left}px`;
-        tip.style.top = `${r.top - br.top}px`;
-        tip.classList.toggle("below", r.top - br.top < 70);
+        const r = a.querySelector(".sf-dot").getBoundingClientRect(), br = box.getBoundingClientRect();
+        const x = r.left + r.width / 2, w = tip.offsetWidth, h = tip.offsetHeight, gap = 12;
+        // 가로: 점 가운데 기준 · 카드 왼쪽/오른쪽 끝에 닿으면 반대쪽으로 펼치고 꼬리만 점을 가리킴
+        const left = Math.max(br.left + 6, Math.min(x - w / 2, br.right - 6 - w));
+        // 세로: 위쪽 우선 · 화면 위 끝에 닿을 때만 아래로
+        const below = r.top - gap - h < 6;
+        tip.style.left = `${left}px`;
+        tip.style.top = `${below ? r.bottom + gap : r.top - gap - h}px`;
+        tip.style.setProperty("--ax", `${Math.max(12, Math.min(w - 12, x - left))}px`);
+        tip.classList.toggle("below", below);
         tip.classList.add("on");
       });
       el.addEventListener("mouseout", (e) => {
         const a = e.target.closest?.(".sf-pt");
-        if (a && !a.contains(e.relatedTarget)) a.closest(".ity-surf")?.querySelector(".sf-tip")?.classList.remove("on");
+        if (a && !a.contains(e.relatedTarget)) document.querySelector("body > .sf-tip")?.classList.remove("on");
       });
     }
   }
