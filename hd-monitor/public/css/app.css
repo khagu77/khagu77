@@ -3192,3 +3192,10 @@ body > .sf-tip .sf-tip-f { margin-top: 3px; font-size: 9px; line-height: 1.2; wh
 .sf-tip-it.sf-it-leak i svg { transform: translateY(.4px); }
 .sf-tip-it.sf-it-quality i svg, .sf-tip-it.sf-it-service i svg { transform: translate(-.1px, .35px); }
 .sf-tip-it.sf-it-recall i svg { transform: translateX(-.4px); }
+/* 이슈 구분별 메뉴 숫자: 숫자는 모두 오른쪽 끝 한 줄로 맞추고, 펼침 화살표는 숫자 바로 왼쪽 */
+.nav a.ity-nav .acc-fold { order: 1; margin-left: auto; margin-right: 2px; }
+.nav a.ity-nav:has(.acc-fold) .cnt { order: 2; margin-left: 0; }
+
+/* 말풍선 구분 아이콘: 동그라미 + 흰 아이콘 한 그림 */
+body > .sf-tip .sf-tip-it svg.sf-ic { width: 12px; height: 12px; flex: none; display: block; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ic) 55%, transparent)); }
+body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg * { fill: #fff; }

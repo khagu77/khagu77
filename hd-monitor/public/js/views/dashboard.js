@@ -568,11 +568,12 @@ export async function render(root, store) {
         if (!tip) { tip = document.createElement("div"); tip.className = "sf-tip"; tip.setAttribute("aria-hidden", "true"); document.body.appendChild(tip); }
         const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
                 let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
-        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it sf-it-${t}" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
+        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it sf-it-${t}" style="--ic:${ITYPE[t]?.c}"><svg class="sf-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" style="fill:var(--ic)"/><g class="sf-icg">${(ITYPE[t]?.ic || "").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g></svg>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
         tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
-        // 구분 아이콘: 그림마다 틀 안에서 치우친 정도가 달라서, 실제 그림 크기를 재서 정사각형 틀 정가운데에 다시 맞춤
-        const isv = tip.querySelector(".sf-tip-it svg");
-        if (isv) { tip.classList.add("on-measure"); try { const bb = isv.getBBox(), m = Math.max(bb.width, bb.height), cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2; if (m > 0) isv.setAttribute("viewBox", `${(cx - m / 2).toFixed(2)} ${(cy - m / 2).toFixed(2)} ${m.toFixed(2)} ${m.toFixed(2)}`); } catch {} tip.classList.remove("on-measure"); }
+        // 구분 아이콘: 동그라미와 아이콘을 한 그림 안에 넣고, 아이콘 실제 크기를 재서 정가운데에 놓음 (화면 반올림으로 어긋나지 않게)
+        //  사건・사고 삼각형은 아래가 무거워 보여서 눈으로 보는 가운데에 맞게 살짝 위로
+        const icg = tip.querySelector(".sf-icg");
+        if (icg) { try { const bb = icg.getBBox(), m = Math.max(bb.width, bb.height); if (m > 0) { const k = 12 / m, dy = t === "accident" ? -0.6 : 0; icg.setAttribute("transform", `translate(${(12 - (bb.x + bb.width / 2) * k).toFixed(3)} ${(12 + dy - (bb.y + bb.height / 2) * k).toFixed(3)}) scale(${k.toFixed(4)})`); } } catch {} }
         const r = a.querySelector(".sf-dot").getBoundingClientRect(), br = box.getBoundingClientRect();
         const x = r.left + r.width / 2, w = tip.offsetWidth, h = tip.offsetHeight, gap = 12;
         // 가로: 점 가운데 기준 · 카드 왼쪽/오른쪽 끝에 닿으면 반대쪽으로 펼치고 꼬리만 점을 가리킴

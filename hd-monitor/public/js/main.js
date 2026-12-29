@@ -354,7 +354,8 @@ async function refreshToday(bump = false) {
   if (bump) store.be.getCafeBook?.().then(setCafeBook).catch(() => {}); // 새로 알게 된 카페 이름
   const k = dayKey();
   const [s] = await store.be.getStats(k, k);
-  const prev = store.today?.cat || {};
+  const prev = { ...(store.today?.cat || {}) };
+  for (const a of $$("#nav a.ity-nav[data-cat]")) prev[navKey(a)] = navVal(a);
   const t = s || { cat: {} };
   const from = new Date(new Date().setHours(0, 0, 0, 0));
   const cats = store.settings.categories || [];
@@ -369,16 +370,26 @@ async function refreshToday(bump = false) {
   store.today = { ...t, cat, shortCat };
   drawNavCounts(prev, bump);
 }
+// 이슈 구분별 메뉴 숫자: 오늘 작성된 글 중 그 구분 (오늘 통계 문서에서 바로 읽음 · 따로 세지 않음)
+//  응대 하위 = 응대한 곳(svcAt) · 사건・사고 하위 = 사고 낱말(accKw)
+const itCnt = (t, sub) => {
+  const d = store.today || {};
+  if (!sub) return d.itype?.[t] || 0;
+  return (t === "service" ? d.svcAt?.[sub] : t === "accident" ? d.accKw?.[sub] : 0) || 0;
+};
+const navVal = (a) => a.classList.contains("ity-nav") ? itCnt(a.dataset.cat.slice(3), a.dataset.sub) : store.today.cat?.[a.dataset.cat] || 0;
+const navKey = (a) => a.dataset.cat + (a.dataset.sub ? `:${a.dataset.sub}` : "");
 function drawNavCounts(prev = {}, bump = false) {
   let shineN = 0;
-  for (const a of $$("#nav a[data-cat]:not(.ity-nav)")) {
+  for (const a of $$("#nav a[data-cat]")) {
     const c = a.querySelector(".cnt");
-    const v = store.today.cat?.[a.dataset.cat] || 0;
+    if (!c) continue;
+    const v = navVal(a);
     const ns = a.querySelector(".cnt-ns");
     if (ns) ns.textContent = `숏츠 제외 ${fmtN(Math.max(0, v - (store.today.shortCat?.[a.dataset.cat] || 0)))}`;
     if (c.textContent !== fmtN(v)) {
       c.textContent = fmtN(v);
-      if (bump && v > (prev[a.dataset.cat] || 0)) { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
+      if (bump && v > (prev[navKey(a)] || 0)) { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
       // 바뀐 숫자만 반사광: 위에서부터 차례대로 지나감
       if (bump) { c.classList.remove("shine"); void c.offsetWidth; c.style.setProperty("--shine-delay", `${shineN++ * 110}ms`); c.classList.add("shine"); }
     }
@@ -420,9 +431,9 @@ function buildNav() {
     if (!sb) return ["", ""];
     const o = subOpen(t);
     return [`<button type="button" class="acc-fold${o ? " open" : ""}" data-sub="${t}" aria-expanded="${o}" title="${esc(sb.items.map((x) => x[1]).join(" · "))} 별로 보기"><span class="nf-ar"></span></button>`,
-      `<div class="nav-grp acc-grp${o ? " open" : ""}" data-subgrp="${t}"><div class="nav-grp-in">${sb.items.map(([v, n]) => `<a class="child ity-nav acc-nav" href="#/posts/it-${t}?${sb.key}=${encodeURIComponent(v)}&period=today" data-cat="it-${t}" data-sub="${esc(v)}" style="--ic:${ITYPE[t].c}">${esc(n)}</a>`).join("")}</div></div>`];
+      `<div class="nav-grp acc-grp${o ? " open" : ""}" data-subgrp="${t}"><div class="nav-grp-in">${sb.items.map(([v, n]) => `<a class="child ity-nav acc-nav" href="#/posts/it-${t}?${sb.key}=${encodeURIComponent(v)}&period=today" data-cat="it-${t}" data-sub="${esc(v)}" style="--ic:${ITYPE[t].c}">${esc(n)}<span class="cnt">${fmtN(itCnt(t, v))}</span></a>`).join("")}</div></div>`];
   };
-  html += `<button type="button" class="nav-sec nav-fold${itOpen ? " open" : ""}" id="itFold" aria-expanded="${itOpen}" title="품질 · 응대 · 결품 · 사건・사고 · 보안・유출 · 리콜 별로 모아 보기">이슈 구분별<span class="nf-ar" aria-hidden="true"></span></button><div class="nav-grp${itOpen ? " open" : ""}" id="itNav"><div class="nav-grp-in">${ITYPE_ORDER.map((t) => { const [btn, grp] = subHtml(t); return `<a class="child ity-nav" href="#/posts/it-${t}?period=today" data-cat="it-${t}" style="--ic:${ITYPE[t].c}"><span class="ity-dot">${ITYPE[t].ic}</span>${esc(ITYPE[t].name)}${btn}</a>${grp}`; }).join("")}</div></div>`;
+  html += `<button type="button" class="nav-sec nav-fold${itOpen ? " open" : ""}" id="itFold" aria-expanded="${itOpen}" title="품질 · 응대 · 결품 · 사건・사고 · 보안・유출 · 리콜 별로 모아 보기">이슈 구분별<span class="nf-ar" aria-hidden="true"></span></button><div class="nav-grp${itOpen ? " open" : ""}" id="itNav"><div class="nav-grp-in">${ITYPE_ORDER.map((t) => { const [btn, grp] = subHtml(t); return `<a class="child ity-nav" href="#/posts/it-${t}?period=today" data-cat="it-${t}" style="--ic:${ITYPE[t].c}"><span class="ity-dot">${ITYPE[t].ic}</span>${esc(ITYPE[t].name)}<span class="cnt">${fmtN(itCnt(t))}</span>${btn}</a>${grp}`; }).join("")}</div></div>`;
   html += `<div class="nav-sec">관리</div>`;
   if (store.isAdmin()) html += `<a href="#/settings" data-route="settings"><span class="ico">⚙</span>설정<span class="nav-alert ok" id="navAlert" title="최근 수집 상태 (누르면 설정 → 수집 현황)">수집 정상</span><span class="nav-hot" id="navHot" hidden></span></a><a href="#/users" data-route="users"><span class="ico">👥</span>사용자 관리</a>`;
   html += `<a href="#/me" data-route="me"><span class="ico">🔔</span>내 알림 · 정보</a><a href="#" id="logout"><span class="ico">⎋</span>로그아웃</a>`;
