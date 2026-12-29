@@ -472,7 +472,8 @@ export async function render(root, store) {
         const a0 = P(0, 0, 0), aI = P(nI - 1, 0, 0), aJ = P(0, nJ - 1, 0), aIJ = P(nI - 1, nJ - 1, 0);
         g += `<polygon class="sf-wall" points="${pp(a0, aI, up(aI), up(a0))}" fill="url(#sfWall)"/><polygon class="sf-wall" points="${pp(a0, aJ, up(aJ), up(a0))}" fill="url(#sfWall)"/>`;
         g += `<polygon class="sf-floor" points="${pp(a0, aI, aIJ, aJ)}" fill="url(#sfFloor)"/>`;
-        for (let k = 1; k <= 3; k++) { const z = (max * k) / 4; g += `<polyline class="sf-lvl" points="${pp(P(nI - 1, 0, z), P(0, 0, z), P(0, nJ - 1, z))}"/>`; }
+        const lv = (i, j, h) => [ox + (i - j) * sx, oy + (i + j) * sy - h]; // 높이 눈금은 높이 기준 같은 간격 (값 계산과 무관)
+        for (let k = 1; k <= 3; k++) { const h = (hz * k) / 4; g += `<polyline class="sf-lvl" points="${pp(lv(nI - 1, 0, h), lv(0, 0, h), lv(0, nJ - 1, h))}"/>`; }
       }
       for (let i = 0; i < nI; i++) g += ln(P(i, 0, 0), P(i, nJ - 1, 0), "sf-grid");
       for (let j = 0; j < nJ; j++) g += ln(P(0, j, 0), P(nI - 1, j, 0), "sf-grid");
@@ -497,16 +498,17 @@ export async function render(root, store) {
         for (let j = 0; j < nJ; j++) for (let i = 0; i < nI - 1; i++) g += seg(P(i, j, Z(i, j)), P(i + 1, j, Z(i + 1, j)), ITYPE[ITYPE_ORDER[j]].c, "sf-li");
       }
       // 점: 모든 칸 (마우스 = 숫자 · 누르면 목록) · 채널마다 가장 많은 구분은 숫자 표시
+      const tmax = ITYPE_ORDER.map((t, j) => Math.max(0, ...C.map((c, i) => Z(i, j))));
       C.forEach((c, i) => {
         let bj = 0; ITYPE_ORDER.forEach((t, j) => { if (Z(i, j) > Z(i, bj)) bj = j; });
         ITYPE_ORDER.forEach((t, j) => {
           const z = Z(i, j); if (!z) return;
           const [x, y] = P(i, j, z), top = j === bj;
-          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}">${z === max ? `<circle class="sf-pulse" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/><circle class="sf-pulse d2" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/>` : ""}<circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/>${top ? `<text class="sf-v" x="${f1(x + 5)}" y="${f1(y - 5)}" style="fill:${ITYPE[t].c}">${z}</text>` : ""}</a>`;
+          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}">${z === tmax[j] ? `<circle class="sf-pulse" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/><circle class="sf-pulse d2" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/>` : ""}<circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/><text class="sf-v${top ? " top" : ""}" x="${f1(x + 4)}" y="${f1(y - 4)}" style="fill:${ITYPE[t].c}">${z}</text></a>`;
         });
       });
-      C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<text class="sf-ch" x="${f1(x - 6)}" y="${f1(y + 12)}" text-anchor="end">${esc(CH[c]?.name || c)}</text>`; });
-      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c}">${ITYPE[t].name}</text></a>`; });
+      C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<foreignObject class="sf-chi" x="${f1(x - 21)}" y="${f1(y + 1)}" width="15" height="15"><div xmlns="http://www.w3.org/1999/xhtml" title="${esc(CH[c]?.name || c)}">${chIcon(c, true)}</div></foreignObject>`; });
+      ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c}">${ITYPE[t].name.replace(/\s*・\s*/g, "·")}</text></a>`; });
       return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
     })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
@@ -577,7 +579,7 @@ export async function render(root, store) {
         if (!tip) { tip = document.createElement("div"); tip.className = "sf-tip"; tip.setAttribute("aria-hidden", "true"); document.body.appendChild(tip); }
         const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
                 let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
-        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it sf-it-${t}" style="--ic:${ITYPE[t]?.c}"><svg class="sf-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" style="fill:var(--ic)"/><g class="sf-icg">${(ITYPE[t]?.ic || "").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g></svg>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
+        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it sf-it-${t}" style="--ic:${ITYPE[t]?.c}"><svg class="sf-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" style="fill:var(--ic)"/><g class="sf-icg">${(ITYPE[t]?.ic || "").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g></svg>${esc((ITYPE[t]?.name || t).replace(/\s*・\s*/g, "·"))}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
         tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
         // 구분 아이콘: 동그라미와 아이콘을 한 그림 안에 넣고, 아이콘 실제 크기를 재서 정가운데에 놓음 (화면 반올림으로 어긋나지 않게)
         //  사건・사고 삼각형은 아래가 무거워 보여서 눈으로 보는 가운데에 맞게 살짝 위로

@@ -3215,3 +3215,11 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ity-surf .sf-pulse.d2 { animation-delay: 1.3s; }
 @keyframes sfPulse { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(4.2); } }
 @media (prefers-reduced-motion: reduce) { .ity-surf .sf-pulse { animation: none; opacity: .25; transform: scale(2); } }
+/* 3D 면 그래프: 모든 점 숫자(채널에서 가장 많은 것만 크게) · 채널 아이콘 · 실선 1.3 */
+.ity-surf .sf-v { font-size: 7.5px; font-weight: 700; opacity: .85; }
+.ity-surf .sf-v.top { font-size: 10px; font-weight: 800; opacity: 1; }
+.ity-surf .sf-chi { overflow: visible; }
+.ity-surf .sf-chi > div { width: 15px; height: 15px; display: grid; place-items: center; }
+.ity-surf .sf-chi .ch-ico { width: 15px !important; height: 15px !important; font-size: 7.5px !important; border-radius: 4px !important; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.35); }
+.ity-surf .sf-chi .ch-ico img { width: 100%; height: 100%; }
+.ity-surf .sf-li { stroke-width: 1.3; }
