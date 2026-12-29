@@ -1,5 +1,5 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
-import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors, ITYPE, ITYPE_ORDER, itypeBadge } from "../ui.js";
+import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors, ITYPE, ITYPE_ORDER, itypeBadge, itypeKwOf } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
 import { reportPeriod, ymd, ymd as ymdOf } from "../report-period.js";
@@ -777,7 +777,7 @@ export async function render(root, store) {
     const FEED_COLOR = { news: "#2f7bff", cafe: "#03c75a", blog: "#17b978", post: "#12a5a5", youtube: "#ff3b3b", bobae: "#ff8a1f", clien: "#3a6df0", ppomppu: "#a259ff", instagram: "#d6249f" };
     let k = 0; // 새 글 순서: 위에서부터 차례로 날아오게
     $q("#feed").innerHTML = items.length ? items.slice(0, 30).map((p) => `<a class="feed-item ${animateNew && !shown.has(p.id) ? "new" : ""}" style="--k:${animateNew && !shown.has(p.id) ? k++ : 0};--chc:${FEED_COLOR[p.channel] || "var(--brand)"}" href="${esc(p.url)}" target="_blank" rel="noopener">
-      ${chIcon(p.channel, false, p)}<div style="min-width:0"><div class="t">${srcPill(p)}${naverN(p)}${esc(p.title)}</div><div class="m">${sentBadge(p.sentiment, p.sentimentBy)}${p.isIssue ? `<span class="badge b-warn b-shine">이슈</span>` : ""}${p.it ? itypeBadge(p.it, p.itk || [], { mini: true }) : ""}<span>${esc(sourceName(p) || p.source || "")}</span><span>· ${ago(p.time)}</span></div></div></a>`).join("")
+      ${chIcon(p.channel, false, p)}<div style="min-width:0"><div class="t">${srcPill(p)}${naverN(p)}${esc(p.title)}</div><div class="m">${sentBadge(p.sentiment, p.sentimentBy)}${p.isIssue ? `<span class="badge b-warn b-shine">이슈</span>` : ""}${p.it ? itypeBadge(p.it, itypeKwOf(p.it, p), { mini: true }) : ""}<span>${esc(sourceName(p) || p.source || "")}</span><span>· ${ago(p.time)}</span></div></div></a>`).join("")
       : `<div class="empty"><div class="big">📡</div>${feedMode === "issue" ? "새 이슈 게시물을 기다리는 중…" : "수집을 기다리는 중…"}</div>`;
     items.forEach((p) => shown.add(p.id));
   }

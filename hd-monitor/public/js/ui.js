@@ -278,7 +278,7 @@ export const itypeOf = (p) => { const m = p?.itypeManual; if (m === "none") retu
 export function itypeBadge(t, kw = [], { manual = false, mini = false } = {}) {
   const m = ITYPE[t];
   if (!m) return "";
-  const k = t === "accident" && kw.length ? `<small class="ity-kw">${kw.slice(0, 3).map(esc).join(" · ")}</small>` : "";
+  const k = (t === "accident" || t === "service") && kw.length ? `<small class="ity-kw">${kw.slice(0, 3).map(esc).join(" · ")}</small>` : "";
   return `<span class="ity ity-${t}${mini ? " ity-mini" : ""}" style="--ic:${m.c}" title="이슈 구분: ${m.name}${manual ? " (담당자 지정)" : ""}"><span class="ity-tag"><i class="ity-ic">${m.ic}</i><b>${m.name}</b>${manual ? `<em class="ity-m">✎</em>` : ""}</span>${k}</span>`;
 }
 
@@ -298,4 +298,11 @@ export function svcOf(p) {
   let best = "etc", at = 1e9;
   for (const [k, re] of Object.entries(SVC_RE)) { const m = re.exec(t); if (m && m.index < at) { best = k; at = m.index; } }
   return best;
+}
+
+// 배지 아래 작은 글자: 사건・사고 = 사고 낱말 (화재 · 급발진 …) · 응대 = 응대한 곳 (블루핸즈 · 하이테크센터 · 카마스터 · 기타)
+export function itypeKwOf(t, p) {
+  if (t === "accident") return p.itypeKw || p.itk || [];
+  if (t === "service") return [ITYPE_SUB.service.items.find(([v]) => v === svcOf(p))[1]];
+  return [];
 }

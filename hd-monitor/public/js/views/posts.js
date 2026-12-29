@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal, ITYPE, ITYPE_ORDER, itypeOf, itypeBadge, ITYPE_SUB, svcOf } from "../ui.js";
+import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal, ITYPE, ITYPE_ORDER, itypeOf, itypeBadge, ITYPE_SUB, svcOf, itypeKwOf } from "../ui.js";
 import { exportExcel } from "../excel.js";
 import { safeKinds, nickModel, modelsIn, sourceModel, otherBrandIn } from "../shared/classify.js";
 import { carImg, mxColor } from "../ui.js";
@@ -662,7 +662,7 @@ export async function render(root, store, { arg, qs }) {
   // 이슈 구분 칸: 배지 (담당자는 눌러서 바꿈) · 구분이 없는 이슈 글은 담당자에게만 '＋ 구분' 자리
   function itypeCell(p) {
     const t = itypeOf(p);
-    if (t) return itypeBadge(t, p.itypeKw || [], { manual: !!p.itypeManual });
+    if (t) return itypeBadge(t, itypeKwOf(t, p), { manual: !!p.itypeManual });
     return store.isEditor() && (p.isIssue || p.must) ? `<span class="ity-none" title="이슈 구분 없음 · 눌러서 지정">＋ 구분</span>` : "";
   }
   function kwKey(k) { return String(k || "").replace(/[.~*/[\]]/g, " ").replace(/\s+/g, " ").trim(); }
