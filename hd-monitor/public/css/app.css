@@ -3016,3 +3016,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-sp { position: relative; overflow: visible; }
 .ity-sp i:last-child::after { content: ""; position: absolute; left: -35%; right: -35%; bottom: -5px; height: 16px; border-radius: 50%; background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--ic) 70%, transparent), transparent 70%); filter: blur(3px); pointer-events: none; }
 .ity-sp i:last-child::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--ic); box-shadow: 0 0 6px var(--ic); }
+/* 오늘 막대: 이전 날보다 살짝만 밝게 (후광·바닥 빛·움직임 없앰) */
+.ity-sp i:last-child { animation: none; filter: brightness(1.2) drop-shadow(0 0 2px color-mix(in srgb, var(--ic) 45%, transparent)); }
+.ity-sp i:last-child::after { content: none; }
+.ity-sp i:last-child::before { height: 1px; box-shadow: none; opacity: .8; }
