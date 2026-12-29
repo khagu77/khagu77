@@ -3281,3 +3281,11 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ity-surf .sf-guide.out.fast .sf-gend, .ity-surf .sf-guide.out.fast .sf-gfoot { animation-duration: .06s; }
 .ity-surf .sf-guide.out.fast .sf-gl.run { animation-duration: .13s; animation-delay: .02s !important; }
 .ity-surf .sf-guide.out.fast .sf-gl.drop { animation-duration: .07s; animation-delay: .15s !important; }
+
+/* 되감기 더 빠르게: 마우스 뗄 때 약 0.25초 · 다른 점으로 옮길 때 약 0.14초 */
+.ity-surf .sf-guide.out .sf-gend, .ity-surf .sf-guide.out .sf-gfoot { animation-duration: .06s; }
+.ity-surf .sf-guide.out .sf-gl.run { animation-duration: .15s; animation-delay: .02s !important; }
+.ity-surf .sf-guide.out .sf-gl.drop { animation-duration: .08s; animation-delay: .17s !important; }
+.ity-surf .sf-guide.out.fast .sf-gend, .ity-surf .sf-guide.out.fast .sf-gfoot { animation-duration: .04s; }
+.ity-surf .sf-guide.out.fast .sf-gl.run { animation-duration: .08s; animation-delay: .01s !important; }
+.ity-surf .sf-guide.out.fast .sf-gl.drop { animation-duration: .05s; animation-delay: .09s !important; }

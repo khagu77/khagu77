@@ -617,7 +617,7 @@ export async function render(root, store) {
             svg.classList.add("sf-hov");
             svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on"));
             gd.classList.remove("out", "fast"); void gd.getBoundingClientRect(); gd.classList.add("out", "fast");
-            el._sfOut = setTimeout(draw, 230);
+            el._sfOut = setTimeout(draw, 150);
           } else draw();
         }
       });
@@ -627,7 +627,7 @@ export async function render(root, store) {
           document.querySelector("body > .sf-tip")?.classList.remove("on");
           const svg = a.closest("svg"); svg?.classList.remove("sf-hov");
           // 안내선: 그릴 때와 반대 순서로 되감기듯 사라짐 (끝점 → 바닥 선 → 내려온 선)
-          if (svg) { const gd = svg.querySelector(".sf-guide"); if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 420); } svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on")); }
+          if (svg) { const gd = svg.querySelector(".sf-guide"); if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 270); } svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on")); }
         }
       });
     }
