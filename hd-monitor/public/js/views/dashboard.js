@@ -496,14 +496,8 @@ export async function render(root, store) {
       // 선: 한 채널 안에서 구분끼리 잇는 선(이슈별 연결, sf-lc) = 얇고 촘촘한 점선 · 같은 구분을 채널끼리 잇는 선(sf-li) = 실선
       {
         const seg = (p, q, col, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}"/>`;
-        // 구분끼리 잇는 점선: 양쪽 끝 구분 색으로 이어지는 그라데이션 (예: 사건·사고 빨강 → 결품 주황)
-        let gdef = "";
-        for (let i = 0; i < nI; i++) for (let j = 0; j < nJ - 1; j++) {
-          const p = P(i, j, Z(i, j)), q = P(i, j + 1, Z(i, j + 1)), id = `sfg${i}_${j}`;
-          gdef += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"><stop offset="0" stop-color="${ITYPE[ITYPE_ORDER[j]].c}"/><stop offset="1" stop-color="${ITYPE[ITYPE_ORDER[j + 1]].c}"/></linearGradient>`;
-          g += seg(p, q, `url(#${id})`, "sf-lc");
-        }
-        g += `<defs>${gdef}</defs>`;
+        // 구분끼리 잇는 점선: 넘어가는 쪽(앞 구분, 예: 사건·사고 → 결품이면 결품) 색
+        for (let i = 0; i < nI; i++) for (let j = 0; j < nJ - 1; j++) g += seg(P(i, j, Z(i, j)), P(i, j + 1, Z(i, j + 1)), ITYPE[ITYPE_ORDER[j]].c, "sf-lc");
         for (let j = 0; j < nJ; j++) for (let i = 0; i < nI - 1; i++) g += seg(P(i, j, Z(i, j)), P(i + 1, j, Z(i + 1, j)), ITYPE[ITYPE_ORDER[j]].c, "sf-li");
       }
       // 점: 모든 칸 (마우스 = 숫자 · 누르면 목록) · 채널마다 가장 많은 구분은 숫자 표시
