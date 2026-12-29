@@ -457,8 +457,9 @@ export async function render(root, store) {
       const sr = el.querySelector(".ity-surf")?.getBoundingClientRect();
       const H = 228, W = sr?.width > 50 && sr?.height > 50 ? Math.max(300, Math.min(900, (H * sr.width) / sr.height)) : 520, span = nI - 1 + nJ - 1;
       // 위 9(봉우리 숫자) · 아래 23(이름 글자) 빼고, 바닥 깊이 42% · 봉우리 높이 58%
-      const sx = (W - 62) / Math.max(1, span), sy = (0.42 * (H - 32)) / Math.max(1, span);
-      const hz = 0.58 * (H - 32), oy = 9 + hz, ox = 28 + (nJ - 1) * sx;
+      // 이름 글자가 줄마다 한 줄 높이(12) 이상 떨어지게 바닥 깊이를 잡음 → 채널 이름 · 구분 이름이 서로 안 겹침
+      const sx = (W - 62) / Math.max(1, span), sy = Math.max(12, (0.42 * (H - 32)) / Math.max(1, span));
+      const hz = Math.max(60, H - 32 - span * sy), oy = 9 + hz, ox = 28 + (nJ - 1) * sx;
       const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
       const f1 = (n) => n.toFixed(1);
       const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
