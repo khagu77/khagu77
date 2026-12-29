@@ -456,7 +456,7 @@ export async function render(root, store) {
     // 사건・사고 낱말
     const ak = {};
     for (const d of ds) add(ak, data.by[d]?.accKw);
-    const akl = ["화재", "폭발", "급발진", "시동꺼짐"].map((w) => [w, ak[w] || 0]); // 사건・사고 유형은 이 4가지만 (순서 고정)
+    const akl = ITYPE_SUB.accident.items.map(([w]) => [w, ak[w] || 0]); // 사건・사고 유형: 왼쪽 하위 메뉴와 같은 4가지 · 같은 순서 (화재 · 급발진 · 시동꺼짐 · 역주행)
     const amax = Math.max(1, ...akl.map(([, v]) => v));
     const acc = akl.some(([, v]) => v) ? akl.map(([w, v]) => `<a class="ity-ak" href="#/posts/it-accident?akw=${encodeURIComponent(w)}&period=${pq}" title="사건・사고 중 '${esc(w)}' ${v}건"><span>${esc(w)}</span><i style="width:${(v / amax) * 100}%"></i><b>${fmtNum(v)}</b></a>`).join("") : `<div class="empty">사건・사고 글이 없어요</div>`;
     // 응대 · 어디서 (블루핸즈 · 하이테크센터 · 카마스터 · 기타)

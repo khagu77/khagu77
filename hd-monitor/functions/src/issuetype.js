@@ -2,7 +2,7 @@
 //  한 글에 여러 말이 섞이면 위험한 것부터: 보안・유출 → 리콜 → 사건・사고 → 결품 → 응대 → 품질
 //  어디에도 맞지 않는 이슈 글(신차 소식·노사·정책 등)은 비워 둠 (억지로 넣지 않음) · 담당자가 고른 구분(itypeManual)이 있으면 그것
 import { leakText } from "./leak.js";
-import { HMG_ANY, safeKinds } from "./classify.js";
+import { HMG_ANY, safeKinds, noFigBoom } from "./classify.js";
 
 export const ITYPES = ["quality", "service", "stock", "recall", "accident", "leak"];
 export const ITYPE_NAME = { quality: "품질", service: "응대", stock: "결품", recall: "리콜", accident: "사건・사고", leak: "보안・유출" };
@@ -35,7 +35,9 @@ const ACC_KW = [
 const ACC_CORE = /화재|불이\s*나|불났|불길|불타|전소|급발진|돌진|역주행|시동\s*(이\s*)?꺼|시동\s*꺼짐|폭발|전복|추돌|충돌\s*(사고|후)|들이받|브레이크\s*(고장|밀림)|제동\s*불량|에어백\s*미전개|끼임|협착|사망\s*사고|숨져|숨진/;
 
 const txt = (p) => `${p.title || ""} ${p.channel === "instagram" ? p.desc || "" : ""}`;
-const body = (p) => `${p.title || ""} ${String(p.desc || "").slice(0, 400)}`;
+const body = (p) => noFigBoom(`${p.title || ""} ${String(p.desc || "").slice(0, 400)}`);
+// 걸린 키워드 중 '폭발'이 글에서 비유(관심 폭발 등)로만 쓰였으면 뺌
+const realKw = (p) => (p.kw || []).filter((k) => !/폭발/.test(k) || /폭발/.test(body(p)));
 
 // 신차 유출 의심 (카톡 '유출 의심'과 같은 기준 · 다른 브랜드 차 이야기는 현대차 말이 있을 때만)
 function leakOf(p) {
@@ -47,7 +49,7 @@ function leakOf(p) {
 
 // 사고 관련 낱말 (배지 아래 작게)
 export function accidentWords(p) {
-  const t = `${(p.kw || []).join(" ")} ${body(p)}`;
+  const t = `${realKw(p).join(" ")} ${body(p)}`;
   return ACC_KW.filter(([, re]) => re.test(t)).map(([w]) => w).filter((w, i, a) => !(w === "충돌" && a.includes("추돌"))).slice(0, 3);
 }
 
@@ -58,8 +60,11 @@ export function autoIssueType(p) {
   const title = String(p.title || "");
   if (SECURITY.test(title) || leakOf(p)) return "leak";
   if (RECALL.test(title)) return "recall";
-  const kwT = `${(p.kw || []).join(" ")} ${title}`;
-  if (g.includes("accident") || g.includes("work_safety") || safeKinds(p).length || ACC_CORE.test(kwT)) return "accident";
+  const kwT = `${realKw(p).join(" ")} ${noFigBoom(title)}`;
+  // 사고 키워드 그룹에 걸린 이유가 비유로 쓴 '폭발'뿐이면 사고로 보지 않음 (예: '이 SUV에 관심 폭발')
+  const boomKw = (p.kw || []).filter((k) => /폭발/.test(k));
+  const figOnly = boomKw.length > 0 && realKw(p).length < (p.kw || []).length && !realKw(p).some((k) => /화재|불|급발진|돌진|역주행|시동|전소|사고|충돌|추돌|사망|부상|전복|끼임|협착|추락|중상/.test(k));
+  if (((g.includes("accident") || g.includes("work_safety")) && !figOnly) || safeKinds(p).length || ACC_CORE.test(kwT)) return "accident";
   const b = body(p);
   if (STOCK.test(b)) return "stock";
   const qual = g.some((x) => QUALITY_G.has(x)) || QUALITY.test(b);

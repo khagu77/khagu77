@@ -54,3 +54,15 @@ test("이슈 구분: 카마·영맨 등 영업 응대 불만도 응대 · 카마
   assert.equal(autoIssueType(P({ title: "영맨이 출고일 거짓말하고 무시하네요", channel: "cafe" })), "service");
   assert.equal(autoIssueType(P({ title: "카마로 시승기 실망", channel: "cafe" })), "");
 });
+
+test("이슈 구분: 비유로 쓴 '폭발'(관심 폭발 등)은 사건・사고·화재가 아님 · 진짜 폭발은 사고", async () => {
+  const { safeKinds } = await import("../src/classify.js");
+  const fig = P({ title: "셀토스 하이브리드 가격 2027년형 트림별 총정리", desc: "온다는 '이 SUV'에 관심 폭발 제네시스 GV70 하이브리드", channel: "blog", kw: ["폭발"], kwGroups: ["accident"] });
+  assert.notEqual(autoIssueType(fig), "accident");
+  assert.deepEqual(safeKinds(fig), []);
+  assert.deepEqual(accidentWords(fig), []);
+  assert.equal(autoIssueType(P({ title: "신형 그랜저 인기 폭발적 계약 폭발", kw: ["폭발"], kwGroups: ["accident"] })), "");
+  const real = P({ title: "주차장 전기차 배터리 폭발 화재", kw: ["폭발"], kwGroups: ["accident"] });
+  assert.equal(autoIssueType(real), "accident");
+  assert.deepEqual(safeKinds(real), ["fire"]);
+});

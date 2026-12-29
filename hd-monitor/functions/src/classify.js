@@ -263,9 +263,15 @@ export function classify(item, ctx) {
 const CAFE_ROUTINE = /가입\s*인사|가입\s*(했|하였)(습니다|어요|네요)|가입\s*(신고|합니다|드려요|드립니다)|등업|(출석|출근|퇴근)\s*(체크|부|합니다|해요|완료|도장|인증)|출첵|퇴첵|첫\s*인사|인사\s*(드립니다|드려요|올립니다|올려요)|자기\s*소개|신입\s*(회원\s*)?(인사|입니다|이에요)/;
 const GREET_ONLY = /^[\s!~.^ㅎㅋ♡❤,:)(\-]*((안녕하세요|안녕하십니까|안녕하셔요|반갑습니다|반가워요|처음\s*뵙겠습니다|잘\s*부탁\s*(드립니다|드려요|해요)|좋은\s*(아침|하루)\s*(입니다|되세요)?|하이)[\s!~.^ㅎㅋ♡❤,:)(\-]*)+$/;
 export const cafeRoutine = (title) => { const t = String(title || "").trim(); return CAFE_ROUTINE.test(t) || GREET_ONLY.test(t); };
+// 비유로 쓴 '폭발' (관심 폭발 · 인기 폭발 · 폭발적 · 폭발적인 성능 …) — 차량 폭발 사고가 아님
+export const FIG_BOOM = /(관심|인기|반응|문의|주문|계약|수요|분노|댓글|조회\s*수?|판매|예약|화제|사랑|웃음|감성|매력|성능|출력|토크|가속|공감|호응|열기|기대|조회|접속|트래픽|구매욕|물욕|텐션|흥|인싸력|존재감|가성비)\s*(이|가|은|는|도|이\s*나|에)?\s*(대\s*)?폭발|폭발\s*적|폭발\s*력|폭발\s*(하는|한|할)\s*(인기|관심|반응|성능|가속|출력|매력|수요)/g;
+export const noFigBoom = (t) => String(t || "").replace(FIG_BOOM, " ");
 // 차량 안전 이슈 종류 (대시보드 '차량 안전 이슈 추이' 통계·목록 거르기에 같이 씀)
 export function safeKinds(p) {
-  const t = `${(p.kw || []).join(" ")} ${p.title || ""}`;
+  // 걸린 키워드가 '폭발'뿐인데 글에서는 비유(관심 폭발 등)로만 쓰였으면 '폭발'은 빼고 봄
+  const title = noFigBoom(p.title);
+  const kw = (p.kw || []).filter((k) => !/폭발/.test(k) || /폭발/.test(noFigBoom(`${p.title || ""} ${p.desc || ""}`)));
+  const t = `${kw.join(" ")} ${title}`;
   const out = [];
   if (/화재|불이\s?나|불길|불타|불났|전소|폭발/.test(t)) out.push("fire");
   if (/급발진|돌진/.test(t)) out.push("sudden");
