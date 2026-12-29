@@ -475,6 +475,7 @@ export async function render(root, store) {
         const lv = (i, j, h) => [ox + (i - j) * sx, oy + (i + j) * sy - h]; // 높이 눈금은 높이 기준 같은 간격 (값 계산과 무관)
         for (let k = 1; k <= 3; k++) { const h = (hz * k) / 4; g += `<polyline class="sf-lvl" points="${pp(lv(nI - 1, 0, h), lv(0, 0, h), lv(0, nJ - 1, h))}"/>`; }
       }
+      g += `<g class="sf-guide"></g>`; // 안내선 층: 바닥 판 바로 위 · 격자 · 면 · 선 · 점 · 숫자 모두 그 위에
       for (let i = 0; i < nI; i++) g += ln(P(i, 0, 0), P(i, nJ - 1, 0), "sf-grid");
       for (let j = 0; j < nJ; j++) g += ln(P(0, j, 0), P(nI - 1, j, 0), "sf-grid");
       const o = P(0, 0, 0);
@@ -499,7 +500,6 @@ export async function render(root, store) {
         for (let j = 0; j < nJ; j++) for (let i = 0; i < nI - 1; i++) g += seg(P(i, j, Z(i, j)), P(i + 1, j, Z(i + 1, j)), ITYPE[ITYPE_ORDER[j]].c, "sf-li");
       }
       // 점: 모든 칸 (마우스 = 숫자 · 누르면 목록) · 채널마다 가장 많은 구분은 숫자 표시
-      g += `<g class="sf-guide"></g>`; // 안내선 층: 면·선 위, 점·숫자 아래
       const tmax = ITYPE_ORDER.map((t, j) => Math.max(0, ...C.map((c, i) => Z(i, j))));
       C.forEach((c, i) => {
         let bj = 0; ITYPE_ORDER.forEach((t, j) => { if (Z(i, j) > Z(i, bj)) bj = j; });
