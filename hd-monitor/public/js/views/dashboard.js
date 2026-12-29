@@ -450,13 +450,13 @@ export async function render(root, store) {
     const chs = CH_ORDER.filter((c) => m[c] && sum(m[c])).sort((a, b) => sum(m[b]) - sum(m[a]));
     // 3D 면 그래프: 바닥 = 채널 × 이슈 구분 · 높이 = 글 수 (반투명 면 + 얇은 선) · 점에 마우스 = 숫자 · 누르면 그 글 목록
     const table = chs.length ? (() => {
-      const C = chs.slice(0, 7), nI = C.length, nJ = ITYPE_ORDER.length;
+      const C = chs, nI = C.length, nJ = ITYPE_ORDER.length;
       const Z = (i, j) => m[C[i]]?.[ITYPE_ORDER[j]] || 0;
       const max = Math.max(1, ...C.flatMap((c) => Object.values(m[c])));
-      const W = 460, H = 228, span = nI - 1 + nJ - 1;
+      const W = 540, H = 228, span = nI - 1 + nJ - 1;
       // 채널 수에 맞춰 크기·위치를 정함 (왼쪽 채널 이름 · 오른쪽 구분 이름 · 아래 글자가 잘리지 않게)
-      const sx = (W - 124) / Math.max(1, span), sy = Math.min(14, 128 / Math.max(1, span));
-      const ox = 64 + (nJ - 1) * sx, oy = H - 16 - span * sy, hz = Math.min(92, oy - 14);
+      const sx = (W - 104) / Math.max(1, span), sy = Math.min(14, 128 / Math.max(1, span));
+      const ox = 58 + (nJ - 1) * sx, oy = H - 16 - span * sy, hz = Math.min(92, oy - 14);
       const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
       const f1 = (n) => n.toFixed(1);
       const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
@@ -483,12 +483,12 @@ export async function render(root, store) {
         ITYPE_ORDER.forEach((t, j) => {
           const z = Z(i, j); if (!z) return;
           const [x, y] = P(i, j, z), top = j === bj;
-          g += `<a href="#/posts/it-${t}?ch=${c}&period=${pq}"><title>${esc(CH[c]?.name || c)} · ${ITYPE[t].name} ${z}건 — 눌러서 보기</title><circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/>${top ? `<text class="sf-v" x="${f1(x + 5)}" y="${f1(y - 5)}" style="fill:${ITYPE[t].c}">${z}</text>` : ""}</a>`;
+          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}"><circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/>${top ? `<text class="sf-v" x="${f1(x + 5)}" y="${f1(y - 5)}" style="fill:${ITYPE[t].c}">${z}</text>` : ""}</a>`;
         });
       });
       C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<text class="sf-ch" x="${f1(x - 6)}" y="${f1(y + 12)}" text-anchor="end">${esc(CH[c]?.name || c)}</text>`; });
       ITYPE_ORDER.forEach((t, j) => { const [x, y] = P(nI - 1, j, 0); g += `<a href="#/posts/it-${t}?period=${pq}"><text class="sf-t" x="${f1(x + 6)}" y="${f1(y + 12)}" style="fill:${ITYPE[t].c}">${ITYPE[t].name}</text></a>`; });
-      return `<div class="ity-surf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
+      return `<div class="ity-surf"><div class="sf-tip" aria-hidden="true"></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
     })() : `<div class="empty">구분된 이슈 글이 아직 없어요</div>`;
     // 사건・사고 낱말
     const ak = {};
@@ -531,6 +531,27 @@ export async function render(root, store) {
     const qual = qml.length ? qml.map(([m, v], i) => `<a class="ity-qm" href="#/posts/it-quality?q=${encodeURIComponent(m)}&period=${pq}" title="품질 이슈 · ${esc(m)} ${v}건 — 눌러서 보기"><em class="${i < 3 ? "top" : ""}">${i + 1}</em>${mxCar(m, " ity-qcar")}<span>${esc(m)}</span><i style="width:${(v / qmax) * 100}%"></i><b>${fmtNum(v)}<small>${qtot ? Math.round((v / qtot) * 100) : 0}%</small></b></a>`).join("") : `<div class="empty">차종이 확인된 품질 글이 아직 없어요<br><small>(통계가 새로 쌓이는 중)</small></div>`;
     const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향${sentAll != null ? `<span class="ity-h-r">전체 <b>${sentAll}%</b></span>` : ""}</h4>${sents}</div><div class="ity-box"><h4 style="--ic:${ITYPE.quality.c}">🔧 품질 이슈 차종 TOP</h4><div class="ity-qms">${qual}</div></div><div class="ity-stack"><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div></div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    // 3D 면 그래프 점: 말풍선 (채널 아이콘 · 구분 뱃지 · 글 수)
+    if (!el._sfTip) {
+      el._sfTip = true;
+      el.addEventListener("mouseover", (e) => {
+        const a = e.target.closest?.(".sf-pt"), box = a?.closest(".ity-surf"), tip = box?.querySelector(".sf-tip");
+        if (!a || !tip) return;
+        const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
+        let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
+        tip.innerHTML = `<div class="sf-tip-h">${chIcon(c, true)}<b>${esc(CH[c]?.name || c)}</b></div><div class="sf-tip-b">${itypeBadge(t, [], { mini: true })}<span class="sf-tip-n" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
+        const r = a.querySelector(".sf-dot").getBoundingClientRect(), br = box.getBoundingClientRect();
+        tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
+        tip.style.left = `${r.left + r.width / 2 - br.left}px`;
+        tip.style.top = `${r.top - br.top}px`;
+        tip.classList.toggle("below", r.top - br.top < 96);
+        tip.classList.add("on");
+      });
+      el.addEventListener("mouseout", (e) => {
+        const a = e.target.closest?.(".sf-pt");
+        if (a && !a.contains(e.relatedTarget)) a.closest(".ity-surf")?.querySelector(".sf-tip")?.classList.remove("on");
+      });
+    }
   }
   function drawSafe() {
     const el = $q("#safe");

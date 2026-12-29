@@ -3104,3 +3104,24 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 :root[data-theme="light"] .ity-surf .sf-grid { stroke: rgba(30, 50, 110, .14); }
 :root[data-theme="light"] .ity-surf .sf-ax { stroke: rgba(30, 50, 110, .4); }
 .ity-surf { min-height: 226px; }
+
+/* 3D 면 그래프 말풍선: 반투명 + 뒤 비침 */
+.ity-surf .sf-tip { position: absolute; z-index: 5; left: 0; top: 0; min-width: 150px; padding: 9px 12px 8px; border-radius: 12px; pointer-events: none; white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 14px)) scale(.94); transform-origin: 50% 100%; opacity: 0; transition: opacity .16s, transform .16s var(--ease);
+  background: rgba(22, 28, 48, .62); -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--ic) 55%, rgba(255,255,255,.18)); box-shadow: 0 10px 28px rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--ic) 22%, transparent), inset 0 1px 0 rgba(255,255,255,.08); }
+.ity-surf .sf-tip.on { opacity: 1; transform: translate(-50%, calc(-100% - 14px)) scale(1); }
+.ity-surf .sf-tip::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
+  background: inherit; -webkit-backdrop-filter: inherit; backdrop-filter: inherit; border: inherit; border-top: 0; border-left: 0; border-radius: 0 0 3px 0; }
+.ity-surf .sf-tip.below { transform: translate(-50%, 14px) scale(.94); transform-origin: 50% 0; }
+.ity-surf .sf-tip.below.on { transform: translate(-50%, 14px) scale(1); }
+.ity-surf .sf-tip.below::after { bottom: auto; top: -6px; transform: translateX(-50%) rotate(225deg); }
+.sf-tip-h { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text, #e8ecf6); }
+.sf-tip-h .ch-ico { flex: none; }
+.sf-tip-b { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 7px; }
+.sf-tip-n { font-size: 19px; font-weight: 800; color: var(--ic); text-shadow: 0 0 10px color-mix(in srgb, var(--ic) 45%, transparent); font-variant-numeric: tabular-nums; }
+.sf-tip-n small { font-size: 11px; font-weight: 600; margin-left: 2px; opacity: .8; }
+.sf-tip-f { margin-top: 5px; font-size: 10.5px; color: rgba(200, 210, 235, .62); }
+:root[data-theme="light"] .ity-surf .sf-tip { background: rgba(255, 255, 255, .62); box-shadow: 0 10px 28px rgba(20,30,60,.16), 0 0 14px color-mix(in srgb, var(--ic) 18%, transparent); }
+:root[data-theme="light"] .sf-tip-h { color: #1b2236; }
+:root[data-theme="light"] .sf-tip-f { color: rgba(40, 50, 80, .6); }
