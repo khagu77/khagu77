@@ -2711,12 +2711,11 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
    왼쪽 색 칸에 흰 아이콘 + 이름 · 비스듬히 잘린 오른쪽 끝(태그 모양) · 사건・사고는 아래 작게 사고 낱말 */
 .ity { --ic: #8e9bbd; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; vertical-align: middle; }
 .ity-tag {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 12px 0 2px;
-  border-radius: 7px; font-size: 12px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; line-height: 1;
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 11px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; line-height: 1;
   color: color-mix(in srgb, var(--ic) 62%, var(--text));
   background: linear-gradient(90deg, color-mix(in srgb, var(--ic) 22%, transparent), color-mix(in srgb, var(--ic) 8%, transparent));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 48%, transparent);
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
+  border-radius: 6px 999px 999px 6px; /* 오른쪽은 둥근 끝 (뾰족하게 자르면 테두리가 잘려 보였음) */
 }
 .ity-ic {
   display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-style: normal;
@@ -2730,7 +2729,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-kw::before { content: "└ "; opacity: .55; font-weight: 400; }
 .ity-accident .ity-tag { animation: ityPulse 2.6s ease-in-out infinite; }
 @keyframes ityPulse { 50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 75%, transparent), 0 0 10px color-mix(in srgb, var(--ic) 35%, transparent); } }
-.ity-mini .ity-tag { height: 18px; gap: 4px; padding-right: 9px; font-size: 10.5px; border-radius: 5px; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%); }
+.ity-mini .ity-tag { height: 18px; gap: 4px; padding-right: 8px; font-size: 10.5px; border-radius: 5px 999px 999px 5px; }
 .ity-mini .ity-ic { width: 14px; height: 14px; border-radius: 4px; }
 .ity-mini .ity-ic svg { width: 9px; height: 9px; }
 .ity-mini { flex-direction: row; align-items: center; gap: 4px; }

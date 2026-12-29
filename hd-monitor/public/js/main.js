@@ -422,14 +422,17 @@ function buildNav() {
     const g = $("#itNav"), b = $("#itFold"), on = !g.classList.contains("open");
     g.classList.toggle("open", on); b.classList.toggle("open", on); b.setAttribute("aria-expanded", on);
     try { localStorage.setItem("hdmon-itnav", on ? "1" : "0"); } catch {}
-    setTimeout(markNav, 320); // 펼침·접힘이 끝난 뒤 선택 표시 위치 다시
+    markNav();
+    setTimeout(() => markNav(), 360); // 움직임 끝 알림이 없는 브라우저 대비
   };
+  // 펼침·접힘 움직임이 끝난 뒤 선택 표시 위치를 다시 맞춤 (움직이는 중에 재면 한 줄 어긋남)
+  $("#itNav").addEventListener("transitionend", (e) => { if (e.target.id === "itNav") markNav(); });
   $("#logout").onclick = async (e) => { e.preventDefault(); await Promise.resolve(store.be.ping?.(true)).catch(() => {}); store.be.signOut(); };
   markNav();
   updateNavAlert();
 }
 
-function markNav() {
+function markNav(autoOpen = false) {
   const [route, arg] = parseHash();
   let on = null;
   for (const a of $$("#nav a")) {
@@ -437,7 +440,11 @@ function markNav() {
     a.classList.toggle("on", hit);
     if (hit) on = a;
   }
-  if (on?.closest(".nav-grp:not(.open)")) { $("#itNav")?.classList.add("open"); $("#itFold")?.classList.add("open"); } // 접힌 메뉴 안 화면이면 펼침
+  // 접힌 '이슈 구분별' 안 화면: 화면을 옮겨 왔을 때만 펼침 (담당자가 접은 것은 그대로 · 선택 표시는 숨김)
+  if (on?.closest(".nav-grp:not(.open)")) {
+    if (autoOpen) { $("#itNav")?.classList.add("open"); $("#itFold")?.classList.add("open"); $("#itFold")?.setAttribute("aria-expanded", "true"); setTimeout(() => markNav(), 360); }
+    else on = null;
+  }
   const ind = $("#nav .nav-indicator");
   if (ind) {
     ind.style.opacity = on ? 1 : 0;
@@ -460,7 +467,7 @@ async function route() {
   setTimeout(() => { if (seq === routeSeq) document.body.classList.remove("routing"); }, 3000); // 화면을 못 그려도 설명창이 영영 안 뜨는 일은 없게
   document.querySelector(".tip")?.classList.remove("on");
   const [route, arg, qs] = parseHash();
-  markNav();
+  markNav(true);
   $(".sidebar")?.classList.remove("open");
   const load = VIEWS[route] || VIEWS.dashboard;
   if ((route === "settings" || route === "users") && !store.isAdmin()) { location.hash = "#/dashboard"; return; }
