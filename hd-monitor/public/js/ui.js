@@ -272,7 +272,7 @@ export const ITYPE = {
   accident: { name: "사건・사고", c: "#ef4444", ic: `<svg viewBox="0 0 16 16"><path d="M8 1.2 15 14H1L8 1.2Zm-.8 4.6.2 4.4h1.2l.2-4.4H7.2Zm.8 5.4a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/></svg>` },
   leak: { name: "보안・유출", c: "#ec4899", ic: `<svg viewBox="0 0 16 16"><path d="M8 1.3 2.5 3.4v4c0 3.3 2.3 6.2 5.5 7.3 3.2-1.1 5.5-4 5.5-7.3v-4L8 1.3Zm0 3.4a1.9 1.9 0 0 1 1.9 1.9v.9h.4c.4 0 .7.3.7.7v2.6c0 .4-.3.7-.7.7H5.7a.7.7 0 0 1-.7-.7V8.2c0-.4.3-.7.7-.7h.4v-.9A1.9 1.9 0 0 1 8 4.7Zm0 1.1a.8.8 0 0 0-.8.8v.9h1.6v-.9a.8.8 0 0 0-.8-.8Z"/></svg>` },
 };
-export const ITYPE_ORDER = ["quality", "service", "stock", "recall", "accident", "leak"];
+export const ITYPE_ORDER = ["quality", "service", "stock", "accident", "leak", "recall"];
 export const itypeOf = (p) => { const m = p?.itypeManual; if (m === "none") return ""; if (ITYPE[m]) return m; return ITYPE[p?.itype] ? p.itype : ""; };
 // 배지: 왼쪽 색 칸(아이콘) + 이름 · 사건・사고는 아래 작게 사고 낱말 (화재 · 급발진 …)
 export function itypeBadge(t, kw = [], { manual = false, mini = false } = {}) {
