@@ -3000,3 +3000,12 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 @media (max-width: 720px) { .ity-tipbox { width: min(300px, 80vw); } }
 .ity-tipbox { left: auto; right: -14px; }
 .ity-tipbox::before { left: auto; right: 18px; }
+/* 이슈 구분 카드 막대: 꽉 찬 면 대신 얇은 가로선 · 아래로 갈수록 어두워짐 */
+.ity-sp i { border-radius: 0; background: repeating-linear-gradient(to top, var(--ic) 0 1px, transparent 1px 3px); opacity: .85;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .12) 100%); mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .12) 100%); }
+.ity-sp i:last-child { background: repeating-linear-gradient(to top, var(--ic) 0 1px, transparent 1px 3px); opacity: 1; box-shadow: inset 0 1.5px 0 var(--ic); }
+.ity-sp i { box-shadow: inset 0 1px 0 var(--ic); }
+
+/* 막대 가로선: 위는 굵고 아래로 갈수록 얇게 (선 위치는 모든 막대가 같은 줄) · 아래로 어두워짐은 그대로 */
+.ity-sp i, .ity-sp i:last-child { background: linear-gradient(to bottom, transparent 0px, var(--ic) 0px, var(--ic) 2.00px, transparent 2.00px, transparent 3.8px, var(--ic) 3.8px, var(--ic) 5.50px, transparent 5.50px, transparent 7.6px, var(--ic) 7.6px, var(--ic) 9.00px, transparent 9.00px, transparent 11.4px, var(--ic) 11.4px, var(--ic) 12.55px, transparent 12.55px, transparent 15.2px, var(--ic) 15.2px, var(--ic) 16.10px, transparent 16.10px, transparent 19px, var(--ic) 19px, var(--ic) 19.70px, transparent 19.70px, transparent 22.8px, var(--ic) 22.8px, var(--ic) 23.30px, transparent 23.30px, transparent 26px); background-size: 100% 26px; background-position: bottom; background-repeat: no-repeat; box-shadow: none; }
+.ity-sp i, .ity-sp i:last-child { background: linear-gradient(to bottom, transparent 2.7px, var(--ic) 2.7px, var(--ic) 4.70px, transparent 4.70px, transparent 6.5px, var(--ic) 6.5px, var(--ic) 8.20px, transparent 8.20px, transparent 10.3px, var(--ic) 10.3px, var(--ic) 11.70px, transparent 11.70px, transparent 14.1px, var(--ic) 14.1px, var(--ic) 15.25px, transparent 15.25px, transparent 17.9px, var(--ic) 17.9px, var(--ic) 18.80px, transparent 18.80px, transparent 21.7px, var(--ic) 21.7px, var(--ic) 22.40px, transparent 22.40px, transparent 25.5px, var(--ic) 25.5px); background-size: 100% 26px; background-position: bottom; background-repeat: no-repeat; min-height: 1px; }
