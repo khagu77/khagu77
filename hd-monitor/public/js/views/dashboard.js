@@ -526,7 +526,8 @@ export async function render(root, store) {
     const sv = {};
     for (const d of ds) add(sv, data.by[d]?.svcAt);
     const svs = sum(sv), svMax = Math.max(1, ...Object.values(sv));
-    const svc = svs ? ITYPE_SUB.service.items.map(([k, n]) => `<a class="ity-ak ity-sv" href="#/posts/it-service?svc=${k}&period=${pq}" title="응대 중 ${esc(n)} ${sv[k] || 0}건"><span>${esc(n)}</span><i style="width:${((sv[k] || 0) / svMax) * 100}%"></i><b>${fmtNum(sv[k] || 0)}<small>${Math.round(((sv[k] || 0) / svs) * 100)}%</small></b></a>`).join("") : `<div class="empty">${cnt.service ? `응대 글 ${fmtNum(cnt.service)}건 · 어디서 통계는 새로 쌓이는 중` : "응대 글이 없어요"}</div>`;
+    // 응대 글이 없어도 네 곳을 모두 0건 0%로 (빈 문구 대신)
+    const svc = ITYPE_SUB.service.items.map(([k, n]) => `<a class="ity-ak ity-sv" href="#/posts/it-service?svc=${k}&period=${pq}" title="응대 중 ${esc(n)} ${sv[k] || 0}건"><span>${esc(n)}</span><i style="width:${((sv[k] || 0) / svMax) * 100}%"></i><b>${fmtNum(sv[k] || 0)}<small>${svs ? Math.round(((sv[k] || 0) / svs) * 100) : 0}%</small></b></a>`).join("");
     // 구분별 성향 (부정 · 단순비난 · 중립 · 긍정 비율)
     const ss = {};
     for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeSent || {})) add((ss[t] ||= {}), o);
