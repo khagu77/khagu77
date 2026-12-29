@@ -3308,3 +3308,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
   .ity-stack .ity-box { overflow: visible; }
   .ity-stack .ity-aks { flex: none; gap: 6px; }
 }
+/* 사파리(아이폰)는 foreignObject 자체의 투명도를 무시함 → 안쪽 아이콘에 직접 적용 */
+.ity-surf .sf-chi > div { transition: opacity .35s, transform .25s; }
+.ity-surf svg.sf-hov .sf-chi:not(.on) { opacity: 1; }
+.ity-surf svg.sf-hov .sf-chi:not(.on) > div { opacity: .16; }
