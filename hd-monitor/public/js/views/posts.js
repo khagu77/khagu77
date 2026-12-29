@@ -1,5 +1,5 @@
 // 게시물 목록: 카테고리별 · 기간/채널/성향/키워드/검색 필터 · 체크 → 엑셀 · AI 재분석 · 성향 지정 · 메모
-import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal, ITYPE, ITYPE_ORDER, itypeOf, itypeBadge } from "../ui.js";
+import { clubOf, cafeTitle, XLS_ICON, naverN, isNaverNews, h, esc, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, isShorts, fmtTime, ago, toast, busy, segmented, highlight, cafeSearchUrl, fmtNum, toDate, modal, ITYPE, ITYPE_ORDER, itypeOf, itypeBadge, ITYPE_SUB, svcOf } from "../ui.js";
 import { exportExcel } from "../excel.js";
 import { safeKinds, nickModel, modelsIn, sourceModel, otherBrandIn } from "../shared/classify.js";
 import { carImg, mxColor } from "../ui.js";
@@ -229,7 +229,9 @@ export async function render(root, store, { arg, qs }) {
   const itArg = (/^it-(\w+)$/.exec(catId) || [])[1];
   const itSel = ITYPE[itArg] ? itArg : "";
   const akwQ = itSel === "accident" ? qs.get("akw") || "" : "";
-  const cat = itSel ? { id: "all", name: `이슈 구분 · ${ITYPE[itSel].name}${akwQ ? ` · ${akwQ}` : ""}`, channels: ["*"], filter: "issue", itype: itSel } : cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
+  const svcQ = itSel === "service" && ITYPE_SUB.service.items.some(([v]) => v === qs.get("svc")) ? qs.get("svc") : "";
+  const subName = akwQ || (svcQ ? ITYPE_SUB.service.items.find(([v]) => v === svcQ)[1] : "");
+  const cat = itSel ? { id: "all", name: `이슈 구분 · ${ITYPE[itSel].name}${subName ? ` · ${subName}` : ""}`, channels: ["*"], filter: "issue", itype: itSel } : cats.find((c) => c.id === catId) || cats[0] || { id: "all", name: "전체", channels: ["*"] };
   const chList = cat.channels?.includes("*") ? CH_ORDER : CH_ORDER.filter((c) => cat.channels.includes(c));
   const groups = (store.settings.keywordGroups || []).filter((g) => g.role === "issue");
   const canGarbage = cat.filter === "issue" && (cat.channels || []).length > 0 && !cat.channels.includes("*") && cat.channels.length <= 10;
@@ -240,6 +242,7 @@ export async function render(root, store, { arg, qs }) {
     issueOnly: qs.get("issue") === "1" || !!itSel, // 이슈 구분별 메뉴는 이슈 글만
     itype: itSel,
     akw: itSel === "accident" ? qs.get("akw") || "" : "", // 대시보드 사건・사고 낱말 (화재 · 급발진 …)
+    svc: svcQ, // 응대한 곳 (블루핸즈 · 하이테크센터 · 카마스터 · 기타)
     withGarbage: qs.get("garbage") === "1",
     commented: qs.get("commented") === "1",
     aiOnly: qs.get("ai") === "1",
@@ -532,7 +535,7 @@ export async function render(root, store, { arg, qs }) {
       // 검색 중이면 결과가 60건을 넘어도 기간 끝까지(최대 15,000건) 다 훑어서 한 번에 보여 줌 — '더 보기'를 계속 누를 필요 없게
       const q = st.qs.some((x) => x.trim());
       // 대시보드에서 눌러 온 조건(안전 이슈 종류·키워드·채널명)도 검색처럼 기간 끝까지 훑음 — 대시보드 숫자와 목록 건수가 맞게
-      const deep = q || !!(st.safe || st.kw || st.src || st.club || st.region || st.ch.size || st.itype || st.akw);
+      const deep = q || !!(st.safe || st.kw || st.src || st.club || st.region || st.ch.size || st.itype || st.akw || st.svc);
       const cap = deep ? (gScope() ? 40000 : 15000) : 3000; // 가비지 포함이면 글이 훨씬 많음 (관심 동호회 1주 ≈ 1만 2천 건)
       while (g === gen && !done && (deep || view.length < 60) && all.length < cap) {
         const before = all.length;
@@ -575,6 +578,7 @@ export async function render(root, store, { arg, qs }) {
       if (st.issueOnly && !(p.isIssue || p.must)) return false;
       if (st.itype && itypeOf(p) !== st.itype) return false;
       if (st.akw && !(p.itypeKw || []).includes(st.akw)) return false;
+      if (st.svc && svcOf(p) !== st.svc) return false;
       if (st.shorts === "no" && isShorts(p)) return false;
       if (st.shorts === "only" && !isShorts(p)) return false;
       if (hasYt && st.noFavYt && p.channel === "youtube" && p.fav) return false;

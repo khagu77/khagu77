@@ -48,3 +48,9 @@ test("차종: 대상 키워드에 없는 제네시스 차명(GV90)도 · 글에 
   assert.deepEqual(modelsIn({ title: "제네시스 GV90 가격표, GV80·EX90·EV9 비교", desc: "", targets: ["GV80", "제네시스"] }, 1), ["GV90"]);
   assert.deepEqual(modelsIn({ title: "팰리세이드 vs 싼타페", desc: "", targets: ["싼타페", "팰리세이드"] }, 2), ["팰리세이드", "싼타페"]);
 });
+
+test("이슈 구분: 카마·영맨 등 영업 응대 불만도 응대 · 카마로(차 이름)는 아님", () => {
+  assert.equal(autoIssueType(P({ title: "카마가 연락이 없어요 계약하고 한 달째", channel: "cafe" })), "service");
+  assert.equal(autoIssueType(P({ title: "영맨이 출고일 거짓말하고 무시하네요", channel: "cafe" })), "service");
+  assert.equal(autoIssueType(P({ title: "카마로 시승기 실망", channel: "cafe" })), "");
+});

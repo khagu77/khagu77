@@ -281,3 +281,21 @@ export function itypeBadge(t, kw = [], { manual = false, mini = false } = {}) {
   const k = t === "accident" && kw.length ? `<small class="ity-kw">${kw.slice(0, 3).map(esc).join(" · ")}</small>` : "";
   return `<span class="ity ity-${t}${mini ? " ity-mini" : ""}" style="--ic:${m.c}" title="이슈 구분: ${m.name}${manual ? " (담당자 지정)" : ""}"><span class="ity-tag"><i class="ity-ic">${m.ic}</i><b>${m.name}</b>${manual ? `<em class="ity-m">✎</em>` : ""}</span>${k}</span>`;
 }
+
+// 이슈 구분 하위 메뉴: 사건・사고 = 사고 낱말(akw) · 응대 = 응대한 곳(svc)
+export const ITYPE_SUB = {
+  accident: { key: "akw", items: [["화재", "화재"], ["급발진", "급발진"], ["시동꺼짐", "시동꺼짐"], ["역주행", "역주행"]] },
+  service: { key: "svc", items: [["bluehands", "블루핸즈"], ["hitech", "하이테크센터"], ["carmaster", "카마스터"], ["etc", "기타"]] },
+};
+// 응대한 곳: 블루핸즈 · 하이테크센터 · 카마스터(카마·영맨·딜러·영업사원·대리점 …) 중 제목·내용에 먼저 나온 곳 · 없으면 기타
+const SVC_RE = {
+  bluehands: /블루\s*핸즈|파란\s*손|멍든\s*손/i,
+  hitech: /하이\s*테크(\s*센터)?|직영\s*(서비스|센터|정비)|서비스\s*센터|오토\s*큐/i,
+  carmaster: /카\s*마스터|카마(?![로라가-힣a-z])|카마(님|분|들|한테|에게|랑|가|는|도)|영맨|영업\s*(사원|직원|맨|점|소|담당)|딜러|대리점|출고\s*센터|지점\s*(장|직원)|계약\s*(담당|직원)/i,
+};
+export function svcOf(p) {
+  const t = `${p.title || ""} ${p.desc || ""}`;
+  let best = "etc", at = 1e9;
+  for (const [k, re] of Object.entries(SVC_RE)) { const m = re.exec(t); if (m && m.index < at) { best = k; at = m.index; } }
+  return best;
+}

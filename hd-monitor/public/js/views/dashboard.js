@@ -437,7 +437,7 @@ export async function render(root, store) {
       const n = cnt[t], p = tot(pv, t), d = n - p;
       const vals = spark.map((x) => data.by[x]?.itype?.[t] || 0), mx = Math.max(1, ...vals);
       const share = all ? Math.round((n / all) * 100) : 0;
-      return `<a class="ity-card" style="--ic:${ITYPE[t].c}" href="#/posts/it-${t}?period=${pq}" title="${ITYPE[t].name} 게시물 보기">
+      return `<a class="ity-card" style="--ic:${ITYPE[t].c}" href="#/posts/it-${t}?period=${pq}" title="${ITYPE[t].name} 게시물 보기"><i class="ity-wm" aria-hidden="true">${ITYPE[t].ic}</i>
         <div class="ity-ch">${itypeBadge(t)}<span class="ity-share">${share}%</span></div>
         <div class="ity-n">${fmtNum(n)}<small>건</small></div>
         <div class="ity-d ${d > 0 ? "up" : d < 0 ? "down" : ""}">${PREV()} ${d > 0 ? `▲ ${fmtNum(d)}` : d < 0 ? `▼ ${fmtNum(-d)}` : "변동 없음"}</div>

@@ -2827,3 +2827,11 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .nav a.acc-nav::before { left: 49px; }
 .nav a.acc-nav::after { content: ""; position: absolute; left: 60px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--ic); opacity: .8; }
 .nav a.acc-nav { padding-left: 72px; }
+
+/* 이슈 구분별 현황 카드: 오른쪽에 큰 아이콘을 아주 흐리게 깔기 */
+.ity-card > * { position: relative; z-index: 1; }
+.ity-card > .ity-wm { position: absolute; z-index: 0; right: -14px; bottom: -16px; width: 108px; height: 108px; pointer-events: none; opacity: .09; transform: rotate(-12deg); transition: opacity .35s, transform .45s var(--ease); }
+.ity-card > .ity-wm svg { width: 100%; height: 100%; fill: var(--ic); }
+.ity-card > .ity-wm svg [stroke] { fill: none; stroke: var(--ic); }
+.ity-card:hover > .ity-wm { opacity: .15; transform: rotate(-6deg) scale(1.05); }
+:root[data-theme="light"] .ity-card > .ity-wm { opacity: .12; }
