@@ -603,7 +603,9 @@ export async function render(root, store) {
         tip.classList.add("on");
         // 안내선: 점 → 바닥으로 내려가서 → 바닥 격자를 따라 채널 아이콘 쪽 · 구분 이름 쪽으로 쭉 뻗음
         const svg = a.closest("svg"), gd = svg.querySelector(".sf-guide"), v = (a.dataset.g || "").split(",").map(Number);
-        if (gd && v.length === 8) {
+        // 같은 점에 마우스 올림이 두 번 와도(터치 때 브라우저 + 탭 처리) 한 번만 그림 → 두 번 번쩍이지 않게
+        const same = el._sfCurPt === a; el._sfCurPt = a;
+        if (gd && v.length === 8 && !same) {
           const [px, py, fx, fy, cx, cy, tx, ty] = v, col = ITYPE[t]?.c || "#fff";
           const draw = () => {
             gd.classList.remove("out", "fast");
@@ -619,7 +621,8 @@ export async function render(root, store) {
           if (gd.innerHTML) {
             svg.classList.add("sf-hov");
             svg.querySelectorAll(".sf-chi.on, .sf-tl.on").forEach((n) => n.classList.remove("on"));
-            gd.classList.remove("out", "fast"); void gd.getBoundingClientRect(); gd.classList.add("out", "fast");
+            // 이미 되감는 중이면(앞 점에서 마우스가 빠져나간 직후) 처음부터 다시 되감지 않음 → 두 번 번쩍이지 않게
+            if (!gd.classList.contains("out")) { void gd.getBoundingClientRect(); gd.classList.add("out", "fast"); }
             el._sfOut = setTimeout(draw, 150);
           } else draw();
         }
@@ -627,7 +630,7 @@ export async function render(root, store) {
       // 말풍선 · 안내선 닫기 (마우스 아웃 · 화면 이동 · 다른 곳 터치 때 같이 씀)
       const sfHide = (svg) => {
         document.querySelector("body > .sf-tip")?.classList.remove("on");
-        el._sfSel = null;
+        el._sfSel = null; el._sfCurPt = null;
         if (!svg) return;
         svg.classList.remove("sf-hov");
         // 안내선: 그릴 때와 반대 순서로 되감기듯 사라짐 (끝점 → 바닥 선 → 내려온 선)
@@ -648,7 +651,7 @@ export async function render(root, store) {
         e.preventDefault();
         if (el._sfSel && el._sfSel !== a) el._sfSel.closest("svg")?.querySelectorAll(".sf-pt.on").forEach((n) => n.classList.remove("on"));
         el._sfSel = a;
-        if (!a.classList.contains("on")) a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        if (el._sfCurPt !== a) a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       });
       // 그래프 밖을 터치하면 닫기 · 다른 화면으로 가면(뒤로 가기 포함) 말풍선이 남지 않게 — 화면을 다시 열어도 한 번만 등록
       el._sfHide = sfHide; window._sfCur = el;
