@@ -3185,3 +3185,4 @@ body > .sf-tip .sf-tip-f { margin-top: 3px; font-size: 9px; line-height: 1.2; wh
 .sf-tip-it svg, body > .sf-tip .sf-tip-it svg { width: 8px; height: 8px; fill: #fff; color: #fff; }
 .sf-tip-it i { display: grid !important; place-items: center; line-height: 0; flex: none; }
 .sf-tip-it i svg, body > .sf-tip .sf-tip-it i svg { display: block; margin: 0; }
+.sf-tip-it i svg, body > .sf-tip .sf-tip-it i svg { width: 7px; height: 7px; }
