@@ -453,10 +453,12 @@ export async function render(root, store) {
       const C = chs, nI = C.length, nJ = ITYPE_ORDER.length;
       const Z = (i, j) => m[C[i]]?.[ITYPE_ORDER[j]] || 0;
       const max = Math.max(1, ...C.flatMap((c) => Object.values(m[c])));
-      const W = 540, H = 228, span = nI - 1 + nJ - 1;
-      // 채널 수에 맞춰 크기·위치를 정함 (왼쪽 채널 이름 · 오른쪽 구분 이름 · 아래 글자가 잘리지 않게)
-      const sx = (W - 104) / Math.max(1, span), sy = Math.min(14, 128 / Math.max(1, span));
-      const ox = 58 + (nJ - 1) * sx, oy = H - 16 - span * sy, hz = 122;
+      // 카드 칸의 실제 가로:세로 비율에 맞춰 그림 판 크기를 정함 → 가로·세로 모두 꽉 참 (칸 크기가 바뀌면 다시 그림)
+      const sr = el.querySelector(".ity-surf")?.getBoundingClientRect();
+      const H = 228, W = sr?.width > 50 && sr?.height > 50 ? Math.max(300, Math.min(900, (H * sr.width) / sr.height)) : 520, span = nI - 1 + nJ - 1;
+      // 위 9(봉우리 숫자) · 아래 23(이름 글자) 빼고, 바닥 깊이 42% · 봉우리 높이 58%
+      const sx = (W - 62) / Math.max(1, span), sy = (0.42 * (H - 32)) / Math.max(1, span);
+      const hz = 0.58 * (H - 32), oy = 9 + hz, ox = 28 + (nJ - 1) * sx;
       const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
       const f1 = (n) => n.toFixed(1);
       const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
@@ -539,10 +541,22 @@ export async function render(root, store) {
     const qual = qml.length ? qml.map(([m, v], i) => `<a class="ity-qm" href="#/posts/it-quality?q=${encodeURIComponent(m)}&period=${pq}" title="품질 이슈 · ${esc(m)} ${v}건 — 눌러서 보기"><em class="${i < 3 ? "top" : ""}">${i + 1}</em>${mxCar(m, " ity-qcar")}<span>${esc(m)}</span><i style="width:${(v / qmax) * 100}%"></i><b>${fmtNum(v)}<small>${qtot ? Math.round((v / qtot) * 100) : 0}%</small></b></a>`).join("") : `<div class="empty">차종이 확인된 품질 글이 아직 없어요<br><small>(통계가 새로 쌓이는 중)</small></div>`;
     const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향${sentAll != null ? `<span class="ity-h-r">전체 <b>${sentAll}%</b></span>` : ""}</h4>${sents}</div><div class="ity-box"><h4 style="--ic:${ITYPE.quality.c}">🔧 품질 이슈 차종 TOP</h4><div class="ity-qms">${qual}</div></div><div class="ity-stack"><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div></div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
-    // 3D 면 그래프: 그려진 내용에 딱 맞게 화면 범위를 잡아 카드 안을 꽉 채움
-    el.querySelectorAll(".ity-surf > svg").forEach((svg) => {
-      try { const b = svg.getBBox(); if (b.width > 0) svg.setAttribute("viewBox", `${(b.x - 3).toFixed(1)} ${(b.y - 3).toFixed(1)} ${(b.width + 6).toFixed(1)} ${(b.height + 6).toFixed(1)}`); } catch {}
-    });
+    // 칸 크기(가로:세로)가 바뀌면 3D 면 그래프를 그 비율로 다시 그림
+    if (!el._sfRO && window.ResizeObserver) {
+      let last = 0, raf = 0;
+      el._sfRO = new ResizeObserver(() => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => {
+          const r = el.querySelector(".ity-surf")?.getBoundingClientRect();
+          if (!r || r.width < 50 || r.height < 50) return;
+          const k = r.width / r.height;
+          if (Math.abs(k - last) / (last || 1) < 0.03) return;
+          const first = !last; last = k;
+          if (!first || Math.abs(k - 520 / 228) > 0.02) { el._h = null; drawItype(); }
+        });
+      });
+      el._sfRO.observe(el);
+    }
     // 3D 면 그래프 점: 말풍선 (채널 아이콘 · 구분 뱃지 · 글 수)
     if (!el._sfTip) {
       el._sfTip = true;
@@ -554,7 +568,7 @@ export async function render(root, store) {
         if (!tip) { tip = document.createElement("div"); tip.className = "sf-tip"; tip.setAttribute("aria-hidden", "true"); document.body.appendChild(tip); }
         const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
                 let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
-        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
+        tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it sf-it-${t}" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
         tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
         // 구분 아이콘: 그림마다 틀 안에서 치우친 정도가 달라서, 실제 그림 크기를 재서 정사각형 틀 정가운데에 다시 맞춤
         const isv = tip.querySelector(".sf-tip-it svg");
