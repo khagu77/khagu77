@@ -460,7 +460,15 @@ export async function render(root, store) {
       const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
       const f1 = (n) => n.toFixed(1);
       const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
-      let g = "";
+      let g = `<defs><linearGradient id="sfFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b7cff" stop-opacity=".16"/><stop offset="1" stop-color="#22d3ee" stop-opacity=".05"/></linearGradient><linearGradient id="sfWall" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7c8cff" stop-opacity=".14"/><stop offset="1" stop-color="#7c8cff" stop-opacity="0"/></linearGradient></defs>`;
+      {
+        const pp = (...q) => q.map((p) => p.map(f1).join(",")).join(" ");
+        const up = (p) => [p[0], p[1] - hz];
+        const a0 = P(0, 0, 0), aI = P(nI - 1, 0, 0), aJ = P(0, nJ - 1, 0), aIJ = P(nI - 1, nJ - 1, 0);
+        g += `<polygon class="sf-wall" points="${pp(a0, aI, up(aI), up(a0))}" fill="url(#sfWall)"/><polygon class="sf-wall" points="${pp(a0, aJ, up(aJ), up(a0))}" fill="url(#sfWall)"/>`;
+        g += `<polygon class="sf-floor" points="${pp(a0, aI, aIJ, aJ)}" fill="url(#sfFloor)"/>`;
+        for (let k = 1; k <= 3; k++) { const z = (max * k) / 4; g += `<polyline class="sf-lvl" points="${pp(P(nI - 1, 0, z), P(0, 0, z), P(0, nJ - 1, z))}"/>`; }
+      }
       for (let i = 0; i < nI; i++) g += ln(P(i, 0, 0), P(i, nJ - 1, 0), "sf-grid");
       for (let j = 0; j < nJ; j++) g += ln(P(0, j, 0), P(nI - 1, j, 0), "sf-grid");
       const o = P(0, 0, 0);
@@ -538,13 +546,12 @@ export async function render(root, store) {
         const a = e.target.closest?.(".sf-pt"), box = a?.closest(".ity-surf"), tip = box?.querySelector(".sf-tip");
         if (!a || !tip) return;
         const c = a.dataset.c, t = a.dataset.t, n = +a.dataset.n || 0;
-        let tot = 0; a.closest("svg").querySelectorAll(`.sf-pt[data-c="${c}"]`).forEach((x) => (tot += +x.dataset.n || 0));
-        tip.innerHTML = `<div class="sf-tip-h">${chIcon(c, true)}<b>${esc(CH[c]?.name || c)}</b></div><div class="sf-tip-b">${itypeBadge(t, [], { mini: true })}<span class="sf-tip-n" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div><div class="sf-tip-f">${esc(CH[c]?.name || c)} 이슈 글의 ${tot ? Math.round((n / tot) * 100) : 0}% · 눌러서 보기</div>`;
+                tip.innerHTML = `<div class="sf-tip-row">${chIcon(c, true)}<b class="sf-tip-c">${esc(CH[c]?.name || c)}</b><span class="sf-tip-it" style="--ic:${ITYPE[t]?.c}"><i>${ITYPE[t]?.ic || ""}</i>${esc(ITYPE[t]?.name || t)}</span><span class="sf-tip-n${n >= 10000 ? " xs" : n >= 1000 ? " s" : ""}" style="--ic:${ITYPE[t]?.c}">${fmtNum(n)}<small>건</small></span></div>`;
         const r = a.querySelector(".sf-dot").getBoundingClientRect(), br = box.getBoundingClientRect();
         tip.style.setProperty("--ic", ITYPE[t]?.c || "#888");
         tip.style.left = `${r.left + r.width / 2 - br.left}px`;
         tip.style.top = `${r.top - br.top}px`;
-        tip.classList.toggle("below", r.top - br.top < 96);
+        tip.classList.toggle("below", r.top - br.top < 70);
         tip.classList.add("on");
       });
       el.addEventListener("mouseout", (e) => {

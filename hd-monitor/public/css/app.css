@@ -3125,3 +3125,40 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 :root[data-theme="light"] .ity-surf .sf-tip { background: rgba(255, 255, 255, .62); box-shadow: 0 10px 28px rgba(20,30,60,.16), 0 0 14px color-mix(in srgb, var(--ic) 18%, transparent); }
 :root[data-theme="light"] .sf-tip-h { color: #1b2236; }
 :root[data-theme="light"] .sf-tip-f { color: rgba(40, 50, 80, .6); }
+
+/* 말풍선 작게 · 구분 표시는 작은 칩 */
+.ity-surf .sf-tip { min-width: 0; padding: 6px 9px 5px; border-radius: 9px; transform: translate(-50%, calc(-100% - 10px)) scale(.94); }
+.ity-surf .sf-tip.on { transform: translate(-50%, calc(-100% - 10px)) scale(1); }
+.ity-surf .sf-tip.below { transform: translate(-50%, 10px) scale(.94); }
+.ity-surf .sf-tip.below.on { transform: translate(-50%, 10px) scale(1); }
+.ity-surf .sf-tip::after { width: 7px; height: 7px; bottom: -4.5px; }
+.ity-surf .sf-tip.below::after { top: -4.5px; }
+.sf-tip-h { gap: 5px; font-size: 11px; }
+.sf-tip-h .ch-ico { width: 15px !important; height: 15px !important; font-size: 8px !important; border-radius: 4px !important; }
+.sf-tip-h .ch-ico img { width: 100%; height: 100%; }
+.sf-tip-b { gap: 8px; margin-top: 4px; }
+.sf-tip-it { display: inline-flex; align-items: center; gap: 3px; height: 16px; padding: 0 6px 0 4px; border-radius: 999px; font-size: 10px; font-weight: 700; color: var(--ic);
+  background: color-mix(in srgb, var(--ic) 16%, transparent); border: 1px solid color-mix(in srgb, var(--ic) 45%, transparent); }
+.sf-tip-it i { display: inline-flex; width: 10px; height: 10px; font-style: normal; }
+.sf-tip-it svg { width: 10px; height: 10px; fill: currentColor; }
+.sf-tip-n { font-size: 14px; line-height: 1; }
+.sf-tip-n small { font-size: 9.5px; }
+.sf-tip-f { margin-top: 3px; font-size: 9.5px; }
+.ity-surf .sf-tip svg { position: static; inset: auto; overflow: visible; }
+
+/* 말풍선 한 줄: 채널 · 구분 · 건수 */
+.sf-tip-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sf-tip-row .ch-ico { flex: none; width: 15px !important; height: 15px !important; font-size: 8px !important; border-radius: 4px !important; }
+.sf-tip-row .ch-ico img { width: 100%; height: 100%; }
+.sf-tip-c { font-size: 11px; font-weight: 700; color: var(--text, #e8ecf6); }
+.sf-tip-row .sf-tip-n { margin-left: 2px; font-size: 13px; }
+.sf-tip-row .sf-tip-n.s { font-size: 11.5px; }
+.sf-tip-row .sf-tip-n.xs { font-size: 10.5px; }
+.ity-surf .sf-tip { padding: 5px 9px; }
+:root[data-theme="light"] .sf-tip-c { color: #1b2236; }
+/* 그래프 배경: 은은한 빛 + 바닥 판 + 뒤 벽 + 높이 눈금 */
+.ity-surf::before { content: ""; position: absolute; inset: -6% 4% 0; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(60% 55% at 50% 58%, rgba(91, 124, 255, .13), transparent 70%), radial-gradient(35% 30% at 70% 40%, rgba(20, 184, 166, .08), transparent 70%); filter: blur(4px); }
+.ity-surf .sf-wall { stroke: rgba(140, 160, 230, .10); stroke-width: 1; }
+.ity-surf .sf-floor { stroke: rgba(140, 170, 255, .22); stroke-width: 1; }
+.ity-surf .sf-lvl { fill: none; stroke: rgba(150, 170, 230, .12); stroke-width: 1; stroke-dasharray: 2 3; }
