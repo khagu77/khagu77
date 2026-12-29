@@ -460,7 +460,9 @@ export async function render(root, store) {
       // 이름 글자가 줄마다 한 줄 높이(12) 이상 떨어지게 바닥 깊이를 잡음 → 채널 이름 · 구분 이름이 서로 안 겹침
       const sx = (W - 62) / Math.max(1, span), sy = Math.max(12, (0.42 * (H - 32)) / Math.max(1, span));
       const hz = Math.max(60, H - 32 - span * sy), oy = 9 + hz, ox = 28 + (nJ - 1) * sx;
-      const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
+      // 높이: 1건만 있어도 바닥(0)과 확실히 떨어지게 최소 14% 띄우고, 나머지는 제곱근 비율 (작은 수끼리도 차이가 보이게 · 순서는 그대로)
+      const zh = (z) => (z > 0 ? (0.14 + 0.86 * Math.sqrt(z / max)) * hz : 0);
+      const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - zh(z)];
       const f1 = (n) => n.toFixed(1);
       const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
       let g = `<defs><linearGradient id="sfFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b7cff" stop-opacity=".16"/><stop offset="1" stop-color="#22d3ee" stop-opacity=".05"/></linearGradient><linearGradient id="sfWall" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7c8cff" stop-opacity=".14"/><stop offset="1" stop-color="#7c8cff" stop-opacity="0"/></linearGradient></defs>`;
