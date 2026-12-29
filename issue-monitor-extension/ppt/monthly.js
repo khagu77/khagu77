@@ -657,9 +657,34 @@ async function hdDashCount() {
   };
   // '전체 수집' 카드의 "가비지 포함 N건" 표시 (담당자 요청 2026-12-03: 이 숫자를 그대로 넣음, 없으면 전체 수집 + 가비지 합산)
   const inclCount = () => {
-    const el = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /가비지\s*포함\s*[\d,]+\s*건/.test(x.textContent || "")).sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
-    const m = el && (el.textContent || "").match(/가비지\s*포함\s*([\d,]+)\s*건/);
-    return m ? Number(m[1].replace(/,/g, "")) : null;
+    const txt = (x) => (x.innerText || x.textContent || "").replace(/\s+/g, " ").trim();
+    // ⓪ 사이트는 '가비지 포함' 숫자를 0부터 올라가는 애니메이션(requestAnimationFrame)으로 그리는데, 뒤에서 연 탭에서는 멈춰 '0' 으로 남는다
+    //    (담당자 지적 2026-12-29: 가비지 포함 86,683건을 못 읽고 직접 조회 값이 들어감). 사이트가 최종 값을 바로 적어 두는 em[data-v] 를 먼저 읽는다
+    //    사이트 화면 구조(views/dashboard.js): <small class="k-suf kpi-fit"><span class="pre">가비지 포함</span><span><em data-v="86683">…</em>건</span></small>
+    for (const pre of document.querySelectorAll(".k-suf .pre, .k-suf")) {
+      if (!/가비지\s*포함/.test(pre.textContent || "")) continue;
+      const box = pre.classList.contains("k-suf") ? pre : pre.closest(".k-suf") || pre.parentElement;
+      const em = box && box.querySelector("em[data-v]");
+      const v = em ? Number(em.dataset.v) : 0;
+      if (v > 0) return v;
+    }
+    // ① 한 덩어리: "가비지 포함 86,683건" (건 은 없어도 됨 — 꾸밈 글자로 그리는 경우)
+    const el = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /가비지\s*포함\s*[:：]?\s*[\d,]{2,}/.test(txt(x))).sort((a, b) => txt(a).length - txt(b).length)[0];
+    const m = el && txt(el).match(/가비지\s*포함\s*[:：]?\s*([\d,]{2,})/);
+    if (m) return Number(m[1].replace(/,/g, ""));
+    // ② 두 줄로 나뉜 경우 (담당자 지적 2026-12-29: '가비지 포함' 아래 줄에 '86,683건') — '가비지 포함' 글자 가까이의 숫자
+    const label = [...document.querySelectorAll("body *")].filter((x) => vis(x) && /^가비지\s*포함$/.test(txt(x))).sort((a, b) => txt(a).length - txt(b).length)[0];
+    for (let box = label && label.parentElement, i = 0; box && i < 3; box = box.parentElement, i++) {
+      const cand = [...box.querySelectorAll("*")].filter((x) => vis(x) && x !== label && !x.contains(label) && /^[\d,]{2,}\s*건?$/.test(txt(x)));
+      // 숫자 요소 중 가장 바깥(자리마다 따로 그려도 통째로). ▲·% 가 붙은 전월 대비 숫자는 위 정규식에서 빠짐
+      const outer = cand.filter((x) => !cand.some((y) => y !== x && y.contains(x)));
+      if (outer.length) {
+        // '가비지 포함' 글자 바로 뒤(문서 순서)에 있는 것 먼저
+        const after = outer.filter((x) => label.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return Number(txt((after.length ? after : outer)[0]).replace(/\D/g, ""));
+      }
+    }
+    return null;
   };
   const t0 = Date.now();
   let out = null;
