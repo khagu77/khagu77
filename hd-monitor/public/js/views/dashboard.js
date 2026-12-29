@@ -456,7 +456,7 @@ export async function render(root, store) {
       const W = 540, H = 228, span = nI - 1 + nJ - 1;
       // 채널 수에 맞춰 크기·위치를 정함 (왼쪽 채널 이름 · 오른쪽 구분 이름 · 아래 글자가 잘리지 않게)
       const sx = (W - 104) / Math.max(1, span), sy = Math.min(14, 128 / Math.max(1, span));
-      const ox = 58 + (nJ - 1) * sx, oy = H - 16 - span * sy, hz = Math.min(92, oy - 14);
+      const ox = 58 + (nJ - 1) * sx, oy = H - 16 - span * sy, hz = 122;
       const P = (i, j, z) => [ox + (i - j) * sx, oy + (i + j) * sy - (z / max) * hz];
       const f1 = (n) => n.toFixed(1);
       const ln = (p, q, cls) => `<line class="${cls}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}"/>`;
@@ -539,6 +539,10 @@ export async function render(root, store) {
     const qual = qml.length ? qml.map(([m, v], i) => `<a class="ity-qm" href="#/posts/it-quality?q=${encodeURIComponent(m)}&period=${pq}" title="품질 이슈 · ${esc(m)} ${v}건 — 눌러서 보기"><em class="${i < 3 ? "top" : ""}">${i + 1}</em>${mxCar(m, " ity-qcar")}<span>${esc(m)}</span><i style="width:${(v / qmax) * 100}%"></i><b>${fmtNum(v)}<small>${qtot ? Math.round((v / qtot) * 100) : 0}%</small></b></a>`).join("") : `<div class="empty">차종이 확인된 품질 글이 아직 없어요<br><small>(통계가 새로 쌓이는 중)</small></div>`;
     const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향${sentAll != null ? `<span class="ity-h-r">전체 <b>${sentAll}%</b></span>` : ""}</h4>${sents}</div><div class="ity-box"><h4 style="--ic:${ITYPE.quality.c}">🔧 품질 이슈 차종 TOP</h4><div class="ity-qms">${qual}</div></div><div class="ity-stack"><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div></div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    // 3D 면 그래프: 그려진 내용에 딱 맞게 화면 범위를 잡아 카드 안을 꽉 채움
+    el.querySelectorAll(".ity-surf > svg").forEach((svg) => {
+      try { const b = svg.getBBox(); if (b.width > 0) svg.setAttribute("viewBox", `${(b.x - 3).toFixed(1)} ${(b.y - 3).toFixed(1)} ${(b.width + 6).toFixed(1)} ${(b.height + 6).toFixed(1)}`); } catch {}
+    });
     // 3D 면 그래프 점: 말풍선 (채널 아이콘 · 구분 뱃지 · 글 수)
     if (!el._sfTip) {
       el._sfTip = true;
