@@ -502,7 +502,7 @@ export async function render(root, store) {
         ITYPE_ORDER.forEach((t, j) => {
           const z = Z(i, j); if (!z) return;
           const [x, y] = P(i, j, z), top = j === bj;
-          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}"><circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/>${top ? `<text class="sf-v" x="${f1(x + 5)}" y="${f1(y - 5)}" style="fill:${ITYPE[t].c}">${z}</text>` : ""}</a>`;
+          g += `<a class="sf-pt" href="#/posts/it-${t}?ch=${c}&period=${pq}" data-c="${esc(c)}" data-t="${t}" data-n="${z}">${z === max ? `<circle class="sf-pulse" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/><circle class="sf-pulse d2" cx="${f1(x)}" cy="${f1(y)}" r="3" style="--ic:${ITYPE[t].c}"/>` : ""}<circle class="sf-hit" cx="${f1(x)}" cy="${f1(y)}" r="7"/><circle class="sf-dot${top ? " top" : ""}" cx="${f1(x)}" cy="${f1(y)}" r="${top ? 2.8 : 1.8}" style="--ic:${ITYPE[t].c}"/>${top ? `<text class="sf-v" x="${f1(x + 5)}" y="${f1(y - 5)}" style="fill:${ITYPE[t].c}">${z}</text>` : ""}</a>`;
         });
       });
       C.forEach((c, i) => { const [x, y] = P(i, nJ - 1, 0); g += `<text class="sf-ch" x="${f1(x - 6)}" y="${f1(y + 12)}" text-anchor="end">${esc(CH[c]?.name || c)}</text>`; });
