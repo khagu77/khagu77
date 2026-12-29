@@ -3321,3 +3321,5 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
   .post .src .src-car > span { overflow: hidden; text-overflow: ellipsis; }
   .post > .src .src-nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* 이슈 구분 하위 메뉴(응대 · 사건사고 등) 줄 간격 조금 좁게 */
+.nav a.acc-nav { height: calc(var(--nav-ch, 28px) - 4px); }
