@@ -3063,3 +3063,23 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
     linear-gradient(180deg, color-mix(in srgb, var(--ic) 52%, transparent), color-mix(in srgb, var(--ic) 24%, transparent)); }
 :root[data-theme="light"] .ity-bar a { color: color-mix(in srgb, var(--ic) 80%, #000); text-shadow: none; }
 .ity-bar a { overflow: hidden; white-space: nowrap; text-overflow: clip; }
+/* 채널별 이슈 구분: 네온 데이터 막대 (빛나는 테두리 · 잘게 나뉜 칸 · 지나가는 빛 · 눈금 바탕) */
+.ity-b-ch .ity-r::before { height: 12px; border: 0; border-radius: 0;
+  background: linear-gradient(90deg, rgba(120, 160, 255, .22) 0 1px, transparent 1px) 0 0 / 10% 100%, linear-gradient(rgba(120, 160, 255, .14), rgba(120, 160, 255, .14)) 0 50% / 100% 1px no-repeat; }
+.ity-bar { height: 12px; gap: 3px; }
+.ity-bar::after { content: ""; position: absolute; inset: -2px 0; pointer-events: none; border-radius: 3px;
+  background: linear-gradient(100deg, transparent 0%, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%, transparent 100%) -150% 0 / 60% 100% no-repeat;
+  mix-blend-mode: overlay; animation: ityScan 4.5s cubic-bezier(.4, 0, .2, 1) infinite; animation-delay: var(--sd, 0s); }
+@keyframes ityScan { 0%, 30% { background-position: -150% 0; } 75%, 100% { background-position: 250% 0; } }
+.ity-bar a { border-radius: 3px; overflow: hidden; color: #fff; font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ic) 18%, transparent), color-mix(in srgb, var(--ic) 78%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 90%, #fff 10%), 0 0 10px color-mix(in srgb, var(--ic) 45%, transparent), inset -2px 0 0 color-mix(in srgb, var(--ic) 40%, #fff);
+  text-shadow: 0 0 6px var(--ic), 0 0 2px #000; }
+.ity-bar a::before { content: ""; position: absolute; inset: 1px; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 3px, rgba(8, 12, 28, .38) 3px 4px); }
+.ity-bar a { position: relative; isolation: isolate; }
+.ity-bar a:hover { transform: none; filter: brightness(1.25) saturate(1.2); background: linear-gradient(90deg, color-mix(in srgb, var(--ic) 30%, transparent), var(--ic)); }
+.ity-b-ch .ity-r b { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: -.02em; }
+@media (prefers-reduced-motion: reduce) { .ity-bar::after { animation: none; display: none; } }
+:root[data-theme="light"] .ity-bar a { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.ity-bar a::before { z-index: -1; }
+.ity-b-ch .ity-r::before { opacity: .6; }
