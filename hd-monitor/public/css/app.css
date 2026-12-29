@@ -3020,3 +3020,10 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-sp i:last-child { animation: none; filter: brightness(1.2) drop-shadow(0 0 2px color-mix(in srgb, var(--ic) 45%, transparent)); }
 .ity-sp i:last-child::after { content: none; }
 .ity-sp i:last-child::before { height: 1px; box-shadow: none; opacity: .8; }
+/* 이슈 구분 배지: 왼쪽 아이콘이 배지 높이를 꽉 채우고, 테두리 선은 아이콘 위·아래 끝에서 이어져 나감 (아이콘 바깥 왼쪽 모서리 없음) */
+.ity-tag { padding-left: 0; gap: 6px; border-radius: 6px 999px 999px 6px; }
+.ity-ic { width: 22px; height: 22px; border-radius: 6px; margin-left: 0; box-shadow: 0 2px 6px color-mix(in srgb, var(--ic) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ity-ic svg { width: 13px; height: 13px; }
+.ity-mini .ity-tag { padding-left: 0; border-radius: 5px 999px 999px 5px; }
+.ity-mini .ity-ic { width: 18px; height: 18px; border-radius: 5px; }
+.ity-mini .ity-ic svg { width: 10px; height: 10px; }
