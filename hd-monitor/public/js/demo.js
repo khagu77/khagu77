@@ -2,6 +2,7 @@
 import { DEFAULT_SETTINGS } from "./shared/defaults.js";
 import { buildContext, classify, safeKinds, modelOf } from "./shared/classify.js";
 import { regionOf } from "./shared/region.js";
+import { svcOf } from "./ui.js";
 
 const TITLES = {
   news: [
@@ -99,7 +100,7 @@ function stats() {
     if ((p.isIssue || p.must) && p.region && p.fav && p.channel === "cafe") { inc((s.regionFav ||= {}), p.region); const m = modelOf(p); if (m) inc(((s.regionModelFav ||= {})[p.region] ||= {}), m); }
     if ((p.isIssue || p.must) && p.channel === "cafe") { const m = modelOf(p); if (m && m !== "차종 미상") inc(((s.cafeModel ||= {})[String(p.sourceId || "기타").toLowerCase()] ||= {}), m); }
     if (p.fav && p.channel === "youtube") inc(s.favYt, p.sourceId);
-    { const it = p.itypeManual === "none" ? "" : p.itypeManual || p.itype; if ((p.isIssue || p.must) && it) { inc((s.itype ||= {}), it); inc(((s.itypeCh ||= {})[it] ||= {}), p.channel); if (it === "accident") for (const w of p.itypeKw || []) inc((s.accKw ||= {}), w); } }
+    { const it = p.itypeManual === "none" ? "" : p.itypeManual || p.itype; if ((p.isIssue || p.must) && it) { inc((s.itype ||= {}), it); inc(((s.itypeCh ||= {})[it] ||= {}), p.channel); inc(((s.itypeSent ||= {})[it] ||= {}), p.sentiment || "neu"); if (it === "service") inc((s.svcAt ||= {}), svcOf(p)); if (it === "accident") for (const w of p.itypeKw || []) inc((s.accKw ||= {}), w); } }
   }
   return by;
 }

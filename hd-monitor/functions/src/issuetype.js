@@ -82,3 +82,16 @@ export function itypeFields(p) {
   // itypeKw: 사고 낱말 (담당자가 사건・사고로 바꿨을 때도 보이게 이슈 글이면 늘 담아 둠)
   return { itype: t, itypeKw: p && (p.isIssue || p.must) ? accidentWords(p) : [] };
 }
+
+// 응대한 곳 (화면 ui.js svcOf 와 같은 규칙): 블루핸즈 · 하이테크센터 · 카마스터(카마·영맨·딜러·영업사원·대리점 …) 중 먼저 나온 곳 · 없으면 기타
+const SVC_RE = {
+  bluehands: /블루\s*핸즈|파란\s*손|멍든\s*손/i,
+  hitech: /하이\s*테크(\s*센터)?|직영\s*(서비스|센터|정비)|서비스\s*센터|오토\s*큐/i,
+  carmaster: /카\s*마스터|카마(?![로라가-힣a-z])|카마(님|분|들|한테|에게|랑|가|는|도)|영맨|영업\s*(사원|직원|맨|점|소|담당)|딜러|대리점|출고\s*센터|지점\s*(장|직원)|계약\s*(담당|직원)/i,
+};
+export function svcOf(p) {
+  const t = `${p.title || ""} ${p.desc || ""}`;
+  let best = "etc", at = 1e9;
+  for (const [k, re] of Object.entries(SVC_RE)) { const m = re.exec(t); if (m && m.index < at) { best = k; at = m.index; } }
+  return best;
+}

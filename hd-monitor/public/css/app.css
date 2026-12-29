@@ -2840,3 +2840,22 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-card > .ity-wm svg, .ity-card > .ity-wm svg * { fill: none; stroke: var(--ic); stroke-width: .5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .ity-card:hover > .ity-wm { opacity: .28; transform: rotate(-4deg) scale(1.04); }
 :root[data-theme="light"] .ity-card > .ity-wm { opacity: .22; }
+
+/* 이슈 구분별 현황 아래 줄: 채널별 · 구분별 성향 · 응대 어디서 · 사건・사고 유형 (4칸) */
+.ity-row2 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, .9fr); }
+.ity-b-ch .ity-r { grid-template-columns: 84px minmax(0, 1fr) 34px; }
+.ity-sv i { background: linear-gradient(90deg, color-mix(in srgb, #8b5cf6 45%, transparent), #8b5cf6); }
+.ity-ak b small { margin-left: 4px; font-size: 10.5px; font-weight: 600; color: var(--text-3); }
+.ity-ak.ity-sv { grid-template-columns: 82px minmax(0, 1fr) 62px; }
+.ity-srs { display: flex; flex-direction: column; gap: 8px; }
+.ity-sr { display: grid; grid-template-columns: 74px minmax(0, 1fr) 38px; align-items: center; gap: 8px; font-size: 12.5px; }
+.ity-sn { display: flex; align-items: center; gap: 6px; color: var(--text-2); white-space: nowrap; }
+.ity-sn i { width: 8px; height: 8px; border-radius: 3px; background: var(--ic); flex: none; }
+.ity-sb { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 1px; background: rgba(127, 150, 220, .08); }
+.ity-sb a { min-width: 2px; transition: filter .2s; }
+.ity-sb a:hover { filter: brightness(1.25); }
+.ity-sr b { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.ity-sr b.hot { color: var(--neg, #ff5d6c); }
+.ity-lg .ity-lg-r { margin-left: auto; }
+@media (max-width: 1400px) { .ity-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 720px) { .ity-row2 { grid-template-columns: 1fr; } }

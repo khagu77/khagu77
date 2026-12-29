@@ -1,5 +1,5 @@
 // 대시보드: KPI 카운트업 · 채널별 추이 · 성향 도넛 · 부정 비율 · 시간대 히트맵 · 키워드 순위 · 실시간 피드
-import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors, ITYPE, ITYPE_ORDER, itypeBadge, itypeKwOf } from "../ui.js";
+import { cafeTitle, clubOf, naverN, isShorts, h, esc, countUp, dayKey, fmtNum, CH, CH_ORDER, SENT, SENT_ORDER, chIcon, sentBadge, srcPill, sourceName, ago, segmented, toast, busy, fmtTime, toDate, carImg, setMxColors, ITYPE, ITYPE_ORDER, itypeBadge, itypeKwOf, ITYPE_SUB } from "../ui.js";
 import KOREA_MAP from "../korea-map.js";
 import { SIDO, SIDO_ORDER } from "../shared/region.js";
 import { reportPeriod, ymd, ymd as ymdOf } from "../report-period.js";
@@ -459,7 +459,20 @@ export async function render(root, store) {
     const akl = Object.entries(ak).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const amax = Math.max(1, ...akl.map(([, v]) => v));
     const acc = akl.length ? akl.map(([w, v]) => `<a class="ity-ak" href="#/posts/it-accident?akw=${encodeURIComponent(w)}&period=${pq}" title="사건・사고 중 '${esc(w)}' ${v}건"><span>${esc(w)}</span><i style="width:${(v / amax) * 100}%"></i><b>${fmtNum(v)}</b></a>`).join("") : `<div class="empty">사건・사고 글이 없어요</div>`;
-    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div>`;
+    // 응대 · 어디서 (블루핸즈 · 하이테크센터 · 카마스터 · 기타)
+    const sv = {};
+    for (const d of ds) add(sv, data.by[d]?.svcAt);
+    const svs = sum(sv), svMax = Math.max(1, ...Object.values(sv));
+    const svc = svs ? ITYPE_SUB.service.items.map(([k, n]) => `<a class="ity-ak ity-sv" href="#/posts/it-service?svc=${k}&period=${pq}" title="응대 중 ${esc(n)} ${sv[k] || 0}건"><span>${esc(n)}</span><i style="width:${((sv[k] || 0) / svMax) * 100}%"></i><b>${fmtNum(sv[k] || 0)}<small>${Math.round(((sv[k] || 0) / svs) * 100)}%</small></b></a>`).join("") : `<div class="empty">응대 글이 없어요</div>`;
+    // 구분별 성향 (부정 · 단순비난 · 중립 · 긍정 비율)
+    const ss = {};
+    for (const d of ds) for (const [t, o] of Object.entries(data.by[d]?.itypeSent || {})) add((ss[t] ||= {}), o);
+    const sentRows = ITYPE_ORDER.filter((t) => sum(ss[t])).map((t) => {
+      const o = ss[t], n = sum(o), bad = (o.neg || 0) + (o.abuse || 0);
+      return `<div class="ity-sr"><span class="ity-sn" style="--ic:${ITYPE[t].c}"><i></i>${ITYPE[t].name}</span><span class="ity-sb">${SENT_ORDER.filter((k) => o[k]).map((k) => `<a href="#/posts/it-${t}?sent=${k}&period=${pq}" style="flex:${o[k]};background:var(${SENT[k].color})" title="${ITYPE[t].name} · ${SENT[k].name} ${o[k]}건 (${Math.round((o[k] / n) * 100)}%) — 눌러서 보기"></a>`).join("")}</span><b class="${bad / n >= 0.5 ? "hot" : ""}" title="부정·단순비난 비율">${Math.round((bad / n) * 100)}%</b></div>`;
+    }).join("");
+    const sents = sentRows ? `${sentRows}<div class="ity-lg">${SENT_ORDER.map((k) => `<span style="--ic:var(${SENT[k].color})"><i></i>${SENT[k].name}</span>`).join("")}<span class="ity-lg-r">오른쪽 % = 부정·단순비난</span></div>` : `<div class="empty">구분된 이슈 글이 없어요</div>`;
+    const html = `<div class="ity-cards">${cards}</div><div class="ity-row2"><div class="ity-box ity-b-ch"><h4>📡 채널별 이슈 구분</h4>${table}</div><div class="ity-box"><h4>🧭 구분별 성향</h4><div class="ity-srs">${sents}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.service.c}">🎧 응대 · 어디서</h4><div class="ity-aks">${svc}</div></div><div class="ity-box"><h4 style="--ic:${ITYPE.accident.c}">🚨 사건・사고 유형</h4><div class="ity-aks">${acc}</div></div></div>`;
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
   }
   function drawSafe() {

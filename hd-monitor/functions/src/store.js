@@ -5,7 +5,7 @@ import { findSimilar, normTitle } from "./similarity.js";
 import { canonicalUrl, hash, kstParts, pool } from "./util.js";
 
 import { siteOf } from "./site.js";
-import { itypeFields, issueTypeOf } from "./issuetype.js";
+import { itypeFields, issueTypeOf, svcOf } from "./issuetype.js";
 export { siteOf };
 
 // 같은 기사 판단 (언론사 + 제목이 같음) · 'KBS 뉴스'와 'KBS', '노컷뉴스'와 '노컷'은 같은 언론사로
@@ -174,7 +174,7 @@ export const cafeClub = (p) => {
 
 export function statsDelta(posts) {
   const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
-  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, itype: {}, itypeCh: {}, accKw: {}, region: {}, regionModel: {}, cafeModel: {}, regionFav: {}, regionModelFav: {} };
+  const d = { total: 0, issue: 0, garbage: 0, ch: {}, cat: {}, sent: {}, hour: {}, hourIssue: {}, kw: {}, kwIssue: {}, grp: {}, favCafe: {}, favYt: {}, chIssue: {}, sentIssue: {}, shortCat: {}, favYtShort: {}, safe: {}, itype: {}, itypeCh: {}, itypeSent: {}, svcAt: {}, accKw: {}, region: {}, regionModel: {}, cafeModel: {}, regionFav: {}, regionModelFav: {} };
   for (const p of posts) {
     const hr = String(kstParts(p.collectedAt?.toDate ? p.collectedAt.toDate() : new Date()).hour).padStart(2, "0");
     d.total++;
@@ -194,7 +194,7 @@ export function statsDelta(posts) {
     // 대시보드 '차량 안전 이슈 추이': 이슈 글을 화재 · 급발진/돌진 · 시동꺼짐으로 (글 하나는 종류마다 한 번만)
     if (p.isIssue || p.must) for (const k of safeKinds(p)) inc(d.safe, k);
     // 대시보드 '이슈 구분별': 구분별 · 구분×채널 · 사건・사고 낱말 (담당자가 바꾼 구분 그대로)
-    { const it = issueTypeOf(p); if (it) { inc(d.itype, it); inc((d.itypeCh[it] ||= {}), p.channel); if (it === "accident") for (const w of p.itypeKw || []) inc(d.accKw, w); } }
+    { const it = issueTypeOf(p); if (it) { inc(d.itype, it); inc((d.itypeCh[it] ||= {}), p.channel); inc((d.itypeSent[it] ||= {}), p.sentiment || "neu"); if (it === "service") inc(d.svcAt, svcOf(p)); if (it === "accident") for (const w of p.itypeKw || []) inc(d.accKw, w); } }
     if ((p.isIssue || p.must) && p.region) { inc(d.region, p.region); const m = modelOf(p); if (m) inc((d.regionModel[p.region] ||= {}), m); }
     // 대시보드 지도·차종·동호회 순위는 관심 동호회 글만 (관심 동호회 몫을 따로 셈)
     if ((p.isIssue || p.must) && p.region && p.fav && p.channel === "cafe") { inc(d.regionFav, p.region); const m = modelOf(p); if (m) inc((d.regionModelFav[p.region] ||= {}), m); } // 동호회 닉네임으로 추정한 지역 · 지역별 차종
