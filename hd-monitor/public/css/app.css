@@ -3299,3 +3299,12 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ity-surf svg.sf-hov .sf-q { opacity: .78; }
 .ity-surf svg.sf-hov .sf-lc, .ity-surf svg.sf-hov .sf-li { opacity: .75; }
 .ity-surf svg.sf-hov .sf-pt:not(.on) { opacity: .75; }
+/* 모바일(한 줄로 쌓일 때): 칸 높이를 내용에 맞게 — 구분별 성향 그래프가 0 높이로 겹치던 문제 */
+@media (max-width: 720px) {
+  .ity-radar .ity-rd-box { flex: none; height: 250px; }
+  .ity-qms { flex: none; }
+  .ity-qm { flex: none; height: 26px; }
+  .ity-stack { grid-template-rows: auto auto; }
+  .ity-stack .ity-box { overflow: visible; }
+  .ity-stack .ity-aks { flex: none; gap: 6px; }
+}

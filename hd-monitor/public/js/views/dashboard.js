@@ -623,15 +623,39 @@ export async function render(root, store) {
           } else draw();
         }
       });
+      // 말풍선 · 안내선 닫기 (마우스 아웃 · 화면 이동 · 다른 곳 터치 때 같이 씀)
+      const sfHide = (svg) => {
+        document.querySelector("body > .sf-tip")?.classList.remove("on");
+        el._sfSel = null;
+        if (!svg) return;
+        svg.classList.remove("sf-hov");
+        // 안내선: 그릴 때와 반대 순서로 되감기듯 사라짐 (끝점 → 바닥 선 → 내려온 선)
+        const gd = svg.querySelector(".sf-guide");
+        if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 270); }
+        svg.querySelectorAll(".sf-chi.on, .sf-tl.on, .sf-pt.on").forEach((n) => n.classList.remove("on"));
+      };
       el.addEventListener("mouseout", (e) => {
         const a = e.target.closest?.(".sf-pt");
-        if (a && !a.contains(e.relatedTarget)) {
-          document.querySelector("body > .sf-tip")?.classList.remove("on");
-          const svg = a.closest("svg"); svg?.classList.remove("sf-hov");
-          // 안내선: 그릴 때와 반대 순서로 되감기듯 사라짐 (끝점 → 바닥 선 → 내려온 선)
-          if (svg) { const gd = svg.querySelector(".sf-guide"); if (gd && gd.innerHTML) { gd.classList.add("out"); clearTimeout(el._sfOut); el._sfOut = setTimeout(() => { gd.innerHTML = ""; gd.classList.remove("out"); }, 270); } svg.querySelectorAll(".sf-chi.on, .sf-tl.on, .sf-pt.on").forEach((n) => n.classList.remove("on")); }
-        }
+        if (a && !a.contains(e.relatedTarget) && el._ptr !== "touch") sfHide(a.closest("svg"));
       });
+      // 터치(모바일): 첫 번째 탭 = 말풍선 · 안내선만 · 같은 점을 한 번 더 탭 = 그 글 목록으로
+      el.addEventListener("pointerdown", (e) => { el._ptr = e.pointerType; }, true);
+      el.addEventListener("click", (e) => {
+        const a = e.target.closest?.(".sf-pt");
+        if (!a || el._ptr !== "touch") return;
+        if (el._sfSel === a) { sfHide(a.closest("svg")); return; } // 두 번째 탭: 그대로 이동
+        e.preventDefault();
+        if (el._sfSel && el._sfSel !== a) el._sfSel.closest("svg")?.querySelectorAll(".sf-pt.on").forEach((n) => n.classList.remove("on"));
+        el._sfSel = a;
+        if (!a.classList.contains("on")) a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      });
+      // 그래프 밖을 터치하면 닫기 · 다른 화면으로 가면(뒤로 가기 포함) 말풍선이 남지 않게 — 화면을 다시 열어도 한 번만 등록
+      el._sfHide = sfHide; window._sfCur = el;
+      if (!window._sfGlobal) {
+        window._sfGlobal = true;
+        document.addEventListener("pointerdown", (e) => { const c = window._sfCur; if (c?._sfSel && !e.target.closest?.(".sf-pt")) c._sfHide(c._sfSel.closest("svg")); }, true);
+        window.addEventListener("hashchange", () => { document.querySelector("body > .sf-tip")?.classList.remove("on"); const c = window._sfCur; if (c) c._sfSel = null; });
+      }
     }
   }
   function drawSafe() {
