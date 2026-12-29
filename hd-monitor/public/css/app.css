@@ -2879,3 +2879,13 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
 .ity-dash .empty small { color: var(--text-3); font-size: 11px; }
 @media (max-width: 1400px) { .ity-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 720px) { .ity-row2 { grid-template-columns: 1fr; } }
+/* 오른쪽 위아래 칸(응대 · 사고 유형)은 다른 칸 높이에 맞춤 — 내용이 늘어도 줄 전체 높이가 커지지 않게 */
+.ity-row2 { align-items: stretch; }
+.ity-stack { contain: size; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.ity-stack .ity-box { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 8px 12px; }
+.ity-stack .ity-box h4 { margin-bottom: 5px; font-size: 12.5px; }
+.ity-stack .ity-aks { flex: 1; min-height: 0; justify-content: space-evenly; gap: 0; }
+.ity-stack .ity-ak { font-size: 12px; line-height: 1.25; }
+.ity-stack .empty { flex: 1; display: grid; place-items: center; padding: 0; font-size: 11.5px; line-height: 1.4; }
+@media (max-width: 720px) { .ity-stack { contain: none; } }
+@media (max-width: 1400px) and (min-width: 721px) { .ity-row2 { grid-auto-rows: 1fr; } } /* 2×2 일 때 두 줄 높이를 같게 (아래 줄 위아래 칸이 잘리지 않게) */
