@@ -1,7 +1,7 @@
 // 점검(읽기 전용): 사용자가 준 12-29 동호회 응대·결품 글 8건이 어떻게 수집·분류됐는지 · 12-29 통계
 import { db } from "./src/db.js";
 const ids = ["allfm01/2197822", "allfm01/2197825", "allfm01/2197836", "allfm01/2197972", "allfm01/2198007", "cafeclip/1329962", "cafeclip/1330021", "ioniq9owners/55116"];
-const s = await db.collection("posts").orderBy("collectedAt", "desc").limit(2500).select("title", "url", "source", "itype", "itypeKw", "isIssue", "garbage", "excluded", "kw", "kwGroups", "sentiment", "postedAt", "fav", "cats", "collectedAt", "channel").get();
+const s = await db.collection("posts").where("postedAt", ">=", new Date("2026-12-28T15:00:00Z")).where("postedAt", "<", new Date("2026-12-29T15:00:00Z")).limit(5000).select("title", "url", "source", "itype", "itypeKw", "isIssue", "garbage", "excluded", "kw", "kwGroups", "sentiment", "postedAt", "fav", "cats", "collectedAt", "channel").get();
 const seen = new Set();
 for (const d of s.docs) {
   const x = d.data(); const u = String(x.url || "");
