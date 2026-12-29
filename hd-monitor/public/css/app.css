@@ -2779,7 +2779,7 @@ button, .btn, a, .sh-arr, .sh-wrap, .seg, .tabs, .chip { touch-action: manipulat
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 28%, transparent);
   transition: transform .3s var(--ease), box-shadow .3s;
 }
-.ity-card::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ic); }
+.ity-card::before { content: none; } /* 왼쪽 세로 색 바 없앰 (사용자 요청) */
 .ity-card:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 55%, transparent), 0 8px 22px color-mix(in srgb, var(--ic) 18%, transparent); }
 .ity-ch { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .ity-share { font-size: 11px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
