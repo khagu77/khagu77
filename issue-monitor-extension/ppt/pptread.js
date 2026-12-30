@@ -24,6 +24,40 @@
     return "";
   }
 
+  // 슬라이드의 그림: { name, x, y, w, h (슬라이드 기준 EMU, 그룹을 옮기거나 크기 바꾼 것 반영), crop: {l,t,r,b} (0~1) }
+  // (담당자 요청 2026-12-30: 수정한 PPT 의 이미지 트림·위치 조정도 학습)
+  function readPics(doc) {
+    const num = (el, a) => Number(el && el.getAttribute(a)) || 0;
+    const xfOf = (el) => {
+      const spPr = kids(el, P, el.localName === "grpSp" ? "grpSpPr" : "spPr")[0];
+      const xf = spPr && kids(spPr, A, "xfrm")[0];
+      if (!xf) return null;
+      const off = kids(xf, A, "off")[0], ext = kids(xf, A, "ext")[0], chOff = kids(xf, A, "chOff")[0], chExt = kids(xf, A, "chExt")[0];
+      return { x: num(off, "x"), y: num(off, "y"), w: num(ext, "cx"), h: num(ext, "cy"), cx: num(chOff, "x"), cy: num(chOff, "y"), cw: num(chExt, "cx"), ch: num(chExt, "cy") };
+    };
+    const out = [];
+    for (const pic of all(doc, P, "pic")) {
+      const nv = all(pic, P, "cNvPr")[0];
+      const f = xfOf(pic);
+      if (!f) continue;
+      let { x, y, w, h } = f;
+      // 바깥 그룹으로 올라가며 그룹 좌표 → 슬라이드 좌표
+      for (let g = pic.parentNode; g && g.localName === "grpSp"; g = g.parentNode) {
+        const t = xfOf(g);
+        if (!t || !t.cw || !t.ch) continue;
+        const sx = t.w / t.cw, sy = t.h / t.ch;
+        x = t.x + (x - t.cx) * sx;
+        y = t.y + (y - t.cy) * sy;
+        w *= sx;
+        h *= sy;
+      }
+      const sr = all(pic, A, "srcRect")[0];
+      const c = (a) => (sr ? num(sr, a) / 100000 : 0);
+      out.push({ name: nv ? nv.getAttribute("name") || "" : "", x, y, w, h, crop: { l: c("l"), t: c("t"), r: c("r"), b: c("b") } });
+    }
+    return out;
+  }
+
   async function read(bytes) {
     const files = await Zip.read(bytes);
     const names = [...files.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => +a.match(/\d+/)[0] - +b.match(/\d+/)[0]);
@@ -44,6 +78,7 @@
         const bodyParas = c(3, 1) ? cellParas(c(3, 1)).filter(Boolean) : [];
         const reactLine = bodyParas.find((s) => /^댓글 반응/.test(s)) || "";
         details.push({
+          pics: readPics(doc),
           no: noText ? +noText.replace(/\D/g, "") : null,
           title: title.replace(/^■\s*/, ""),
           code: c(0, 1) ? cellText(c(0, 1)) : "",

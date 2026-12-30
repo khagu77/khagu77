@@ -1138,7 +1138,132 @@ async function learnFromPpt(edited) {
   }
   await savePptLearned(learned);
   await savePptExamples(exList);
+  // 이미지 배치(위치·크기·자르기·댓글 위아래/좌우) 학습 (담당자 요청 2026-12-30)
+  try {
+    const lay = await learnLayout(edited, byKey);
+    if (lay.lines.length) lines.push(...lay.lines);
+  } catch (e) {
+    console.warn("배치 학습 실패", e);
+  }
   return { diffs, examples, lines };
+}
+
+// ---------------------------------------------------------------------------
+// 이미지 배치 학습 (담당자 요청 2026-12-30: '수정한 PPT 올리기'에서 이미지 트림·위치 조정도 학습해 바로 반영)
+// 시스템이 넣은 그림(이름표 rpt-종류-번호)과 담당자 수정본의 같은 그림을 비교해 견본을 쌓고,
+// 같은 방향으로 여러 번 고친 것만 다음 PPT 작성부터 적용한다 (LayoutPrefs → layout.js·pictures)
+// ---------------------------------------------------------------------------
+let LayoutPrefs = {};
+window.LayoutPrefs = LayoutPrefs;
+async function loadLayoutPrefs() {
+  const { layoutPrefs = {} } = await chrome.storage.local.get("layoutPrefs");
+  LayoutPrefs = layoutPrefs;
+  window.LayoutPrefs = LayoutPrefs;
+  return LayoutPrefs;
+}
+loadLayoutPrefs().catch(() => {});
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+};
+function layoutPrefsFrom(samples) {
+  const p = { crop: {}, n: samples.length };
+  // 댓글 2개: 위아래로 고친 횟수 vs 좌우로 고친 횟수
+  const toStack = samples.filter((s) => s.comments === "toStack").length;
+  const toRow = samples.filter((s) => s.comments === "toRow").length;
+  if (toStack >= 1 && toStack > toRow) p.stackComments = true;
+  // 글자 캡처(본문·댓글) 크기: 최근 30건 중간값 (3건 이상일 때, ±20% 안)
+  const recent = samples.slice(0, 30);
+  const tr = recent.flatMap((s) => s.textScale || []);
+  if (tr.length >= 3) {
+    const m = median(tr);
+    if (Math.abs(m - 1) >= 0.04) p.textScale = Math.max(0.8, Math.min(1.2, m));
+  }
+  const hr = recent.map((s) => s.headerScale).filter((v) => v);
+  if (hr.length >= 3) {
+    const m = median(hr);
+    if (Math.abs(m - 1) >= 0.04) p.headerScale = Math.max(0.8, Math.min(1.2, m));
+  }
+  // 자르기: 제목 캡처·첨부 사진, 3건 이상에서 같은 쪽을 2% 넘게 자른 경우가 절반 이상이면 그 쪽 중간값으로
+  for (const kind of ["header", "image"]) {
+    const cs = recent.flatMap((s) => (s.crops || []).filter((c) => c.kind === kind).map((c) => c.crop));
+    if (cs.length < 3) continue;
+    const c = {};
+    for (const side of ["l", "t", "r", "b"]) {
+      const cut = cs.filter((x) => x[side] > 0.02);
+      c[side] = cut.length >= cs.length / 2 ? Math.min(0.3, median(cut.map((x) => x[side]))) : 0;
+    }
+    if (c.l || c.t || c.r || c.b) p.crop[kind] = c;
+  }
+  // 자주 지우는 그림 종류 (기록만 — 무엇을 지울지는 글마다 달라 자동으로 빼지는 않음)
+  p.deleted = {};
+  for (const s of recent) for (const k of s.deleted || []) p.deleted[k] = (p.deleted[k] || 0) + 1;
+  return p;
+}
+async function learnLayout(edited, byKey) {
+  const { layoutSamples = [] } = await chrome.storage.local.get("layoutSamples");
+  const lines = [];
+  const kindName = { header: "제목 캡처", body: "본문 캡처", comment: "댓글 캡처", image: "첨부 사진" };
+  for (const e of edited) {
+    const orig = byKey.get(normUrl(e.url));
+    if (!orig || !orig.pics || !orig.pics.length || !e.pics) continue;
+    const mine = new Map();
+    for (const q of e.pics) {
+      const m = String(q.name || "").match(/rpt-(header|body|comment|image)-(\d+)/);
+      if (m) mine.set(`${m[1]}-${m[2]}`, q);
+    }
+    if (!mine.size) continue; // 이름표가 없는 예전 PPT
+    const sample = { key: normUrl(e.url), at: Date.now(), textScale: [], crops: [], deleted: [] };
+    const notes = [];
+    for (const o of orig.pics) {
+      const q = mine.get(`${o.kind}-${o.k}`);
+      if (!q) {
+        sample.deleted.push(o.kind);
+        notes.push(`${kindName[o.kind]} 삭제`);
+        continue;
+      }
+      const c = q.crop || { l: 0, t: 0, r: 0, b: 0 };
+      const fullW = q.w / Math.max(0.05, 1 - c.l - c.r); // 자르기 전 폭
+      const ratio = fullW / Math.max(1, o.w);
+      if (o.kind === "body" || o.kind === "comment") sample.textScale.push(ratio);
+      if (o.kind === "header") sample.headerScale = ratio;
+      if (o.kind === "header" || o.kind === "image") sample.crops.push({ kind: o.kind, crop: c });
+      if (Math.abs(ratio - 1) >= 0.04) notes.push(`${kindName[o.kind]} 크기 ${Math.round(ratio * 100)}%`);
+      if (c.l + c.t + c.r + c.b > 0.02) notes.push(`${kindName[o.kind]} 자르기`);
+      const moved = Math.hypot(q.x - o.x, q.y - o.y) / Layout.CM;
+      if (moved >= 0.3 && Math.abs(ratio - 1) < 0.04) notes.push(`${kindName[o.kind]} 위치 ${moved.toFixed(1)}cm 이동`);
+    }
+    // 댓글 2개: 시스템이 좌우(같은 높이)로 놓은 걸 위아래로, 또는 반대로
+    const oc = orig.pics.filter((p) => p.kind === "comment");
+    const qc = oc.map((p) => mine.get(`comment-${p.k}`)).filter(Boolean);
+    if (oc.length === 2 && qc.length === 2) {
+      const row = (a, b) => Math.abs(a.y - b.y) < Math.min(a.h, b.h) / 2;
+      const was = row(oc[0], oc[1]), now = row(qc[0], qc[1]);
+      if (was && !now) {
+        sample.comments = "toStack";
+        notes.push("댓글 좌우 → 위아래");
+      } else if (!was && now) {
+        sample.comments = "toRow";
+        notes.push("댓글 위아래 → 좌우");
+      }
+    }
+    const i = layoutSamples.findIndex((x) => x.key === sample.key);
+    if (i >= 0) layoutSamples.splice(i, 1);
+    layoutSamples.unshift(sample);
+    if (notes.length) lines.push(`No.${e.no} 이미지 배치: ${[...new Set(notes)].join(", ")}`);
+  }
+  const keep = layoutSamples.slice(0, 200);
+  const prefs = layoutPrefsFrom(keep);
+  await chrome.storage.local.set({ layoutSamples: keep, layoutPrefs: prefs });
+  LayoutPrefs = prefs;
+  window.LayoutPrefs = prefs;
+  const applied = [];
+  if (prefs.stackComments) applied.push("댓글 2개는 여유 있으면 위아래");
+  if (prefs.textScale) applied.push(`글자 캡처 크기 ${Math.round(prefs.textScale * 100)}%`);
+  if (prefs.headerScale) applied.push(`제목 캡처 크기 ${Math.round(prefs.headerScale * 100)}%`);
+  for (const [k, c] of Object.entries(prefs.crop)) applied.push(`${kindName[k]} 자르기(위 ${Math.round(c.t * 100)}%·아래 ${Math.round(c.b * 100)}%·왼 ${Math.round(c.l * 100)}%·오른 ${Math.round(c.r * 100)}%)`);
+  if (lines.length) lines.push(applied.length ? `→ 다음 PPT 부터 적용: ${applied.join(" · ")}` : "→ 이미지 배치는 기록만 (같은 방향으로 여러 번 고치면 적용)");
+  return { lines };
 }
 
 // 1인용(나눠 쓰기)일 때: 담당자들이 합친 전체 PPT 를 올려 그날의 전체 최종본으로 데일리 DB 에 저장 (주간 보고서 바탕)
@@ -1235,7 +1360,10 @@ function drawPreview(it, target) {
 async function pictures(it) {
   const { placements } = Layout.layout(selectedVisuals(it));
   const out = [];
-  for (const p of placements) {
+  const nth = {};
+  for (const p0 of placements) {
+    const p = { ...p0 };
+    const k = (nth[p.kind] = (nth[p.kind] ?? -1) + 1);
     let item = p.item;
     let h = p.h;
     if (p.region) {
@@ -1250,7 +1378,26 @@ async function pictures(it) {
     // 본문 캡처는 작게 놓여도 글자가 뭉개지지 않게 원래 화질 유지 (최대 400ppi) (담당자 지적 2026-12-28)
     if (p.kind === "body") ppi = Math.min(400, Math.max(ppi, item.canvas.width / (p.w / Layout.CM / 2.54)));
     const enc = await ImageProc.encodeAtPpi(item.canvas, p.w / Layout.CM, h / Layout.CM, { ppi, type: isPhoto ? "image/jpeg" : "image/png" });
-    out.push({ blob: enc.blob, ext: isPhoto ? "jpeg" : "png", x: p.x, y: p.y, w: p.w, h, name: "그림" });
+    // 담당자가 고친 PPT 에서 배운 자르기(제목 캡처·첨부 사진): PowerPoint 자르기처럼 남은 부분은 제자리에
+    let x = p.x, y = p.y, w = p.w;
+    const cr = (LayoutPrefs.crop || {})[p.kind];
+    let canvas = item.canvas;
+    if (cr && (p.kind === "header" || p.kind === "image") && cr.l + cr.r < 0.6 && cr.t + cr.b < 0.6) {
+      const W = canvas.width, H = canvas.height;
+      const sx = Math.round(W * cr.l), sy = Math.round(H * cr.t), sw = Math.round(W * (1 - cr.l - cr.r)), sh = Math.round(H * (1 - cr.t - cr.b));
+      if (sw > 10 && sh > 10) {
+        const c2 = new OffscreenCanvas(sw, sh);
+        c2.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        canvas = c2;
+        x += w * cr.l;
+        y += h * cr.t;
+        w *= 1 - cr.l - cr.r;
+        h *= 1 - cr.t - cr.b;
+      }
+    }
+    const enc2 = canvas === item.canvas ? enc : await ImageProc.encodeAtPpi(canvas, w / Layout.CM, h / Layout.CM, { ppi, type: isPhoto ? "image/jpeg" : "image/png" });
+    // 이름표: 고친 PPT 를 올리면 같은 그림끼리 비교해 배치를 배운다
+    out.push({ blob: enc2.blob, ext: isPhoto ? "jpeg" : "png", x, y, w, h, kind: p.kind, k, name: `그림 rpt-${p.kind}-${k}` });
   }
   return out;
 }
@@ -1539,7 +1686,7 @@ async function buildPptWork(opts = {}) {
     // 자동 학습용: 시스템이 쓴 원본 값을 기억 (담당자가 PPT 를 고쳐 다시 올리면 비교)
     try {
       const { pptSnapshots = [] } = await chrome.storage.local.get("pptSnapshots");
-      pptSnapshots.unshift({ at: Date.now(), fileName, items: ready.map((it) => ({ key: normUrl(it.fields.url || it.row.url), no: it.no, cafe: it.row.cafe || "", car: it.row.car || "", title: String(it.row.title || "").slice(0, 80), fields: { ...it.fields } })) });
+      pptSnapshots.unshift({ at: Date.now(), fileName, items: ready.map((it) => ({ key: normUrl(it.fields.url || it.row.url), no: it.no, cafe: it.row.cafe || "", car: it.row.car || "", title: String(it.row.title || "").slice(0, 80), fields: { ...it.fields }, pics: ((list.find((l) => l.no === it.no) || {}).pictures || []).map((p) => ({ kind: p.kind, k: p.k, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h) })) })) });
       await chrome.storage.local.set({ pptSnapshots: pptSnapshots.slice(0, 30) });
     } catch {}
     const where = await saveFile(saveDir, fileName, bytes, "application/vnd.openxmlformats-officedocument.presentationml.presentation");

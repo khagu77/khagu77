@@ -24,7 +24,13 @@
   // 원본 화면 1px 이 슬라이드에서 차지하는 길이 (100% 기준).
   // 윈도우 125% 화면에서 캡처해 붙여넣은(96dpi) 기존 보고서와 같은 글자 크기가 되도록 맞춘 값.
   const CSS_PX_EMU = (1.25 / 96) * 2.54 * CM;
-  const SCALES = [0.51, 0.46];
+  const BASE_SCALES = [0.51, 0.46];
+  // 담당자가 고친 PPT 에서 배운 글자 캡처 크기 (LayoutPrefs.textScale, 0.8~1.2) (담당자 요청 2026-12-30)
+  const tsc = () => {
+    const v = Number((global.LayoutPrefs || {}).textScale);
+    return v >= 0.8 && v <= 1.2 ? v : 1;
+  };
+  const SCALES = new Proxy(BASE_SCALES, { get: (t, k) => (/^\d+$/.test(String(k)) ? t[k] * tsc() : t[k]) });
 
   const sizeAt = (item, scale, maxW) => {
     let w = item.cssWidth * CSS_PX_EMU * scale;
@@ -217,7 +223,9 @@
     const placements = [];
     let y = G.yTop;
     if (visuals.header) {
-      let w = TITLE_W[0];
+      const hsc = Number((global.LayoutPrefs || {}).headerScale);
+      const hk = hsc >= 0.8 && hsc <= 1.2 ? hsc : 1;
+      let w = Math.min(G.xImgR - G.xText, TITLE_W[0] * hk);
       let h = (w * visuals.header.cssHeight) / visuals.header.cssWidth;
       if (h > TITLE_MAX_H) {
         w = TITLE_W[1];
@@ -244,6 +252,20 @@
     if (!chosen.fits) chosen = plan(n, SCALES[1]);
     // 본문이 애매하게 길어 댓글을 위아래로 쌓으면 본문이 안 들어갈 때: 댓글 2개를 맨 아래 한 줄에 나란히 놓아 본문 자리를 넓힌다
     // (담당자 수정 2026-10-22 gruu/1756933: 첫 댓글은 왼쪽(3.66cm), 둘째 댓글은 그 오른쪽(오른쪽 사진 영역 아래까지), 댓글 오른쪽 빈 여백은 잘라냄)
+    // 댓글 2개를 위아래로 놓을 여유가 있으면 좌우(나란히) 말고 위아래 (담당자 수정 2026-12-30 suddenattackskincafe/5158635:
+    // 본문이 짧아 아래가 비는데 댓글을 좌우로 나란히 놓음 → 위아래로). 본문·댓글 같은 배율로 조금씩 줄여(44→42→40%) 들어가면 위아래
+    // 담당자가 고친 PPT 에서 배운 '위아래 선호'가 있으면 38% 까지
+    if (!chosen.fits && visuals.body && n >= 2) {
+      const lp = global.LayoutPrefs || {};
+      const minS = lp.stackComments ? 0.38 : 0.4;
+      for (const sc of [0.44, 0.42, 0.4, 0.38].filter((x) => x >= minS).map((x) => x * tsc())) {
+        const st = plan(n, sc);
+        if (st.fits) {
+          chosen = st;
+          break;
+        }
+      }
+    }
     let rowMode = null;
     if (!chosen.fits && visuals.body && n >= 2) {
       const pxW = (c) => (c.canvas && c.canvas.width ? c.canvas.width : c.cssWidth * (c.dpr || 1));
