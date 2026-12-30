@@ -10,6 +10,11 @@ const DEF = {
 };
 const getCfg = async () => ({ ...DEF, ...(await chrome.storage.local.get(Object.keys(DEF))) });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 모든 요청은 20초까지만 기다림 (응답이 안 오면 수집 전체가 멈춰 서버로 아무것도 못 보내던 문제)
+const _fetch = self.fetch.bind(self);
+const fetch = (u, o = {}) => _fetch(u, { ...o, signal: o.signal || AbortSignal.timeout(20000) });
+// 지금 하는 단계 (팝업에 '수집 중 · 단계' 로 보임 → 멈춘 곳을 알 수 있음)
+const step = (name) => chrome.storage.local.set({ step: { name, at: Date.now() } }).catch(() => {});
 const boardsOf = (text) => String(text || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
   const [id, name] = l.split("|").map((x) => x.trim());
   return { id, name: name || `뽐뿌 ${id}` };
@@ -227,7 +232,8 @@ async function collectFavCafes(cfg, items, status) {
   let cur = (st.favCur || 0) % favs.length;
   const fresh = [];
   let read = 0, noNum = 0, errs = [], blocked = false;
-  for (let x = 0; x < Math.min(6, favs.length) && !blocked; x++) {
+  const t0 = Date.now(); // 동호회 목록 단계는 70초까지만 (나머지는 다음 차례)
+  for (let x = 0; x < Math.min(6, favs.length) && !blocked && Date.now() - t0 < 70e3; x++) {
     const c = favs[cur]; cur = (cur + 1) % favs.length;
     const club = String(c.id || "").toLowerCase();
     if (!dict[club]?.num && noNum < 2) { try { await lookupCafe(dict, club); } catch {} await sleep(800 + Math.random() * 900); }
@@ -253,7 +259,7 @@ async function collectFavCafes(cfg, items, status) {
   let bodies = 0;
   for (const f of fresh) {
     let desc = "";
-    if (!blocked && bodies < 8) {
+    if (!blocked && bodies < 8 && Date.now() - t0 < 100e3) {
       const res = await cafeBody(f.num, f.r.aid).catch(() => ({}));
       if (res.blocked) blocked = true;
       else { desc = res.text || ""; bodies++; await sleep(1000 + Math.random() * 1200); }
@@ -388,8 +394,8 @@ async function collectCafeAuthors(cfg, out, status) {
 
 let running = false;
 async function run() {
-  if (running) return { skipped: true };
-  running = true;
+  if (running && Date.now() - running < 8 * 60e3) return { skipped: true };
+  running = Date.now();
   const status = { at: Date.now(), sent: 0, created: 0, error: "", naver: "", ppomppu: "" };
   try {
     const c = await getCfg();
@@ -405,24 +411,25 @@ async function run() {
     let rcfg = {};
     try {
       rcfg = await remoteConfig(c);
-      await collectNaver(rcfg, items, status, cafeNames);
+      await step("네이버 검색"); await collectNaver(rcfg, items, status, cafeNames);
     } catch (e) {
       status.naver = `네이버 오류: ${e.message || e}`;
     }
-    try { await collectFavCafes(rcfg, items, status); } catch (e) { status.fav = `관심 동호회 목록 오류: ${e.message || e}`; }
+    await step("관심 동호회 목록"); try { await collectFavCafes(rcfg, items, status); } catch (e) { status.fav = `관심 동호회 목록 오류: ${e.message || e}`; }
     const newsFind = {};
-    try { await collectNewsFind(rcfg, newsFind, status); } catch (e) { status.find = `네이버판 찾기 오류: ${e.message || e}`; }
-    try { await collectNewsComments(rcfg, newsComments, status); } catch (e) { status.news = `뉴스 댓글수 오류: ${e.message || e}`; }
-    try { await collectCafeAuthors(rcfg, cafeAuthors, status); } catch (e) { status.cafeNick = `동호회 닉네임 오류: ${e.message || e}`; }
+    await step("네이버판 찾기"); try { await collectNewsFind(rcfg, newsFind, status); } catch (e) { status.find = `네이버판 찾기 오류: ${e.message || e}`; }
+    await step("뉴스 댓글수"); try { await collectNewsComments(rcfg, newsComments, status); } catch (e) { status.news = `뉴스 댓글수 오류: ${e.message || e}`; }
+    await step("동호회 닉네임"); try { await collectCafeAuthors(rcfg, cafeAuthors, status); } catch (e) { status.cafeNick = `동호회 닉네임 오류: ${e.message || e}`; }
     const before = items.length;
-    let boardsRead = 0;
+    await step("뽐뿌 게시판"); let boardsRead = 0;
     for (const b of boardsOf(c.boards)) {
       boardsRead++;
       const prev = new Set(seen[b.id] || []);
       const first = !seen[b.id];
       const top = [];
       for (let page = 1; page <= 2; page++) {
-        const html = await fetchList(b.id, page);
+        let html = "";
+        try { html = await fetchList(b.id, page); } catch (e) { status.ppErr = `${e.message || e}`; break; } // 뽐뿌 오류는 그 게시판만 건너뜀 (예전엔 수집 전체가 멈춰 아무것도 못 보냄)
         const rows = HDParse.parsePpomppuList(html, b.id);
         if (page === 1) top.push(...rows.map((r) => r.no));
         // 이미 저장된 글도 목록에 보이는 조회수·댓글수로 계속 고침
@@ -449,8 +456,9 @@ async function run() {
       if (top.length) seen[b.id] = [...new Set([...top, ...(seen[b.id] || [])])].slice(0, 300);
       await sleep(1000 + Math.random() * 1500);
     }
-    status.ppomppu = `뽐뿌 게시판 ${boardsRead}곳, 새 글 ${items.length - before}건`;
+    status.ppomppu = `뽐뿌 게시판 ${boardsRead}곳, 새 글 ${items.length - before}건${status.ppErr ? ` · 오류 ${status.ppErr}` : ""}`;
     if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(newsFind).length || Object.keys(cafeAuthors).length || counts.length || debugRows.length) {
+      await step("시스템으로 보내기");
       const r = await fetch(c.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
@@ -470,6 +478,7 @@ async function run() {
     status.error = e.message || String(e);
   } finally {
     running = false;
+    await chrome.storage.local.remove("step").catch(() => {});
     const { log = [] } = await chrome.storage.local.get("log");
     await chrome.storage.local.set({ last: status, log: [status, ...log].slice(0, 20) });
     chrome.action.setBadgeText({ text: status.error ? "!" : status.created ? String(status.created) : "" });

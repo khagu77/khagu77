@@ -9,7 +9,8 @@ async function load() {
   const c = { ...DEF, ...(await chrome.storage.local.get(KEYS)) };
   $("on").checked = !!c.on; $("endpoint").value = c.endpoint; $("token").value = c.token; $("boards").value = c.boards; $("every").value = c.every;
   const { last, log = [] } = await chrome.storage.local.get(["last", "log"]);
-  $("st").innerHTML = last ? `마지막 수집 ${t(last.at)}<br>${line(last)}` : "아직 수집 기록이 없습니다";
+  const { step } = await chrome.storage.local.get("step");
+  $("st").innerHTML = (step ? `<span class="hint">⏳ 수집 중 · ${step.name} (${Math.max(0, Math.round((Date.now() - step.at) / 1000))}초째)</span><br>` : "") + (last ? `마지막 수집 ${t(last.at)}<br>${line(last)}` : "아직 수집 기록이 없습니다");
   $("log").innerHTML = log.map((s) => `${t(s.at)} ${line(s)}`).join("<br>");
 }
 $("save").onclick = async () => {
