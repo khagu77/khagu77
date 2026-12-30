@@ -8,4 +8,6 @@ console.log(" R 본문 길이", a.text.length, "| 사진", !!a.img);
 console.log(" R 본문", a.text.slice(0, 500));
 const r = await fetch(x.origUrl, { redirect: "follow", signal: AbortSignal.timeout(7000) }).catch((e) => ({ ok: false, status: e.message, headers: new Map() }));
 console.log(" R HTTP", r.status, r.headers.get?.("content-type"));
+const { shareText } = await import("./src/alerts.js");
+console.log(" R 규칙 전달글", JSON.stringify(shareText({ ...x, _body: a.text, desc: a.text.slice(0, 400) })));
 process.exit(0);

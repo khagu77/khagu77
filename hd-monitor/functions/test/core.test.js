@@ -1816,3 +1816,9 @@ test("관심 동호회 게시판 목록 글: 이슈 글만 저장 · 본문 1500
   const [d] = normalizeExternal({ items: [{ channel: "cafe", favList: true, url: "https://cafe.naver.com/allfm01/10", title: "오늘 날씨 좋네요 드라이브 다녀왔어요", desc: "아이오닉5 타고 바다 다녀왔습니다", sourceId: "allfm01" }] });
   assert.equal(classify(d, fctx), null);
 });
+
+test("기사 본문: 화면 전체가 <form> 안인 신문(ASP.NET)도 본문을 읽음", async () => {
+  const { bodyText } = await import("../src/alertAi.js");
+  const html = `<html><body><form id="form1" method="post"><div class="article"><p>충북 청주의 고속도로를 달리던 승용차에서 불이 났으나 운전자의 기민한 대처로 인명 피해는 막았다. 지난 28일 오후 8시 15분쯤 충북 청주시 서산영덕고속도로 서산 방향 문의나들목 인근을 주행하던 승용차에서 화재가 발생했다.</p></div><input type="hidden" name="__VIEWSTATE" value="x"></form></body></html>`;
+  assert.match(bodyText(html), /문의나들목 인근을 주행하던 승용차에서 화재가 발생했다\./);
+});
