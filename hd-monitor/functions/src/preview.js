@@ -37,8 +37,19 @@ export async function previewUrl(url, secrets = {}) {
   if (/^\d{4}-\d{2}-\d{2}T\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$/.test(ps)) ps += "+09:00";
   let d = ps ? new Date(ps) : null;
   if (!d || isNaN(d)) { const g = rowDate($(".date, .view_date, .gall_date, .writer_info, .post_info, .se_publishDate, .se-date").first().text()); d = g || null; }
+  // 날짜 정보가 숨은 칸에 없고 화면 글자로만 있는 기사(다나와 '등록일 2015.03.02.' 등): '등록일·입력·작성일…' 바로 뒤 날짜
+  if (!d || isNaN(d)) d = labeledDate($("body").text());
   const desc = meta("og:description", "description", "twitter:description").slice(0, 300);
   const source = meta("og:site_name");
   if (!title || /로그인|login/i.test(title)) return { ok: false, reason: "로그인이 필요한 글이라 못 읽음" };
   return { ok: true, title: title.slice(0, 300), postedAt: d && !isNaN(d) ? d.toISOString() : null, desc, source };
+}
+
+// 화면 글자에서 작성일: '등록일 2015.03.02.' · '입력 2024-05-01 13:20' · '기사입력 : 2023.1.5' (라벨 바로 뒤 날짜만 · 수정일은 안 봄)
+export function labeledDate(text) {
+  const m = String(text || "").replace(/\s+/g, " ").match(/(?:등록일|등록|기사\s*입력|입력\s*일?|작성일|작성|게재일|발행일|송고)\s*(?:시간)?\s*[:：|]?\s*(20\d{2}|19\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?\.?(?:\s*(?:\([^)]*\)\s*)?(\d{1,2}):(\d{2}))?/);
+  if (!m) return null;
+  const [, y, mo, dd, hh = "00", mi = "00"] = m;
+  const d = new Date(`${y}-${mo.padStart(2, "0")}-${dd.padStart(2, "0")}T${hh.padStart(2, "0")}:${mi}:00+09:00`);
+  return isNaN(d) || d > new Date(Date.now() + 86400e3) ? null : d;
 }

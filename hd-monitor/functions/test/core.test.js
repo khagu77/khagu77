@@ -1835,3 +1835,17 @@ test("점검 보고 카톡: 보낼 차례 판단", async () => {
   assert.equal(reportDue({ at }, now), false);
   assert.equal(reportDue(null, now), false);
 });
+
+test("옛 기사: 화면 글자 작성일 읽기 · 재노출 판단", async () => {
+  const { labeledDate } = await import("../src/preview.js");
+  assert.equal(labeledDate("다나와자동차 | 조회 20,093 | 등록일 2015.03.02. 사진")?.toISOString(), "2015-03-01T15:00:00.000Z");
+  assert.equal(labeledDate("기사입력 : 2024-05-01 13:20 수정 2024-05-02")?.toISOString(), "2024-05-01T04:20:00.000Z");
+  assert.equal(labeledDate("입력 2023.1.5 (목) 09:05")?.toISOString(), "2023-01-05T00:05:00.000Z");
+  assert.equal(labeledDate("오늘 2015.03.02 행사"), null);
+  assert.equal(labeledDate(""), null);
+  const { isOldReprint } = await import("../src/oldReprint.js");
+  const now = Date.parse("2027-01-01T00:00:00Z");
+  assert.equal(isOldReprint("2026-12-30T10:04:00Z", Date.parse("2015-03-02T00:00:00Z"), now), true);
+  assert.equal(isOldReprint("2026-12-30T10:04:00Z", Date.parse("2026-12-30T09:00:00Z"), now), false);
+  assert.equal(isOldReprint("2026-12-30T10:04:00Z", 0, now), false);
+});

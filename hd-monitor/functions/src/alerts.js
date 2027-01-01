@@ -839,6 +839,8 @@ export async function sendAlerts(created, ctx, secrets, log, opts = {}) {
           picked.splice(picked.indexOf(x.p), 1);
           log.push(`알림: 옛 기사 재노출로 보고 뺌 (원문 작성일 ${day}) · ${String(x.p.title).slice(0, 30)}`);
           missAcc(x.p, `옛 기사 재노출: 원문 작성일 ${day}`);
+          // 최근 이슈·통계에서도 빠지게 가비지로 (자가점검이 계속 다시 보내려다 막히던 문제도 같이)
+          try { const { garbageOldReprint } = await import("./oldReprint.js"); if (x.p.id && await garbageOldReprint(x.p.id, x.at, ctx?.categories || [])) log.push(`알림: 옛 기사 가비지로 옮김 · ${String(x.p.title).slice(0, 30)}`); } catch (e) { log.push(`옛 기사 가비지 오류: ${String(e.message).slice(0, 60)}`); }
         } else x.p._orig = x.orig;
       }
     }
