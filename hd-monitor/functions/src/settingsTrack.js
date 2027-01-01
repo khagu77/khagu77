@@ -60,6 +60,8 @@ export async function reclassifyRange(days) {
 export async function runReclassQueue(budgetMs = 420e3) {
   const t0 = Date.now();
   const q = (await QREF().get()).data() || {};
+  // 자동 점검 보고 카톡이 기다리면 먼저 보냄 (같은 문서라 추가 읽기 없음)
+  if (q.report) { try { const { sendPendingReport } = await import("./adminReport.js"); const r = await sendPendingReport(q.report); if (r) console.log("점검 보고 카톡", JSON.stringify(r)); } catch (e) { console.error("점검 보고 카톡", e); } }
   const days = [...new Set(q.days || [])].sort().reverse();
   if (!days.length) return null;
   const ctx = buildContext(await getSettings(true));

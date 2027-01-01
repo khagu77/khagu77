@@ -1822,3 +1822,16 @@ test("기사 본문: 화면 전체가 <form> 안인 신문(ASP.NET)도 본문을
   const html = `<html><body><form id="form1" method="post"><div class="article"><p>충북 청주의 고속도로를 달리던 승용차에서 불이 났으나 운전자의 기민한 대처로 인명 피해는 막았다. 지난 28일 오후 8시 15분쯤 충북 청주시 서산영덕고속도로 서산 방향 문의나들목 인근을 주행하던 승용차에서 화재가 발생했다.</p></div><input type="hidden" name="__VIEWSTATE" value="x"></form></body></html>`;
   assert.match(bodyText(html), /문의나들목 인근을 주행하던 승용차에서 화재가 발생했다\./);
 });
+
+test("점검 보고 카톡: 보낼 차례 판단", async () => {
+  const { reportDue } = await import("../src/adminReport.js");
+  const now = Date.parse("2027-01-01T03:00:00Z");
+  const at = "2027-01-01T02:59:00Z";
+  assert.equal(reportDue({ msg: "a", at }, now), true);
+  assert.equal(reportDue({ msg: "a", at, result: { sent: 2 } }, now), false);
+  assert.equal(reportDue({ msg: "a", at, claimedAt: "2027-01-01T02:59:30Z" }, now), false);
+  assert.equal(reportDue({ msg: "a", at, claimedAt: "2027-01-01T02:50:00Z" }, now), true);
+  assert.equal(reportDue({ msg: "a", at: "2027-01-01T02:00:00Z" }, now), false);
+  assert.equal(reportDue({ at }, now), false);
+  assert.equal(reportDue(null, now), false);
+});
