@@ -464,11 +464,15 @@ async function gnewsDecodeOnce(url) {
     return r2.ok ? gnewsDecodeRes(await r2.text()) : "";
   } catch { return ""; }
 }
-export async function newsOrig(p) {
+export async function newsOrig(p, dateOnly = false) {
   // 1) 구글 뉴스 주소를 바로 원문 주소로 (같은 기사라 확실) · 2) 못 풀면 네이버 뉴스 검색에서 같은 제목 기사
   const dec = /news\.google\./.test(p.url || "") ? await gnewsDecode(p.url) : "";
   if (dec) {
-    try { const { previewUrl } = await import("./preview.js"); const pv = await previewUrl(dec); return { orig: dec, at: pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0, exact: true }; } catch { return { orig: dec, at: 0, exact: true }; }
+    let at = 0;
+    try { const { previewUrl } = await import("./preview.js"); const pv = await previewUrl(dec); at = pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0; } catch {}
+    // 원문 사이트가 서버 접속을 막아(다나와 403 등) 작성일을 못 읽으면: 네이버 뉴스 검색에서 제목이 똑같은 기사의 날짜로
+    if (!at) { const s = await newsOrig({ ...p, url: "" }, true).catch(() => null); if (s?.exact && s.at) at = s.at; }
+    return { orig: dec, at, exact: true };
   }
   try {
     const [{ parseSearchPage }, { previewUrl }, { UA }] = await Promise.all([import("./collectors/naverweb.js"), import("./preview.js"), import("./util.js")]);
@@ -482,8 +486,10 @@ export async function newsOrig(p) {
     const row = same || rows.find((x) => { const t = tkey(x.title); return Math.min(t.length, k.length) >= 15 && (t.startsWith(k) || k.startsWith(t)); });
     const orig = row && (row.extUrl || row.url);
     if (!orig) return null;
+    const rd = row.date ? new Date(row.date).getTime() : 0;
+    if (dateOnly) return { orig, at: rd || 0, exact: !!same };
     const pv = await previewUrl(orig);
-    return { orig, at: pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0, exact: !!same };
+    return { orig, at: (pv.ok && pv.postedAt ? Date.parse(pv.postedAt) : 0) || rd, exact: !!same };
   } catch { return null; }
 }
 // 전달 글의 기사 주소: 구글 뉴스 주소면 찾아 둔 원문 기사 주소로
