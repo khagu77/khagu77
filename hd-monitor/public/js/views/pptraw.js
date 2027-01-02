@@ -267,7 +267,7 @@ export async function render(root, store) {
   async function testPpt() {
     const r = await makePpt();
     const name = r.name.replace(/\.pptx$/, "_웹 시험.pptx");
-    const where = await SaveDir.save("ppt", name, new Blob([r.bytes], { type: PPTX }));
+    const where = await SaveDir.save("ppt", name, new Blob([r.bytes], { type: PPTX }), { overwrite: true });
     toast(`${name} → ${where} (${r.list.length}건 · ${(r.bytes.length / 1048576).toFixed(1)}MB · 보관함에는 저장 안 함)`, "ok");
   }
   async function testRaw() {
@@ -297,7 +297,7 @@ export async function render(root, store) {
       const snapshot = { at: Date.now(), fileName: r.name, items: r.ready.map((x) => ({ key: extNormUrl(x.fields.url || x.url), no: x.no, cafe: x.cafe || "", car: x.code || "", title: String(x.title || "").slice(0, 80), fields: { ...x.fields }, pics: ((r.list.find((l) => l.no === x.no) || {}).pictures || []).map((p) => ({ kind: p.kind, k: p.k, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h) })) })) };
       meta.ppt = { name: r.name, size: r.bytes.length, count: r.list.length, partial: r.partial, snapshot };
       // 확장과 같게: 저장 폴더에 PPT + '_시스템 작성본' 사본 (같은 이름이 있으면 둘 다 같은 번호로)
-      const tg = await SaveDir.target("ppt", r.name, { pair: ["_시스템 작성본"] });
+      const tg = await SaveDir.target("ppt", r.name, { overwrite: true }); // 본 보고서는 같은 이름에 계속 덮어씀 (시스템 작성본이 원본 역할)
       const blob = new Blob([r.bytes], { type: PPTX });
       meta.ppt.name = tg.name;
       snapshot.fileName = tg.name;
@@ -324,7 +324,7 @@ export async function render(root, store) {
   }
   let dirName = null;
   const dirHtml = () => (SaveDir.canPick()
-    ? `<span class="hint">📁 저장 위치: <b>${dirName ? esc(dirName) : "처음 만들 때 한 번 골라요"}</b> · 확장과 같게 그 폴더 바로 안에, PPT 는 '_시스템 작성본' 사본도 · 같은 이름이면 (1), (2)…</span>${dirName ? ` <button class="btn sm ghost" id="prDirPick">바꾸기</button>` : ""}`
+    ? `<span class="hint">📁 저장 위치: <b>${dirName ? esc(dirName) : "처음 만들 때 한 번 골라요"}</b> · 확장과 같게 그 폴더 바로 안에 · PPT 는 본 보고서·'_시스템 작성본' 모두 같은 이름에 덮어씀</span>${dirName ? ` <button class="btn sm ghost" id="prDirPick">바꾸기</button>` : ""}`
     : `<span class="hint">📁 저장 위치: 다운로드 폴더 (폴더에 바로 저장은 크롬·엣지에서만 돼요)</span>`);
   const drawDir = () => { const el = body.querySelector("#prDir"); if (el) el.innerHTML = dirHtml(); };
   SaveDir.where("ppt").then((n) => { dirName = n; drawDir(); }).catch(() => {});

@@ -1,20 +1,23 @@
 // 웹에서 만든 파일 저장 위치 — 확장 프로그램과 똑같이 (담당자 요청 2027-01-02: 따로 설정 안 해도 되게)
 //  확장 규칙 그대로:
-//   · PPT·RAW 작성: 저장 폴더(saveDir) 바로 안에 · PPT 는 '_시스템 작성본' 사본도 같이 · 같은 이름이 있으면 '(1)', '(2)' … (짝 파일도 같은 번호)
+//   · PPT·RAW 작성: 저장 폴더(saveDir, 없으면 수집 엑셀 폴더) 바로 안에 · PPT 는 본 보고서와 '_시스템 작성본'을 같은 이름에 계속 덮어씀 (담당자 요청 2027-01-02)
+//     RAW 는 같은 이름이 있으면 '(1)', '(2)' …
+//   · 수집 엑셀 받기: 수집 엑셀 폴더(확장 설정 '엑셀 저장 폴더') 바로 안에 같은 이름으로 계속 덮어씀
 //   · 일일동향: 일일동향 폴더(dtSaveDir) → 없으면 저장 폴더
 //   · 주간 보고서: 주간 폴더(weeklySaveDir) → 저장 폴더 · 그 안에 보고 마지막 날(예: 20261231) 폴더
 //   · 월간 실적: 월간 폴더(moSaveDir) → 저장 폴더 · 그 안에 보고일(예: 20261225) 폴더 · 같은 이름은 덮어씀
 //  브라우저는 보안상 웹 사이트가 확장의 폴더를 그대로 쓸 수 없어서, 처음 저장할 때 한 번만 같은 폴더를 고르면 (이 브라우저에 기억) 그다음부터는 자동
 //  폴더 고르기가 안 되는 브라우저·고르지 않으면 다운로드 폴더로 받음
 const DB = "hd-web", ST = "kv";
-const KEYS = { ppt: "saveDir", dtrend: "dtSaveDir", weekly: "weeklySaveDir", monthly: "moSaveDir" };
+const KEYS = { ppt: "saveDir", dtrend: "dtSaveDir", weekly: "weeklySaveDir", monthly: "moSaveDir", collect: "collectSaveDir" };
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const kv = async (mode, fn) => { const db = await idb(); return new Promise((ok) => { const tx = db.transaction(ST, mode); const q = fn(tx.objectStore(ST)); tx.oncomplete = () => { ok(q && q.result); db.close(); }; tx.onerror = () => { ok(null); db.close(); }; }); };
 export const canPick = () => typeof window.showDirectoryPicker === "function";
 // 버튼을 누른 그 순간에 바로 묻거나 고를 수 있게 미리 읽어 둠
 const cache = {};
 const loaded = Promise.all(Object.values(KEYS).map((k) => kv("readonly", (s) => s.get(k)).then((h) => (cache[k] = h || null)).catch(() => null)));
-const handleOf = (kind) => cache[KEYS[kind]] || cache.saveDir || null;
+const handleOf = (kind) => (kind === "collect" ? cache.collectSaveDir : cache[KEYS[kind]] || cache.saveDir || cache.collectSaveDir) || null;
+export const hasDir = (kind = "ppt") => !!handleOf(kind);
 export async function where(kind = "ppt") { await loaded; const h = handleOf(kind); return h ? h.name : null; }
 export async function pick(kind = "ppt") {
   const h = await window.showDirectoryPicker({ id: "report-out", mode: "readwrite", startIn: "desktop" });

@@ -66,7 +66,9 @@ export async function downloadRunXlsx(be, id, cal = {}) {
   const bad = /[\\/:*?"<>|]/g;
   const prefix = cal.collectMode === "solo" && cal.soloPrefix ? `${String(cal.soloPrefix).replace(bad, "_")}_` : "";
   const name = (cal.fileName || "{날짜}_차종별 온라인 동향_통합").replace(/\{날짜\}/g, ymd).replace(bad, "_").replace(/\.xlsx$/i, "").trim();
-  saveBytes(X.build(toRows(r.rows)), `${prefix}${name || ymd}.xlsx`);
+  // 확장과 같게: 수집 엑셀 폴더에 같은 이름으로 계속 덮어씀 (폴더를 안 골랐으면 다운로드 폴더)
+  const SD = await import("./savedir.js");
+  return SD.save("collect", `${prefix}${name || ymd}.xlsx`, new Blob([X.build(toRows(r.rows))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), { overwrite: true });
 }
 
 // ── 빨리 보이기 (담당자 요청 2027-01-02: 메뉴 들어갈 때 '읽는 중' 없이) ──

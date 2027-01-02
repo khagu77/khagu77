@@ -2,6 +2,7 @@
 //  일일동향 확장 프로그램이 저장할 때마다 웹 보관함으로 올린 기록을 보고 받는 화면 (확장의 '데일리 DB' 탭과 같은 구성)
 //  수집 기록 · 일일 보고서 PPT 최종본 · RAW data · 일일동향 엑셀 리스트 · 주간 보고서 · 월간 실적 보고
 import { esc, toast, busy, modal, fmtNum } from "../ui.js";
+import * as SaveDir from "../daily/savedir.js";
 import { loadXlsx, toRows, saveBytes, downloadRunXlsx, isSafetyRow, cachedIndex, forget } from "../daily/common.js";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -241,9 +242,11 @@ export async function render(root, store) {
     // 수집 기록 엑셀 받기: 확장과 같은 보고서 엑셀 (파일 이름도 확장 설정 그대로)
     const xb = e.target.closest("[data-xlsx]");
     if (xb) {
+      if (SaveDir.canPick() && !SaveDir.hasDir("collect")) toast("처음 한 번만: 확장 설정의 '엑셀 저장 폴더'와 같은 폴더를 골라 주세요 (다음부터는 그 파일에 바로 덮어씀)"); const ready = SaveDir.prepare("collect"); // 버튼 누른 그 순간에 폴더 허락 (처음이면 확장 '엑셀 저장 폴더'와 같은 폴더 고르기)
       busy(xb, async () => {
         try {
-          await downloadRunXlsx(store.be, xb.dataset.xlsx, data.cal || {});
+          await ready;
+          toast(`엑셀 → ${await downloadRunXlsx(store.be, xb.dataset.xlsx, data.cal || {})}`, "ok");
         } catch (err) { toast(err.message, "err"); }
       });
       return;

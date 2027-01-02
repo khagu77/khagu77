@@ -1,6 +1,7 @@
 // 온라인 오전 일일동향 · 수집·결과 (담당자 요청 2027-01-02: 확장 '수집' 화면을 웹으로)
 //  지금은 확장 프로그램이 수집한 결과(웹 보관함의 데일리 DB)를 보여 줌 · 웹에서 바로 수집하는 것은 수집 PC 연결 단계에서 붙임
 import { esc, toast, busy, fmtNum, chIcon } from "../ui.js";
+import * as SaveDir from "../daily/savedir.js";
 import { pad, isSafetyRow, isLeakRow, isCafeRow, resultStats, downloadRunXlsx, cachedIndex, cachedRun, forget } from "../daily/common.js";
 
 const WD = "일월화수목금토";
@@ -140,7 +141,7 @@ export async function render(root, store) {
     if (h) { e.preventDefault(); load(h.dataset.run); return; }
     if (t.closest("[data-only=report]")) { f.report = true; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     const x = t.closest("#clXlsx");
-    if (x) busy(x, async () => { try { await downloadRunXlsx(store.be, runId, idx.cal || {}); } catch (err) { toast(err.message, "err"); } });
+    if (x) { if (SaveDir.canPick() && !SaveDir.hasDir("collect")) toast("처음 한 번만: 확장 설정의 '엑셀 저장 폴더'와 같은 폴더를 골라 주세요 (다음부터는 그 파일에 바로 덮어씀)"); const ready = SaveDir.prepare("collect"); busy(x, async () => { try { await ready; toast(`엑셀 → ${await downloadRunXlsx(store.be, runId, idx.cal || {})}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("change", (e) => {
     if (e.target.id === "clRun") { load(e.target.value); return; }
