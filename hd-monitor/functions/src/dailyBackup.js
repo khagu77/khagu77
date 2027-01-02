@@ -38,6 +38,7 @@ export async function dailyBackup(req = {}, client = "") {
   if (req.op === "status") return backupStatus();
   if (req.op === "edits") return { edits: await listEdits() };
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
+  if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
   throw new Error("알 수 없는 요청");
 }
 
@@ -243,4 +244,86 @@ async function ackEdits(id, done = {}) {
   if (Object.keys(edits).length) await f.save(JSON.stringify(edits), { contentType: "application/json", resumable: false });
   else await f.delete().catch(() => {});
   return Object.keys(edits).length;
+}
+
+// ── 웹에서 만든 PPT·RAW 저장 (담당자 요청 2027-01-02: 저장하는 단계) ──
+//  확장이 기록의 주인이라 웹이 보관함에 바로 쓰면 확장이 다음에 올릴 때 덮어씀 → 최종본이 갈라짐
+//  그래서 웹 → web/saves/<id>/ 에 맡겨 두고 → 확장(1.10.177~)이 1분마다 가져가 자기 저장소에 넣음(같은 날 시스템 작성본은 새것으로)
+//  → 확장이 평소처럼 보관함에 올림 → 'webSaveDone' 으로 알려 주면 지움
+//  파일은 3MB 씩 나눠 받고 나눠 줌 (한 번에 주고받을 수 있는 크기 제한 때문)
+const SAVE_PART = 3 * 1024 * 1024;
+const SAVE_FILES = ["ppt", "raw"];
+const saveId = (s) => (/^w\d{13}[a-z0-9]{4}$/.test(String(s || "")) ? String(s) : null);
+const clip = (v, n) => String(v ?? "").slice(0, n);
+export async function dailyWebSave(req = {}, by = "") {
+  if (req.op === "begin") {
+    const id = `w${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`;
+    return { id, part: SAVE_PART };
+  }
+  const id = saveId(req.id);
+  if (!id) throw new Error("저장 번호가 올바르지 않습니다");
+  const dir = `web/saves/${id}`;
+  if (req.op === "part") {
+    if (!SAVE_FILES.includes(req.file)) throw new Error("파일 종류가 올바르지 않습니다");
+    const n = Number(req.n);
+    if (!Number.isInteger(n) || n < 0 || n > 60) throw new Error("조각 번호가 올바르지 않습니다");
+    const b = Buffer.from(String(req.b64 || ""), "base64");
+    if (!b.length || b.length > SAVE_PART) throw new Error("조각 크기가 올바르지 않습니다");
+    await bucket().file(`${dir}/${req.file}.${n}`).save(b, { contentType: "application/octet-stream", resumable: false });
+    return { ok: true };
+  }
+  if (req.op === "commit") {
+    const m = req.meta || {};
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") ? m.date : null;
+    if (!date) throw new Error("보고 날짜가 올바르지 않습니다");
+    const meta = { id, at: Date.now(), by: clip(by, 40), date };
+    for (const f of SAVE_FILES) {
+      const x = m[f];
+      if (!x) continue;
+      const [parts] = await bucket().getFiles({ prefix: `${dir}/${f}.` });
+      const size = parts.reduce((a, p) => a + Number(p.metadata.size || 0), 0);
+      if (!parts.length || size !== Number(x.size)) throw new Error(`${f === "ppt" ? "PPT" : "RAW"} 파일이 다 올라오지 않았습니다`);
+      const name = clip(x.name, 200).replace(/[<>:"/\\|?*]/g, "_");
+      if (!(f === "ppt" ? /\.pptx$/i : /\.xlsx$/i).test(name)) throw new Error("파일 이름이 올바르지 않습니다");
+      meta[f] = f === "ppt"
+        ? { name, size, parts: parts.length, count: Number(x.count) || 0, partial: !!x.partial, snapshot: x.snapshot && typeof x.snapshot === "object" ? x.snapshot : null }
+        : { name, size, parts: parts.length, detail: clip(x.detail, 300), rows: Number(x.rows) || 0, recent: Array.isArray(x.recent) ? x.recent : null };
+    }
+    if (!meta.ppt && !meta.raw) throw new Error("저장할 파일이 없습니다");
+    await bucket().file(`${dir}/meta.json`).save(JSON.stringify(meta), { contentType: "application/json", resumable: false });
+    return { ok: true, id };
+  }
+  throw new Error("알 수 없는 요청");
+}
+// 아직 확장이 가져가지 않은 웹 저장 (웹 화면 표시용: 파일 내용·행 없이)
+export async function webSavesPending() {
+  const [files] = await bucket().getFiles({ prefix: "web/saves/", matchGlob: "web/saves/*/meta.json" });
+  const out = [];
+  for (const f of files) {
+    const m = await f.download().then(([b]) => JSON.parse(b.toString())).catch(() => null);
+    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+// 확장이 부르는 것: 목록(메타 전부) · 파일 조각 · 다 가져감
+export async function webSavesForExt(req) {
+  if (req.op === "webSaves") {
+    const [files] = await bucket().getFiles({ prefix: "web/saves/", matchGlob: "web/saves/*/meta.json" });
+    const out = [];
+    for (const f of files) { const m = await f.download().then(([b]) => JSON.parse(b.toString())).catch(() => null); if (m) out.push(m); }
+    return { saves: out.sort((a, b) => a.at - b.at) };
+  }
+  const id = saveId(req.id);
+  if (!id) throw new Error("저장 번호가 올바르지 않습니다");
+  if (req.op === "webSaveFile") {
+    if (!SAVE_FILES.includes(req.file) || !Number.isInteger(req.n)) throw new Error("파일 조각이 올바르지 않습니다");
+    const [b] = await bucket().file(`web/saves/${id}/${req.file}.${req.n}`).download();
+    return { b64: b.toString("base64") };
+  }
+  if (req.op === "webSaveDone") {
+    const [files] = await bucket().getFiles({ prefix: `web/saves/${id}/` });
+    await Promise.all(files.map((f) => f.delete().catch(() => {})));
+    return { ok: true };
+  }
+  throw new Error("알 수 없는 요청");
 }

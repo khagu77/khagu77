@@ -251,6 +251,7 @@ export function createDemoBackend() {
       return { ...demoDaily().runs.find((r) => r.id === id), rows };
     },
     dailyDbEdit: async () => ({ ok: true }),
+    dailyWebSave: async (d) => (d.op === "begin" ? { id: "w0000000000000demo", part: 3145728 } : d.op === "pending" ? { saves: [] } : { ok: true }),
     dailyDbFile: async (path) => { try { const r = await fetch(`/api/daily-file?path=${encodeURIComponent(path)}`); if (r.ok) return await r.blob(); } catch {} return new Blob(["demo"]); },
     kakaoUnlink: async () => { users[0].kakaoConnected = false; },
   };

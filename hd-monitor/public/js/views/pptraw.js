@@ -43,6 +43,7 @@ function unpack(v) {
   return v;
 }
 const normUrl = (u) => String(u || "").replace(/^https?:\/\/(m\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
+import { normUrl as extNormUrl } from "../daily/learn.js";
 import { processCaptures, selectedVisuals as selVis, placementsOf, picturesOf, buildRawFrom } from "../daily/build.js";
 
 export async function render(root, store) {
@@ -95,10 +96,12 @@ export async function render(root, store) {
       } catch { err = "PPT 를 읽지 못했어요 (받기로 열어 보세요)"; }
       drawHead(false);
       requestAnimationFrame(() => paint(body));
+      if (store.isEditor()) loadPending();
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">읽지 못했어요: ${esc(e.message)}</p></div>`; }
   }
 
   function drawHead(loading) {
+    const canSave = store.isEditor();
     const raw = [...(idx.raws || [])].filter((r) => r.date === day.date && r.file).sort((a, b) => b.at - a.at)[0];
     const run = (idx.runs || []).find((e) => { if (!e.range) return false; const d = new Date(e.range.end); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === day.date; });
     const cost = (idx.costLog || {})[`ppt|${day.date}`];
@@ -106,7 +109,7 @@ export async function render(root, store) {
       <div class="page-head"><div><h1><span class="pr-ico"></span>PPT · RAW 작성 <span class="cl-day">· ${esc(day.date)} (${wd(day.date)}) 보고</span></h1>
         <p>그날 최종본 PPT 를 열어 글마다 내용과 캡처를 보여 줘요. 최종본 = 전체 PPT 첨부 > 담당자 수정본 > 시스템 작성본.</p></div>
         <div class="actions"><select class="input" id="prDay" title="다른 보고 날짜">${days.slice(0, 60).map((x) => `<option value="${x.date}" ${x === day ? "selected" : ""}>${x.date} (${wd(x.date)}) · ${fmtNum(x.f.count || 0)}건</option>`).join("")}</select></div></div>
-      <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 PPT 를 그대로 읽어 보여 줘요. 캡처·요약·PPT 만들기는 업무를 웹으로 옮길 때 열려요 (캡처는 네이버 로그인된 수집용 PC 크롬이 하고, 두 곳에서 따로 만들면 최종본이 갈라져서).</div>
+      <div class="card cl-note">🧩 캡처·AI 요약은 아직 <b>일일동향 확장 프로그램</b>(네이버 로그인된 수집용 PC 크롬)이 해요. 그 작성 기록으로 PPT·RAW 는 여기서도 만들어 저장할 수 있어요 — 저장하면 확장(1.10.177 이상)이 1분 안에 가져가 자기 보관함에 넣어서 최종본이 갈라지지 않아요.</div>
       <div class="pr-top">
         <div class="card"><h3>📦 그날 파일</h3>
           <div class="pr-file"><span class="badge ${day.f.kind === "system" ? "b-neu" : "b-daily"}">${PPT_KIND[day.f.kind] || esc(day.f.kind)}</span>${day.f.partial ? ` <span class="badge b-neu">일부</span>` : ""} <b>${esc(day.f.name)}</b> <span class="hint">${fmtNum(day.f.count || 0)}건 · ${dtm(day.f.at)}</span></div>
@@ -114,9 +117,10 @@ export async function render(root, store) {
         <div class="card"><h3>📊 작성 정보</h3>
           <div class="pr-kv"><span>보고 필요</span><b class="dd-red">${fmtNum(day.f.count || 0)}건</b><span>수집</span><b>${run ? `${fmtNum(run.count || 0)}건 · ${dtm(run.finishedAt)}` : "-"}</b><span>소요</span><b>${cost && cost.ms ? `${Math.round(cost.ms / 1000)}초` : "-"}</b><span>AI 비용</span><b>${cost && cost.usd ? `$${cost.usd.toFixed(2)} · AI 호출 ${cost.calls}회` : "-"}</b></div></div>
       </div>
-      <div class="card"><div class="pr-bar" style="margin:0"><h3>🧪 웹에서 시험으로 만들기 <span class="sub">확장과 같은 규칙 · 받기만 하고 보관함에는 저장 안 함</span></h3>
-        <div class="actions"><button class="btn sm primary" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들어 받기</button><button class="btn sm" id="prTestRaw">📊 RAW 만들어 받기</button></div></div>
-        <p class="hint" style="margin:6px 0 0">${details.some((x) => x.fields) ? `작성 기록이 있는 ${details.filter((x) => x.fields).map((x) => `No.${x.no}`).join(", ")} 로 만들어요. 카드에서 칸을 고치거나 캡처를 바꾸면 그대로 들어가요 (고친 내용은 아직 저장 안 됨).` : "이 날은 작성 기록(캡처·요약)이 없어 PPT 는 만들 수 없어요."} 확장이 만든 파일과 비교해 보세요.</p></div>
+      <div class="card"><div class="pr-bar" style="margin:0"><h3>📝 웹에서 만들기 <span class="sub">확장과 같은 규칙</span></h3>
+        <div class="actions"><button class="btn sm" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>🧪 PPT 시험</button><button class="btn sm" id="prTestRaw">🧪 RAW 시험</button>${canSave ? `<button class="btn sm primary" data-save="ppt" ${details.some((x) => x.fields) ? "" : "disabled"}>💾 PPT 저장</button><button class="btn sm primary" data-save="raw">💾 RAW 저장</button>` : ""}</div></div>
+        <p class="hint" style="margin:6px 0 0">${details.some((x) => x.fields) ? `작성 기록이 있는 ${details.filter((x) => x.fields).map((x) => `No.${x.no}`).join(", ")} 로 만들어요. 카드에서 고친 칸·고른 캡처가 그대로 들어가요.` : "이 날은 작성 기록(캡처·요약)이 없어 PPT 는 만들 수 없어요."}<br>🧪 시험 = 받기만 · 💾 저장 = 파일을 받고, 확장 보관함의 그날 <b>시스템 작성본</b>·<b>RAW</b> 를 이걸로 바꿔요 (확장이 1분 안에 가져감 · 다음 날 RAW 는 이 파일에 이어 붙음 · 담당자 수정본·전체 PPT 가 있으면 최종본은 그대로).</p>
+        <p class="hint dd-red" id="prPending" style="margin:4px 0 0">${pendingHtml()}</p></div>
       <div class="card" id="prLearn"><div class="pr-bar" style="margin:0"><h3>🎓 수정본 PPT 학습 <span class="sub">고친 글자·이미지 배치를 익혀 다음 작성부터 같은 수정이 안 나오게</span></h3>
         <div class="actions"><label class="btn sm primary">📤 수정본 PPT 올려 보기<input type="file" id="prLearnFile" accept=".pptx" hidden></label></div></div>
         <div id="prLearnOut">${learnHtml()}</div></div>
@@ -200,38 +204,94 @@ export async function render(root, store) {
   const pictures = (x, ppi) => picturesOf(tools, x, ppi);
   const ymd6 = () => day.date.slice(2).replace(/-/g, "");
   // 🧪 시험으로 PPT 만들기 (확장 buildPptWork 와 같은 입력·규칙 · 보관함에는 저장 안 함)
-  async function testPpt(btn) {
+  // PPT 만들기 (확장 buildPptWork 그대로) → { bytes, list, ready, name, partial }
+  async function makePpt() {
     const ready = details.filter((x) => x.fields);
     if (!ready.length) throw new Error("작성 기록(캡처·요약)이 있는 글이 없어요");
-    const [tpl, ppi, all, total, mine, part, fname] = await Promise.all([getTemplate(), setting("ppi"), setting("countAll"), setting("countTotal"), setting("countMine"), setting("countPart"), setting("fileName")]);
+    const [tpl, ppi, all, total, part, fname] = await Promise.all([getTemplate(), setting("ppi"), setting("countAll"), setting("countTotal"), setting("countPart"), setting("fileName")]);
     const list = [];
     for (const x of ready) list.push({ ...x.fields, no: x.no, noReaction: x.noReaction, pictures: await pictures(x, Number(ppi) || 150) });
     // 나눠 쓰기(1인용)였으면 그 범위 그대로: 작성 기록 번호가 1부터가 아니면 나눠 쓴 것
     const minNo = Math.min(...ready.map((x) => x.no));
-    const t = Math.min(16, Math.max(1, Number(total) || 1)), m = Math.min(t, Math.max(1, Number(mine) || 1));
+    const t = Math.min(16, Math.max(1, Number(total) || 1));
     const split = minNo > 1 || all === false;
     const startNo = split ? (part === "front" ? 1 : minNo) : 1;
     const totalRows = split ? Math.max(t, minNo + list.length - 1) : list.length;
-    void m;
     const bytes = await tools.Pptx.build(tpl, { dateText: dateText(), items: list, startNo, totalRows });
-    const name = `${String(fname || "{날짜}_현대차 온라인 이슈 보고서").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}_웹 시험.pptx`;
-    save(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }), name);
-    toast(`${name} 받음 (${list.length}건 · ${(bytes.length / 1048576).toFixed(1)}MB · 보관함에는 저장 안 함)`, "ok");
+    const name = `${String(fname || "{날짜}_현대차 온라인 이슈 보고서").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}.pptx`;
+    return { bytes, list, ready, name, partial: split };
   }
-  // 🧪 시험으로 RAW 만들기 (확장 buildRawWork 그대로: 그날 전의 RAW 에 그날 엑셀 모든 행 이어 붙이기 · 저장 안 함)
-  async function testRaw() {
+  // RAW 만들기 (확장 buildRawWork 그대로: 그날 전의 RAW 에 그날 수집 엑셀 모든 행 이어 붙이기)
+  async function makeRaw() {
     const lx = await store.be.dailyDbFile("idb/lastExcel.json", "lastExcel.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null);
     if (!lx || !lx.bytes) throw new Error("그날 첨부한 수집 엑셀이 보관돼 있지 않아요");
     const base = [...(idx.raws || [])].filter((r) => r.file && r.date < day.date).sort((a, b) => (a.date < b.date ? 1 : -1) || b.at - a.at)[0];
     if (!base) throw new Error(`${day.date} 전의 RAW 파일이 보관함에 없어요`);
     const res = await buildRawFrom(tools, new Uint8Array(await (await cachedFile(store.be, base.file, base.name)).arrayBuffer()), lx.bytes, day.date);
-    const rows = { length: res.rows };
     const rname = await setting("rawName");
-    const name = `${String(rname || "{날짜}_차종별 온라인 동향 raw data").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}_웹 시험.xlsx`;
-    save(new Blob([res.bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name);
-    const detail = res.sheets.map((s) => (s.count ? `${s.name} ${s.count}행 (연번 ${s.from}~${s.to})` : `${s.name} 0행`)).join(" · ") + (res.skipped ? ` · 이미 있던 글 ${res.skipped}건 뺌` : "");
-    toast(`${name} 받음 — ${base.name} 에 ${lx.name} ${rows.length}행 이어 붙임 · ${detail}`, "ok");
+    const name = `${String(rname || "{날짜}_차종별 온라인 동향 raw data").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}.xlsx`;
+    const detail = res.sheets.map((s) => (s.count ? `${s.name} ${s.count}행 (연번 ${s.from}~${s.to})` : `${s.name} 0행`)).join(" · ");
+    return { res, name, base, lx, detail: detail + (res.skipped ? ` · 이미 있던 글 ${res.skipped}건 뺌` : ""), sheetDetail: detail };
   }
+  const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation", XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  // 🧪 시험으로 만들어 받기만 (저장 안 함)
+  async function testPpt() {
+    const r = await makePpt();
+    const name = r.name.replace(/\.pptx$/, "_웹 시험.pptx");
+    save(new Blob([r.bytes], { type: PPTX }), name);
+    toast(`${name} 받음 (${r.list.length}건 · ${(r.bytes.length / 1048576).toFixed(1)}MB · 보관함에는 저장 안 함)`, "ok");
+  }
+  async function testRaw() {
+    const r = await makeRaw();
+    const name = r.name.replace(/\.xlsx$/, "_웹 시험.xlsx");
+    save(new Blob([r.res.bytes], { type: XLSX }), name);
+    toast(`${name} 받음 — ${r.base.name} 에 ${r.lx.name} ${r.res.rows}행 이어 붙임 · ${r.detail}`, "ok");
+  }
+  // 💾 저장: 웹 → 서버에 맡김 → 확장이 1분 안에 가져가 자기 보관함에 넣음 (확장 buildPptWork·buildRawWork 가 저장하는 것과 똑같이)
+  //  확장이 기록의 주인이라 이렇게 해야 최종본이 갈라지지 않음 · 같은 날 시스템 작성본·RAW 는 새것으로 바뀜
+  const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  async function upload(id, part, file, bytes, note) {
+    const n = Math.ceil(bytes.length / part);
+    for (let k = 0; k < n; k++) {
+      note(`${file === "ppt" ? "PPT" : "RAW"} 올리는 중 ${k + 1}/${n}`);
+      await store.be.dailyWebSave({ op: "part", id, file, n: k, b64: b64(bytes.subarray(k * part, (k + 1) * part)) });
+    }
+  }
+  async function saveWeb(which, btn) {
+    const note = (t) => { if (btn) btn.textContent = t; };
+    const meta = { date: day.date }, files = {};
+    if (which.includes("ppt")) {
+      note("PPT 만드는 중…");
+      const r = await makePpt();
+      files.ppt = r.bytes;
+      // 자동 학습용 원본 기억 (확장 pptSnapshots 와 같은 모양)
+      const snapshot = { at: Date.now(), fileName: r.name, items: r.ready.map((x) => ({ key: extNormUrl(x.fields.url || x.url), no: x.no, cafe: x.cafe || "", car: x.code || "", title: String(x.title || "").slice(0, 80), fields: { ...x.fields }, pics: ((r.list.find((l) => l.no === x.no) || {}).pictures || []).map((p) => ({ kind: p.kind, k: p.k, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h) })) })) };
+      meta.ppt = { name: r.name, size: r.bytes.length, count: r.list.length, partial: r.partial, snapshot };
+      save(new Blob([r.bytes], { type: PPTX }), r.name);
+    }
+    if (which.includes("raw")) {
+      note("RAW 만드는 중…");
+      const r = await makeRaw();
+      files.raw = r.res.bytes;
+      const [y, m, d] = day.date.split("-").map(Number);
+      const recent = await tools.Raw.readRows(r.res.bytes, tools.Raw.toSerial(y, m, d) - 40).catch(() => null);
+      meta.raw = { name: r.name, size: r.res.bytes.length, detail: r.sheetDetail, rows: r.res.sheets.reduce((n, s) => n + (s.count || 0), 0), recent };
+      save(new Blob([r.res.bytes], { type: XLSX }), r.name);
+    }
+    const { id, part } = await store.be.dailyWebSave({ op: "begin" });
+    for (const f of Object.keys(files)) await upload(id, part, f, files[f], note);
+    note("마무리 중…");
+    await store.be.dailyWebSave({ op: "commit", id, meta });
+    toast(`저장했어요: ${[meta.ppt && `${meta.ppt.name} (${meta.ppt.count}건)`, meta.raw && `${meta.raw.name} (${meta.raw.detail})`].filter(Boolean).join(" · ")} — 파일을 받았고, 확장이 1분 안에 가져가 보관함에 넣어요`, "ok");
+    await loadPending();
+  }
+  let pending = [];
+  async function loadPending() {
+    pending = await store.be.dailyWebSave({ op: "pending" }).then((r) => r.saves || []).catch(() => []);
+    const el = body.querySelector("#prPending");
+    if (el) el.innerHTML = pendingHtml();
+  }
+  const pendingHtml = () => (pending.length ? `⏳ 확장이 아직 가져가지 않은 웹 저장 ${pending.length}건: ${pending.map((p) => `${esc(p.date)} ${[p.ppt && "PPT", p.raw && "RAW"].filter(Boolean).join("·")} (${dtm(p.at)}${p.by ? ` · ${esc(p.by)}` : ""})`).join(" / ")} — 수집용 PC 크롬이 켜져 있으면 1분 안에 가져가요` : "");
 
   const f2 = (label, v, cls = "") => `<div class="pr-f ${cls}"><span>${label}</span><div>${v || `<span class="hint">-</span>`}</div></div>`;
   function card(x, i) {
@@ -319,6 +379,14 @@ export async function render(root, store) {
     if (tg && !t.closest("a")) { const i = +tg.dataset.tg; open.has(i) ? open.delete(i) : open.add(i); redraw(); return; }
     if (t.closest("#prOpenAll")) { details.forEach((_, i) => open.add(i)); redraw(); return; }
     if (t.closest("#prCloseAll")) { open.clear(); redraw(); return; }
+    const sv = t.closest("[data-save]");
+    if (sv) {
+      const isPpt = sv.dataset.save === "ppt";
+      if (!confirm(`${day.date} ${isPpt ? "PPT(시스템 작성본)를" : "RAW data를"} 웹에서 만들어 저장할까요?\n확장 보관함의 같은 날 ${isPpt ? "시스템 작성본이" : "RAW가"} 이걸로 바뀌어요.`)) return;
+      const label = sv.textContent;
+      busy(sv, async () => { try { await saveWeb([sv.dataset.save], sv); } catch (err) { toast(`저장하지 못했어요: ${err.message}`, "err"); } finally { sv.textContent = label; } });
+      return;
+    }
     const tb = t.closest("#prTestPpt, #prTestRaw");
     if (tb) { busy(tb, async () => { try { await (tb.id === "prTestPpt" ? testPpt() : testRaw()); } catch (err) { toast(`만들지 못했어요: ${err.message}`, "err"); } }); return; }
     const g = t.closest("[data-file]");
