@@ -1,0 +1,223 @@
+// 데일리 DB 웹 보관 (담당자 요청 2027-01-02: "확장으로 진행하는 동안 쌓이는 DB 는 웹에도 바로바로 밀리지 않게")
+//  이 PC 크롬에 저장되는 기록을 온라인 이슈 모니터링 시스템의 비공개 저장소에 그대로 모아 둔다 → 나중에 웹 일일동향 화면이 씀
+//   · 크롬 저장소(chrome.storage.local): 수집 기록(dailyDb, 수집 한 번마다 파일 하나) · 학습 규칙 · 설정(키·비밀값은 빼고) 등
+//   · PPT·엑셀 저장소(IndexedDB report-extension): 그날 PPT 최종본 · 누적 일일동향 엑셀 · RAW · 주간·월간 보고 자료
+//  언제: 무엇이든 저장되면 30초 뒤(몰아서 한 번) · 10분마다 한 번 더 확인 · 크롬 켤 때 · 수집 중에는 미뤘다가 끝나면 바로
+//  바뀐 것만 올림(내용 지문 sha-256 비교) · 실패하면 다음 차례에 다시 → 빠지는 날이 없게 · 큰 PPT 는 8MB 씩 나눠 올림
+//  웹에서는 지우지 않음 (이 PC 에서 지운 기록도 웹 보관에는 남음)
+//  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
+const HdBackup = (() => {
+  const STATE = "hdBackupState";
+  const SKIP = new Set(["hdSync", STATE, "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt"]);
+  const SECRET_FIELDS = ["apiKey", "kakaoRestKey", "kakaoSecret"]; // settings 안의 키·비밀값은 올리지 않음
+  const CHUNK = 8 * 1024 * 1024;
+  const ALARM = "hd-backup";
+  let timer = null, running = false, again = false;
+
+  const enc = new TextEncoder();
+  const keyPath = (k) => encodeURIComponent(k).replace(/%3A/gi, ":");
+  async function sha(bytes) {
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return [...h].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function b64(u8) {
+    let s = "";
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  // 파일(바이트)·날짜가 섞인 값을 JSON 으로: {"$u8": base64} · {"$blob": base64, type} · {"$date": ms}
+  async function pack(v) {
+    if (v instanceof Blob) return { $blob: b64(new Uint8Array(await v.arrayBuffer())), type: v.type };
+    if (ArrayBuffer.isView(v)) return { $u8: b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    if (v instanceof ArrayBuffer) return { $u8: b64(new Uint8Array(v)) };
+    if (v instanceof Date) return { $date: +v };
+    if (Array.isArray(v)) { const a = []; for (const x of v) a.push(await pack(x)); return a; }
+    if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = await pack(v[k]); return o; }
+    return v;
+  }
+  const rawBytes = async (v) => (v instanceof Blob ? new Uint8Array(await v.arrayBuffer()) : ArrayBuffer.isView(v) ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength) : v instanceof ArrayBuffer ? new Uint8Array(v) : null);
+
+  async function conf() {
+    const { hdSync = {} } = await chrome.storage.local.get("hdSync");
+    return { endpoint: hdSync.endpoint || "https://hd-issue-monitor.web.app/api/ingest", token: hdSync.token || "", on: !!hdSync.on };
+  }
+  async function api(c, body) {
+    const res = await fetch(c.endpoint, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` }, body: JSON.stringify({ client: `daily ${chrome.runtime.getManifest().version}`, dailyBackup: body }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+    return j.dailyBackup || {};
+  }
+  // 한 파일 올리기: 지문이 지난번과 같으면 건너뜀 → 서버에 업로드 주소 받기 → 8MB 씩 저장소로 바로
+  // 한 파일이 실패해도 나머지는 계속 올림 (실패한 것은 다음 차례에 다시) · 토큰이 틀리면 바로 멈춤
+  async function put(c, st, path, bytes, type) {
+    try {
+      return await putOne(c, st, path, bytes, type);
+    } catch (e) {
+      const msg = String(e.message || e);
+      st.fail++;
+      if (!st.err) st.err = `${path.split("/").pop().slice(0, 40)}: ${msg}`.slice(0, 200);
+      if (/토큰|HTTP 401|HTTP 403|Failed to fetch|NetworkError/i.test(msg)) throw e;
+      return false;
+    }
+  }
+  async function putOne(c, st, path, bytes, type) {
+    const h = await sha(bytes);
+    if (st.done[path] === h) return false;
+    const r = await api(c, { op: "begin", path, size: bytes.length, sha: h, type });
+    if (!r.same) {
+      if (!bytes.length) {
+        const res = await fetch(r.uri, { method: "PUT", body: bytes });
+        if (!res.ok) throw new Error(`저장소 HTTP ${res.status}`);
+      }
+      for (let off = 0; off < bytes.length; off += CHUNK) {
+        const part = bytes.subarray(off, Math.min(off + CHUNK, bytes.length));
+        const res = await fetch(r.uri, { method: "PUT", headers: { "Content-Range": `bytes ${off}-${off + part.length - 1}/${bytes.length}` }, body: part });
+        if (!(res.ok || res.status === 308)) throw new Error(`저장소 HTTP ${res.status}`);
+        await chrome.storage.local.get(STATE); // 큰 파일을 올리는 동안 백그라운드가 잠들지 않게
+      }
+    }
+    st.done[path] = h;
+    st.sent++;
+    return true;
+  }
+  const json = (v) => enc.encode(JSON.stringify(v));
+
+  // 크롬 저장소: keys 가 있으면 그 키만, 없으면 전부 · full 이면 오래된 수집 기록까지 모두 다시 확인
+  async function syncLocal(c, st, keys, full) {
+    const all = keys || (chrome.storage.local.getKeys ? await chrome.storage.local.getKeys() : Object.keys(await chrome.storage.local.get(null)));
+    for (const k of all) {
+      if (SKIP.has(k)) continue;
+      const v = (await chrome.storage.local.get(k))[k];
+      if (v === undefined) continue; // 지운 키: 웹 보관에는 남겨 둠
+      if (k === "dailyDb" && Array.isArray(v)) {
+        // 수집 한 번 = 파일 하나 · 최근 14회(결과 표에서 고칠 수 있는 것)는 매번, 그 전 기록은 처음 한 번과 하루 한 번 전체 확인 때만
+        for (let i = 0; i < v.length; i++) {
+          const e = v[i];
+          if (!e || e.id == null) continue;
+          const path = `local/dailyDb/${keyPath(String(e.id))}.json`;
+          if (i >= 14 && st.done[path] && !full) continue;
+          await put(c, st, path, json(await pack(e)), "application/json");
+        }
+        continue;
+      }
+      let val = v;
+      if (k === "settings" && v && typeof v === "object") { val = { ...v }; for (const f of SECRET_FIELDS) delete val[f]; }
+      await put(c, st, `local/${keyPath(k)}.json`, json(await pack(val)), "application/json");
+    }
+  }
+
+  // PPT·엑셀 저장소 (IndexedDB "report-extension" / kv): 파일은 그대로, 나머지는 JSON 으로
+  function idb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open("report-extension", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  const idbReq = (db, fn) => new Promise((resolve, reject) => { const r = fn(db.transaction("kv").objectStore("kv")); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+  // 한 번 저장하면 바뀌지 않는 파일들 (고치면 새 아이디로 저장됨): 그날 PPT · RAW · 일일동향 엑셀 · 월간 보고
+  const FIXED = /^(dailyPpt|rawFile|dtFile|moFile):/;
+  const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  async function syncIdb(c, st) {
+    const db = await idb();
+    try {
+      for (const k of await idbReq(db, (s) => s.getAllKeys())) {
+        const key = String(k);
+        const base = `idb/${keyPath(key)}`;
+        if (FIXED.test(key) && st.done[base]) continue;
+        const v = await idbReq(db, (s) => s.get(k));
+        if (v == null) continue;
+        const raw = await rawBytes(v);
+        if (raw) { await put(c, st, base, raw, /^(dailyPpt|moFile):/.test(key) ? PPTX : /^(rawFile|dtFile):/.test(key) ? XLSX : "application/octet-stream"); continue; }
+        // 파일이 든 목록(주간 보고서 이력 등): 파일은 따로 한 번씩, 목록은 파일 내용 없이
+        if (Array.isArray(v) && v.some((x) => x && x.bytes)) {
+          const list = [];
+          for (const x of v) {
+            if (!x || !x.bytes) { list.push(x); continue; }
+            const { bytes, ...meta } = x;
+            const fp = `${base}/${keyPath(String(x.id ?? x.at ?? list.length))}`;
+            if (!st.done[fp]) { const b = await rawBytes(bytes); if (b) await put(c, st, fp, b, /\.pptx$/i.test(x.name || "") ? PPTX : /\.xlsx$/i.test(x.name || "") ? XLSX : "application/octet-stream"); }
+            list.push({ ...meta, file: fp });
+          }
+          await put(c, st, `${base}.json`, json(await pack(list)), "application/json");
+          continue;
+        }
+        await put(c, st, `${base}.json`, json(await pack(v)), "application/json");
+      }
+    } finally {
+      db.close();
+    }
+  }
+
+  async function busyCollecting() {
+    const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
+    return !!(hb && Date.now() - hb.at < 3 * 60 * 1000);
+  }
+
+  // keys: 바뀐 크롬 저장소 키들 (없으면 전부) · PPT·엑셀 저장소는 무엇이든 저장된 뒤와 한 시간마다 · 하루 한 번은 전부 다시 확인
+  async function run(keys) {
+    if (running) { again = true; return; }
+    const c = await conf();
+    if (!c.on || !c.token) return;
+    if (await busyCollecting()) { schedule(5 * 60 * 1000, keys); return; } // 수집 중에는 네이버 읽기를 방해하지 않게 미룸
+    running = true;
+    const prev = (await chrome.storage.local.get(STATE))[STATE] || {};
+    const st = { done: prev.done || {}, sent: 0, fail: 0, err: "" };
+    const now = Date.now();
+    const full = !keys && now - (prev.fullAt || 0) > 24 * 3600 * 1000;
+    const withIdb = !!keys || full || now - (prev.idbAt || 0) > 3600 * 1000;
+    try {
+      await syncLocal(c, st, full ? undefined : keys, full);
+      if (withIdb) await syncIdb(c, st);
+    } catch (e) {
+      if (!st.err) st.err = String(e.message || e).slice(0, 200);
+    }
+    const err = st.err;
+    await chrome.storage.local.set({ [STATE]: {
+      done: st.done, at: Date.now(), err, sent: st.sent, fail: st.fail,
+      okAt: err ? prev.okAt || 0 : Date.now(),
+      fullAt: full && !err ? now : prev.fullAt || 0,
+      idbAt: withIdb && !err ? now : prev.idbAt || 0,
+    } });
+    running = false;
+    if (err) schedule(2 * 60 * 1000); // 실패: 2분 뒤 다시 (전부 확인)
+    if (again) { again = false; schedule(5000); }
+  }
+
+  let pending = new Set(), pendingAll = false;
+  function schedule(ms, keys) {
+    if (keys) keys.forEach((k) => pending.add(k));
+    else pendingAll = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const ks = pendingAll ? undefined : [...pending];
+      pending = new Set(); pendingAll = false;
+      run(ks).catch(() => { running = false; });
+    }, ms);
+  }
+
+  function start() {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local") return;
+      const keys = Object.keys(ch).filter((k) => !SKIP.has(k));
+      if (keys.length) schedule(30 * 1000, keys); // 몰아서 30초 뒤 한 번 (PPT·엑셀 저장소도 그때 같이 확인)
+      const t = ch.hdSync && ch.hdSync.newValue;
+      if (t && t.on && t.token && !(ch.hdSync.oldValue && ch.hdSync.oldValue.on && ch.hdSync.oldValue.token === t.token)) schedule(5000); // 켜거나 토큰을 넣으면 바로 처음부터
+    });
+    chrome.alarms.create(ALARM, { periodInMinutes: 10 });
+    chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) schedule(1000); });
+    schedule(60 * 1000); // 크롬·확장이 켜질 때
+  }
+
+  // 설정 화면에 보일 한 줄
+  async function statusText() {
+    const s = (await chrome.storage.local.get(STATE))[STATE];
+    if (!s) return "아직 올리지 않음";
+    const n = Object.keys(s.done || {}).length;
+    return `${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "아직 완료 전"} · 보관 파일 ${n.toLocaleString()}개${s.err ? ` · 지난 시도 실패(다시 올리는 중): ${s.err}` : ""}`;
+  }
+
+  return { start, run, statusText, pack };
+})();

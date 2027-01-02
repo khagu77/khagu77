@@ -20,6 +20,15 @@ const HdSync = (() => {
     const save = async () => put({ ...(await get()), on: on.checked, endpoint: ep.value.trim() || DEF.endpoint, token: tk.value.trim() });
     for (const e of [on, ep, tk]) e.addEventListener("change", save);
     if (st && c.last) st.textContent = c.last;
+    // 데일리 DB 웹 보관 현황 (올리기는 백그라운드의 hdbackup.js 가 함)
+    const bk = document.getElementById("hdBackupStatus");
+    const showBk = async () => {
+      const s = (await chrome.storage.local.get("hdBackupState")).hdBackupState;
+      if (!bk) return;
+      bk.textContent = !s ? "데일리 DB 웹 보관: 켜고 토큰을 넣으면 1분 안에 처음부터 올리기 시작" : `데일리 DB 웹 보관: ${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "올리는 중"} · 보관 파일 ${Object.keys(s.done || {}).length.toLocaleString()}개${s.err ? ` · 일부 실패(자동으로 다시 올림): ${s.err}` : ""}`;
+    };
+    showBk();
+    chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.hdBackupState) showBk(); });
   }
 
   // 수집 끝: rows = 결과 행 · done = 끝까지 수집한 출처 키(cafe:아이디 · comm:게시판주소) · range = {start, end}

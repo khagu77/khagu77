@@ -366,7 +366,7 @@
       </div>
 
       <h2>모니터링 시스템 맞춤</h2>
-      <label class="check"><input type="checkbox" id="hdSyncOn"> 수집이 끝나면 결과를 온라인 이슈 모니터링 시스템으로 보내 이슈 목록을 똑같이 맞춤 <span class="hint">— 같은 동호회·커뮤니티·기간의 이슈를 이 결과와 같게 하고 '📋 일일동향' 뱃지를 붙임</span></label>
+      <label class="check"><input type="checkbox" id="hdSyncOn"> 수집이 끝나면 결과를 온라인 이슈 모니터링 시스템으로 보내 이슈 목록을 똑같이 맞춤 <span class="hint">— 같은 동호회·커뮤니티·기간의 이슈를 이 결과와 같게 하고 '📋 일일동향' 뱃지를 붙임 · 데일리 DB(수집 기록·PPT·엑셀·RAW·주간·월간 보고)도 저장할 때마다 시스템 웹 보관함에 같이 올림</span></label>
       <div class="inline">
         <label for="hdSyncEndpoint">시스템 주소</label>
         <input id="hdSyncEndpoint" type="url" spellcheck="false" placeholder="https://hd-issue-monitor.web.app/api/ingest">
@@ -376,6 +376,7 @@
         <input id="hdSyncToken" type="password" spellcheck="false" autocomplete="off" placeholder="시스템 설정 → API 키 → 📋 일일동향 확장 프로그램 → 전용 토큰">
       </div>
       <p class="hint" id="hdSyncStatus"></p>
+      <p class="hint" id="hdBackupStatus"></p>
 
       <h2 class="badge-kakao"><svg class="kakao-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.48 3 2 6.54 2 10.9c0 2.8 1.86 5.27 4.66 6.67-.2.74-.74 2.7-.85 3.12-.13.52.19.51.4.37.17-.11 2.62-1.78 3.68-2.5.69.1 1.39.15 2.11.15 5.52 0 10-3.54 10-7.9S17.52 3 12 3z"/></svg>카카오톡 알림</h2>
       <label class="check"><input type="checkbox" id="kakaoOn"> 자동 수집이 시작·끝나면 카카오톡 '나와의 채팅'으로 알림 <span class="hint">— 오류로 멈추거나 네이버 로그인이 풀려 시작 못 할 때도 알림</span></label>

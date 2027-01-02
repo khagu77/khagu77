@@ -1,5 +1,6 @@
 // 확장 아이콘 → 수집 화면 열기, 매일 정해진 시각 → 자동 수집 화면을 열어 수집 시작
-importScripts("defaults.js");
+importScripts("defaults.js", "hdbackup.js");
+HdBackup.start(); // 데일리 DB 웹 보관 (저장할 때마다 바뀐 것만 시스템 웹 보관함으로)
 
 const APP_URL = chrome.runtime.getURL("app.html");
 const ALARM = "daily-collect";
