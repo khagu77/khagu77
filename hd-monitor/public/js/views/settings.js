@@ -545,11 +545,16 @@ export async function render(root, store, { arg }) {
         </ol>
         <div class="frow"><button class="btn" id="mkToken">🔑 토큰 만들기</button><input class="input" id="tokenOut" readonly style="flex:1;font-family:ui-monospace,monospace" placeholder="토큰 만들기를 누르면 여기에 나옵니다"><button class="btn sm" id="copyToken">복사</button></div>
       </div>
+      <div class="card" style="margin-top:14px"><h3>📋 일일동향 확장 프로그램 (결과 맞춤) <span class="sub" id="dailySt"></span></h3>
+        <p class="hint">온라인 오전 일일동향 확장 프로그램 설정 → '모니터링 시스템 맞춤 → 수집 토큰' 칸에 넣는 전용 토큰이에요. 결과 맞춤만 받고, 수집 도우미 토큰과는 따로라서 새로 만들어도 수집 도우미는 그대로 돌아가요.</p>
+        <div class="frow"><button class="btn" id="mkDaily">🔑 전용 토큰 만들기</button><input class="input" id="dailyOut" readonly style="flex:1;font-family:ui-monospace,monospace" placeholder="전용 토큰 만들기를 누르면 여기에 나옵니다 (이때 한 번만 보임)"><button class="btn sm" id="copyDaily">복사</button></div>
+      </div>
       <div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" id="saveKeys">🔐 입력한 키 저장</button><span class="hint" style="align-self:center">빈 칸은 그대로 둡니다.</span></div>`;
     const showStatus = (s) => {
       store._naverKeys = s.naverKeys;
       const item = (ok, l) => `<span class="badge ${ok ? "b-pos" : "b-neu"}">${ok ? "✓" : "✕"} ${l}</span>`;
       v.querySelector("#extSt").textContent = s.ingestToken ? "토큰 있음" : "토큰 없음";
+      v.querySelector("#dailySt").textContent = s.dailyToken ? "토큰 있음" : "토큰 없음";
       fetch("/download/extension-version.json", { cache: "no-store" }).then((r) => r.json()).then((j) => { const e = v.querySelector("#extVer"); if (e && j.version) e.textContent = `(최신 ${j.version} · 크롬 퍼즐 아이콘 → 수집 도우미 창 맨 아래에서 지금 버전 확인)`; }).catch(() => {});
       v.querySelector("#igSt").textContent = s.instagram ? `연결됨 · @${s.instagram.username} (${s.instagram.page})${s.instagram.expiresAt ? ` · 로그인 유효 ${new Date(s.instagram.expiresAt).toLocaleDateString("ko-KR")}까지(자동 연장)` : ""}` : s.metaAppId ? "앱 키 있음 · 연결 전" : "연결 전";
       const ia = v.querySelector("#igAuto");
@@ -573,6 +578,11 @@ export async function render(root, store, { arg }) {
       if (v.querySelector("#extSt").textContent === "토큰 있음" && !(await confirmBox("새 토큰을 만들면 이미 설치한 수집 도우미에도 새 토큰을 다시 넣어야 합니다. 만들까요?"))) return;
       try { const r = await store.be.makeIngestToken(); v.querySelector("#tokenOut").value = r.token; v.querySelector("#extSt").textContent = "토큰 있음"; toast("토큰을 만들었습니다. 복사해서 수집 도우미에 넣어 주세요"); } catch (err) { toast(err.message, "err"); }
     });
+    v.querySelector("#mkDaily").onclick = (e) => busy(e.currentTarget, async () => {
+      if (v.querySelector("#dailySt").textContent === "토큰 있음" && !(await confirmBox("새로 만들면 일일동향 확장 프로그램에도 새 토큰을 다시 넣어야 합니다. 만들까요?"))) return;
+      try { const r = await store.be.makeIngestToken("daily"); v.querySelector("#dailyOut").value = r.token; v.querySelector("#dailySt").textContent = "토큰 있음"; toast("전용 토큰을 만들었습니다. 복사해서 일일동향 확장 프로그램에 넣어 주세요"); } catch (err) { toast(err.message, "err"); }
+    });
+    v.querySelector("#copyDaily").onclick = () => { const t = v.querySelector("#dailyOut").value; if (t) navigator.clipboard.writeText(t).then(() => toast("복사했습니다")); };
     v.querySelector("#copyToken").onclick = () => { const t = v.querySelector("#tokenOut").value; if (t) navigator.clipboard.writeText(t).then(() => toast("복사했습니다")); };
     v.querySelector("#copyR").onclick = () => navigator.clipboard.writeText(`${origin}/kakao.html`).then(() => toast("복사했습니다"));
     v.querySelector("#saveKeys").onclick = (e) => busy(e.currentTarget, async () => {

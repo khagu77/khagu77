@@ -199,7 +199,7 @@ function secretsInfo(s) {
   const words = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
   return {
     naverKeys: lines(s.naverKeys), youtubeKeys: words(s.youtubeKeys), geminiKey: !!s.geminiKey, geminiPaidKey: !!s.geminiPaidKey, claudeKey: !!s.claudeKey,
-    kakaoRestKey: !!s.kakaoRestKey, kakaoSecret: !!s.kakaoSecret, ingestToken: !!s.ingestToken,
+    kakaoRestKey: !!s.kakaoRestKey, kakaoSecret: !!s.kakaoSecret, ingestToken: !!s.ingestToken, dailyToken: !!s.dailyToken,
     metaAppId: !!s.metaAppId, metaAppSecret: !!s.metaAppSecret,
     instagram: s.igToken ? { username: s.igUsername || "", page: s.igPage || "", expiresAt: s.igTokenExp || null } : null,
   };
@@ -537,11 +537,14 @@ export const ingestExternal = onRequest({ timeoutSeconds: 300, memory: "512MiB",
   if (req.method !== "POST" && req.method !== "GET") { res.status(405).json({ error: "GET·POST 만 받습니다" }); return; }
   const token = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const secrets = await getSecrets();
-  const ok = secrets.ingestToken && token.length === secrets.ingestToken.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(secrets.ingestToken));
+  const same = (t) => !!t && token.length === t.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(t));
+  // 일일동향 확장 전용 토큰: 결과 맞춤(issueSync)만 받음 (수집 도우미 토큰과 따로 · 담당자 요청 2027-01-02)
+  const daily = same(secrets.dailyToken) && req.method === "POST" && req.body && req.body.issueSync;
+  const ok = same(secrets.ingestToken) || daily;
   if (!ok) { res.status(401).json({ error: "수집 토큰이 맞지 않습니다 (시스템 설정 → API 키 → 크롬 수집 도우미)" }); return; }
   try {
     if (req.method === "GET") { res.json(await extensionConfig(secrets)); return; }
-    res.json(await ingestFromExtension(req.body || {}, secrets));
+    res.json(await ingestFromExtension(daily ? { issueSync: req.body.issueSync, client: req.body.client } : req.body || {}, secrets));
   } catch (e) {
     res.status(500).json({ error: e.message || String(e) });
   }
@@ -551,7 +554,8 @@ export const ingestExternal = onRequest({ timeoutSeconds: 300, memory: "512MiB",
 export const makeIngestToken = onCall(wrap(async (req) => {
   await requireUser(req, "admin");
   const token = crypto.randomBytes(24).toString("hex");
-  await SECRETS_REF().set({ ingestToken: token }, { merge: true });
+  // kind "daily": 일일동향 확장 전용 토큰 (수집 도우미 토큰은 그대로)
+  await SECRETS_REF().set(req.data?.kind === "daily" ? { dailyToken: token } : { ingestToken: token }, { merge: true });
   return { token };
 }));
 

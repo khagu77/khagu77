@@ -146,7 +146,7 @@ export async function createBackend() {
     saveSecrets: (patch) => call("saveSecrets", { ...patch, siteUrl: location.origin }),
     kakaoConnect: (code, redirectUri) => call("kakaoConnect", { code, redirectUri }),
     kakaoTest: () => call("kakaoTest"),
-    makeIngestToken: () => call("makeIngestToken"),
+    makeIngestToken: (kind) => call("makeIngestToken", kind ? { kind } : {}),
     instagramConnect: (code, redirectUri) => call("instagramConnect", { code, redirectUri }),
     kakaoUnlink: () => call("kakaoUnlink"),
   };
