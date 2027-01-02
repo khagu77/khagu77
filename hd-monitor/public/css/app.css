@@ -3645,3 +3645,8 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .pv-t.s tr.t5 td:first-child{border-left:1.5px dashed #2f5bd3}
 .pv-t.s tr.t5 td:last-child{border-right:1.5px dashed #2f5bd3}
 @media (max-width:1100px){.mo-split,.mo-split.r{grid-template-columns:1fr}.pv-wrap{position:static}}
+
+.pr-e .input{width:100%;font-size:13.5px;padding:6px 9px}
+.pr-e textarea.input{resize:vertical;min-height:52px;line-height:1.5}
+.pr-e span i{font-style:normal}
+.pr-cnt{color:var(--text-3)}.pr-cnt.err{color:#ef4444;font-weight:800}

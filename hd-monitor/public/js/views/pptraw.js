@@ -11,10 +11,23 @@ const dtm = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getF
 const PPT_KIND = { full: "전체 PPT(첨부)", edited: "담당자 수정본", system: "시스템 작성본" };
 const rank = (e) => (e.partial ? 0 : 4) + (e.kind === "system" ? 0 : 2);
 const LV = { 주의: "lv-a", 경고: "lv-b", 심각: "lv-c" };
+// 확장 ppt/app.js FIELD_DEFS · ai.js 글자 수 그대로 (본문 요약 60~72자 · 댓글 반응 60자)
+const BODY_MIN = 60, BODY_MAX = 72, REACTION_MAX = 60;
+const FIELD_DEFS = [
+  ["title", "페이지 제목", "text", "■ 뒤에 들어갈 '차명(모델명) 증상'"],
+  ["url", "게시글 위치", "text", "https://cafe.naver.com/카페주소/글번호"],
+  ["code", "차종", "text"], ["spec", "제원", "text"],
+  ["level", "불만 구분", "select", ["주의", "경고", "심각"]], ["progress", "경과", "select", ["초기", "진행", "타결"]],
+  ["views", "조회수", "text"], ["commentCount", "댓글수", "text"],
+  ["body", "본문 요약", "textarea", `첫 줄을 꽉 채우게 (${BODY_MIN}~${BODY_MAX}자)`, BODY_MAX],
+  ["reaction", "댓글 반응", "textarea", `한 줄 (최대 ${REACTION_MAX}자). 비우면 '댓글 반응 없음'(댓글이 없을 때) 또는 확인 필요`, REACTION_MAX],
+  ["short", "요약표 내용", "text"], ["duplicate", "신규/중복", "text", "예: 신규, 중복 2건"],
+  ["region", "입고/운행지역", "text", "본문에 명시된 경우만 (예: 부산 사상구)"], ["focus", "집중관리고객", "text", "예: 수원!I사돈오른 1건 (닉네임 + 이 건으로 게재한 글 수)"],
+];
 let toolsReady = null;
 const loadTools = () => toolsReady || (toolsReady = (async () => {
-  for (const src of ["/js/daily/zip.js", "/js/daily/pptread.js", "/js/daily/imageproc.js", "/js/daily/layout.js"]) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => { toolsReady = null; no(new Error("PPT 읽기 도구를 불러오지 못했어요")); }; document.head.append(sc); });
-  return { Zip: window.Zip, PptRead: window.PptRead, ImageProc: window.ImageProc, Layout: window.Layout };
+  for (const src of ["/js/daily/zip.js", "/js/daily/pptread.js", "/js/daily/imageproc.js", "/js/daily/layout.js", "/js/daily/pptx.js", "/js/daily/raw.js", "/js/daily/excel.js"]) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => { toolsReady = null; no(new Error("PPT 읽기 도구를 불러오지 못했어요")); }; document.head.append(sc); });
+  return { Zip: window.Zip, PptRead: window.PptRead, ImageProc: window.ImageProc, Layout: window.Layout, Pptx: window.Pptx, Raw: window.Raw, Excel: window.Excel };
 })());
 const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
 
@@ -101,6 +114,7 @@ export async function render(root, store) {
             x.vis = await processCaptures(T.ImageProc, p.cap);
             for (const v of [x.vis.header, x.vis.body, ...x.vis.comments, ...x.vis.images]) if (v) urls.push(v.url);
             x.info = p.cap.info || p.info || {};
+            x.fields = p.fields ? { ...p.fields } : null; x.noReaction = !!p.noReaction; x.pno = p.no;
             x.sel = p.sel ? { header: p.sel.header !== false, body: p.sel.body !== false, comments: new Set(p.sel.comments || []), images: new Set(p.sel.images || []) } : { header: true, body: true, comments: new Set(), images: new Set() };
           } catch (e) { console.warn("캡처 읽기 실패", e); }
         }
@@ -126,6 +140,9 @@ export async function render(root, store) {
         <div class="card"><h3>📊 작성 정보</h3>
           <div class="pr-kv"><span>보고 필요</span><b class="dd-red">${fmtNum(day.f.count || 0)}건</b><span>수집</span><b>${run ? `${fmtNum(run.count || 0)}건 · ${dtm(run.finishedAt)}` : "-"}</b><span>소요</span><b>${cost && cost.ms ? `${Math.round(cost.ms / 1000)}초` : "-"}</b><span>AI 비용</span><b>${cost && cost.usd ? `$${cost.usd.toFixed(2)} · AI 호출 ${cost.calls}회` : "-"}</b></div></div>
       </div>
+      <div class="card"><div class="pr-bar" style="margin:0"><h3>🧪 웹에서 시험으로 만들기 <span class="sub">확장과 같은 규칙 · 받기만 하고 보관함에는 저장 안 함</span></h3>
+        <div class="actions"><button class="btn sm primary" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들어 받기</button><button class="btn sm" id="prTestRaw">📊 RAW 만들어 받기</button></div></div>
+        <p class="hint" style="margin:6px 0 0">${details.some((x) => x.fields) ? `작성 기록이 있는 ${details.filter((x) => x.fields).map((x) => `No.${x.no}`).join(", ")} 로 만들어요. 카드에서 칸을 고치거나 캡처를 바꾸면 그대로 들어가요 (고친 내용은 아직 저장 안 됨).` : "이 날은 작성 기록(캡처·요약)이 없어 PPT 는 만들 수 없어요."} 확장이 만든 파일과 비교해 보세요.</p></div>
       <div class="card" id="prLearn"><div class="pr-bar" style="margin:0"><h3>🎓 수정본 PPT 학습 <span class="sub">고친 글자·이미지 배치를 익혀 다음 작성부터 같은 수정이 안 나오게</span></h3>
         <div class="actions"><label class="btn sm primary">📤 수정본 PPT 올려 보기<input type="file" id="prLearnFile" accept=".pptx" hidden></label></div></div>
         <div id="prLearnOut">${learnHtml()}</div></div>
@@ -173,6 +190,93 @@ export async function render(root, store) {
   }
   loadMem().then(redrawLearn).catch(() => {});
 
+  // 작성 칸 고치기 (확장 카드와 같은 칸·글자 수) · 고치면 오른쪽 미리보기를 실제 PPT 만들기로 다시 그림
+  const cnt = (v, max) => { const n = [...String(v || "")].length; return `<small class="pr-cnt ${n > max ? "err" : ""}">${n}/${max}</small>`; };
+  function editFields(x, i) {
+    return FIELD_DEFS.map(([k, label, type, extra, max]) => {
+      const v = x.fields[k] ?? "";
+      const inp = type === "select" ? `<select class="input" data-f="${k}" data-i="${i}">${extra.map((o) => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`
+        : type === "textarea" ? `<textarea class="input" rows="2" data-f="${k}" data-i="${i}" placeholder="${esc(extra || "")}">${esc(v)}</textarea>`
+        : `<input class="input" data-f="${k}" data-i="${i}" value="${esc(v)}" placeholder="${esc(extra || "")}">`;
+      return `<div class="pr-f ${type === "textarea" || k === "title" || k === "url" ? "w" : ""} pr-e"><span>${label} ${max ? `<i data-cnt="${k}">${cnt(v, max)}</i>` : ""}${k === "level" ? ` <b class="${LV[v] || ""}">●</b>` : ""}</span><div>${inp}</div></div>`;
+    }).join("");
+  }
+  let template = null;
+  const getTemplate = async () => template || (template = await store.be.dailyDbFile("local/templateB64.json", "templateB64.json").then((b) => b.text()).then((t) => { const v = JSON.parse(t); if (!v) throw new Error("보고서 템플릿 PPT 가 보관돼 있지 않아요"); return Uint8Array.from(atob(v), (c) => c.charCodeAt(0)); }));
+  const setting = (k) => store.be.dailyDbFile(`local/${k}.json`, `${k}.json`).then((b) => b.text()).then((t) => JSON.parse(t)).catch(() => null);
+  const dateText = () => day.date.replace(/-/g, ".");
+  // 고친 칸으로 이 글의 슬라이드를 실제 PPT 만들기(Pptx.build)로 다시 만들어 그대로 미리보기
+  const viewTimers = new Map();
+  function rebuildView(i) {
+    clearTimeout(viewTimers.get(i));
+    viewTimers.set(i, setTimeout(async () => {
+      const x = details[i];
+      try {
+        const bytes = await tools.Pptx.build(await getTemplate(), { dateText: dateText(), items: [{ ...x.fields, no: x.no, noReaction: x.noReaction, pictures: [] }], startNo: x.no, totalRows: 1 });
+        const f = await tools.Zip.read(bytes);
+        const d = (await tools.PptRead.read(bytes)).find((y) => y.no);
+        const view = await tools.PptRead.slideView(f, d.slide);
+        for (const pc of view.items) if (pc.t === "pic") { pc.url = URL.createObjectURL(new Blob([pc.bytes], { type: pc.type })); urls.push(pc.url); }
+        x.view = view;
+        const side = body.querySelector(`.pr-card[data-i="${i}"] .pr-slidebtn`);
+        if (side) { side.innerHTML = slideHtml(x.view, x); requestAnimationFrame(() => paint(side)); }
+      } catch (e) { console.warn("미리보기 다시 만들기 실패", e); }
+    }, 500));
+  }
+  // 확장 pictures() 그대로: 놓일 크기 기준 ppi 로 줄여 PNG(사진은 JPEG) · 본문은 최대 400ppi · 이름표 rpt-종류-번호
+  async function pictures(x, ppi) {
+    const out = [], nth = {};
+    for (const p of placements(x)) {
+      const k = (nth[p.kind] = (nth[p.kind] ?? -1) + 1);
+      const c = new OffscreenCanvas(Math.max(1, Math.round(p.sw)), Math.max(1, Math.round(p.sh)));
+      c.getContext("2d").drawImage(p.src, p.sx, p.sy, p.sw, p.sh, 0, 0, c.width, c.height);
+      const isPhoto = p.kind === "image";
+      let pp = ppi;
+      if (p.kind === "body") pp = Math.min(400, Math.max(pp, c.width / (p.w / tools.Layout.CM / 2.54)));
+      const enc = await tools.ImageProc.encodeAtPpi(c, p.w / tools.Layout.CM, p.h / tools.Layout.CM, { ppi: pp, type: isPhoto ? "image/jpeg" : "image/png" });
+      out.push({ blob: enc.blob, ext: isPhoto ? "jpeg" : "png", x: p.x, y: p.y, w: p.w, h: p.h, kind: p.kind, k, name: `그림 rpt-${p.kind}-${k}` });
+    }
+    return out;
+  }
+  const ymd6 = () => day.date.slice(2).replace(/-/g, "");
+  // 🧪 시험으로 PPT 만들기 (확장 buildPptWork 와 같은 입력·규칙 · 보관함에는 저장 안 함)
+  async function testPpt(btn) {
+    const ready = details.filter((x) => x.fields);
+    if (!ready.length) throw new Error("작성 기록(캡처·요약)이 있는 글이 없어요");
+    const [tpl, ppi, all, total, mine, part, fname] = await Promise.all([getTemplate(), setting("ppi"), setting("countAll"), setting("countTotal"), setting("countMine"), setting("countPart"), setting("fileName")]);
+    const list = [];
+    for (const x of ready) list.push({ ...x.fields, no: x.no, noReaction: x.noReaction, pictures: await pictures(x, Number(ppi) || 150) });
+    // 나눠 쓰기(1인용)였으면 그 범위 그대로: 작성 기록 번호가 1부터가 아니면 나눠 쓴 것
+    const minNo = Math.min(...ready.map((x) => x.no));
+    const t = Math.min(16, Math.max(1, Number(total) || 1)), m = Math.min(t, Math.max(1, Number(mine) || 1));
+    const split = minNo > 1 || all === false;
+    const startNo = split ? (part === "front" ? 1 : minNo) : 1;
+    const totalRows = split ? Math.max(t, minNo + list.length - 1) : list.length;
+    void m;
+    const bytes = await tools.Pptx.build(tpl, { dateText: dateText(), items: list, startNo, totalRows });
+    const name = `${String(fname || "{날짜}_현대차 온라인 이슈 보고서").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}_웹 시험.pptx`;
+    save(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }), name);
+    toast(`${name} 받음 (${list.length}건 · ${(bytes.length / 1048576).toFixed(1)}MB · 보관함에는 저장 안 함)`, "ok");
+  }
+  // 🧪 시험으로 RAW 만들기 (확장 buildRawWork 그대로: 그날 전의 RAW 에 그날 엑셀 모든 행 이어 붙이기 · 저장 안 함)
+  async function testRaw() {
+    const lx = await store.be.dailyDbFile("idb/lastExcel.json", "lastExcel.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null);
+    if (!lx || !lx.bytes) throw new Error("그날 첨부한 수집 엑셀이 보관돼 있지 않아요");
+    const base = [...(idx.raws || [])].filter((r) => r.file && r.date < day.date).sort((a, b) => (a.date < b.date ? 1 : -1) || b.at - a.at)[0];
+    if (!base) throw new Error(`${day.date} 전의 RAW 파일이 보관함에 없어요`);
+    const rows = await tools.Excel.readAllRows(lx.bytes);
+    const counts = {};
+    for (const r of rows) { const k = tools.Raw.dateSerial(r.date); if (k) counts[k] = (counts[k] || 0) + 1; }
+    const common = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+    const [y, mo, d] = day.date.split("-").map(Number);
+    const res = await tools.Raw.append(new Uint8Array(await (await cachedFile(store.be, base.file, base.name)).arrayBuffer()), rows, { fallbackSerial: common ? Number(common) : tools.Raw.toSerial(y, mo, d) - 1 });
+    const rname = await setting("rawName");
+    const name = `${String(rname || "{날짜}_차종별 온라인 동향 raw data").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}_웹 시험.xlsx`;
+    save(new Blob([res.bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name);
+    const detail = res.sheets.map((s) => (s.count ? `${s.name} ${s.count}행 (연번 ${s.from}~${s.to})` : `${s.name} 0행`)).join(" · ") + (res.skipped ? ` · 이미 있던 글 ${res.skipped}건 뺌` : "");
+    toast(`${name} 받음 — ${base.name} 에 ${lx.name} ${rows.length}행 이어 붙임 · ${detail}`, "ok");
+  }
+
   const f2 = (label, v, cls = "") => `<div class="pr-f ${cls}"><span>${label}</span><div>${v || `<span class="hint">-</span>`}</div></div>`;
   function card(x, i) {
     const on = open.has(i);
@@ -180,11 +284,11 @@ export async function render(root, store) {
     return `<div class="card pr-card ${on ? "on" : ""}" data-i="${i}">
       <div class="pr-ch" data-tg="${i}"><b class="pr-no">No.${x.no}</b><b>${esc(x.code)} · ${esc(x.cafe)}</b>${on ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="cl-url">${esc(x.url.replace(/^https?:\/\//, ""))} ↗</a>` : `<span class="pr-sum1">${esc(x.short || x.title)}</span>`}<span class="pr-tg">${on ? "접기 ▴" : "펼치기 ▾"}</span></div>
       ${on ? `<div class="pr-grid"><div class="pr-fields">
-        ${f2("페이지 제목", esc(x.title), "w")}${f2("게시글 위치", x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url)}</a>` : "", "w")}
+        ${x.fields ? editFields(x, i) : `${f2("페이지 제목", esc(x.title), "w")}${f2("게시글 위치", x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url)}</a>` : "", "w")}
         ${f2("차종", esc(x.code))}${f2("제원", esc(x.spec))}${f2("불만 구분", `${esc(x.kind)} ${lv}`)}${f2("경과", esc(x.progress))}
         ${f2("조회수", esc(x.views))}${f2("댓글수", esc(x.commentCount))}
         ${f2(`본문 요약 <small>${[...(x.body || "")].length}자</small>`, esc(x.body), "w")}${f2(`댓글 반응 <small>${[...(x.reaction || "")].length}자</small>`, esc(x.reaction), "w")}
-        ${f2("요약표 내용", esc(x.short))}${f2("신규/중복", esc(x.duplicate))}${f2("입고/운행지역", esc(x.region))}${f2("집중관리고객", esc(x.focus))}
+        ${f2("요약표 내용", esc(x.short))}${f2("신규/중복", esc(x.duplicate))}${f2("입고/운행지역", esc(x.region))}${f2("집중관리고객", esc(x.focus))}`}
         ${x.vis ? shots(x, i) : `<div class="pr-f w"><span>캡처 <small>${(x.imgs || []).length}장</small></span><div class="pr-thumbs"><p class="hint" style="width:100%;margin:0 0 4px">이 글은 작성할 때 찍은 캡처(댓글 전부)가 보관돼 있지 않아, PPT 에 들어간 그림만 보여요.</p>${x.imgs && x.imgs.length ? x.imgs.map((im, k) => `<button class="pr-th" data-zoom="img" data-i="${i}" data-k="${k}" title="눌러서 크게 · ${esc(im.name)}"><img src="${im.url}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">캡처 그림 없음</span>`}</div></div>`}
       </div><div class="pr-side"><button class="pr-slidebtn" data-zoom="slide" data-i="${i}" title="눌러서 크게 보기">${slideHtml(x.view, x)}</button><p class="hint">${x.vis ? "고른 캡처로 실제 PPT 배치 규칙대로 · 누르면 크게" : "실제 PPT 에 앉혀진 모양 · 누르면 크게"}</p></div></div>` : ""}
     </div>`;
@@ -279,10 +383,23 @@ export async function render(root, store) {
     if (tg && !t.closest("a")) { const i = +tg.dataset.tg; open.has(i) ? open.delete(i) : open.add(i); redraw(); return; }
     if (t.closest("#prOpenAll")) { details.forEach((_, i) => open.add(i)); redraw(); return; }
     if (t.closest("#prCloseAll")) { open.clear(); redraw(); return; }
+    const tb = t.closest("#prTestPpt, #prTestRaw");
+    if (tb) { busy(tb, async () => { try { await (tb.id === "prTestPpt" ? testPpt() : testRaw()); } catch (err) { toast(`만들지 못했어요: ${err.message}`, "err"); } }); return; }
     const g = t.closest("[data-file]");
     if (g) busy(g, async () => { try { save(await cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.name); } catch (err) { toast(err.message, "err"); } });
   });
+  body.addEventListener("input", (e) => {
+    const f = e.target.closest("[data-f]");
+    if (!f) return;
+    const i = +f.dataset.i, x = details[i], k = f.dataset.f;
+    x.fields[k] = f.value.replace(/\n/g, " ");
+    const def = FIELD_DEFS.find((d) => d[0] === k);
+    const c = body.querySelector(`.pr-card[data-i="${i}"] [data-cnt="${k}"]`);
+    if (c && def[4]) c.innerHTML = cnt(x.fields[k], def[4]);
+    rebuildView(i);
+  });
   body.addEventListener("change", (e) => {
+    if (e.target.closest("select[data-f]")) { const i = +e.target.dataset.i; redrawCard(i); rebuildView(i); return; }
     if (e.target.id === "prLearnFile") { const f = e.target.files[0]; e.target.value = ""; if (f) onLearnFile(f); return; }
     if (e.target.id === "prDay") { load(e.target.value); return; }
     const pk = e.target.closest("[data-pick]");
