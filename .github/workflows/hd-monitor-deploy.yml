@@ -79,12 +79,12 @@ jobs:
       - name: 일일동향 확장 zip (설정 → 새 PC 에 설치하기 · 로그인한 편집자만 받는 비공개 저장소)
         run: |
           if git fetch -q --depth=1 origin claude/busy-goodall-38bta1; then
-            git archive --format=zip --prefix=hd-daily-extension/ -o /tmp/daily.zip FETCH_HEAD:issue-monitor-extension
+            git -C .. archive --format=zip --prefix=hd-daily-extension/ -o /tmp/daily.zip FETCH_HEAD:issue-monitor-extension && unzip -l /tmp/daily.zip | tail -1
             V=$(git show FETCH_HEAD:issue-monitor-extension/manifest.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
             printf '{"version":"%s","at":%s000}' "$V" "$(date +%s)" > /tmp/daily-version.json
             gcloud storage cp /tmp/daily.zip gs://linesquare--monitor-daily/ext/daily-extension.zip --quiet && gcloud storage cp /tmp/daily-version.json gs://linesquare--monitor-daily/ext/daily-version.json --quiet && echo "일일동향 확장 $V 올림" || echo "::warning::일일동향 확장 zip 을 올리지 못함"
             # 프롬프트 묶음: 확장이 한 시간마다 받아 설치된 버전보다 새것이면 씀 (프롬프트만 고칠 때 수집 PC 업데이트 없이)
-            rm -rf /tmp/dext && mkdir -p /tmp/dext && git archive FETCH_HEAD:issue-monitor-extension | tar -x -C /tmp/dext && ls /tmp/dext | head -3
+            rm -rf /tmp/dext && mkdir -p /tmp/dext && git -C .. archive FETCH_HEAD:issue-monitor-extension | tar -x -C /tmp/dext && ls /tmp/dext | head -3
             node build/promptpack.cjs /tmp/dext > /tmp/prompt-pack.json && gcloud storage cp /tmp/prompt-pack.json gs://linesquare--monitor-daily/ext/prompt-pack.json --quiet && echo "프롬프트 묶음 $V 올림" || echo "::warning::프롬프트 묶음을 올리지 못함"
           else echo "::warning::확장 가지를 못 가져옴"; fi
 
