@@ -330,7 +330,16 @@
           for (const k of small) { out[k] = hs[k]; left -= hs[k]; }
           rest = rest.filter((k) => hs[k] > share);
         }
-        const cs = full.map((c, k) => ({ w: c.w, h: out[k], crop: out[k] < c.h ? out[k] / c.h : 1 })).filter((c) => c.h >= Math.min(0.6 * CM, c.h / (c.crop || 1) - 1));
+        // 잘라야 하는 댓글은 글줄 경계(cuts)에서 — 줄 중간이 잘려 보이지 않게 (담당자 지적 2027-01-02)
+        const atLine = (item, c, hMax) => {
+          if (hMax >= c.h) return { w: c.w, h: c.h, crop: 1 };
+          const H = item.canvas && item.canvas.height ? item.canvas.height : 0;
+          const want = H * (hMax / c.h);
+          const cut = H && item.cuts ? Math.max(0, ...item.cuts.filter((y) => y > 0 && y <= want)) : 0;
+          const f = cut > 0 ? cut / H : hMax / c.h;
+          return { w: c.w, h: c.h * f, crop: f };
+        };
+        const cs = full.map((c, k) => atLine(comments[k], c, out[k])).filter((c) => c.h >= Math.min(0.6 * CM, c.h / (c.crop || 1) - 1));
         bodyFirst = { cols, plan: { scale: sc, cs, body: cols ? null : sizeAt(visuals.body, sc, Infinity), avail: bodyH, fits: true } };
         rowMode = null;
         chosen = bodyFirst.plan;
