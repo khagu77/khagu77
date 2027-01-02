@@ -4762,8 +4762,16 @@ chrome.storage.onChanged.addListener((ch, area) => {
     const ws = new Date(Number(params.get("ws"))), we = new Date(Number(params.get("we")));
     if (!(ws < we)) log("웹에서 보낸 수집 기간이 올바르지 않아 시작하지 않습니다", "err");
     else {
-      setRange(ws, we);
-      log(`웹에서 수집을 시작합니다 (${fmtDateTime(ws)} ~ ${fmtDateTime(we)})`);
+      // 웹에서 고른 '이어서 작성' 기록 · AI 판정 켜기/끄기 (1.10.196~)
+      const wb = params.get("wb") || "";
+      if (wb) {
+        await renderBaseOptions();
+        if ([...$("#baseSelect").options].some((o) => o.value === wb)) { $("#baseSelect").value = wb; renderBaseDd(); await onBaseChange(); }
+        else log("웹에서 고른 '이어서 작성' 기록이 이 PC 데일리 DB 에 없어 새로 작성합니다", "err");
+      }
+      if (params.get("wai") === "0") { $("#useAi").checked = false; log("웹에서 AI 판정을 끄고 시작합니다 (키워드로만)"); }
+      setRange(ws, we); // 기간은 웹에서 고른 그대로 (이어서 작성을 골라도)
+      log(`웹에서 수집을 시작합니다 (${fmtDateTime(ws)} ~ ${fmtDateTime(we)})${state.base ? ` · 이어서 작성: ${state.base.label} ${state.base.rows.length}건` : ""}`);
       await sleep(3000);
       $("#start").click();
     }

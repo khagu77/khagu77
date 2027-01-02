@@ -390,7 +390,7 @@ const HdBackup = (() => {
       if (cmd.op === "start") {
         if (busy) result = "이미 수집 중이라 시작하지 않음";
         else {
-          const url = `${chrome.runtime.getURL("app.html")}?webrun=${encodeURIComponent(cmd.id)}&ws=${Number(cmd.start)}&we=${Number(cmd.end)}`;
+          const url = `${chrome.runtime.getURL("app.html")}?webrun=${encodeURIComponent(cmd.id)}&ws=${Number(cmd.start)}&we=${Number(cmd.end)}&wb=${encodeURIComponent(cmd.base || "")}&wai=${cmd.ai === false ? 0 : 1}`;
           await chrome.tabs.create({ url, active: false });
           result = "수집 화면을 열어 시작함";
         }
