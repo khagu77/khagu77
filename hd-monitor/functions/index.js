@@ -570,6 +570,11 @@ export const dailyDbSafety = onCall({ timeoutSeconds: 60, memory: "512MiB" }, wr
   await requireUser(req);
   return (await import("./src/dailyBackup.js")).dailyDbSafety(req.data?.day || "");
 }));
+// 수집·결과 화면에서 노란색 · 보고 필요 고치기 (편집 권한 이상) → 확장 프로그램이 가져가 반영
+export const dailyDbEdit = onCall({ timeoutSeconds: 30, memory: "256MiB" }, wrap(async (req) => {
+  const u = await requireUser(req, "editor");
+  return (await import("./src/dailyBackup.js")).dailyDbEdit(req.data || {}, u.name || u.uid);
+}));
 // 파일 받기: /api/daily-file?path=…&name=… · Authorization: Bearer <로그인 토큰>
 export const dailyDbFile = onRequest({ timeoutSeconds: 300, memory: "512MiB", invoker: "public" }, async (req, res) => {
   try {

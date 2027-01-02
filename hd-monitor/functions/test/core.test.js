@@ -1886,3 +1886,13 @@ test("데일리 DB 웹 보관: 올릴 자리 검사", async () => {
   assert.equal(safePath("idb/dtBase.json"), "idb/dtBase.json");
   for (const bad of ["", "other/x", "local/", "local/../secrets", "local//x", "local/a b", "local/a\\b", "/local/x", "local/" + "a".repeat(400)]) assert.equal(safePath(bad), null, bad);
 });
+
+test("데일리 DB 웹 보관: 웹에서 고친 노란색·보고 필요 얹기", async () => {
+  const { applyEdits } = await import("../src/dailyBackup.js");
+  const rows = [{ url: "https://a/1", highlight: true, report: false }, { url: "https://a/2", highlight: false, report: true }, { url: "https://a/3", highlight: "시트", report: false }];
+  const out = applyEdits(rows, { "https://a/1": { highlight: { v: false, at: 1 } }, "https://a/2": { highlight: { v: true, at: 1 }, report: { v: false, at: 1 } } });
+  assert.equal(out[0].highlight, false); assert.equal(out[0].highlightOff, true); assert.equal(out[0].webEdited, true);
+  assert.equal(out[1].highlight, true); assert.equal(out[1].report, false);
+  assert.equal(out[2], rows[2]); // 고치지 않은 줄은 그대로
+  assert.equal(applyEdits(rows, {}), rows);
+});

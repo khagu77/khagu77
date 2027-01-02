@@ -36,6 +36,8 @@ export async function dailyBackup(req = {}, client = "") {
     return { uri };
   }
   if (req.op === "status") return backupStatus();
+  if (req.op === "edits") return { edits: await listEdits() };
+  if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   throw new Error("알 수 없는 요청");
 }
 
@@ -134,12 +136,14 @@ export async function dailyDbIndex() {
 export async function dailyDbRun(id, full = false) {
   const e = await readJson(`local/dailyDb/${keyPath(String(id || ""))}.json`);
   if (!e) throw new Error("그 수집 기록을 찾지 못했습니다");
-  if (full) return { ...runSummary(e), rows: (Array.isArray(e.rows) ? e.rows : []).filter(Boolean) }; // 엑셀 받기: 확장과 같은 행 그대로
-  const rows = (Array.isArray(e.rows) ? e.rows : []).filter(Boolean).map((r) => ({
+  const edits = await readEdits(id);
+  if (full) return { ...runSummary(e), rows: applyEdits((Array.isArray(e.rows) ? e.rows : []).filter(Boolean), edits) }; // 엑셀 받기: 확장과 같은 행 그대로 (+ 웹에서 고친 것)
+  const rows = applyEdits((Array.isArray(e.rows) ? e.rows : []).filter(Boolean), edits).map((r) => ({
     url: r.url || "", title: r.title || "", community: r.community || "", date: r.date || r.ts || null, car: r.car || "", year: r.year || "",
     category: r.category || "", kind: r.kind || "", summary: r.summary || "", views: r.views ?? null, ccount: r.ccount ?? null,
     safety: typeof r.safety === "boolean" ? r.safety : null, leak: typeof r.leak === "boolean" ? r.leak : null, excerpt: String(r.excerpt || "").slice(0, 600),
-    report: !!r.report, highlight: r.highlight && !r.highlightOff ? (typeof r.highlight === "string" ? r.highlight : "안전") : "",
+    report: !!r.report, highlight: r.highlight && !r.highlightOff ? (typeof r.highlight === "string" ? r.highlight : "안전") : "", webEdited: !!r.webEdited,
+    communityKind: r.kind === "community",
   }));
   return { ...runSummary(e), rows };
 }
@@ -180,4 +184,62 @@ export async function dailyDbSafety(dayKey) {
   const s = await readJson("local/webSafety.json");
   const days = Array.isArray(s?.days) ? s.days : [];
   return { days: dayKey ? days.filter((d) => d.dayKey === dayKey) : days };
+}
+
+// ── 웹에서 고친 노란색 · 보고 필요 (담당자 요청 2027-01-02) ──
+//  web/edits/<수집 기록 id>.json = { [글 주소]: { highlight?: {v, at, by}, report?: {v, at, by} } }
+//  확장 프로그램(1.10.169~)이 1분마다 가져가 결과 표·데일리 DB 에 넣고 'editsDone' 으로 알려 주면 그만큼 지움
+//  그 사이 웹 화면은 보관된 기록 위에 이 고친 값을 얹어서 보여 줌
+const EDIT_FIELDS = ["highlight", "report"];
+const editPath = (id) => `web/edits/${keyPath(String(id || ""))}.json`;
+export async function readEdits(id) { return (await readJson(editPath(id))) || {}; }
+export function applyEdits(rows, edits) {
+  if (!edits || !Object.keys(edits).length) return rows;
+  return rows.map((r) => {
+    const e = edits[r.url];
+    if (!e) return r;
+    const o = { ...r };
+    if (e.highlight) { o.highlight = e.highlight.v ? (typeof r.highlight === "string" && r.highlight ? r.highlight : true) : false; if (!e.highlight.v) o.highlightOff = true; else delete o.highlightOff; }
+    if (e.report) o.report = !!e.report.v;
+    o.webEdited = true;
+    return o;
+  });
+}
+export async function dailyDbEdit({ id, url, field, value } = {}, by = "") {
+  if (!EDIT_FIELDS.includes(field)) throw new Error("고칠 수 없는 칸입니다");
+  url = String(url || "");
+  if (!/^https?:\/\//.test(url) || url.length > 1000) throw new Error("글 주소가 올바르지 않습니다");
+  const e = await readJson(`local/dailyDb/${keyPath(String(id || ""))}.json`);
+  if (!e) throw new Error("그 수집 기록을 찾지 못했습니다");
+  if (!(Array.isArray(e.rows) ? e.rows : []).some((r) => r && r.url === url)) throw new Error("그 기록에 없는 글입니다");
+  const edits = await readEdits(id);
+  edits[url] = { ...(edits[url] || {}), [field]: { v: !!value, at: Date.now(), by: String(by || "").slice(0, 40) } };
+  await bucket().file(editPath(id)).save(JSON.stringify(edits), { contentType: "application/json", resumable: false });
+  return { ok: true };
+}
+async function listEdits() {
+  const [files] = await bucket().getFiles({ prefix: "web/edits/" });
+  const out = [];
+  for (const f of files) {
+    const [b] = await f.download().catch(() => [null]);
+    if (!b) continue;
+    let edits; try { edits = JSON.parse(b.toString()); } catch { continue; }
+    if (!edits || !Object.keys(edits).length) continue;
+    out.push({ id: decodeURIComponent(f.name.slice("web/edits/".length).replace(/\.json$/, "")), edits });
+  }
+  return out;
+}
+// done = { [주소]: { highlight: at, report: at } } → 그 시각 이하로 고친 것만 지움 (그 사이 웹에서 또 고친 건 남김)
+async function ackEdits(id, done = {}) {
+  const edits = await readEdits(id);
+  for (const [url, d] of Object.entries(done || {})) {
+    const e = edits[url];
+    if (!e) continue;
+    for (const k of EDIT_FIELDS) if (e[k] && d && Number(d[k]) >= e[k].at) delete e[k];
+    if (!Object.keys(e).length) delete edits[url];
+  }
+  const f = bucket().file(editPath(id));
+  if (Object.keys(edits).length) await f.save(JSON.stringify(edits), { contentType: "application/json", resumable: false });
+  else await f.delete().catch(() => {});
+  return Object.keys(edits).length;
 }

@@ -8,14 +8,13 @@ const md = (t) => { const d = new Date(t); return `${pad(d.getMonth() + 1)}-${pa
 const dtm = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const dur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}시간 ${m}분` : m ? `${m}분 ${s % 60}초` : `${s}초`; };
 const CAT = { 품질: ["🔧", "c-q"], 응대: ["🎧", "c-s"], 결품: ["📦", "c-p"] };
-const PER = 50;
 const short = (u) => String(u || "").replace(/^https?:\/\/(www\.|m\.)?/, "").replace(/^cafe\.naver\.com\//, "").replace(/[?#].*$/, "").slice(0, 40);
 
 export async function render(root, store) {
   root.innerHTML = `<div id="clBody"><div class="card"><p class="hint">수집 기록을 읽는 중…</p></div></div>`;
   const body = root.querySelector("#clBody");
   let idx = null, run = null, runId = null;
-  const f = { cat: "", report: false, yellow: false, safety: false, q: "", page: 0 };
+  const f = { cat: "", report: false, yellow: false, safety: false, q: "" };
 
   async function load(id) {
     try {
@@ -24,7 +23,7 @@ export async function render(root, store) {
       if (!runs.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 수집 기록이 없어요.</p></div>`; return; }
       runId = id || runId || runs[0].id;
       run = await store.be.dailyDbRun(runId);
-      f.page = 0;
+     
       draw();
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">수집 기록을 읽지 못했어요: ${esc(e.message)}</p></div>`; }
   }
@@ -58,13 +57,13 @@ export async function render(root, store) {
             <input class="input cl-q" id="clQ" placeholder="🔍 차종·내용·동호회 찾기" value="${esc(f.q)}">
           </div>
           <div id="clTable"></div>
-          <p class="hint cl-legend"><span class="sw v"></span>안전사고 우려(연보라) <span class="sw y"></span>노란색(집중 관리) <span class="sw m"></span>신차 이미지 유출(민트) · 🔥 조회·댓글 많은 글 · 고치기는 지금처럼 확장 프로그램에서</p>
+          <p class="hint cl-legend"><span class="sw v"></span>안전사고 우려(연보라) <span class="sw y"></span>노란색: LX3 · 싼타페 · GV80 · 아이오닉9 의 2·3열 전동시트 끼임 불만 <span class="sw m"></span>신차 이미지 유출(민트) · 🔥 조회·댓글 많은 글 · ${store.isEditor() ? "노란색·보고 칸을 눌러 표시/해제 → 확장 프로그램에도 1분 안에 반영" : "표시/해제는 편집 권한이 있는 분만"}</p>
         </div>
         <div class="cl-side">
           <div class="card"><h3>보고서 만들기</h3><p class="hint">이번 결과로 바로</p>
             <button class="btn primary cl-wide" id="clXlsx">📗 엑셀 받기</button>
             <a class="btn cl-wide" href="#/daily">🗄 보고서 파일 모음</a></div>
-          <div class="card"><h3>보고 필요</h3><p class="hint">지금 ${fmtNum(n((r) => r.report))}건 · 고르기는 확장에서</p>
+          <div class="card"><h3>보고 필요</h3><p class="hint">지금 <b id="clRepN">${fmtNum(n((r) => r.report))}</b>건 · 표에서 눌러 고르기</p>
             <button class="btn cl-wide" data-only="report">🎯 보고 필요만</button></div>
           <div class="card"><h3>최근 기록</h3>${(idx.runs || []).slice(0, 5).map((e) => `<a href="#" class="cl-hist ${e.id === runId ? "on" : ""}" data-run="${esc(e.id)}">${md(e.finishedAt)} ${pad(new Date(e.finishedAt).getHours())}:${pad(new Date(e.finishedAt).getMinutes())} · ${fmtNum(e.count || 0)}건${e.auto ? " · 자동" : ""}</a>`).join("")}
             <a class="cl-more" href="#/daily">데일리 DB 전체 ›</a></div>
@@ -75,43 +74,72 @@ export async function render(root, store) {
 
   function table() {
     const q = f.q.trim().toLowerCase();
-    const list = (run.rows || []).filter((r) => (!f.cat || r.category === f.cat) && (!f.report || r.report) && (!f.yellow || r.highlight) && (!f.safety || isSafetyRow(r))
+    const all = run.rows || [];
+    const list = all.map((r, i) => [r, i]).filter(([r]) => (!f.cat || r.category === f.cat) && (!f.report || r.report) && (!f.yellow || r.highlight) && (!f.safety || isSafetyRow(r))
       && (!q || `${r.car} ${r.summary} ${r.title} ${r.community}`.toLowerCase().includes(q)));
-    const pages = Math.max(1, Math.ceil(list.length / PER));
-    f.page = Math.min(f.page, pages - 1);
     const hot = (r) => (r.views || 0) >= 1000 || (r.ccount || 0) >= 20;
+    const ed = store.isEditor();
     const el = body.querySelector("#clTable");
-    el.innerHTML = list.length ? `<div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용</th><th>조회·댓글 / URL</th><th>노란색</th><th>보고</th></tr></thead><tbody>
-      ${list.slice(f.page * PER, f.page * PER + PER).map((r) => { const c = CAT[r.category];
-        return `<tr class="${isSafetyRow(r) ? "cl-safe" : isLeakRow(r) ? "cl-leak" : ""} ${r.highlight ? "cl-yel" : ""}" title="${esc(r.title)}">
+    // 한 페이지에 모두 (담당자 요청 2027-01-02)
+    el.innerHTML = list.length ? `<p class="hint" style="margin:0 0 6px">${fmtNum(list.length)}건</p><div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용 · URL</th><th>조회·댓글</th><th>노란색</th><th>보고</th></tr></thead><tbody>
+      ${list.map(([r, i]) => { const c = CAT[r.category];
+        return `<tr data-i="${i}" class="${isSafetyRow(r) ? "cl-safe" : isLeakRow(r) ? "cl-leak" : ""} ${r.highlight ? "cl-yel" : ""}" title="${esc(r.title)}">
         <td>${esc(r.community)}</td><td><b>${esc(r.car || "-")}</b></td><td class="cl-year">${esc(r.year || "-")}</td><td><span class="dd-nw">${r.date ? md(r.date) : "-"}</span></td>
-        <td>${c ? `<span class="cl-cat ${c[1]}">${c[0]} ${esc(r.category)}</span>` : esc(r.category || "-")}</td><td class="cl-sum">${esc(r.summary || r.title)}</td>
-        <td><span class="cl-vc ${hot(r) ? "hot" : ""}">👁 ${fmtNum(r.views ?? 0)} 💬 ${fmtNum(r.ccount ?? 0)}${hot(r) ? " 🔥" : ""}</span><br><a href="${esc(r.url)}" target="_blank" rel="noopener" class="cl-url">${esc(short(r.url))} ↗</a></td>
-        <td>${r.highlight ? "🟡" : `<span class="hint">○</span>`}</td><td>${r.report ? `<span class="cl-rep">보고 필요</span>` : ""}</td></tr>`; }).join("")}
-      </tbody></table></div>${pages > 1 ? `<div class="dd-pager">${Array.from({ length: pages }, (_, i) => `<button class="btn sm ${i === f.page ? "primary" : "ghost"}" data-pg="${i}">${i + 1}</button>`).join("")}</div>` : ""}`
+        <td>${c ? `<span class="cl-cat ${c[1]}">${c[0]} ${esc(r.category)}</span>` : esc(r.category || "-")}</td>
+        <td class="cl-sum">${esc(r.summary || r.title)}<a href="${esc(r.url)}" target="_blank" rel="noopener" class="cl-url">${esc(short(r.url))} ↗</a></td>
+        <td><span class="cl-vc ${hot(r) ? "hot" : ""}">👁 ${fmtNum(r.views ?? 0)}<br>💬 ${fmtNum(r.ccount ?? 0)}${hot(r) ? " 🔥" : ""}</span></td>
+        <td><button class="cl-tg cl-hl ${r.highlight ? "on" : ""}" data-t="highlight" ${ed ? "" : "disabled"} title="${ed ? "눌러서 노란색 표시/해제" : "편집 권한이 있는 분만 고칠 수 있어요"}">${r.highlight ? "🟡" : "○"}</button></td>
+        <td><button class="cl-tg cl-rp ${r.report ? "on" : ""}" data-t="report" ${ed ? "" : "disabled"} title="${ed ? "눌러서 보고 필요 표시/해제" : "편집 권한이 있는 분만 고칠 수 있어요"}">${r.report ? "보고 필요" : "☐"}</button></td></tr>`; }).join("")}
+      </tbody></table></div>`
       : `<p class="hint" style="padding:20px 4px">조건에 맞는 글이 없어요.</p>`;
     for (const t of el.querySelectorAll(".dd-tbl")) { const hs = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim()); for (const tr of t.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => td.setAttribute("data-l", hs[i] || "")); }
+  }
+
+  // 노란색 · 보고 필요 표시/해제 → 서버에 적어 두면 확장 프로그램이 가져가 반영
+  async function toggle(btn) {
+    const tr = btn.closest("tr");
+    const r = run.rows[+tr.dataset.i];
+    const field = btn.dataset.t;
+    const v = !r[field];
+    const old = r[field];
+    r[field] = v;
+    paint(tr, r);
+    btn.disabled = true;
+    try { await store.be.dailyDbEdit(runId, r.url, field, v); toast(`${field === "report" ? "보고 필요" : "노란색"} ${v ? "표시" : "해제"} · 확장 프로그램에도 곧 반영돼요`); }
+    catch (e) { r[field] = old; paint(tr, r); toast(e.message, "err"); }
+    finally { btn.disabled = false; }
+  }
+  function paint(tr, r) {
+    const h = tr.querySelector(".cl-hl"), p = tr.querySelector(".cl-rp");
+    h.classList.toggle("on", !!r.highlight); h.textContent = r.highlight ? "🟡" : "○";
+    p.classList.toggle("on", !!r.report); p.textContent = r.report ? "보고 필요" : "☐";
+    tr.classList.toggle("cl-yel", !!r.highlight);
+    const rows = run.rows || [];
+    const set = (sel, v) => { const e = body.querySelector(sel); if (e) e.textContent = v; };
+    set("#clRepN", fmtNum(rows.filter((x) => x.report).length));
+    set(".cl-stat.amber b", `${fmtNum(rows.filter((x) => x.report).length)}건`);
+    set(".cl-stat.yellow b", `${fmtNum(rows.filter((x) => x.highlight).length)}건`);
   }
 
   body.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("#clReload")) { idx = null; busy(t.closest("#clReload"), () => load()); return; }
     const cat = t.closest("[data-cat]");
-    if (cat) { f.cat = cat.dataset.cat; f.page = 0; for (const b of body.querySelectorAll("[data-cat]")) b.classList.toggle("on", b === cat); table(); return; }
-    const pg = t.closest("[data-pg]");
-    if (pg) { f.page = +pg.dataset.pg; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (cat) { f.cat = cat.dataset.cat; for (const b of body.querySelectorAll("[data-cat]")) b.classList.toggle("on", b === cat); table(); return; }
+    const tg = t.closest(".cl-tg");
+    if (tg && !tg.disabled) { toggle(tg); return; }
     const h = t.closest("[data-run]");
     if (h) { e.preventDefault(); load(h.dataset.run); return; }
-    if (t.closest("[data-only=report]")) { f.report = true; f.page = 0; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (t.closest("[data-only=report]")) { f.report = true; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     const x = t.closest("#clXlsx");
     if (x) busy(x, async () => { try { await downloadRunXlsx(store.be, runId, idx.cal || {}); } catch (err) { toast(err.message, "err"); } });
   });
   body.addEventListener("change", (e) => {
     if (e.target.id === "clRun") { load(e.target.value); return; }
     const k = e.target.dataset.f;
-    if (k) { f[k] = e.target.checked; f.page = 0; table(); }
+    if (k) { f[k] = e.target.checked; table(); }
   });
   let qt = 0;
-  body.addEventListener("input", (e) => { if (e.target.id !== "clQ") return; clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; f.page = 0; table(); }, 200); });
+  body.addEventListener("input", (e) => { if (e.target.id !== "clQ") return; clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; table(); }, 200); });
   await load();
 }
