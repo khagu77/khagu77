@@ -43,33 +43,7 @@ function unpack(v) {
   return v;
 }
 const normUrl = (u) => String(u || "").replace(/^https?:\/\/(m\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
-// 확장 ppt/app.js processCaptures 그대로 (제목은 줄 간격 그대로 · 길게 나눠 찍은 본문은 이어 붙임 · 영상은 테두리 잘라냄)
-async function processCaptures(IP, cap) {
-  const v = { header: null, body: null, comments: [], images: [] };
-  const dpr = cap.dpr;
-  if (cap.header) v.header = IP.compactText(await IP.toBitmap(cap.header), dpr, { collapse: false });
-  if (cap.body) {
-    let bodyBlob = cap.body;
-    if (Array.isArray(cap.body)) {
-      const parts = [];
-      for (const b of cap.body) if (b) parts.push(await IP.toBitmap(b));
-      const W = Math.max(...parts.map((p) => p.width)), H = parts.reduce((s, p) => s + p.height, 0);
-      const c = new OffscreenCanvas(W, H); const g = c.getContext("2d");
-      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-      let y = 0; for (const p of parts) { g.drawImage(p, 0, y); y += p.height; }
-      bodyBlob = await c.convertToBlob({ type: "image/png" });
-    }
-    v.body = IP.compactText(await IP.toBitmap(bodyBlob), dpr);
-  }
-  for (const b of cap.comments || []) v.comments.push(b ? IP.compactText(await IP.toBitmap(b), dpr) : null);
-  for (const [i, b] of (cap.images || []).entries()) {
-    if (!b) { v.images.push(null); continue; }
-    const im = IP.photo(await IP.toBitmap(b), dpr, !!(cap.imagesOriginal || [])[i]);
-    v.images.push(cap.info && cap.info.images && cap.info.images[i] && cap.info.images[i].video ? IP.trimBorders(im) : im);
-  }
-  for (const x of [v.header, v.body, ...v.comments, ...v.images]) if (x) x.url = await IP.previewUrl(x.canvas);
-  return v;
-}
+import { processCaptures, selectedVisuals as selVis, placementsOf, picturesOf, buildRawFrom } from "../daily/build.js";
 
 export async function render(root, store) {
   root.innerHTML = `<div id="prBody"><div class="card"><p class="hint">보관된 PPT 를 읽는 중…</p></div></div>`;
@@ -223,21 +197,7 @@ export async function render(root, store) {
       } catch (e) { console.warn("미리보기 다시 만들기 실패", e); }
     }, 500));
   }
-  // 확장 pictures() 그대로: 놓일 크기 기준 ppi 로 줄여 PNG(사진은 JPEG) · 본문은 최대 400ppi · 이름표 rpt-종류-번호
-  async function pictures(x, ppi) {
-    const out = [], nth = {};
-    for (const p of placements(x)) {
-      const k = (nth[p.kind] = (nth[p.kind] ?? -1) + 1);
-      const c = new OffscreenCanvas(Math.max(1, Math.round(p.sw)), Math.max(1, Math.round(p.sh)));
-      c.getContext("2d").drawImage(p.src, p.sx, p.sy, p.sw, p.sh, 0, 0, c.width, c.height);
-      const isPhoto = p.kind === "image";
-      let pp = ppi;
-      if (p.kind === "body") pp = Math.min(400, Math.max(pp, c.width / (p.w / tools.Layout.CM / 2.54)));
-      const enc = await tools.ImageProc.encodeAtPpi(c, p.w / tools.Layout.CM, p.h / tools.Layout.CM, { ppi: pp, type: isPhoto ? "image/jpeg" : "image/png" });
-      out.push({ blob: enc.blob, ext: isPhoto ? "jpeg" : "png", x: p.x, y: p.y, w: p.w, h: p.h, kind: p.kind, k, name: `그림 rpt-${p.kind}-${k}` });
-    }
-    return out;
-  }
+  const pictures = (x, ppi) => picturesOf(tools, x, ppi);
   const ymd6 = () => day.date.slice(2).replace(/-/g, "");
   // 🧪 시험으로 PPT 만들기 (확장 buildPptWork 와 같은 입력·규칙 · 보관함에는 저장 안 함)
   async function testPpt(btn) {
@@ -264,12 +224,8 @@ export async function render(root, store) {
     if (!lx || !lx.bytes) throw new Error("그날 첨부한 수집 엑셀이 보관돼 있지 않아요");
     const base = [...(idx.raws || [])].filter((r) => r.file && r.date < day.date).sort((a, b) => (a.date < b.date ? 1 : -1) || b.at - a.at)[0];
     if (!base) throw new Error(`${day.date} 전의 RAW 파일이 보관함에 없어요`);
-    const rows = await tools.Excel.readAllRows(lx.bytes);
-    const counts = {};
-    for (const r of rows) { const k = tools.Raw.dateSerial(r.date); if (k) counts[k] = (counts[k] || 0) + 1; }
-    const common = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-    const [y, mo, d] = day.date.split("-").map(Number);
-    const res = await tools.Raw.append(new Uint8Array(await (await cachedFile(store.be, base.file, base.name)).arrayBuffer()), rows, { fallbackSerial: common ? Number(common) : tools.Raw.toSerial(y, mo, d) - 1 });
+    const res = await buildRawFrom(tools, new Uint8Array(await (await cachedFile(store.be, base.file, base.name)).arrayBuffer()), lx.bytes, day.date);
+    const rows = { length: res.rows };
     const rname = await setting("rawName");
     const name = `${String(rname || "{날짜}_차종별 온라인 동향 raw data").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}_웹 시험.xlsx`;
     save(new Blob([res.bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name);
@@ -306,27 +262,7 @@ export async function render(root, store) {
       ${im ? `<h4>본문 첨부 이미지 <small>(${x.sel.images.size}장 고름)</small></h4><div class="pr-shotrow">${im}</div>` : ""}
     </div>`;
   }
-  // 확장 selectedVisuals 그대로
-  const selectedVisuals = (x) => {
-    const v = x.vis;
-    const ci = (x.info.comments || []).map((c, n) => [c.index, n]).filter(([c]) => x.sel.comments.has(c)).map(([, n]) => n);
-    return { header: x.sel.header ? v.header : null, body: x.sel.body ? v.body : null, comments: ci.map((n) => v.comments[n]).filter(Boolean), images: [...x.sel.images].sort((a, b) => a - b).map((n) => v.images[n]).filter(Boolean) };
-  };
-  // 확장 pictures() 와 같은 자리·크기·자르기 (배운 자르기 LayoutPrefs.crop 포함)
-  function placements(x) {
-    const { placements: pl } = tools.Layout.layout(selectedVisuals(x));
-    return pl.map((p) => {
-      let sy = 0, sh = p.item.canvas.height, sw = p.item.canvas.width, sx = 0, px = p.x, py = p.y, w = p.w, h = p.h;
-      if (p.region) { sy = p.region.y0; sh = p.region.y1 - p.region.y0; sw = p.region.w; h = (p.w * sh) / sw; }
-      else if (p.crop && p.crop < 1) { sh = Math.floor(sh * p.crop); h = (p.w * sh) / sw; }
-      const cr = ((window.LayoutPrefs || {}).crop || {})[p.kind];
-      if (cr && (p.kind === "header" || p.kind === "image") && cr.l + cr.r < 0.6 && cr.t + cr.b < 0.6) {
-        const nsx = sx + sw * cr.l, nsy = sy + sh * cr.t, nsw = sw * (1 - cr.l - cr.r), nsh = sh * (1 - cr.t - cr.b);
-        if (nsw > 10 && nsh > 10) { px += w * cr.l; py += h * cr.t; w *= 1 - cr.l - cr.r; h *= 1 - cr.t - cr.b; sx = nsx; sy = nsy; sw = nsw; sh = nsh; }
-      }
-      return { kind: p.kind, src: p.item.canvas, sx, sy, sw, sh, x: px, y: py, w, h };
-    });
-  }
+  const placements = (x) => placementsOf(tools, x);
   // 그림 칸(canvas)에 실제로 그리기 (미리보기·크게 보기 둘 다)
   function paint(el) {
     for (const cv of el.querySelectorAll("canvas[data-pl]")) {
