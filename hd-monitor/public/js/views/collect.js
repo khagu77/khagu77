@@ -189,9 +189,6 @@ export async function render(root, store) {
         </div>
         <div class="cl-side">
           <div class="card" id="clPc">${pcHtml()}</div>
-          <div class="card"><h3>보고서 만들기</h3><p class="hint">이번 결과로 바로</p>
-            <button class="btn primary cl-wide" id="clXlsx">📗 엑셀 받기</button>
-            <a class="btn cl-wide" href="#/daily">🗄 보고서 파일 모음</a></div>
           <div class="card"><h3>보고 필요</h3><p class="hint">지금 <b id="clRepN">${fmtNum(n((r) => r.report))}</b>건 · 표에서 눌러 고르기</p>
             <button class="btn cl-wide" data-only="report">🎯 보고 필요만</button>
             ${store.isEditor() ? `<button class="btn cl-wide" id="clPick" title="이 기록의 네이버 카페 글 중에서 보고 필요를 AI 로 다시 골라요 (수집 PC 가 함 · 개수는 확장에 정한 대로)">💰 보고 필요 다시 고르기</button>` : ""}</div>
