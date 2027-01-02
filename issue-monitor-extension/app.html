@@ -116,7 +116,8 @@
         <button id="stop" disabled>중지</button>
         <button id="download" disabled>엑셀 받기</button>
         <button id="downloadPlain" disabled hidden title="저장 폴더 지정과 관계없이 크롬 다운로드 폴더로 받기">다운로드 폴더로 받기</button>
-        <button id="pickReports" title="지금 결과 표의 네이버 카페 글 중에서 보고 필요 4~6건을 다시 고릅니다 (불러온 엑셀에도 적용)">💰 보고 필요 다시 고르기</button>
+        <label class="report-count" title="수집 시작 전에 정해 두면 수집 끝날 때와 '보고 필요 다시 고르기' 모두 이 개수로 고릅니다. 비우면 자동 추천 (1인용 4~7건, 전체 8~14건). 1인용·전체 따로 저장">보고 필요 <input type="number" id="reportCount" min="1" max="16" placeholder="자동"> 건</label>
+        <button id="pickReports" title="지금 결과 표의 네이버 카페 글 중에서 보고 필요를 다시 고릅니다 (옆 칸의 개수, 비우면 자동 추천 · 불러온 엑셀에도 적용)">💰 보고 필요 다시 고르기</button>
         <label class="filebtn">엑셀 불러와서 보기<input type="file" id="viewFile" accept=".xlsx" hidden></label>
         <button id="loadHistory" title="데일리 DB 에 저장된 수집 기록(오늘·어제 등)을 골라 합쳐서 결과 표에 다시 보여 줍니다">이전 기록 불러오기</button>
       </div>

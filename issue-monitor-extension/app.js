@@ -551,8 +551,17 @@ function renderPickList() {
   updatePickCount();
 }
 
+// 보고 필요 개수 (담당자 지정 2027-01-02): 수집 모드별로 저장, 비우면 0 = 자동 추천
+function reportCountOf(s) {
+  const n = parseInt(s.collectMode === "solo" ? s.reportCountSolo : s.reportCountAll, 10);
+  return n >= 1 && n <= 16 ? n : 0;
+}
+
 // 수집 모드: 전체 / 1인용
 function renderMode() {
+  const n = reportCountOf(state.settings);
+  $("#reportCount").value = n || "";
+  $("#reportCount").placeholder = `자동 ${state.settings.collectMode === "solo" ? "4~7" : "8~14"}`;
   const s = state.settings;
   for (const r of document.querySelectorAll("input[name=collectMode]")) r.checked = r.value === (s.collectMode || "all");
   $("#soloBox").hidden = s.collectMode !== "solo";
@@ -575,6 +584,13 @@ for (const r of document.querySelectorAll("input[name=collectMode]")) {
   });
 }
 $("#soloPrefix").addEventListener("change", (e) => saveModeSettings({ soloPrefix: e.target.value.trim() }));
+$("#reportCount").addEventListener("change", async (e) => {
+  const v = parseInt(e.target.value, 10);
+  const n = v >= 1 ? Math.min(16, v) : "";
+  e.target.value = n;
+  await saveModeSettings({ [state.settings.collectMode === "solo" ? "reportCountSolo" : "reportCountAll"]: n });
+  setSummary(n ? `보고 필요를 ${n}건으로 고릅니다 (${state.settings.collectMode === "solo" ? "1인용" : "전체"} 수집).` : "보고 필요 개수를 비웠습니다 → 자동 추천으로 고릅니다.");
+});
 $("#saveSolo").addEventListener("click", async () => {
   const ids = pickedSources().cafes.map((c) => c.id);
   await saveModeSettings({ soloCafes: ids });
@@ -3378,7 +3394,9 @@ async function loadPptHistory(days = 90) {
 // 지금까지 PPT 로 쓴 글(같은 주소)은 다시 고르지 않고, 많이 다룬 이슈보다 새 이슈 위주로
 async function pickReports(cafeRows, ai, settings) {
   if (!cafeRows.length) return 0;
-  const range = settings.collectMode === "solo" ? [4, 7] : [8, 14]; // 2026-12-28 담당자 지정: 1인용 7·전체 14까지
+  const fixed = reportCountOf(settings); // 담당자가 정한 개수 (비우면 자동 추천)
+  const range = fixed ? [fixed, fixed] : settings.collectMode === "solo" ? [4, 7] : [8, 14]; // 2026-12-28 담당자 지정: 1인용 7·전체 14까지
+  if (fixed) log(`보고 필요 개수: 담당자 지정 ${fixed}건`);
   const hist = await loadPptHistory();
   const written = new Set(hist.map((h) => h.url && urlKey(h.url)).filter(Boolean));
   const pool = cafeRows.map((r, i) => ({ r, i })).filter((x) => !written.has(urlKey(x.r.url)));
@@ -3390,6 +3408,16 @@ async function pickReports(cafeRows, ai, settings) {
   } catch (e) {
     log(`AI 보고 필요 선정 실패(${e.message}) → 키워드로 대신 선정`, "err");
     pickedPool = keywordReportPick(poolRows, settings.priorityCars, { max: range[1], hist });
+  }
+  // 개수를 정해 뒀는데 모자라면 키워드 순으로 채움 (신차 이미지 유출 글은 보고 필요 아님)
+  if (fixed) {
+    const ok = (k) => !isLeakRow(poolRows[k]);
+    pickedPool = new Set([...pickedPool].filter(ok));
+    if (pickedPool.size < fixed) {
+      const more = [...keywordReportPick(poolRows, settings.priorityCars, { max: poolRows.length, hist })].filter((k) => ok(k) && !pickedPool.has(k));
+      for (const k of more) if (pickedPool.size < fixed) pickedPool.add(k);
+      if (pickedPool.size < fixed) for (let k = 0; k < poolRows.length && pickedPool.size < fixed; k++) if (ok(k)) pickedPool.add(k);
+    }
   }
   const picked = new Set([...pickedPool].map((k) => pool[k].i));
   cafeRows.forEach((r) => (r.report = false));

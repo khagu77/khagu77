@@ -432,3 +432,7 @@ button.x-del:hover { border-color: var(--red); }
 /* 글 주소로 한 건 추가 (담당자 요청 2026-12-22) */
 .add-url { display: inline-flex; gap: 6px; align-items: center; }
 .add-url input { width: 330px; max-width: 46vw; padding: 6px 10px; border: 1px solid #c9d6e6; border-radius: 8px; font-size: 12.5px; }
+
+/* 보고 필요 개수 (담당자 지정 2027-01-02) */
+.report-count { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.report-count input { width: 58px; padding: 4px 6px; }
