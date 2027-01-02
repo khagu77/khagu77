@@ -1,16 +1,9 @@
 import { initializeApp } from "firebase-admin/app"; initializeApp();
-import { getStorage } from "firebase-admin/storage";
-import { GoogleAuth } from "google-auth-library";
-const kst = (t) => new Date(t + 9 * 3600e3).toISOString().slice(5, 19).replace("T", " ");
-const b = getStorage().bucket("linesquare--monitor-daily");
-const [files] = await b.getFiles({ autoPaginate: true });
-const recent = files.filter((f) => Date.now() - Date.parse(f.metadata.updated) < 3 * 3600e3).sort((x, y) => Date.parse(y.metadata.updated) - Date.parse(x.metadata.updated));
-console.log(" R 최근 3시간 올라온 파일", recent.length, recent.slice(0, 6).map((f) => `${kst(Date.parse(f.metadata.updated))} ${f.name.slice(0, 40)} (${f.metadata.metadata?.client || "?"})`).join(" | "));
-const ed = files.filter((f) => f.name.startsWith("web/edits/"));
-console.log(" R 웹에서 고친 것 대기", ed.length, ed.map((f) => f.name).join(", "));
-const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/logging.read"] });
-const cl = await auth.getClient(); const pid = await auth.getProjectId();
-const since = new Date(Date.now() - 15 * 60e3).toISOString();
-const r = await cl.request({ url: "https://logging.googleapis.com/v2/entries:list", method: "POST", data: { resourceNames: [`projects/${pid}`], filter: `resource.type="cloud_run_revision" AND resource.labels.service_name="ingestexternal" AND httpRequest.requestMethod="POST" AND timestamp>="${since}"`, pageSize: 200, orderBy: "timestamp desc" } });
-const es = r.data.entries || [];
-console.log(" R 최근 15분 수집 주소 요청", es.length, "건 ·", es.slice(0, 12).map((e) => kst(Date.parse(e.timestamp)).slice(6)).join(" "));
+import { getFirestore } from "firebase-admin/firestore";
+const db = getFirestore("hdmon");
+const kst = (t) => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
+for (const v of ["issue", "out"]) { const c = await db.collection("posts").where("extSync", "==", v).count().get(); console.log(" R 결과 맞춤", v, c.data().count, "건"); }
+const made = await db.collection("posts").where("via", "==", "ext:daily").count().get(); console.log(" R 일일동향에서 새로 넣은 글", made.data().count, "건");
+const it = {}; const s = await db.collection("posts").where("extSync", "==", "issue").select("itype", "extAt").get();
+let last = 0; for (const d of s.docs) { it[d.get("itype") || "(없음)"] = (it[d.get("itype") || "(없음)"] || 0) + 1; last = Math.max(last, d.get("extAt")?.toMillis?.() || +d.get("extAt") || 0); }
+console.log(" R 이슈 구분", JSON.stringify(it), "· 마지막 맞춤", last ? kst(last) : "-");
