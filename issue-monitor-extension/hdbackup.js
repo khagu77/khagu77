@@ -382,7 +382,9 @@ const HdBackup = (() => {
     pullingCmd = true;
     try {
       const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
-      const busy = !!(hb && Date.now() - hb.at < 10 * 60 * 1000);
+      const { liveRun: lr } = await chrome.storage.local.get("liveRun");
+      const pptBusy = !!(lr && lr.kind === "ppt" && lr.running && Date.now() - lr.at < 2 * 60e3); // 웹 요청 PPT 작성 중 (1.10.197~)
+      const busy = !!(hb && Date.now() - hb.at < 10 * 60 * 1000) || pptBusy;
       const { cmd, fast } = await api(c, { op: "cmd", busy });
       fastUntil = fast ? Date.now() + 30e3 : 0; // 웹 수집 화면을 누가 보고 있으면 4초마다 (1.10.194~)
       if (!cmd) return;
@@ -394,7 +396,7 @@ const HdBackup = (() => {
           await chrome.tabs.create({ url, active: false });
           result = "수집 화면을 열어 시작함";
         }
-      } else if (cmd.op === "pick" || cmd.op === "addUrl") {
+      } else if (cmd.op === "pick" || cmd.op === "addUrl" || cmd.op === "ppt") {
         // 웹에서 '보고 필요 다시 고르기' · '글 추가' (1.10.195~): 수집 화면을 열어 그 기록으로 하고, 끝나면 결과를 알림
         if (busy) result = "수집 중이라 하지 않음 (끝난 뒤 다시 눌러 주세요)";
         else {

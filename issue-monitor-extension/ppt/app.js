@@ -103,7 +103,30 @@ async function setSource({ mode, bytes, label, titles } = {}) {
   renderSource();
   refreshButtons();
 }
-window.PptBridge = { setSource, isBusy: () => !$("#stop").disabled };
+window.PptBridge = {
+  setSource,
+  isBusy: () => !$("#stop").disabled,
+  // 웹 'PPT·RAW 작성 시작' (1.10.197~): 수집 결과(G열 + 글)로 캡처·요약 → 끝나면 PPT·RAW 저장까지 (같은 엑셀로 하던 게 있으면 이어서)
+  async webStart() {
+    if (window.pptBusy()) return { ok: false, msg: "이미 PPT 작성 중" };
+    if ($("#start").disabled) return { ok: false, msg: String($("#summary").textContent || "").trim() || (source.mode === "solo" ? "1인용 수집이라 작성할 수 없음" : "작성할 + 글이 없음") };
+    await start({ web: true });
+    return { ok: true, stopped: stopRequested, msg: String($("#summary").textContent || "").trim() };
+  },
+  stop() { if (!$("#stop").disabled) $("#stop").click(); },
+  // 웹 화면에 보일 진행 (글마다 번호·제목·상태)
+  live() {
+    const t = String($("#summary").textContent || "").trim();
+    const m = t.match(/(\d+)\s*\/\s*(\d+)/);
+    return {
+      msg: t.slice(0, 160), done: m ? +m[1] : 0, total: m ? +m[2] : items.filter((it) => !it.skipped).length,
+      items: items.slice(0, 60).map((it) => {
+        const st = it.el && it.el.querySelector(".status");
+        return { no: it.no || 0, title: String((it.fields && it.fields.title) || it.row.main || "").slice(0, 120), cafe: String(it.row.cafe || "").slice(0, 40), car: String(it.row.car || "").slice(0, 40), url: String(it.row.url || ""), status: st ? st.textContent.slice(0, 60) : "대기", cls: st ? (st.classList.contains("ok") ? "ok" : st.classList.contains("err") ? "err" : "") : "" };
+      }),
+    };
+  },
+};
 
 // ---------------------------------------------------------------------------
 // 차종·제원
@@ -662,12 +685,13 @@ async function restoreItem(it, x) {
   it.aiSel = x.aiSel || null;
 }
 
-async function start() {
+async function start(opts = {}) {
+  if (opts instanceof Event || !opts) opts = {};
   if (collecting()) {
     setSummary("부정 이슈 수집이 진행 중입니다. 수집이 끝난 뒤 캡처·요약을 시작해 주세요.", "err");
     return;
   }
-  const chain = $("#autoChain").checked;
+  const chain = opts.web ? true : $("#autoChain").checked; // 웹 '작성 시작': 끝나면 PPT·RAW 까지 바로 저장
   await loadPptLearned(); // 담당자 수정 사례를 최신으로
   if (typeof PickLearn !== "undefined") await PickLearn.load(); // 댓글·사진 선택 습관도 최신으로
   await loadPptRules(); // 카드 수정 요청에서 저장한 담당자 규칙
@@ -684,7 +708,7 @@ async function start() {
   plan = countPlan();
   const prev = await loadPptProgress();
   const resumeMap = new Map();
-  if (prev && confirm(`지난번에 같은 엑셀로 작업하던 기록이 있습니다 (${prev.items.length}건 캡처·요약 완료, ${new Date(prev.at).toLocaleString("ko-KR")}).\n\n[확인] 끝난 글은 건너뛰고 이어서 하기\n[취소] 처음부터 다시 하기`)) {
+  if (prev && (opts.web || confirm(`지난번에 같은 엑셀로 작업하던 기록이 있습니다 (${prev.items.length}건 캡처·요약 완료, ${new Date(prev.at).toLocaleString("ko-KR")}).\n\n[확인] 끝난 글은 건너뛰고 이어서 하기\n[취소] 처음부터 다시 하기`))) {
     for (const x of prev.items) resumeMap.set(x.url, x);
   }
   items = excelItems.map((row) => ({ no: null, row, ready: false }));
@@ -1795,6 +1819,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     showFolder(await saveDirHandle());
   });
   showFolder(await saveDirHandle());
+  window.pptReady = true; // 웹 요청이 기다림
 });
 
 // ---------------------------------------------------------------------------
