@@ -1,2 +1,52 @@
-// 점검(읽기 전용) — 필요할 때만 내용을 바꿔 올림
-console.log("noop");
+import { initializeApp } from "firebase-admin/app"; initializeApp();
+import { getStorage } from "firebase-admin/storage";
+import { execSync } from "child_process"; import vm from "vm"; import { createRequire } from "module";
+execSync("npm i --no-save --prefix /tmp/ld @xmldom/xmldom@0.8 >/dev/null 2>&1");
+const { DOMParser: XD } = createRequire("/tmp/ld/")("@xmldom/xmldom"); class DOMParser { parseFromString(s, t) { return new XD().parseFromString(s, t); } }
+{ const d = new XD().parseFromString("<a><b/></a>", "text/xml"); for (const nl of [d.getElementsByTagName("b"), d.documentElement.childNodes]) { const pr = Object.getPrototypeOf(nl); pr[Symbol.iterator] = function* () { for (let i = 0; i < this.length; i++) yield this.item(i); }; } }
+const b = getStorage().bucket("linesquare--monitor-daily");
+const kp = (k) => encodeURIComponent(k).replace(/%3A/gi, ":");
+const J = async (n) => { try { return JSON.parse((await b.file(n).download())[0].toString()); } catch { return null; } };
+const src = async (n) => (await fetch(`https://raw.githubusercontent.com/khagu77/khagu77/claude/determined-pascal-9tkcwj/hd-monitor/public/js/daily/${n}`)).text();
+const g = { TextEncoder, TextDecoder, DecompressionStream, CompressionStream, Blob, Response, Uint8Array, console, DOMParser }; g.globalThis = g; g.self = g; g.window = g; vm.createContext(g);
+for (const f of ["zip.js", "dtrendxlsx.js", "monthlypptx.js"]) vm.runInContext(await src(f), g);
+const pad = (n) => String(n).padStart(2, "0"); const dk = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const st = (await J("local/settings.json")) || {};
+const hol = new Map(); for (const line of String(st.holidays || "").split("\n")) { const m = line.trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\s*(.*)$/); if (m) hol.set(`${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`, m[4]); }
+const dayOff = (d) => hol.has(dk(d)) || !String(st.workdays || "1,2,3,4,5").split(",").map(Number).includes(d.getDay());
+const eff = async (y, m) => { const ov = await J(`idb/moDateOverride:${y}-${pad(m)}.json`); if (typeof ov === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ov)) return new Date(`${ov}T00:00`); const d = new Date(y, m - 1, 25); for (let i = 0; i < 15 && dayOff(d); i++) d.setDate(d.getDate() - 1); return d; };
+const serialOf = (d) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+const nextWorkSerial = (s) => { const d = new Date(Date.UTC(1899, 11, 30) + s * 86400000); const x = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); for (let i = 0; i < 15 && dayOff(x); i++) x.setDate(x.getDate() + 1); return serialOf(x); };
+const y = 2027, m = 1; const pe = await eff(2026, 12); const start = new Date(pe.getFullYear(), pe.getMonth(), pe.getDate() + 1), end = await eff(y, m);
+console.log(" R 기간", dk(start), "~", dk(end));
+const dts = ((await J("idb/dtHistory.json")) || []).filter((h) => h && h.date);
+const fileOf = async (prefix, h) => (await b.file(`idb/${kp(`${prefix}:${h.id}`)}`).download())[0];
+const xlH = dts.filter((h) => h.date <= dk(end)).sort((a, c) => c.date.localeCompare(a.date) || c.at - a.at)[0];
+const prevDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1);
+const pxH = dts.filter((h) => h.date === dk(prevDay)).sort((a, c) => c.at - a.at)[0];
+const mos = ((await J("idb/moHistory.json")) || []).filter(Boolean).sort((a, c) => (c.ym || "").localeCompare(a.ym || "") || c.at - a.at);
+const te = mos.find((h) => h.ym && h.ym < "2027-01");
+console.log(" R 엑셀", xlH && xlH.name, xlH && xlH.date, "| 지난 보고일 엑셀", pxH ? pxH.name : "없음", "| 틀", te && te.name);
+const DT = g.DailyTrend, MP = g.MonthlyPptx;
+const tb = new Uint8Array(await fileOf("moFile", te)); const info = await MP.read(tb); const labels = await MP.labels(tb);
+const rows = await DT.readRows(new Uint8Array(await fileOf("dtFile", xlH)));
+const a = serialOf(start), bb = serialOf(end);
+const prevKeys = pxH && pxH.name !== xlH.name ? new Set((await DT.readRows(new Uint8Array(await fileOf("dtFile", pxH)))).map((r) => DT.urlKey(r.url)).filter(Boolean)) : null;
+const capEnd = !xlH.date || xlH.date > dk(end);
+const sel = rows.filter((r) => { const rd = nextWorkSerial(r.serial); if (capEnd && rd > bb) return false; const k = DT.urlKey(r.url); if (prevKeys && k) return !prevKeys.has(k); return rd >= a && rd <= bb; });
+const cnt = (f) => { const mp = new Map(); for (const r of sel) mp.set(f(r), (mp.get(f(r)) || 0) + 1); return mp; };
+const catLabel = (k) => { k = String(k || "").trim(); for (const [kr, lr] of [[/품질/, /품질/], [/결품/, /결품/], [/응대|서비스/, /서비스|응대/], [/^제도/, /^제도/]]) if (kr.test(k)) return labels.cats.find((l) => lr.test(l)) || k; return labels.cats.find((l) => l === k) || k; };
+const chanLabel = (x) => { x = String(x || "").trim(); if (/동호회/.test(x)) return labels.chans.find((l) => /동호회/.test(l)) || x; if (/커뮤니티/.test(x)) return labels.chans.find((l) => /커뮤니티/.test(l)) || x; return labels.chans.find((l) => l === x) || x; };
+const FIRE_RE = /화재|발화|(?<!충)전소|불이\s?(났|나|붙)|불\s?붙|차량\s?불|급발진/; const fb = (r) => String(r.content || "").split(/댓글\s*반응/)[0].replace(/\s+/g, " ").trim();
+const FS = /합선|녹아|녹고|녹았|녹은|그을|탄\s?냄새|타는\s?냄새|탄내|스파크|불꽃|(?<!(배기|머플러|흰|하얀|매)\s?)연기\s?(가\s?)?(발생|나|피어)/;
+const fires = sel.filter((r) => FIRE_RE.test(fb(r)) || (FS.test(fb(r)) && !/냉각수|수증기|부동액|스팀|김이\s?(나|모락)/.test(fb(r))));
+const cc = cnt((r) => r.code), prevCar = new Map(info.prev.cars.map((c) => [c.code, c.count]));
+const cars = [...new Set([...cc.keys(), ...prevCar.keys()])].map((code) => ({ code, cur: cc.get(code) || 0, prev: prevCar.get(code) || 0 })).filter((c) => c.cur || c.prev).sort((p, q) => q.cur - p.cur || q.prev - p.prev || p.code.localeCompare(q.code));
+console.log(" R 합계", sel.length, "| 화재", fires.length, fires.map((r) => r.code).join(","), "| 기준", prevKeys ? "지난 보고일 엑셀 이후" : "게시일 다음 근무일");
+console.log(" R 차종", cars.slice(0, 16).map((c) => `${c.code} ${c.cur}/${c.prev}`).join(" · "));
+const cat = cnt((r) => catLabel(r.kind)), ch = cnt((r) => chanLabel(r.media));
+const pv = (l, n) => (l.find((x) => x.name === n) || { count: 0 }).count;
+console.log(" R 카테고리", labels.cats.map((n) => `${n} ${cat.get(n) || 0}/${pv(info.prev.cats, n)}`).join(" · "));
+console.log(" R 채널", labels.chans.map((n) => `${n} ${ch.get(n) || 0}/${pv(info.prev.chans, n)}`).join(" · "));
+console.log(" R 지난달 1페이지", JSON.stringify({ online: info.s1.online, fire: info.s1.fire, collect: info.s1.collect, cafes: info.s1.cafes, youtube: info.s1.youtube, extraCount: info.s1.extraCount }), "| 제목", info.title);
+const d = await J("idb/moDraft:2027-01.json"); console.log(" R 초안", JSON.stringify({ online: d.online, fire: d.fire, collect: d.collect, cafes: d.cafes, youtube: d.youtube, extraCount: d.extraCount, fireNotes: d.fireNotes, extras: (d.extras || []).length }));
