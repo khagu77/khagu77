@@ -124,6 +124,9 @@
     const rows = kids(tbl, A, "tr").map((tr) => kids(tr, A, "tc"));
     const cell = (r, c) => rows[r][c];
     setCell(cell(0, 1), orTodo(item.code));
+    // 차종은 가운데 정렬 (담당자 지정 2027-01-02)
+    for (const pPr of all(cell(0, 1), A, "pPr")) pPr.setAttribute("algn", "ctr");
+    for (const p of all(cell(0, 1), A, "p")) if (!kids(p, A, "pPr").length) { const pPr = p.ownerDocument.createElementNS(A, "a:pPr"); pPr.setAttribute("algn", "ctr"); p.insertBefore(pPr, p.firstChild); }
     setCell(cell(0, 3), item.spec || "-");
     const lv = (name) => [name, item.level === name ? LEVEL_COLORS[name] : null];
     setCell(cell(0, 5), [[item.kind || "품질", null], ["(", null], lv("주의"), ["/", null], lv("경고"), ["/", null], lv("심각"), [")", null]]);
