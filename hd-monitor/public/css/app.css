@@ -3582,3 +3582,24 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .wk-tbl td:nth-child(6){white-space:normal}
 .wk-tbl td a{color:var(--text)}
 .wk-pg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+/* 월간 실적 보고 */
+.mo-rdate{color:#3b82f6;font-weight:800;font-size:16px;font-style:italic;text-decoration:underline}
+.mo-rdate.late{color:#ef4444;animation:moLate 1.2s ease-in-out infinite}
+.mo-err{color:#f87171}
+.mo-nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.mo-num{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(127,150,220,.05)}
+.mo-num .k{font-size:12px;color:var(--text-3)}
+.mo-num .v{font-size:22px;font-weight:800;margin-top:4px}
+.mo-num .v.auto{color:#22c55e}
+.mo-num .p{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.mo-2col,.mo-tbls{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mo-lab{font-size:12.5px;font-weight:700;color:var(--text-2);margin:8px 0 6px}
+.mo-ul{margin:0;padding-left:18px;line-height:1.7;font-size:13.5px}
+.mo-ov{margin:2px 0 8px;line-height:1.6;font-size:13.5px}
+.mo-t{width:100%;font-size:13px}
+.mo-t td:not(:first-child),.mo-t th:not(:first-child){text-align:center}
+.mo-t tr.mo-top5 td{background:rgba(59,130,246,.1)}
+.mo-t tr.mo-sum td{font-weight:800;border-top:2px solid var(--line)}
+@media (max-width:1100px){.mo-nums{grid-template-columns:repeat(3,1fr)}.mo-2col,.mo-tbls{grid-template-columns:1fr}}
+@keyframes moLate{50%{opacity:.55}}
