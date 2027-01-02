@@ -1628,7 +1628,7 @@ async function buildRawWork(opts = {}) {
     const res = await Raw.append(base.bytes, excelAllRows, { fallbackSerial });
     // 이미 RAW 에 있던 게시글은 빼고 이어 붙였다 (확인 창 없이) — 저장 결과에 몇 건 뺐는지 알려 준다
     const name = ($("#rawName").value.trim() || "{날짜}_차종별 온라인 동향 raw data").replace("{날짜}", `${String(y).slice(2)}${pad(m)}${pad(d)}`);
-    const fileName = await freeName(saveDir, `${name.replace(/[<>:"/\\|?*]/g, "_")}.xlsx`); // 덮어쓰지 않음
+    const fileName = `${name.replace(/[<>:"/\\|?*]/g, "_")}.xlsx`; // 같은 날 다시 만들면 같은 이름에 덮어씀 (PPT 처럼 · 담당자 요청 2027-01-02, 1.10.204~)
     const where = await saveFile(saveDir, fileName, res.bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     const saved = { name: fileName, bytes: res.bytes, savedAt: nowText() };
     await kvSet("rawLatest", saved); // 다음 날은 이 파일에 이어서

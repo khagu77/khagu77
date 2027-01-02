@@ -387,6 +387,18 @@ const HdBackup = (() => {
             if (bytes.length !== m.wktpl.size) throw new Error("주간 양식 크기가 맞지 않음");
             await kvPut(db, "weeklyTemplate", { name: m.wktpl.name, bytes, at: Date.now(), web: m.by || true });
           }
+          if (m.rules) {
+            // 웹 '명령 프롬프트' (1.10.204~): 규칙·캡처 제외 추가 · 규칙·학습 메모 지우기 (지울 것은 만든 때 at 로 찾음)
+            const st = await chrome.storage.local.get(["pptRules", "captureExcludes", "learned", "pptLearned", "pptPickLearned"]);
+            const list = { rule: st.pptRules || [], exclude: st.captureExcludes || [], learned: st.learned || [], pptLearned: st.pptLearned || [], pptPick: st.pptPickLearned || [] };
+            for (const a of m.rules.add || []) {
+              if (a.kind === "exclude") { for (const t of a.text.split(/\n+/).map((x) => x.trim()).filter(Boolean)) if (!list.exclude.some((x) => (x.text || x) === t)) list.exclude.unshift({ at: Date.now(), text: t, url: "", manual: true, web: m.by || true }); }
+              else list.rule.unshift({ at: Date.now(), rule: a.text, request: "웹에서 직접 입력", car: "", cafe: "", url: "", manual: true, web: m.by || true });
+            }
+            for (const d of m.rules.del || []) list[d.kind] = list[d.kind].filter((x) => !(x && Number(x.at) === d.at));
+            if (m.rules.clearLearned) { list.learned = []; list.pptLearned = []; list.pptPick = []; }
+            await chrome.storage.local.set({ pptRules: list.rule, captureExcludes: list.exclude, learned: list.learned, pptLearned: list.pptLearned, pptPickLearned: list.pptPick, learnedUpdatedAt: Date.now(), pptLearnedUpdatedAt: Date.now() });
+          }
           if (m.wkset) {
             const set = {};
             if (m.wkset.auto) set.weeklyAuto = { on: !!m.wkset.auto.on, time: m.wkset.auto.time || "16:00" }; // background 가 바뀐 것을 보고 알람을 다시 맞춤
