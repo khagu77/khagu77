@@ -110,7 +110,7 @@ export async function render(root, store) {
       <div class="page-head"><div><h1><span class="pr-ico"></span>PPT · RAW 작성 <span class="cl-day">· ${esc(day.date)} (${wd(day.date)}) 보고</span></h1>
         <p>그날 최종본 PPT 를 열어 글마다 내용과 캡처를 보여 줘요. 최종본 = 전체 PPT 첨부 > 담당자 수정본 > 시스템 작성본.</p></div>
         <div class="actions"><select class="input" id="prDay" title="다른 보고 날짜">${days.slice(0, 60).map((x) => `<option value="${x.date}" ${x === day ? "selected" : ""}>${x.date} (${wd(x.date)}) · ${fmtNum(x.f.count || 0)}건</option>`).join("")}</select></div></div>
-      <div class="card cl-note">🧩 캡처·AI 요약은 아직 <b>일일동향 확장 프로그램</b>(네이버 로그인된 수집용 PC 크롬)이 해요. 그 작성 기록으로 PPT·RAW 는 여기서도 만들어 저장할 수 있어요 — 저장하면 확장(1.10.177 이상)이 1분 안에 가져가 자기 보관함에 넣어서 최종본이 갈라지지 않아요.</div>
+      <div class="card cl-note">🧩 캡처·AI 요약은 수집 PC 의 일일동향 확장이 해요. 여기서 만든 PPT·RAW 는 그날 보관함에 저장되고 확장에도 1분 안에 들어가요.</div>
       <div class="pr-top">
         <div class="card"><h3>📦 그날 파일</h3>
           <div class="pr-file"><span class="badge ${day.f.kind === "system" ? "b-neu" : "b-daily"}">${PPT_KIND[day.f.kind] || esc(day.f.kind)}</span>${day.f.partial ? ` <span class="badge b-neu">일부</span>` : ""} <b>${esc(day.f.name)}</b> <span class="hint">${fmtNum(day.f.count || 0)}건 · ${dtm(day.f.at)}</span></div>
@@ -118,9 +118,9 @@ export async function render(root, store) {
         <div class="card"><h3>📊 작성 정보</h3>
           <div class="pr-kv"><span>보고 필요</span><b class="dd-red">${fmtNum(day.f.count || 0)}건</b><span>수집</span><b>${run ? `${fmtNum(run.count || 0)}건 · ${dtm(run.finishedAt)}` : "-"}</b><span>소요</span><b>${cost && cost.ms ? `${Math.round(cost.ms / 1000)}초` : "-"}</b><span>AI 비용</span><b>${cost && cost.usd ? `$${cost.usd.toFixed(2)} · AI 호출 ${cost.calls}회` : "-"}</b></div></div>
       </div>
-      <div class="card"><div class="pr-bar" style="margin:0"><h3>📝 웹에서 만들기 <span class="sub">확장과 같은 규칙</span></h3>
-        <div class="actions"><button class="btn sm" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>🧪 PPT 시험</button><button class="btn sm" id="prTestRaw">🧪 RAW 시험</button>${canSave ? `<button class="btn sm primary" data-save="ppt" ${details.some((x) => x.fields) ? "" : "disabled"}>💾 PPT 저장</button><button class="btn sm primary" data-save="raw">💾 RAW 저장</button>` : ""}</div></div>
-        <p class="hint" style="margin:6px 0 0">${details.some((x) => x.fields) ? `작성 기록이 있는 ${details.filter((x) => x.fields).map((x) => `No.${x.no}`).join(", ")} 로 만들어요. 카드에서 고친 칸·고른 캡처가 그대로 들어가요.` : "이 날은 작성 기록(캡처·요약)이 없어 PPT 는 만들 수 없어요."}<br>🧪 시험 = 받기만 · 💾 저장 = 파일을 받고, 확장 보관함의 그날 <b>시스템 작성본</b>·<b>RAW</b> 를 이걸로 바꿔요 (확장이 1분 안에 가져감 · 다음 날 RAW 는 이 파일에 이어 붙음 · 담당자 수정본·전체 PPT 가 있으면 최종본은 그대로).</p>
+      <div class="card"><div class="pr-bar" style="margin:0"><h3>📝 PPT · RAW 만들기 <span class="sub">카드에서 고친 칸·고른 캡처 그대로</span></h3>
+        <div class="actions">${canSave ? `<button class="btn primary" data-save="ppt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들기</button><button class="btn primary" data-save="raw">📊 RAW 만들기</button>` : `<button class="btn" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 받기</button><button class="btn" id="prTestRaw">📊 RAW 받기</button>`}</div></div>
+        ${details.some((x) => x.fields) ? "" : `<p class="hint" style="margin:6px 0 0">이 날은 작성 기록(캡처·요약)이 없어 PPT 는 만들 수 없어요.</p>`}
         <div class="pr-dir" id="prDir" style="margin:6px 0 0">${dirHtml()}</div>
         <p class="hint dd-red" id="prPending" style="margin:4px 0 0">${pendingHtml()}</p></div>
       <div class="card" id="prLearn"><div class="pr-bar" style="margin:0"><h3>🎓 수정본 PPT 학습 <span class="sub">고친 글자·이미지 배치를 익혀 다음 작성부터 같은 수정이 안 나오게</span></h3>
@@ -144,7 +144,7 @@ export async function render(root, store) {
     for (const [k, c] of Object.entries(lp.crop || {})) now.push(`${k === "header" ? "제목 캡처" : "첨부 사진"} 자르기(위 ${Math.round(c.t * 100)}%·아래 ${Math.round(c.b * 100)}%·왼 ${Math.round(c.l * 100)}%·오른 ${Math.round(c.r * 100)}%)`);
     const m = learnMem;
     let out = `<p class="hint" style="margin:8px 0 0">지금 적용 중인 배치 규칙: ${now.length ? `<b>${now.map(esc).join(" · ")}</b>` : "없음 (같은 방향으로 3번 넘게 고치면 생겨요)"}${m ? ` · 학습 메모 ${fmtNum((m.pptLearned || []).length)}건 · 확정 예시 ${fmtNum((m.pptExamples || []).length)}건 · 배치 견본 ${fmtNum((m.layoutSamples || []).length)}건 · 담당자 규칙 ${fmtNum((m.pptRules || []).length)}개` : ""}</p>
-      <p class="hint" style="margin:4px 0 0">올리면 먼저 <b>무엇을 배울지 보여 줘요</b>. 맞으면 💾 학습 저장 — 확장 '수정한 PPT 올리기'와 똑같이 학습 메모·확정 예시·배치 견본에 넣고 이 파일을 그날 <b>담당자 수정본(최종본)</b>으로 보관해요 (확장이 1분 안에 가져가 자기 기록에 합쳐서 규칙이 갈라지지 않음).</p>`;
+      <p class="hint" style="margin:4px 0 0">올리면 배울 내용을 먼저 보여 줘요. 맞으면 💾 학습 저장 → 그날 <b>담당자 수정본(최종본)</b>으로 보관되고 확장에도 1분 안에 들어가요.</p>`;
     if (learnBusy) out += `<p class="hint" style="margin-top:8px">${esc(learnBusy)}</p>`;
     const r = learnRes;
     if (r) {
@@ -324,7 +324,7 @@ export async function render(root, store) {
   }
   let dirName = null;
   const dirHtml = () => (SaveDir.canPick()
-    ? `<span class="hint">📁 저장 위치: <b>${dirName ? esc(dirName) : "처음 만들 때 한 번 골라요"}</b> · 확장과 같게 그 폴더 바로 안에 · PPT 는 본 보고서·'_시스템 작성본' 모두 같은 이름에 덮어씀</span>${dirName ? ` <button class="btn sm ghost" id="prDirPick">바꾸기</button>` : ""}`
+    ? `<span class="hint">📁 저장 위치: <b>${dirName ? esc(dirName) : "처음 만들 때 한 번 골라요"}</b></span>${dirName ? ` <button class="btn sm ghost" id="prDirPick">바꾸기</button>` : ""}`
     : `<span class="hint">📁 저장 위치: 다운로드 폴더 (폴더에 바로 저장은 크롬·엣지에서만 돼요)</span>`);
   const drawDir = () => { const el = body.querySelector("#prDir"); if (el) el.innerHTML = dirHtml(); };
   SaveDir.where("ppt").then((n) => { dirName = n; drawDir(); }).catch(() => {});
