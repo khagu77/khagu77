@@ -112,7 +112,7 @@ export async function render(root, store) {
         <div class="actions"><select class="input" id="prDay" title="다른 보고 날짜">${days.slice(0, 60).map((x) => `<option value="${x.date}" ${x === day ? "selected" : ""}>${x.date} (${wd(x.date)}) · ${fmtNum(x.f.count || 0)}건</option>`).join("")}</select></div></div>
       <div class="card cl-note">🧩 캡처·AI 요약은 수집 PC 의 일일동향 확장이 해요. 여기서 만든 PPT·RAW 는 그날 보관함에 저장되고 확장에도 1분 안에 들어가요.</div>
       <div class="pr-top">
-        <div class="card"><h3>📦 오늘 보고용 PPT · RAW</h3>
+        <div class="card"><h3>📦 오늘 보고용 PPT · RAW 엑셀 파일</h3>
           <div class="pr-file"><span class="badge ${day.f.kind === "system" ? "b-neu" : "b-daily"}">${PPT_KIND[day.f.kind] || esc(day.f.kind)}</span>${day.f.partial ? ` <span class="badge b-neu">일부</span>` : ""} <b>${esc(day.f.name)}</b> <span class="hint">${fmtNum(day.f.count || 0)}건 · ${dtm(day.f.at)}</span></div>
           <div class="dd-acts" style="margin-top:10px">${canSave ? `${details.some((x) => x.fields) ? `<button class="btn primary" data-save="ppt">📄 PPT</button>` : `<button class="btn primary" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}" title="작성 기록이 없어 새로 만들 수 없는 날 · 보관된 최종본을 받아요">📄 PPT 받기</button>`}<button class="btn primary" data-save="raw">📊 RAW</button>` : `${details.some((x) => x.fields) ? `<button class="btn" id="prTestPpt">📄 PPT</button>` : `<button class="btn" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}">📄 PPT 받기</button>`}<button class="btn" id="prTestRaw">📊 RAW</button>`}</div>
           ${canSave ? `<div class="pr-warn">⚠ 아래 미리보기에서 수정 후 누르면 <b>새로 만들어 받고, 그날 파일을 바꿔요</b> (같은 이름에 덮어씀 · 폴더의 파일도 바뀜)</div>` : ""}
