@@ -169,7 +169,7 @@ export async function dailyDbIndex() {
     weeks: withFile(weeks, "weekly", "idb/weeklyHistory.json"), months: withFile(months, "moFile", "idb/moHistory.json"),
     files: files.filter((f) => !f.name.startsWith("web/")).length, size, last,
     costLog: costLog && typeof costLog === "object" ? costLog : {},
-    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "", priorityCars: st.priorityCars || "", weeklyName: typeof weeklyName === "string" ? weeklyName : "", weeklyAuto: weeklyAuto && typeof weeklyAuto === "object" ? { on: !!weeklyAuto.on, time: String(weeklyAuto.time || "16:00").slice(0, 5) } : { on: false, time: "16:00" } },
+    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "", priorityCars: st.priorityCars || "", autoRun: !!st.autoRun, autoRunTime: String(st.autoRunTime || "").slice(0, 5), rangeStartTime: String(st.rangeStartTime || "").slice(0, 5), cutoffTime: String(st.cutoffTime || "").slice(0, 5), workdayReport: !!st.workdayReport, collectOnHolidays: !!st.collectOnHolidays, weeklyName: typeof weeklyName === "string" ? weeklyName : "", weeklyAuto: weeklyAuto && typeof weeklyAuto === "object" ? { on: !!weeklyAuto.on, time: String(weeklyAuto.time || "16:00").slice(0, 5) } : { on: false, time: "16:00" } },
     moOverride, safety: safetyDays, safetyAt: safety?.at || 0,
   };
 }

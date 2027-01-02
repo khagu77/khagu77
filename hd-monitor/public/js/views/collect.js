@@ -43,7 +43,7 @@ export async function render(root, store) {
   // 기본 수집 기간: 확장 수집 화면과 같게 (전일 기준 시각 ~ 금일 기준 시각 · 근무일 보고서 모드면 오늘이 근무일일 때 직전 근무일부터)
   //  설정(기준 시각·근무 요일·휴일)은 수집 PC 확장이 올린 것 · 끝이 아직 안 왔으면 지금까지
   let dset = null;
-  store.be.dailySettings?.({ op: "get" }).then((r) => { dset = (r && r.settings) || null; const el = body.querySelector("#clPc"); if (el && !(document.activeElement && /clPc[SEB]/.test(document.activeElement.id))) el.innerHTML = pcHtml(); }).catch(() => {});
+  store.be.dailySettings?.({ op: "get" }).then((r) => { dset = (r && r.settings) || null; drawAuto(); const el = body.querySelector("#clPc"); if (el && !(document.activeElement && /clPc[SEB]/.test(document.activeElement.id))) el.innerHTML = pcHtml(); }).catch(() => {});
   function defRange() {
     const s = dset || {};
     const hm = (v) => { const m = String(v || "07:30").match(/^(\d{1,2}):(\d{2})/); return m ? [+m[1], +m[2]] : [7, 30]; };
@@ -59,6 +59,32 @@ export async function render(root, store) {
     if (end > now) end = now;
     return { start, end };
   }
+  // 자동 수집 상태 줄 (담당자 요청 2027-01-02: 자동 수집 중인지 · 몇 시에 · 어떤 조건인지 · 아니면 직접 수집하라고 눈에 띄게)
+  function autoHtml() {
+    const cal = (idx && idx.cal) || {};
+    const st = { ...cal, ...(dset || {}) };
+    const now = pc && pc.now ? pc.now : Date.now();
+    const online = !!(pc && pc.pc && now - pc.pc.at < 3 * 60e3);
+    const live = pc && pc.live && pc.live.running && now - pc.live.at < 10 * 60e3 ? pc.live : null;
+    if (live) return `<div class="cl-auto run"><b>⏳ 지금 수집 중</b><span>${fmtNum(live.n || 0)}건 모음${live.range ? ` · ${dtm(live.range.start)} ~ ${dtm(live.range.end)}` : ""} · ${esc(live.msg || "")}</span></div>`;
+    if (!pc && !dset && !idx) return "";
+    const time = st.autoRunTime || "";
+    const cond = [`전일 ${esc(st.rangeStartTime || "-")} ~ 금일 ${esc(st.cutoffTime || "-")}`, st.workdayReport ? "근무일 보고서 모드 (휴일 것은 다음 근무일에 합침)" : "", st.collectOnHolidays ? "주말·휴일에도 미리 수집" : "주말·휴일엔 쉼"].filter(Boolean).join(" · ");
+    const setLink = `<a class="btn sm ghost" href="#/dset">설정 바꾸기</a>`;
+    if (!st.autoRun || !/^\d{2}:\d{2}$/.test(time)) return `<div class="cl-auto off"><b>⚠ 자동 수집 꺼짐</b><span>매일 자동으로 모으지 않아요 — 오른쪽 🖥 수집 PC 에서 <b>▶ 수집 시작</b>으로 직접 수집해 주세요</span>${setLink}</div>`;
+    // 다음 자동 수집 때: 휴일에 쉬면 다음 근무일 시각으로
+    const wd = String(st.workdays || "1,2,3,4,5").split(",").map((x) => +x);
+    const hol = new Set(String(st.holidays || "").split(/\n/).map((l) => (l.match(/\d{4}-\d{2}-\d{2}/) || [])[0]).filter(Boolean));
+    const work = (d) => wd.includes(d.getDay()) && !hol.has(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+    const [hh, mm] = time.split(":").map(Number);
+    let next = null;
+    for (let i = 0; i < 20 && !next; i++) { const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0); if (d.getTime() > now && (st.collectOnHolidays || work(d))) next = d; }
+    const WDs = ["일", "월", "화", "수", "목", "금", "토"];
+    const nextTxt = next ? `${next.getMonth() + 1}/${next.getDate()}(${WDs[next.getDay()]}) ${time}` : "-";
+    if (!online) return `<div class="cl-auto warn"><b>⚠ 자동 수집 켜짐 · 그런데 수집 PC 연결 안 됨</b><span>매일 ${esc(time)} · ${cond} — PC·크롬이 꺼져 있으면 돌지 않아요. 다음 예정 ${nextTxt}</span>${setLink}</div>`;
+    return `<div class="cl-auto on"><b>✅ 자동 수집 켜짐 · 매일 ${esc(time)}</b><span>${cond} · <b>다음 자동 수집 ${nextTxt}</b></span>${setLink}</div>`;
+  }
+  const drawAuto = () => { const el = body.querySelector("#clAuto"); if (el) el.innerHTML = autoHtml(); };
   function pcHtml() {
     if (!pc) return `<h3>🖥 수집 PC</h3><p class="hint">상태 읽는 중…</p>`;
     const now = pc.now || Date.now();
@@ -93,6 +119,7 @@ export async function render(root, store) {
     const el = body.querySelector("#clPc");
     const focus = document.activeElement && el && el.contains(document.activeElement) && /clPc[SEB]/.test(document.activeElement.id);
     if (el && !focus) el.innerHTML = pcHtml();
+    drawAuto();
     const running = !!(pc && pc.live && pc.live.running && (pc.now || Date.now()) - pc.live.at < 10 * 60e3);
     const bar = root.querySelector("#clLiveBar");
     if (bar) {
@@ -171,6 +198,7 @@ export async function render(root, store) {
       <div class="page-head"><div><h1>📋 온라인 오전 일일동향 <span class="cl-day">· ${md(end)} (${WD[end.getDay()]})</span></h1>
         <p>관심 동호회 · 자동차 커뮤니티의 현대차·제네시스 부정 이슈(품질·응대·결품) · 수집 기간 ${run.range ? `${dtm(run.range.start)} ~ ${dtm(run.range.end)}` : "-"}</p></div>
         <div class="actions"><select class="input" id="clRun" title="다른 수집 기록 보기">${opts}</select><button class="btn" id="clReload">↻ 다시 읽기</button></div></div>
+      <div id="clAuto">${autoHtml()}</div>
       <div class="card cl-note cl-note2"><div>🧩 수집(네이버 읽기)은 로그인된 <b>수집용 PC 크롬의 일일동향 확장</b>이 해요. 오른쪽 🖥 수집 PC 에서 시작·중지하고 진행을 볼 수 있어요.
         <span class="hint">이 기록: ${dtm(meta.finishedAt)} 수집 · ${meta.startedAt ? dur(meta.finishedAt - meta.startedAt) : "-"} · AI 비용 ${meta.costUsd ? `$${meta.costUsd.toFixed(2)}` : "-"}${meta.auto ? " · 자동" : ""}${meta.solo ? " · 1인용" : ""}${meta.workdayReport ? " · 근무일 합본" : ""}</span></div>${store.isEditor() && !meta.solo && n((r) => r.report) ? `<button class="btn primary cl-xbig cl-pptgo" id="clPpt" title="이 기록의 보고 필요(G열 +) 글로 수집 PC 가 캡처·AI 요약 → PPT·RAW 저장">📄 보고 필요 ${fmtNum(n((r) => r.report))}건 PPT 보고서 작성 시작</button>` : ""}</div>
       <div class="cl-stats">${card("부정 이슈", `${fmtNum(rows.length)}건`, "red")}${card("보고 필요", `${fmtNum(n((r) => r.report))}건`, "amber")}${cats.map(([c, k]) => card(`${CAT[c][0]} ${c}`, `${fmtNum(k)}건`)).join("")}${card("🟪 안전 우려", `${fmtNum(n(isSafetyRow))}건`, "violet")}${card("🟨 노란색", `${fmtNum(n((r) => r.highlight))}건`, "yellow")}</div>

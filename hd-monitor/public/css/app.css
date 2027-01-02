@@ -3760,3 +3760,15 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .wk-set #wkAutoTime { width: 110px; }
 /* 일일동향 설정 저장 줄: 어두운 띠 대신 떠 있는 둥근 상자 (담당자 지적 2027-01-02: 우측 하단 어색) */
 .ds-bar { background: rgba(17, 24, 48, .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(125, 160, 255, .28); border-radius: 14px; padding: 10px 14px; bottom: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+/* 수집: 자동 수집 상태 줄 (2027-01-02) */
+.cl-auto { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 18px; margin: 0 0 14px; border-radius: 14px; font-size: 14px; border: 2px solid; }
+.cl-auto > b { font-size: 15.5px; white-space: nowrap; }
+.cl-auto > span { flex: 1; min-width: 260px; }
+.cl-auto.on { background: rgba(34, 197, 94, .12); border-color: rgba(34, 197, 94, .55); }
+.cl-auto.on > b { color: #4ade80; }
+.cl-auto.off { background: rgba(239, 68, 68, .13); border-color: rgba(239, 68, 68, .6); }
+.cl-auto.off > b { color: #f87171; }
+.cl-auto.warn { background: rgba(245, 158, 11, .13); border-color: rgba(245, 158, 11, .6); }
+.cl-auto.warn > b { color: #fbbf24; }
+.cl-auto.run { background: rgba(59, 130, 246, .15); border-color: rgba(96, 165, 250, .65); }
+.cl-auto.run > b { color: #93c5fd; }
