@@ -1896,3 +1896,16 @@ test("데일리 DB 웹 보관: 웹에서 고친 노란색·보고 필요 얹기"
   assert.equal(out[2], rows[2]); // 고치지 않은 줄은 그대로
   assert.equal(applyEdits(rows, {}), rows);
 });
+
+test("수집 중 실시간 결과: 칸·길이 정리, 이상한 주소 버림", async () => {
+  const { cleanLiveRun } = await import("../src/dailyBackup.js");
+  const r = cleanLiveRun({ id: "x", running: 1, done: "3", total: 55, evil: 1,
+    sources: [{ name: "투싼 패밀리", listed: 35, status: "본문 확인 중", extra: 1 }],
+    rows: [{ community: "투싼", title: "t".repeat(500), url: "javascript:alert(1)", date: 1700000000000, report: 1, apiKey: "k" }, { url: "https://cafe.naver.com/a/1", date: "x" }] });
+  assert.equal(r.running, true); assert.equal(r.done, 3); assert.equal(r.evil, undefined);
+  assert.deepEqual(Object.keys(r.sources[0]).sort(), ["cand", "issues", "listed", "name", "read", "status"]);
+  assert.equal(r.sources[0].listed, "35");
+  assert.equal(r.rows[0].url, ""); assert.equal(r.rows[0].title.length <= 160, true); assert.equal(r.rows[0].apiKey, undefined); assert.equal(r.rows[0].report, true);
+  assert.equal(r.rows[1].url, "https://cafe.naver.com/a/1"); assert.equal(r.rows[1].date, null);
+  assert.equal(cleanLiveRun({ rows: Array(900).fill({}) }).rows.length, 600);
+});

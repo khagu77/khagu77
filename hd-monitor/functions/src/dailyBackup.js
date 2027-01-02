@@ -40,7 +40,7 @@ export async function dailyBackup(req = {}, client = "") {
   if (req.op === "edits") return { edits: await listEdits() };
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
-  if (["cmd", "cmdDone", "live"].includes(req.op)) return collectForExt(req, client);
+  if (["cmd", "cmdDone", "live", "liveRun"].includes(req.op)) return collectForExt(req, client);
   if (["settingsEdit", "settingsEditDone"].includes(req.op)) return settingsForExt(req);
   // 새 PC 로 옮기기 (담당자 요청 2027-01-02: 일일동향 수집을 윈도우 PC 로): 웹 보관함 전체 목록 → 파일을 6MB 씩 받아 그 PC 크롬에 되살림
   // 서버 프롬프트 묶음 (배포 때 확장 가지 코드에서 뽑아 둔 것): 가진 것과 같으면 same
@@ -407,7 +407,32 @@ export async function collectForExt(req = {}, client = "") {
     await putJson(LIVE, { running: !!l.running, at: Number(l.at) || Date.now(), msg: clip(l.msg, 160), n: Number(l.n) || 0, done: Number(l.done) || 0, total: Number(l.total) || 0, range: l.range && Number.isFinite(+l.range.start) ? { start: +l.range.start, end: +l.range.end } : null });
     return { ok: true };
   }
+  if (req.op === "liveRun") {
+    await putJson(LIVE_RUN, cleanLiveRun(req.run));
+    return { ok: true };
+  }
   throw new Error("알 수 없는 요청");
+}
+
+// 수집 중 동호회별 진행·모은 글 (확장 1.10.193~ · 웹 수집 화면이 실시간으로 그림) — 칸·길이를 정해 두고 그 밖은 버림
+export const LIVE_RUN = "web/liveRun.json";
+export function cleanLiveRun(r = {}) {
+  const str = (v, n) => clip(v == null ? "" : String(v), n);
+  const num = (v) => (Number.isFinite(+v) ? +v : 0);
+  return {
+    id: str(r.id, 40), at: num(r.at) || Date.now(), running: !!r.running, done: num(r.done), total: num(r.total),
+    range: r.range && Number.isFinite(+r.range.start) ? { start: +r.range.start, end: +r.range.end } : null,
+    sources: (Array.isArray(r.sources) ? r.sources : []).slice(0, 200).map((x) => ({ name: str(x && x.name, 40), listed: str(x && x.listed, 8), cand: str(x && x.cand, 8), read: str(x && x.read, 8), issues: str(x && x.issues, 8), status: str(x && x.status, 40) })),
+    rows: (Array.isArray(r.rows) ? r.rows : []).slice(0, 600).map((x) => ({
+      community: str(x && x.community, 40), car: str(x && x.car, 40), category: str(x && x.category, 20), summary: str(x && x.summary, 200), title: str(x && x.title, 160),
+      url: /^https?:\/\//.test(String((x && x.url) || "")) ? str(x.url, 300) : "", date: Number.isFinite(+(x && x.date)) && x.date ? +x.date : null,
+      highlight: !!(x && x.highlight), report: !!(x && x.report), safety: !!(x && x.safety), leak: !!(x && x.leak),
+      views: x && x.views != null && Number.isFinite(+x.views) ? +x.views : null, ccount: x && x.ccount != null && Number.isFinite(+x.ccount) ? +x.ccount : null, year: str(x && x.year, 10),
+    })),
+  };
+}
+export async function liveRunGet() {
+  return (await readJson(LIVE_RUN)) || null;
 }
 
 // ── 웹 일일동향 설정 (담당자 요청 2027-01-02: 확장 설정을 웹에서 보고 고치기) ──

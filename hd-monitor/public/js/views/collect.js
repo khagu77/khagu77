@@ -17,6 +17,8 @@ export async function render(root, store) {
   root.innerHTML = `<div id="clLiveBar"></div><div id="clBody"><div class="card"><p class="hint">수집 기록을 읽는 중…</p></div></div>`;
   const body = root.querySelector("#clBody");
   let idx = null, run = null, runId = null;
+  // 수집 중에는 지난 기록 대신 지금 모으는 글을 동호회별로 실시간 (확장 1.10.193~ 이 15~20초마다 올림)
+  let liveMode = false, liveRun = null, savedRun = null;
   const f = { cat: "", report: false, yellow: false, safety: false, q: "" };
 
   async function load(id) {
@@ -26,7 +28,8 @@ export async function render(root, store) {
       if (!runs.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 수집 기록이 없어요.</p></div>`; return; }
       runId = id || runId || runs[0].id;
       const want = runId;
-      run = await cachedRun(store.be, runId, (v) => { if (runId === want && !busyEdit) { run = v; draw(); } }, runId === runs[0].id);
+      run = await cachedRun(store.be, runId, (v) => { if (runId === want && !busyEdit && !liveMode) { run = v; draw(); } }, runId === runs[0].id);
+      if (liveMode) return;
      
       draw();
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">수집 기록을 읽지 못했어요: ${esc(e.message)}</p></div>`; }
@@ -94,9 +97,44 @@ export async function render(root, store) {
       bar.innerHTML = l ? `<div class="cl-livebar"><div class="cl-prog${l.total ? "" : " ind"}"><i style="width:${l.total ? pct : 100}%"></i></div><span class="cl-spin"></span><b>부정 이슈 수집 중 · ${l.total ? `${fmtNum(l.done)} / ${fmtNum(l.total)}곳` : "준비 중"} · 지금까지 ${fmtNum(l.n || 0)}건</b>${l.range ? `<span class="hint">${dtm(l.range.start)} ~ ${dtm(l.range.end)}</span>` : ""}<small>수집 PC: ${esc(l.msg || "")} (${ago(l.at)})</small></div>`
         : c && c.op === "start" ? `<div class="cl-livebar wait"><span class="cl-spin"></span><b>시작 요청을 보냈어요</b> · 수집 PC 가 1분 안에 시작해요 (${ago(c.at)})</div>` : "";
     }
+    if (running) {
+      try { const lr = (await store.be.dailyCollect({ op: "liveRun" })).run; if (lr && lr.rows && (lr.running || lr.at >= pc.live.at - 60e3)) { liveRun = lr; if (!liveMode) { savedRun = run; liveMode = true; } liveDraw(); } } catch { /* 다음에 */ }
+    } else if (liveMode) { liveMode = false; liveRun = null; run = savedRun; }
     if (wasRunning && !running) { idx = null; forget(); toast("수집이 끝났어요 — 새 기록을 불러와요", "ok"); runId = null; load(null); }
     wasRunning = running;
     pcTimer = setTimeout(pollPc, running || (pc && pc.cmd) ? 8000 : 30000);
+  }
+
+  function liveDraw() {
+    const lr = liveRun;
+    if (!lr) return;
+    run = { rows: (lr.rows || []).map((r) => ({ ...r, date: r.date ? new Date(r.date) : null })), range: lr.range };
+    const rows = run.rows;
+    const n = (fn) => rows.filter(fn).length;
+    const card = (label, v, cls = "") => `<div class="card cl-stat ${cls}"><span>${label}</span><b>${v}</b></div>`;
+    const cats = ["품질", "응대", "결품"].map((c) => [c, n((r) => r.category === c)]);
+    const stc = (t) => (/^실패/.test(t) ? "fail" : /^본문 확인/.test(t) ? "reading" : /^판정/.test(t) ? "judging" : /^(글 목록|후보)/.test(t) ? "listing" : /^완료/.test(t) ? "done" : /^(건너뜀|중지)/.test(t) ? "skip" : "wait");
+    const src = lr.sources || [];
+    const active = src.filter((x) => /^(본문|판정|글 목록|후보)/.test(x.status));
+    const scrollY = window.scrollY, pcFocus = document.activeElement && /clPc[SE]/.test(document.activeElement.id || "");
+    if (pcFocus) return; // 수집 PC 칸을 고치는 중엔 그리지 않음
+    const wasOpen = body.querySelector("#clSrc")?.open;
+    body.innerHTML = `
+      <div class="page-head"><div><h1>⏳ 지금 수집 중 <span class="cl-day">· 실시간</span></h1>
+        <p>수집 기간 ${lr.range ? `${dtm(lr.range.start)} ~ ${dtm(lr.range.end)}` : "-"} · 모인 글이 동호회별로 바로 보여요 (${ago(lr.at)} 기준 · 약 20초마다 새로) · 노란색·보고 필요 고치기는 수집이 끝난 뒤에</p></div></div>
+      <div class="cl-stats">${card("지금까지 부정 이슈", `${fmtNum(rows.length)}건`, "red")}${card("보고 필요", `${fmtNum(n((r) => r.report))}건`, "amber")}${cats.map(([c, k]) => card(`${CAT[c][0]} ${c}`, `${fmtNum(k)}건`)).join("")}${card("🟪 안전 우려", `${fmtNum(n(isSafetyRow))}건`, "violet")}${card("🟨 노란색", `${fmtNum(n((r) => r.highlight))}건`, "yellow")}</div>
+      <div class="cl-grid">
+        <div class="card cl-main">
+          <details class="cl-src" id="clSrc" ${wasOpen === false ? "" : "open"}><summary><b>동호회별 진행</b> · ${fmtNum(lr.done || 0)} / ${fmtNum(lr.total || src.length)}곳 끝${active.length ? ` · 지금 ${active.map((x) => esc(x.name)).join(", ")}` : ""}</summary>
+            <div class="dd-wrap"><table class="tbl cl-srct"><thead><tr><th>수집할 곳</th><th>목록</th><th>후보</th><th>본문 확인</th><th>부정 이슈</th><th>상태</th></tr></thead><tbody>
+            ${src.map((x) => `<tr class="${/^(본문|판정|글 목록|후보)/.test(x.status) ? "on" : ""}"><td>${esc(x.name)}</td><td>${esc(x.listed)}</td><td>${esc(x.cand)}</td><td>${esc(x.read)}</td><td><b>${esc(x.issues)}</b></td><td><span class="st-badge st-${stc(x.status)}">${esc(x.status || "대기")}</span></td></tr>`).join("")}
+            </tbody></table></div></details>
+          <div id="clTable"></div>
+        </div>
+        <div class="cl-side"><div class="card" id="clPc">${pcHtml()}</div></div>
+      </div>`;
+    table();
+    window.scrollTo(0, scrollY);
   }
 
   function draw() {
@@ -145,12 +183,12 @@ export async function render(root, store) {
   }
 
   function table() {
-    const q = f.q.trim().toLowerCase();
+    const q = liveMode ? "" : f.q.trim().toLowerCase();
     const all = run.rows || [];
-    const list = all.map((r, i) => [r, i]).filter(([r]) => (!f.cat || r.category === f.cat) && (!f.report || r.report) && (!f.yellow || r.highlight) && (!f.safety || isSafetyRow(r))
+    const list = liveMode ? all.map((r, i) => [r, i]) : all.map((r, i) => [r, i]).filter(([r]) => (!f.cat || r.category === f.cat) && (!f.report || r.report) && (!f.yellow || r.highlight) && (!f.safety || isSafetyRow(r))
       && (!q || `${r.car} ${r.summary} ${r.title} ${r.community}`.toLowerCase().includes(q)));
     const hot = (r) => (r.views || 0) >= 1000 || (r.ccount || 0) >= 20;
-    const ed = store.isEditor();
+    const ed = store.isEditor() && !liveMode;
     const el = body.querySelector("#clTable");
     // 한 페이지에 모두 (담당자 요청 2027-01-02)
     el.innerHTML = list.length ? `<p class="hint" style="margin:0 0 6px">${fmtNum(list.length)}건</p><div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용 · URL</th><th>조회·댓글</th><th>노란색</th><th>보고</th></tr></thead><tbody>

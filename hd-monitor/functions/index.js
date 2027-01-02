@@ -606,6 +606,7 @@ export const dailyCollect = onCall({ timeoutSeconds: 30, memory: "256MiB" }, wra
   const m = await import("./src/dailyBackup.js");
   const op = req.data?.op;
   if (op === "status") { await requireUser(req); return m.collectStatus(); }
+  if (op === "liveRun") { await requireUser(req); return { run: await m.liveRunGet() }; }
   const u = await requireUser(req, "editor");
   return m.collectCmd(req.data || {}, u.name || u.uid);
 }));
