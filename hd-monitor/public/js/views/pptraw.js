@@ -123,7 +123,7 @@ export async function render(root, store) {
         <div class="card"><h3>📊 작성 정보</h3>
           <div class="pr-kv"><span>보고 필요</span><b class="dd-red">${fmtNum(day.f.count || 0)}건</b><span>수집</span><b>${run ? `${fmtNum(run.count || 0)}건 · ${dtm(run.finishedAt)}` : "-"}</b><span>소요</span><b>${cost && cost.ms ? `${Math.round(cost.ms / 1000)}초` : "-"}</b><span>AI 비용</span><b>${cost && cost.usd ? `$${cost.usd.toFixed(2)} · AI 호출 ${cost.calls}회` : "-"}</b></div></div>
       </div>
-      <div class="pr-bar"><h3>PPT 미리보기 <span class="sub">${loading ? "읽는 중…" : `${details.length}장`}</span></h3><span class="hint">글마다 카드 한 장 = 슬라이드 한 장</span>
+      <div class="pr-bar"><h3>PPT 미리보기 <span class="sub">${loading ? "읽는 중…" : `${details.length}장${details.some((x) => x.vis) ? ` · 캡처 골라 보기 가능: ${details.filter((x) => x.vis).map((x) => `No.${x.no}`).join(", ")}` : " · 캡처 보관 없음"}`}</span></h3><span class="hint">글마다 카드 한 장 = 슬라이드 한 장</span>
         <div class="actions"><button class="btn sm" id="prOpenAll">모두 펼치기</button><button class="btn sm ghost" id="prCloseAll">모두 접기</button></div></div>
       ${err ? `<div class="card"><p class="hint">${esc(err)}</p></div>` : ""}
       <div id="prCards">${loading ? `<div class="card"><p class="hint">PPT 를 여는 중…</p></div>` : details.map(card).join("")}</div>`;
@@ -141,7 +141,7 @@ export async function render(root, store) {
         ${f2("조회수", esc(x.views))}${f2("댓글수", esc(x.commentCount))}
         ${f2(`본문 요약 <small>${[...(x.body || "")].length}자</small>`, esc(x.body), "w")}${f2(`댓글 반응 <small>${[...(x.reaction || "")].length}자</small>`, esc(x.reaction), "w")}
         ${f2("요약표 내용", esc(x.short))}${f2("신규/중복", esc(x.duplicate))}${f2("입고/운행지역", esc(x.region))}${f2("집중관리고객", esc(x.focus))}
-        ${x.vis ? shots(x, i) : `<div class="pr-f w"><span>캡처 <small>${(x.imgs || []).length}장</small></span><div class="pr-thumbs">${x.imgs && x.imgs.length ? x.imgs.map((im, k) => `<button class="pr-th" data-zoom="img" data-i="${i}" data-k="${k}" title="눌러서 크게 · ${esc(im.name)}"><img src="${im.url}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">캡처 그림 없음</span>`}</div></div>`}
+        ${x.vis ? shots(x, i) : `<div class="pr-f w"><span>캡처 <small>${(x.imgs || []).length}장</small></span><div class="pr-thumbs"><p class="hint" style="width:100%;margin:0 0 4px">이 글은 작성할 때 찍은 캡처(댓글 전부)가 보관돼 있지 않아, PPT 에 들어간 그림만 보여요.</p>${x.imgs && x.imgs.length ? x.imgs.map((im, k) => `<button class="pr-th" data-zoom="img" data-i="${i}" data-k="${k}" title="눌러서 크게 · ${esc(im.name)}"><img src="${im.url}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">캡처 그림 없음</span>`}</div></div>`}
       </div><div class="pr-side"><button class="pr-slidebtn" data-zoom="slide" data-i="${i}" title="눌러서 크게 보기">${slideHtml(x.view, x)}</button><p class="hint">${x.vis ? "고른 캡처로 실제 PPT 배치 규칙대로 · 누르면 크게" : "실제 PPT 에 앉혀진 모양 · 누르면 크게"}</p></div></div>` : ""}
     </div>`;
   }
