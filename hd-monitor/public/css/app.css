@@ -3799,3 +3799,4 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .mo-rf { border: 1px solid var(--line-2); background: rgba(255,255,255,.06); border-radius: 7px; padding: 0 5px; margin-right: 5px; cursor: pointer; font-size: 12px; line-height: 20px; }
 .mo-rf:hover { border-color: var(--brand); background: rgba(125,160,255,.16); }
 .mo-rf[disabled] { opacity: .45; pointer-events: none; }
+.pv-slide .pv-hl { background: #fef3c7 !important; outline: 2px solid #f59e0b; outline-offset: -2px; }

@@ -198,15 +198,15 @@ export async function render(root, store) {
     const fireL = lines(d.fireNotes);
     const cafesNote = (notes.cafes && notes.cafes[0] ? notes.cafes[0] : "").replace(/\d{2}(?=\s*년)/, yy).replace(/\d{1,2}(?=\s*월)/, String(m)).replace(/\d+(?=\s*개)/, v("cafes") || "$&");
     return `<div class="pv-title">■ ‘${yy}.${m}월 온라인 여론 동향 정리 <small>(‘${String(start.getFullYear()).slice(2)}.${md(start)} ~ ‘${yy}.${md(end)})</small></div>
-      <div class="pv-row"><div class="pv-lab">개요</div><div class="pv-ov">${ov.length ? ov.map((t) => `<div>○ ${esc(t)}</div>`).join("") : '<span class="pv-empty">④ 에서 개요를 써 주세요</span>'}</div></div>
+      <div class="pv-row"><div class="pv-lab">개요</div><div class="pv-ov" data-pk="ov1">${ov.length ? ov.map((t) => `<div>○ ${esc(t)}</div>`).join("") : '<span class="pv-empty">④ 에서 개요를 써 주세요</span>'}</div></div>
       <table class="pv-t"><colgroup><col style="width:24%"><col style="width:15%"><col style="width:15%"><col></colgroup>
         <tr><th>항 목</th><th>${y}년 ${m}월</th><th>${pm}월</th><th>내 용</th></tr>
-        <tr><td>온라인 상시 모니터링 (오전)</td><td class="cur">${num("online", "건")}</td><td class="prv">${pnum("online", "건")}</td><td class="txt">${issues.length ? list(issues) : '<div class="plain pv-empty">④ 주요 이슈</div>'}</td></tr>
-        <tr><td>차량 화재 / 급발진</td><td class="cur">${num("fire", "건")}</td><td class="prv">${pnum("fire", "건")}</td><td class="txt">${list(fireL)}</td></tr>
-        <tr><td>모니터링 시스템 수집</td><td class="cur">${num("collect", "건")}</td><td class="prv">${pnum("collect", "건")}</td><td class="txt">${list(notes.collect || [], true)}</td></tr>
-        <tr><td>모니터링 동호회</td><td class="cur">${num("cafes", "개")}</td><td class="prv">${pnum("cafes", "개")}</td><td class="txt">${cafesNote ? list([cafesNote]) : list([])}</td></tr>
-        <tr><td>유튜브 채널</td><td class="cur">${num("youtube", "건")}</td><td class="prv">${pnum("youtube", "건")}</td><td class="txt">${list(notes.youtube || [])}</td></tr>
-        <tr><td>번외 추가 요청 보고</td><td class="cur">${num("extraCount", "회")}</td><td class="prv">${pnum("extraCount", "회")}</td><td class="txt">${list(ex)}</td></tr>
+        <tr><td>온라인 상시 모니터링 (오전)</td><td class="cur" data-pk="online">${num("online", "건")}</td><td class="prv">${pnum("online", "건")}</td><td class="txt" data-pk="issues">${issues.length ? list(issues) : '<div class="plain pv-empty">④ 주요 이슈</div>'}</td></tr>
+        <tr><td>차량 화재 / 급발진</td><td class="cur" data-pk="fire">${num("fire", "건")}</td><td class="prv">${pnum("fire", "건")}</td><td class="txt" data-pk="fireNotes">${list(fireL)}</td></tr>
+        <tr><td>모니터링 시스템 수집</td><td class="cur" data-pk="collect">${num("collect", "건")}</td><td class="prv">${pnum("collect", "건")}</td><td class="txt">${list(notes.collect || [], true)}</td></tr>
+        <tr><td>모니터링 동호회</td><td class="cur" data-pk="cafes">${num("cafes", "개")}</td><td class="prv">${pnum("cafes", "개")}</td><td class="txt" data-pk="cafes">${cafesNote ? list([cafesNote]) : list([])}</td></tr>
+        <tr><td>유튜브 채널</td><td class="cur" data-pk="youtube">${num("youtube", "건")}</td><td class="prv">${pnum("youtube", "건")}</td><td class="txt">${list(notes.youtube || [])}</td></tr>
+        <tr><td>번외 추가 요청 보고</td><td class="cur" data-pk="extraCount extras">${num("extraCount", "회")}</td><td class="prv">${pnum("extraCount", "회")}</td><td class="txt" data-pk="extras">${list(ex)}</td></tr>
       </table>`;
   }
   function pv2() {
@@ -220,10 +220,10 @@ export async function render(root, store) {
       return `<div class="pv2-cap">${cap}</div><table class="pv-t s"><tr><th>${head}</th><th>${m}월</th><th>비율</th><th>${pm}월</th></tr>${list.map((c, i) => `<tr class="${top && i < n5 ? `t5${i === 0 ? " t5-first" : ""}${i === n5 - 1 ? " t5-last" : ""}` : ""}"><td>${esc(c.code || c.name)}</td><td>${c.cur}</td><td class="r">${pct(c.cur, st.total, dg)}</td><td>${c.prev}</td></tr>`).join("")}<tr class="sum"><td>합계</td><td>${st.total}</td><td>${pct(st.total, st.total, dg)}</td><td>${prevT}</td></tr></table>`;
     };
     return `<div class="pv-title">■ ‘${yy}.${m}월 온라인 여론 동향 정리 <small>(‘${String(start.getFullYear()).slice(2)}.${md(start)} ~ ‘${yy}.${md(end)})</small></div>
-      <div class="pv-row"><div class="pv-lab">개요</div><div class="pv-ov">${ov ? `○ ${esc(ov)}` : '<span class="pv-empty">④ 에서 2페이지 개요를 써 주세요</span>'}</div></div>
+      <div class="pv-row"><div class="pv-lab">개요</div><div class="pv-ov" data-pk="ov2">${ov ? `○ ${esc(ov)}` : '<span class="pv-empty">④ 에서 2페이지 개요를 써 주세요</span>'}</div></div>
       <div class="pv2-body"><div>${tbl("이슈 보고 內 차종 별 비율", "차종", st.cars, 2, true)}</div><div>${tbl("이슈 보고 內 카테고리 비율", "이슈 항목", st.cats, 2, false)}<div style="height:6px"></div>${tbl("이슈 보고 內 채널 별 비율", "채널", st.chans, 0, false)}</div></div>`;
   }
-  const pvBox = (n, sub, html) => `<div class="pv-wrap"><div class="pv-cap">📄 ${n}페이지 미리보기<span>${sub}</span></div><div class="pv-slide">${html}</div></div>`;
+  const pvBox = (n, sub, html) => `<div class="pv-wrap"><div class="pv-cap">📄 ${n}페이지 미리보기<span>${sub}</span></div><div class="pv-slide" id="pvSlide${n}">${html}</div></div>`;
 
   function draw() {
     const { start, end } = period();
@@ -338,8 +338,15 @@ export async function render(root, store) {
     }
     return false;
   };
-  body.addEventListener("input", (e) => { if (takeEdit(e.target)) e.target.classList.add("edited"); });
-  body.addEventListener("change", (e) => { if (takeEdit(e.target)) { const sy = window.scrollY; draw(); window.scrollTo(0, sy); return; } });
+  // 칸을 누르면 미리보기의 그 자리를 노랗게 (확장 PV_FOR 와 같게) · 입력하면 미리보기만 바로 다시 그림
+  let pvKey = "";
+  const keyOf = (el) => (el.dataset.num || el.dataset.txt || (el.dataset.ex != null ? (el.dataset.f === "count" ? "extraCount extras" : "extras") : ""));
+  const paintHl = () => { for (const x of body.querySelectorAll(".pv-hl")) x.classList.remove("pv-hl"); if (!pvKey) return; const ks = pvKey.split(" "); for (const x of body.querySelectorAll("[data-pk]")) if (x.dataset.pk.split(" ").some((k) => ks.includes(k))) x.classList.add("pv-hl"); };
+  const redrawPv = () => { const a = body.querySelector("#pvSlide1"), b = body.querySelector("#pvSlide2"); if (a) a.innerHTML = pv1(); if (b) b.innerHTML = pv2(); paintHl(); };
+  body.addEventListener("focusin", (e) => { const k = keyOf(e.target); if (k) { pvKey = k; paintHl(); } });
+  body.addEventListener("focusout", (e) => { if (keyOf(e.target)) { pvKey = ""; setTimeout(paintHl, 0); } });
+  body.addEventListener("input", (e) => { if (takeEdit(e.target)) { e.target.classList.add("edited"); redrawPv(); } });
+  body.addEventListener("change", (e) => { if (e.target.dataset.ex != null && takeEdit(e.target)) { const sy = window.scrollY; draw(); window.scrollTo(0, sy); return; } if (takeEdit(e.target)) redrawPv(); });
   body.addEventListener("change", (e) => { if (e.target.id === "moMonth") { edit = {}; const v = e.target.value.match(/^(\d{4})-(\d{2})$/); if (v) go(+v[1], +v[2]); } });
   try {
     idx = await cachedIndex(store.be, (v) => { idx = v; });
