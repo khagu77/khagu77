@@ -147,6 +147,11 @@ export async function render(root, store) {
     window.scrollTo(0, scrollY);
   }
 
+  // 오른쪽 칸: 화면에 다 들어가면 위에 붙고, 길면 아래 끝이 보이는 자리에서 붙게
+  const sideFit = () => { const el = body.querySelector(".cl-side"); if (!el || innerWidth < 1101) return; el.style.top = `${Math.min(86, innerHeight - el.offsetHeight - 16)}px`; };
+  const sideRO = typeof ResizeObserver === "function" ? new ResizeObserver(sideFit) : null;
+  addEventListener("resize", sideFit);
+  new MutationObserver(() => { const el = body.querySelector(".cl-side"); if (el && sideRO && !el.dataset.ro) { el.dataset.ro = 1; sideRO.observe(el); } sideFit(); }).observe(body, { childList: true });
   function draw() {
     const rows = run.rows || [];
     const end = new Date(run.range ? run.range.end : run.finishedAt);

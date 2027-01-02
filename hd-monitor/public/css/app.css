@@ -3453,7 +3453,8 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .cl-more{font-size:12px}
 @media(max-width:1100px){.cl-grid{grid-template-columns:1fr}}
 /* 수집·결과 오른쪽 칸: 스크롤해도 날개처럼 따라다님 (화면보다 길면 칸 안에서 스크롤) */
-/* 오른쪽 칸은 따라 내려오지 않게 (수집 PC 카드가 커져 화면 아래가 잘려 보였음 · 2027-01-02) */
+/* 오른쪽 칸은 따라 내려오되, 화면보다 길면 끝까지 내려 본 뒤 붙음 (top 은 collect.js 가 칸 높이로 맞춤 · 2027-01-02) */
+@media(min-width:1101px){.cl-side{position:sticky;top:86px;align-self:start}}
 
 /* 일일동향 엑셀 리스트 */
 .nav-xls,.dt-ico{display:inline-block;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2.5h7.5L19 7v13a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V4a1.5 1.5 0 0 1 1-1.5z' fill='%23fff' opacity='.92'/%3E%3Crect x='2' y='9' width='12' height='10' rx='2' fill='%231d6f42'/%3E%3Ctext x='8' y='16.9' text-anchor='middle' font-size='8.5' font-weight='800' fill='%23fff' font-family='Arial'%3EX%3C/text%3E%3C/svg%3E") center/contain no-repeat}
