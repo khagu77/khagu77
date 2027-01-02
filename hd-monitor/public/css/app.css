@@ -3723,3 +3723,5 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .nav-box a { margin: 0 3px; }
 .nav-box a:hover { transform: none; }
 .nav-indicator { transition: transform .45s var(--spring), height .3s var(--ease), left .3s var(--ease), width .3s var(--ease), opacity .2s; }
+.pr-warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .55); color: #fde68a; font-size: 13px; line-height: 1.5; }
+.pr-warn b { color: #fff7d6; }

@@ -112,17 +112,16 @@ export async function render(root, store) {
         <div class="actions"><select class="input" id="prDay" title="다른 보고 날짜">${days.slice(0, 60).map((x) => `<option value="${x.date}" ${x === day ? "selected" : ""}>${x.date} (${wd(x.date)}) · ${fmtNum(x.f.count || 0)}건</option>`).join("")}</select></div></div>
       <div class="card cl-note">🧩 캡처·AI 요약은 수집 PC 의 일일동향 확장이 해요. 여기서 만든 PPT·RAW 는 그날 보관함에 저장되고 확장에도 1분 안에 들어가요.</div>
       <div class="pr-top">
-        <div class="card"><h3>📦 그날 파일</h3>
+        <div class="card"><h3>📦 그날 PPT · RAW</h3>
           <div class="pr-file"><span class="badge ${day.f.kind === "system" ? "b-neu" : "b-daily"}">${PPT_KIND[day.f.kind] || esc(day.f.kind)}</span>${day.f.partial ? ` <span class="badge b-neu">일부</span>` : ""} <b>${esc(day.f.name)}</b> <span class="hint">${fmtNum(day.f.count || 0)}건 · ${dtm(day.f.at)}</span></div>
-          <div class="dd-acts" style="margin-top:10px"><button class="btn primary" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}">⬇ 최종본 PPT 받기</button>${raw ? `<button class="btn" data-file="${esc(raw.file)}" data-name="${esc(raw.name)}">⬇ RAW data 엑셀 받기</button>` : ""}${day.es.slice(1).map((e) => `<button class="btn ghost sm" data-file="${esc(e.file)}" data-name="${esc(e.name)}">⬇ ${PPT_KIND[e.kind] || "받기"}</button>`).join("")}</div></div>
+          <div class="dd-acts" style="margin-top:10px"><button class="btn" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}">⬇ PPT 받기</button>${raw ? `<button class="btn" data-file="${esc(raw.file)}" data-name="${esc(raw.name)}">⬇ RAW 받기</button>` : ""}${canSave ? `<button class="btn primary" data-save="ppt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들기</button><button class="btn primary" data-save="raw">📊 RAW 만들기</button>` : `<button class="btn" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들어 받기</button><button class="btn" id="prTestRaw">📊 RAW 만들어 받기</button>`}${day.es.filter((e) => e.kind === "system" && e !== day.f).map((e) => `<button class="btn ghost sm" data-file="${esc(e.file)}" data-name="${esc(e.name)}">⬇ 시스템 작성본</button>`).join("")}</div>
+          ${canSave ? `<div class="pr-warn">⚠ 아래 카드에서 고친 뒤 <b>📄 PPT 만들기 · 📊 RAW 만들기</b>를 다시 누르면 <b>그날 파일을 새 파일로 바꿔요</b> (같은 이름에 덮어씀 · 폴더의 파일도 바뀜)</div>` : ""}
+          ${details.some((x) => x.fields) ? "" : `<p class="hint" style="margin:6px 0 0">이 날은 작성 기록(캡처·요약)이 없어 PPT 는 새로 만들 수 없어요.</p>`}
+          <div class="pr-dir" id="prDir" style="margin:6px 0 0">${dirHtml()}</div>
+          <p class="hint dd-red" id="prPending" style="margin:4px 0 0">${pendingHtml()}</p></div>
         <div class="card"><h3>📊 작성 정보</h3>
           <div class="pr-kv"><span>보고 필요</span><b class="dd-red">${fmtNum(day.f.count || 0)}건</b><span>수집</span><b>${run ? `${fmtNum(run.count || 0)}건 · ${dtm(run.finishedAt)}` : "-"}</b><span>소요</span><b>${cost && cost.ms ? `${Math.round(cost.ms / 1000)}초` : "-"}</b><span>AI 비용</span><b>${cost && cost.usd ? `$${cost.usd.toFixed(2)} · AI 호출 ${cost.calls}회` : "-"}</b></div></div>
       </div>
-      <div class="card"><div class="pr-bar" style="margin:0"><h3>📝 PPT · RAW 만들기 <span class="sub">카드에서 고친 칸·고른 캡처 그대로</span></h3>
-        <div class="actions">${canSave ? `<button class="btn primary" data-save="ppt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들기</button><button class="btn primary" data-save="raw">📊 RAW 만들기</button>` : `<button class="btn" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 받기</button><button class="btn" id="prTestRaw">📊 RAW 받기</button>`}</div></div>
-        ${details.some((x) => x.fields) ? "" : `<p class="hint" style="margin:6px 0 0">이 날은 작성 기록(캡처·요약)이 없어 PPT 는 만들 수 없어요.</p>`}
-        <div class="pr-dir" id="prDir" style="margin:6px 0 0">${dirHtml()}</div>
-        <p class="hint dd-red" id="prPending" style="margin:4px 0 0">${pendingHtml()}</p></div>
       <div class="card" id="prLearn"><div class="pr-bar" style="margin:0"><h3>🎓 수정본 PPT 학습 <span class="sub">고친 글자·이미지 배치를 익혀 다음 작성부터 같은 수정이 안 나오게</span></h3>
         <div class="actions"><label class="btn sm primary">📤 수정본 PPT 올려 보기<input type="file" id="prLearnFile" accept=".pptx" hidden></label></div></div>
         <div id="prLearnOut">${learnHtml()}</div></div>
