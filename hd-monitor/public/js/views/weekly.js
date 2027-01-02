@@ -31,6 +31,7 @@ const save = (blob, name) => { const a = document.createElement("a"); a.href = U
 export async function render(root, store) {
   root.innerHTML = `<div id="wkBody"><div class="card"><p class="hint">주간 보고 자료를 읽는 중…</p></div></div>`;
   const body = root.querySelector("#wkBody");
+  let upTarget = null;
   let idx = null, week = null, cands = [], basis = [], chips = [], picks = null, tpl = null, info = "", base = null, histPage = 0;
   const excluded = new Set();
   const details = new Map(); // 날짜 → 그날 최종본 상세 (다시 그릴 때 또 읽지 않게)
@@ -141,6 +142,7 @@ export async function render(root, store) {
         store.be.dailyDbFile("idb/weeklyTemplate.json", "weeklyTemplate.json").then((b) => b.text()).then((x) => { const v = JSON.parse(x); return v && v.name ? { name: v.name, at: v.at } : null; }).catch(() => null),
       ]);
       picks = p && typeof p === "object" ? p : {};
+      if (store.isEditor()) await loadPend();
       tpl = t;
       // 처음: 오늘이 든 주 · 그 주에 PPT 가 하나도 없으면 PPT 가 있는 가장 최근 주
       const by = finals();
@@ -162,7 +164,8 @@ export async function render(root, store) {
         <p>그 주(월 ~ 마지막 근무일) 일일 PPT 최종본에서 게시글을 모아 추천 10건을 골라 줘요. 확장 프로그램과 같은 규칙이에요.</p></div></div>
       <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 자료를 그대로 보여 줘요. 여기서 체크를 고친 뒤 ④ 만들기를 누르면 수집 PC 가 그 체크 그대로 만들어요 (두 곳에서 따로 만들면 최종본이 갈라져서).</div>
       <div class="pr-top wk-top">
-        <div class="card"><h3>① 주간 보고서 양식</h3><p class="hint" style="margin-top:8px">${tpl ? `📎 <b>${esc(tpl.name || "양식")}</b> · ${dtm(tpl.at)} 넣음 · 이 표 모양 그대로 채워요` : "양식이 아직 보관돼 있지 않아요 (확장에서 지난주 주간 보고서 PPT 를 넣어 두면 올라와요)"}</p></div>
+        <div class="card"><h3>① 주간 보고서 양식</h3><p class="hint" style="margin-top:8px">${tpl ? `📎 <b>${esc(tpl.name || "양식")}</b> · ${dtm(tpl.at)} 넣음 · 이 표 모양 그대로 채워요` : "양식이 아직 없어요. 지난주 주간 보고서 PPT 를 넣어 주세요"}${pend.wktpl ? ` <span class="badge b-neu">⏳ ${esc(pend.wktpl)} 넘기는 중</span>` : ""}
+          ${store.isEditor() ? ` <label class="btn sm ghost wk-filebtn">${tpl ? "양식 바꾸기" : "양식 PPT 넣기"}<input type="file" id="wkTpl" accept=".pptx" hidden></label>` : ""}</p></div>
         <div class="card"><h3>② 주간 기간과 일일 보고서</h3>
           <div class="wk-when"><input type="date" class="input" id="wkDate" value="${week ? dk(base) : ""}"><button class="btn sm" id="wkPrev">◀ 지난주</button><button class="btn sm" id="wkNext">다음 주 ▶</button><button class="btn sm ghost" id="wkToday">이번 주</button></div>
           <p class="hint" style="margin:8px 0 6px">${esc(wk)}</p>
@@ -174,13 +177,71 @@ export async function render(root, store) {
         <div class="actions"><button class="btn sm" id="wkRe" ${loading ? "disabled" : ""}>추천대로 다시 체크</button><button class="btn sm ghost" id="wkClear" ${loading ? "disabled" : ""}>모두 빼기</button></div></div>
         ${info ? `<p class="hint" style="margin:0 0 8px">${esc(info)}</p>` : ""}
         <div id="wkCands">${loading ? `<p class="hint">읽는 중…</p>` : candTable()}</div></div>
-      <div class="card"><h3>④ 주간 보고서 만들기</h3><p class="hint" style="margin-top:8px">파일 이름 <b>${esc(String(((idx.cal || {}).weeklyName) || "{날짜}_주간 모니터링 보고서").replace("{날짜}", week ? dk(week.end).slice(2).replace(/-/g, "") : "YYMMDD"))}.pptx</b> · 고른 글의 지금 조회수·댓글을 다시 읽어 양식 표에 채워요.</p>
+      <div class="card"><h3>④ 주간 보고서 만들기</h3><p class="hint" style="margin-top:8px">파일 이름 <b>${esc(String(wkName()).replace("{날짜}", week ? dk(week.end).slice(2).replace(/-/g, "") : "YYMMDD"))}.pptx</b> · 고른 글의 지금 조회수·댓글을 다시 읽어 양식 표에 채워요.</p>
+        ${store.isEditor() ? `<div class="wk-set"><label>파일 이름 <input class="input" id="wkNameIn" value="${esc(wkName())}" placeholder="{날짜}_주간 모니터링 보고서"></label><span class="hint">{날짜} 자리에 마지막 근무일이 YYMMDD 로</span>
+          <label class="check"><input type="checkbox" id="wkAutoOn" ${wkAuto().on ? "checked" : ""}> 자동 작성</label><label>마지막 근무일 <input type="time" class="input" id="wkAutoTime" value="${esc(wkAuto().time)}"></label>
+          <button class="btn sm" id="wkSetSave">설정 저장</button>${pend.wkset ? ` <span class="badge b-neu">⏳ 수집 PC 에 넘기는 중</span>` : ""}</div>` : ""}
         ${store.isEditor() ? `<button class="btn primary" id="wkBuild" ${loading || !n || job.wait || job.on ? "disabled" : ""}>📄 주간 보고서 만들기 (수집 PC · 조회수·댓글 새로 읽기)</button>` : ""}
         <div id="wkJob">${jobHtml()}</div></div>
-      <div class="card"><h3>주간 보고서 보관함 (주간 DB) <span class="sub">${fmtNum(weeks.length)}주</span></h3>
+      <div class="card"><div class="pr-bar" style="margin:0"><h3>주간 보고서 보관함 (주간 DB) <span class="sub">${fmtNum(weeks.length)}주</span></h3>
+        ${store.isEditor() ? `<label class="btn sm primary wk-filebtn">⬆ 담당자 수정본 올리기 (최종본)<input type="file" id="wkUp" accept=".pptx" multiple hidden></label><input type="file" id="wkUpOne" accept=".pptx" hidden>` : ""}</div>
+        <p class="hint" style="margin:4px 0 8px">PowerPoint 에서 고친 주간 보고서를 올리면 그 주 최종본이 돼요 (파일 이름의 날짜로 주를 찾아요 · 줄의 ⬆ 는 그 주로 바로).${pend.wkfinal.length ? ` <b>⏳ ${pend.wkfinal.map(esc).join(", ")} 수집 PC 에 넘기는 중</b>` : ""}</p>
         ${weeks.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr><th>만든 일시</th><th>주간 기간</th><th>최종본</th><th>파일 이름</th><th>건수</th><th></th></tr></thead><tbody>
-          ${weeks.slice(histPage * per, histPage * per + per).map((h) => { const fin = h.final && h.final.file ? h.final : null; const f = fin || h; return `<tr><td>${dtm(h.at)}</td><td>${esc(md(h.start || ""))} ~ ${esc(md(h.end || ""))}</td><td>${fin ? `<span class="badge b-daily">담당자 수정본</span>` : `<span class="badge b-neu">시스템 작성본</span>`}</td><td>${esc(f.name || h.name || "")}</td><td>${fmtNum(h.count || 0)}</td><td>${f.file ? `<button class="btn sm" data-folder="${esc(String(h.end || "").replace(/-/g, ""))}" data-file="${esc(f.file)}" data-name="${esc(f.name || h.name)}">⬇ 받기</button>` : ""}${fin && h.file ? ` <button class="btn sm ghost" data-folder="${esc(String(h.end || "").replace(/-/g, ""))}" data-file="${esc(h.file)}" data-name="${esc(h.name)}">시스템본</button>` : ""}</td></tr>`; }).join("")}
+          ${weeks.slice(histPage * per, histPage * per + per).map((h) => { const fin = h.final && h.final.file ? h.final : null; const f = fin || h; return `<tr><td>${dtm(h.at)}</td><td>${esc(md(h.start || ""))} ~ ${esc(md(h.end || ""))}</td><td>${fin ? `<span class="badge b-daily">담당자 수정본</span>` : `<span class="badge b-neu">시스템 작성본</span>`}</td><td>${esc(f.name || h.name || "")}</td><td>${fmtNum(h.count || 0)}</td><td>${f.file ? `<button class="btn sm" data-folder="${esc(String(h.end || "").replace(/-/g, ""))}" data-file="${esc(f.file)}" data-name="${esc(f.name || h.name)}">⬇ 받기</button>` : ""}${fin && h.file ? ` <button class="btn sm ghost" data-folder="${esc(String(h.end || "").replace(/-/g, ""))}" data-file="${esc(h.file)}" data-name="${esc(h.name)}">시스템본</button>` : ""}${store.isEditor() && h.start && h.end ? ` <button class="btn sm ghost" data-upwk="${esc(h.start)}|${esc(h.end)}" title="이 주 수정본 올리기">⬆</button>` : ""}</td></tr>`; }).join("")}
         </tbody></table></div>${pages > 1 ? `<div class="wk-pg">${[...Array(pages)].map((_, i) => `<button class="btn sm ${i === histPage ? "primary" : "ghost"}" data-hp="${i}">${i * per + 1}~${Math.min(weeks.length, i * per + per)}주</button>`).join("")}</div>` : ""}` : `<p class="hint">아직 만든 주간 보고서가 없어요.</p>`}</div>`;
+  }
+  // ── 확장 주간 보고서에만 있던 것 (담당자 요청 2027-01-02: 전부 웹에도) ──
+  //  양식 · 수정본 · 설정은 확장이 기록의 주인이라 웹 저장 대기열에 맡기고 → 수집 PC 확장(1.10.201~)이 1분 안에 받아 넣음
+  const wkName = () => ((idx.cal || {}).weeklyName) || "{날짜}_주간 모니터링 보고서";
+  const wkAuto = () => ({ on: false, time: "16:00", ...(((idx.cal || {}).weeklyAuto) || {}) });
+  const b64 = (u8) => { let t = ""; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
+  const zipReady = () => window.Zip ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "/js/daily/zip.js"; sc.onload = ok; sc.onerror = () => no(new Error("PPT 읽기 도구를 불러오지 못했어요")); document.head.append(sc); });
+  async function slideXml(bytes) { await zipReady(); const out = []; for (const [n, d] of await window.Zip.read(bytes)) if (/^ppt\/slides\/slide\d+\.xml$/.test(n)) out.push(window.Zip.text(d)); return out; }
+  // 확장 weeklyRowsIn 그대로: 구분 칸이 '온라인'인 표 줄 수
+  const onlineRows = (xs) => xs.reduce((n, x) => n + (x.match(/<a:tr[ >][\s\S]*?<\/a:tr>/g) || []).filter((tr) => /<a:t>\s*온라인\s*<\/a:t>/.test(tr)).length, 0);
+  function dateFromName(name) {
+    const t = String(name || "");
+    let m = t.match(/(20\d{2})[-._]?(\d{2})[-._]?(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = t.match(/(?:^|[^\d])(2\d)(\d{2})(\d{2})(?:[^\d]|$)/);
+    if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return `20${m[1]}-${m[2]}-${m[3]}`;
+    return "";
+  }
+  async function queueSave(date, files, extra = {}) {
+    const { id, part } = await store.be.dailyWebSave({ op: "begin" });
+    const meta = { date, ...extra };
+    for (const [f, x] of Object.entries(files)) {
+      for (let k = 0, n = Math.ceil(x.bytes.length / part); k < n; k++) await store.be.dailyWebSave({ op: "part", id, file: f, n: k, b64: b64(x.bytes.subarray(k * part, (k + 1) * part)) });
+      meta[f] = { ...x.meta, size: x.bytes.length };
+    }
+    await store.be.dailyWebSave({ op: "commit", id, meta });
+    await loadPend();
+  }
+  async function uploadFinals(fileList, target) {
+    const done = [], bad = [];
+    for (const file of fileList) {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const count = onlineRows(await slideXml(bytes));
+        if (!count) throw new Error("주간 보고서 표(구분 '온라인' 줄)를 찾지 못했어요");
+        let start, end;
+        if (target) [start, end] = target;
+        else {
+          let d = dateFromName(file.name);
+          if (!d) { d = (prompt(`「${file.name}」 은 어느 주의 보고서인가요? 그 주의 아무 날짜나 적어 주세요 (예: 2026-10-23)`, dk(new Date())) || "").trim().replace(/[./]/g, "-"); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("날짜를 알 수 없어 건너뛰어요"); }
+          const w = weekOf(new Date(`${d}T00:00`)); start = dk(w.start); end = dk(w.end);
+        }
+        await queueSave(end, { wkfinal: { bytes, meta: { name: file.name, start, end, count } } });
+        done.push(`${md(start)}~${md(end)} 주 ${file.name} (${count}건)`);
+      } catch (e) { bad.push(`${file.name}: ${e.message}`); }
+    }
+    if (done.length) toast(`올렸어요: ${done.join(" · ")} — 수집 PC 가 1분 안에 그 주 최종본으로 넣어요`, "ok");
+    if (bad.length) toast(bad.join(" · "), "err");
+  }
+  let pend = { wkfinal: [], wktpl: "", wkset: false };
+  async function loadPend() {
+    const list = await store.be.dailyWebSave({ op: "pending" }).then((r) => r.saves || []).catch(() => []);
+    pend = { wkfinal: list.filter((m) => m.wkfinal).map((m) => m.wkfinal.name), wktpl: (list.find((m) => m.wktpl) || {}).wktpl?.name || "", wkset: list.some((m) => m.wkset) };
   }
   function candTable() {
     if (!cands.length) return `<p class="hint">이 주에 보관된 일일 PPT 가 없어요.</p>`;
@@ -216,6 +277,18 @@ export async function render(root, store) {
       });
       return;
     }
+    const uw = t.closest("[data-upwk]");
+    if (uw) { upTarget = uw.dataset.upwk.split("|"); body.querySelector("#wkUpOne").click(); return; }
+    const ss = t.closest("#wkSetSave");
+    if (ss) {
+      const name = body.querySelector("#wkNameIn").value.trim() || "{날짜}_주간 모니터링 보고서";
+      const auto = { on: body.querySelector("#wkAutoOn").checked, time: body.querySelector("#wkAutoTime").value || "16:00" };
+      busy(ss, async () => {
+        try { await queueSave(dk(new Date()), {}, { wkset: { name, auto } }); idx.cal = { ...(idx.cal || {}), weeklyName: name, weeklyAuto: auto }; toast(`설정을 맡겼어요 — 수집 PC 가 1분 안에 바꿔요 (자동 작성 ${auto.on ? `켬 · 마지막 근무일 ${auto.time}` : "끔"})`, "ok"); drawAll(false); }
+        catch (err) { toast(err.message, "err"); }
+      });
+      return;
+    }
     const ws = t.closest("#wkStop");
     if (ws) { busy(ws, async () => { try { await store.be.dailyCollect({ op: "stop" }); toast("중지를 보냈어요", "ok"); } catch (err) { toast(err.message, "err"); } }); return; }
     if (t.closest("#wkRe")) { recommend(); info = "추천대로 다시 체크했어요"; redrawCands(); return; }
@@ -226,6 +299,25 @@ export async function render(root, store) {
     if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name, g.dataset.folder || ""); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("change", (e) => {
+    if (e.target.id === "wkUp" || e.target.id === "wkUpOne") {
+      const fl = [...e.target.files]; const tg = upTarget; e.target.value = ""; upTarget = null;
+      if (fl.length) uploadFinals(fl, tg).then(() => drawAll(false));
+      return;
+    }
+    if (e.target.id === "wkTpl") {
+      const file = e.target.files[0]; e.target.value = "";
+      if (!file) return;
+      (async () => {
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const xs = await slideXml(bytes);
+          if (!xs.some((x) => /<a:tbl>/.test(x))) throw new Error("이 파일에서 표를 찾지 못했어요 (지난주 주간 보고서 PPT 를 넣어 주세요)");
+          await queueSave(dk(new Date()), { wktpl: { bytes, meta: { name: file.name } } });
+          toast(`양식을 맡겼어요: ${file.name} — 수집 PC 가 1분 안에 새 양식으로 바꿔요`, "ok"); drawAll(false);
+        } catch (err) { toast(err.message, "err"); }
+      })();
+      return;
+    }
     if (e.target.id === "wkDate" && e.target.value) { excluded.clear(); loadWeek(e.target.value); return; }
     const cb = e.target.closest("input[data-key]");
     if (cb) { const c = cands.find((x) => x.key === cb.dataset.key); if (c) c.picked = cb.checked; redrawCands(); jobDraw(); }

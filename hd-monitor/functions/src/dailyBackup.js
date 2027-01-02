@@ -156,7 +156,7 @@ export async function dailyDbIndex() {
     return out;
   }).filter(Boolean);
   // 비용(섹션별·월간) 계산용: AI 비용 기록 · 근무 요일·휴일 · 월간 보고일 바꾼 달 (확장과 같은 계산을 웹에서)
-  const [costLog, settings, safety, weeklyName] = await Promise.all(["local/aiCostLog.json", "local/settings.json", "local/webSafety.json", "local/weeklyFileName.json"].map(readJson));
+  const [costLog, settings, safety, weeklyName, weeklyAuto] = await Promise.all(["local/aiCostLog.json", "local/settings.json", "local/webSafety.json", "local/weeklyFileName.json", "local/weeklyAuto.json"].map(readJson));
   const moOverride = {};
   await Promise.all(files.filter((f) => /^idb\/moDateOverride:\d{4}-\d{2}\.json$/.test(f.name)).map(async (f) => { const v = await readJson(f.name); if (typeof v === "string") moOverride[f.name.slice(19, 26)] = v; }));
   const st = settings || {};
@@ -169,7 +169,7 @@ export async function dailyDbIndex() {
     weeks: withFile(weeks, "weekly", "idb/weeklyHistory.json"), months: withFile(months, "moFile", "idb/moHistory.json"),
     files: files.filter((f) => !f.name.startsWith("web/")).length, size, last,
     costLog: costLog && typeof costLog === "object" ? costLog : {},
-    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "", priorityCars: st.priorityCars || "", weeklyName: typeof weeklyName === "string" ? weeklyName : "" },
+    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "", priorityCars: st.priorityCars || "", weeklyName: typeof weeklyName === "string" ? weeklyName : "", weeklyAuto: weeklyAuto && typeof weeklyAuto === "object" ? { on: !!weeklyAuto.on, time: String(weeklyAuto.time || "16:00").slice(0, 5) } : { on: false, time: "16:00" } },
     moOverride, safety: safetyDays, safetyAt: safety?.at || 0,
   };
 }
@@ -293,7 +293,7 @@ async function ackEdits(id, done = {}) {
 //  → 확장이 평소처럼 보관함에 올림 → 'webSaveDone' 으로 알려 주면 지움
 //  파일은 3MB 씩 나눠 받고 나눠 줌 (한 번에 주고받을 수 있는 크기 제한 때문)
 const SAVE_PART = 3 * 1024 * 1024;
-const SAVE_FILES = ["ppt", "raw", "edit", "dt"]; // dt = 일일동향 엑셀 (웹에서 PPT 를 다시 만들면 같이 · 확장 1.10.200~)
+const SAVE_FILES = ["ppt", "raw", "edit", "dt", "wkfinal", "wktpl"]; // wkfinal = 주간 보고서 담당자 수정본 · wktpl = 주간 보고서 양식 (확장 1.10.201~) // dt = 일일동향 엑셀 (웹에서 PPT 를 다시 만들면 같이 · 확장 1.10.200~)
 const saveId = (s) => (/^w\d{13}[a-z0-9]{4}$/.test(String(s || "")) ? String(s) : null);
 const clip = (v, n) => String(v ?? "").slice(0, n);
 export async function dailyWebSave(req = {}, by = "") {
@@ -323,19 +323,30 @@ export async function dailyWebSave(req = {}, by = "") {
       if (!x) continue;
       const [parts] = await bucket().getFiles({ prefix: `${dir}/${f}.` });
       const size = parts.reduce((a, p) => a + Number(p.metadata.size || 0), 0);
-      if (!parts.length || size !== Number(x.size)) throw new Error(`${f === "ppt" ? "PPT" : f === "dt" ? "일일동향 엑셀" : "RAW"} 파일이 다 올라오지 않았습니다`);
+      if (!parts.length || size !== Number(x.size)) throw new Error(`${{ ppt: "PPT", dt: "일일동향 엑셀", wkfinal: "주간 보고서", wktpl: "주간 양식" }[f] || "RAW"} 파일이 다 올라오지 않았습니다`);
       const name = clip(x.name, 200).replace(/[<>:"/\\|?*]/g, "_");
       if (!(f === "raw" || f === "dt" ? /\.xlsx$/i : /\.pptx$/i).test(name)) throw new Error("파일 이름이 올바르지 않습니다");
       const arr = (v, n) => (Array.isArray(v) ? v.filter((o) => o && typeof o === "object" && typeof o.key === "string").slice(0, n) : []);
       meta[f] = f === "edit"
         ? { name, size, parts: parts.length, count: Number(x.count) || 0, partial: !!x.partial, learned: arr(x.learned, 150), examples: arr(x.examples, 60), samples: arr(x.samples, 200) }
+        : f === "wkfinal"
+        ? (() => { const D = /^\d{4}-\d{2}-\d{2}$/; if (!D.test(x.start || "") || !D.test(x.end || "")) throw new Error("주간 보고서의 주가 올바르지 않습니다"); return { name, size, parts: parts.length, start: x.start, end: x.end, count: Number(x.count) || 0 }; })()
+        : f === "wktpl"
+        ? { name, size, parts: parts.length }
         : f === "dt"
         ? { name, size, parts: parts.length, added: Number(x.added) || 0, skipped: Number(x.skipped) || 0 }
         : f === "ppt"
         ? { name, size, parts: parts.length, count: Number(x.count) || 0, partial: !!x.partial, snapshot: x.snapshot && typeof x.snapshot === "object" ? x.snapshot : null }
         : { name, size, parts: parts.length, detail: clip(x.detail, 300), rows: Number(x.rows) || 0, recent: Array.isArray(x.recent) ? x.recent : null };
     }
-    if (!meta.ppt && !meta.raw && !meta.edit) throw new Error("저장할 파일이 없습니다");
+    // 주간 보고서 설정 (파일 없이): 자동 작성 켜기·시각 · 파일 이름 규칙
+    if (m.wkset && typeof m.wkset === "object") {
+      const w = {};
+      if (m.wkset.auto && typeof m.wkset.auto === "object") w.auto = { on: !!m.wkset.auto.on, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(m.wkset.auto.time || "") ? m.wkset.auto.time : "16:00" };
+      if (typeof m.wkset.name === "string") { const n = clip(m.wkset.name.trim(), 80).replace(/[<>:"/\\|?*]/g, "_"); if (n) w.name = n; }
+      if (w.auto || w.name) meta.wkset = w;
+    }
+    if (!SAVE_FILES.some((f) => meta[f]) && !meta.wkset) throw new Error("저장할 파일이 없습니다");
     await bucket().file(`${dir}/meta.json`).save(JSON.stringify(meta), { contentType: "application/json", resumable: false });
     return { ok: true, id };
   }
@@ -347,7 +358,7 @@ export async function webSavesPending() {
   const out = [];
   for (const f of files) {
     const m = await f.download().then(([b]) => JSON.parse(b.toString())).catch(() => null);
-    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null, edit: m.edit ? { name: m.edit.name, count: m.edit.count } : null, dt: m.dt ? { name: m.dt.name, added: m.dt.added } : null });
+    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null, edit: m.edit ? { name: m.edit.name, count: m.edit.count } : null, dt: m.dt ? { name: m.dt.name, added: m.dt.added } : null, wkfinal: m.wkfinal ? { name: m.wkfinal.name, start: m.wkfinal.start } : null, wktpl: m.wktpl ? { name: m.wktpl.name } : null, wkset: m.wkset || null });
   }
   return out.sort((a, b) => a.at - b.at);
 }
