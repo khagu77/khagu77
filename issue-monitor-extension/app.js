@@ -4804,6 +4804,15 @@ async function webActDone(result) {
 }
 async function webAct() {
   const op = params.get("wop"), runId = params.get("run"), url = params.get("url") || "";
+  if (op === "weekly") {
+    // 웹 '주간 보고서 만들기' (1.10.199~)
+    showTab("weekly");
+    const win = await frameReady(weeklyFrameWin, "WeeklyBridge", "weeklyReady");
+    if (!win) return webActDone("주간 보고서 화면을 열지 못함");
+    const date = params.get("wk") || "", keys = (params.get("keys") || "").split(",").filter(Boolean), off = (params.get("off") || "").split(",").filter(Boolean);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !keys.length) return webActDone("웹에서 보낸 주·글이 올바르지 않음");
+    return webJob("weekly", win.WeeklyBridge, () => win.WeeklyBridge.webBuild({ date, keys, off }));
+  }
   const entry = (await dbList()).find((e) => e && String(e.id) === String(runId));
   if (!entry) return webActDone("그 수집 기록이 이 PC 데일리 DB 에 없음");
   state.rows = deserializeRows(entry.rows);
@@ -4822,22 +4831,13 @@ async function webAct() {
     return webActDone(`보고 필요 ${n}건을 다시 골랐어요${ai ? ` (AI 약 $${ai.costUsd().toFixed(3)})` : " (키워드 기준)"}`);
   }
   if (op === "ppt") {
-    // 웹 'PPT·RAW 작성 시작' (1.10.197~): 이 기록의 G열 + 글로 캡처·요약 → PPT·RAW 저장 · 진행은 웹에 실시간
-    state.webPpt = true;
-    clearTimeout(liveRunTimer);
+    // 웹 'PPT·RAW 작성 시작' (1.10.197~): 이 기록의 G열 + 글로 캡처·요약 → PPT·RAW·일일동향 저장 · 진행은 웹에 실시간
     showTab("ppt");
-    const win = await pptWinReady();
+    const win = await frameReady(pptFrameWin, "PptBridge", "pptReady");
     if (!win) return webActDone("PPT·RAW 작성 화면을 열지 못함");
     if (win.PptBridge.isBusy()) return webActDone("이미 PPT 작성 중");
     await sendPptSource();
-    const id = `ppt-${WEB_ACT}`;
-    const save = (running) => { let v = { msg: "", done: 0, total: 0, items: [] }; try { v = win.PptBridge.live(); } catch {} chrome.storage.local.set({ liveRun: { id, kind: "ppt", at: Date.now(), running, done: v.done, total: v.total, msg: v.msg, items: v.items, range: state.range ? { start: +state.range.start, end: +state.range.end } : null, sources: [], rows: [] } }).catch(() => {}); };
-    save(true);
-    const t = setInterval(() => save(true), 6000);
-    let r;
-    try { r = await win.PptBridge.webStart(); } catch (e) { r = { ok: false, msg: e.message || String(e) }; } finally { clearInterval(t); }
-    save(false);
-    return webActDone(`${r.ok ? (r.stopped ? "중지함: " : "") : "못 함: "}${r.msg}`.slice(0, 80));
+    return webJob("ppt", win.PptBridge, () => win.PptBridge.webStart());
   }
   if (op === "addUrl") {
     const before = state.rows.length;
@@ -4849,14 +4849,38 @@ async function webAct() {
   return webActDone("알 수 없는 요청");
 }
 
-async function pptWinReady() {
+async function frameReady(getWin, bridge, flag) {
   for (let i = 0; i < 60; i++) {
-    const w = pptFrameWin();
-    try { if (w && w.PptBridge && w.pptReady) return w; } catch {}
+    const w = getWin();
+    try { if (w && w[bridge] && w[flag]) return w; } catch {}
     await sleep(500);
   }
   return null;
 }
+// 웹 요청 작업(PPT·주간): 진행을 6초마다 웹에 · 끝나면 결과를 알림
+async function webJob(kind, bridge, run) {
+  state.webPpt = true;
+  state.webJob = bridge;
+  clearTimeout(liveRunTimer);
+  const id = `${kind}-${WEB_ACT}`;
+  const save = (running) => { let v = { msg: "", done: 0, total: 0, items: [] }; try { v = bridge.live(); } catch {} chrome.storage.local.set({ liveRun: { id, kind, at: Date.now(), running, done: v.done, total: v.total, msg: v.msg, items: v.items, range: null, sources: [], rows: [] } }).catch(() => {}); };
+  save(true);
+  const t = setInterval(() => save(true), 6000);
+  let r;
+  try { r = await run(); } catch (e) { r = { ok: false, msg: e.message || String(e) }; } finally { clearInterval(t); }
+  save(false);
+  state.webJob = null;
+  return webActDone(`${r.ok ? (r.stopped ? "중지함: " : "") : "못 함: "}${r.msg}`.slice(0, 80));
+}
+// PPT 작성이 끝나면 그날 일일동향 엑셀 리스트를 지난 파일에 이어 자동 저장 (담당자 요청 2027-01-02 · ppt 화면이 부름)
+window.autoDtrend = async (date) => {
+  if (!$("#dtrendFrame").getAttribute("src")) $("#dtrendFrame").setAttribute("src", "ppt/dtrend.html");
+  const w = await frameReady(() => { try { return $("#dtrendFrame").contentWindow; } catch { return null; } }, "DtBridge", "dtReady");
+  if (!w) return "일일동향 화면을 열지 못함";
+  const r = await w.DtBridge.autoBuild(date);
+  log(`일일동향 엑셀 자동 저장: ${r}`);
+  return r;
+};
 async function webRunHandled(id) {
   const { autoTokens = [] } = await chrome.storage.local.get("autoTokens");
   if (autoTokens.includes(id)) return true;
@@ -4866,7 +4890,7 @@ async function webRunHandled(id) {
 // 웹에서 '중지'를 누르면 (백그라운드가 전해 줌): 지금까지 모은 결과로 정리
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "webStop" && state.running && !state.stopRequested) { log("웹에서 중지를 눌렀습니다"); $("#stop").click(); }
-  else if (msg && msg.type === "webStop") { const w = pptFrameWin(); try { if (w && w.PptBridge && w.PptBridge.isBusy()) { log("웹에서 PPT 작성 중지를 눌렀습니다"); w.PptBridge.stop(); } } catch {} }
+  else if (msg && msg.type === "webStop" && state.webJob) { try { if (state.webJob.isBusy()) { log("웹에서 작성 중지를 눌렀습니다"); state.webJob.stop(); } } catch {} }
 });
 
 // 웹에서 뺀 글 → 학습 메모('이런 글은 넣지 않는다')에 넣기 (백그라운드엔 학습 코드가 없어 이 화면이 함)

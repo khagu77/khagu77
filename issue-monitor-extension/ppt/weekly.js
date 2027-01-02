@@ -666,6 +666,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (area === "local" && ch.dailyPptUpdatedAt) loadWeek().catch(() => {});
   });
 
+  window.weeklyReady = true;
   // 자동 작성: 수집 화면이 ?weekly=1 로 열렸으면 (마지막 근무일 정해진 시각) 추천 10건으로 바로 만든다
   let auto = false;
   try {
@@ -676,3 +677,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (weeklyLastBuilt !== DailyPpt.dateKey(week.end) && cands.length) await buildWeekly({ auto: true });
   }
 });
+
+// 웹 '주간 보고서 만들기' (1.10.199~): 웹에서 고른 주·체크한 글 그대로 → 조회수·댓글 새로 읽어 만들기 · 진행은 웹에 실시간
+window.WeeklyBridge = {
+  isBusy: () => working,
+  stop() {},
+  async webBuild({ date, keys = [], off = [] }) {
+    if (working) return { ok: false, msg: "이미 주간 보고서 작성 중" };
+    $("#weekDate").value = date;
+    excludedDays = new Set(off);
+    await loadWeek();
+    const want = new Set(keys);
+    const hit = cands.filter((c) => want.has(c.key));
+    if (!hit.length) return { ok: false, msg: "웹에서 고른 글을 이 PC 일일 PPT 에서 찾지 못함" };
+    for (const c of cands) c.picked = want.has(c.key);
+    renderCands();
+    await savePicks();
+    await buildWeekly({ auto: true });
+    const t = String($("#summary").textContent || "").trim();
+    return { ok: /완료/.test(t), msg: t + (hit.length < keys.length ? ` · 웹에서 고른 ${keys.length - hit.length}건은 이 PC 에 없어 뺌` : "") };
+  },
+  live() {
+    const t = String($("#summary").textContent || "").trim();
+    const m = t.match(/(\d+)\s*\/\s*(\d+)/);
+    const done = m ? +m[1] : 0;
+    const picked = cands.filter((c) => c.picked).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.no - b.no));
+    return {
+      msg: t.slice(0, 160), done, total: m ? +m[2] : picked.length,
+      items: picked.slice(0, 60).map((c, i) => ({ no: i + 1, title: String(c.issue || "").slice(0, 120), cafe: String(c.cafe || "").slice(0, 40), car: String(c.code || "").slice(0, 40), url: String(c.url || ""), status: i < done ? "완료" : i === done && working ? "조회수·댓글 읽는 중" : "대기", cls: i < done ? "ok" : "" })),
+    };
+  },
+};

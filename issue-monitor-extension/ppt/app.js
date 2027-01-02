@@ -110,8 +110,10 @@ window.PptBridge = {
   async webStart() {
     if (window.pptBusy()) return { ok: false, msg: "이미 PPT 작성 중" };
     if ($("#start").disabled) return { ok: false, msg: String($("#summary").textContent || "").trim() || (source.mode === "solo" ? "1인용 수집이라 작성할 수 없음" : "작성할 + 글이 없음") };
+    lastChain = null;
     await start({ web: true });
-    return { ok: true, stopped: stopRequested, msg: String($("#summary").textContent || "").trim() };
+    const c = lastChain;
+    return { ok: true, stopped: stopRequested, msg: c ? `PPT ${c.ppt ? "저장" : "실패"} · RAW ${c.raw ? "저장" : "확인 필요"} · 일일동향 ${c.dt && !/못/.test(c.dt) ? "저장" : c.dt || "-"}` : String($("#summary").textContent || "").trim() };
   },
   stop() { if (!$("#stop").disabled) $("#stop").click(); },
   // 웹 화면에 보일 진행 (글마다 번호·제목·상태)
@@ -685,6 +687,7 @@ async function restoreItem(it, x) {
   it.aiSel = x.aiSel || null;
 }
 
+let lastChain = null; // 웹 요청 결과 알림용 (PPT·RAW·일일동향 저장 결과)
 async function start(opts = {}) {
   if (opts instanceof Event || !opts) opts = {};
   if (collecting()) {
@@ -770,8 +773,12 @@ async function start(opts = {}) {
   if (chain && !stopRequested && items.some((it) => it.ready && !it.deleted && it.no)) {
     const ppt = await buildPpt({ dir: chainDir, quiet: true });
     const raw = excelAllRows.length ? await buildRaw({ dir: chainDir, quiet: true }) : null;
+    // 일일동향 엑셀 리스트도 그날 날짜로 이어서 자동 저장 (1.10.199~)
+    let dt = null;
+    if (ppt) { try { const rd = reportDate(); dt = window.parent && window.parent.autoDtrend ? await window.parent.autoDtrend(`${rd.y}-${pad(rd.m)}-${pad(rd.d)}`) : null; } catch (e) { dt = `못 만듦: ${e.message || e}`; } }
+    lastChain = { ppt, raw, dt };
     $("#doneTitle").textContent = ppt && raw ? "✅ PPT·RAW 저장 완료" : ppt ? "✅ PPT 저장 완료 (RAW 는 확인 필요)" : "⚠ PPT 저장 실패";
-    $("#doneText").textContent = [ppt && `PPT: ${ppt}`, raw && `RAW: ${raw}`].filter(Boolean).join("\n") || $("#summary").textContent;
+    $("#doneText").textContent = [ppt && `PPT: ${ppt}`, raw && `RAW: ${raw}`, dt && `일일동향 엑셀: ${dt}`].filter(Boolean).join("\n") || $("#summary").textContent;
     $("#doneStats").textContent = $("#stats").textContent;
     const dlg = $("#doneDialog");
     if (!dlg.open) dlg.showModal();

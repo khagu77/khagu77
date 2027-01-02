@@ -59,12 +59,12 @@ const ymdOf = (k) => k.slice(2).replace(/-/g, "");
 async function dirHandle() {
   return (await kvGet("dtSaveDir")) || (await kvGet("saveDir")) || null;
 }
-async function dirIfAllowed() {
+async function dirIfAllowed(ask = true) {
   const h = await dirHandle();
   if (!h) return null;
   try {
     let p = await h.queryPermission({ mode: "readwrite" });
-    if (p !== "granted") p = await h.requestPermission({ mode: "readwrite" });
+    if (p !== "granted" && ask) p = await h.requestPermission({ mode: "readwrite" });
     return p === "granted" ? h : null;
   } catch {
     return null;
@@ -302,17 +302,19 @@ async function showUseBase() {
     : "";
 }
 
-async function build() {
+async function build(opts = {}) {
+  if (opts instanceof Event || !opts) opts = {};
+  const auto = !!opts.auto; // PPT 작성이 끝나면 자동으로 (1.10.199~ · 확인 창·알림 없이)
   const date = $("#dtDate").value;
   const base = await baseFor(date);
-  if (!base) return setSummary("먼저 ① 기준 엑셀을 넣어 주세요", "err");
+  if (!base) { setSummary("먼저 ① 기준 엑셀을 넣어 주세요", "err"); return "기준 엑셀이 없어 못 만듦"; }
   const same = (await histList()).find((h) => h.date === date && h.attached);
-  if (same && !confirm(`${date} 은 이미 작성된 파일(${same.name})을 첨부해 두었습니다.\n그날 PPT 로 새로 만들어 바꿀까요?`)) return;
-  if (!rowsToAdd.length) return setSummary("더할 게시글이 없습니다", "err");
+  if (same && (auto || !confirm(`${date} 은 이미 작성된 파일(${same.name})을 첨부해 두었습니다.\n그날 PPT 로 새로 만들어 바꿀까요?`))) return auto ? `이미 첨부한 ${same.name} 이 있어 그대로 둠` : undefined;
+  if (!rowsToAdd.length) { setSummary("더할 게시글이 없습니다", "err"); return "더할 게시글이 없음"; }
   const btn = $("#dtBuild");
   btn.disabled = true;
   try {
-    const dir = await dirIfAllowed(); // 버튼을 누른 바로 그때 폴더 허용 확인
+    const dir = await dirIfAllowed(!auto); // 버튼을 누른 바로 그때 폴더 허용 확인 (자동은 묻지 못함 → 허용돼 있을 때만 그 폴더)
     setSummary("일일동향 엑셀 만드는 중…");
     const res = await DailyTrend.append(base.bytes, rowsToAdd);
     const ymd = ymdOf(date);
@@ -326,12 +328,14 @@ async function build() {
     await renderHist();
     const msg = `✅ 일일동향 엑셀 저장 완료: ${where} · ${res.added}건 더함${res.skipped ? ` (이미 있던 글 ${res.skipped}건은 뺌)` : ""}`;
     setSummary(msg, "ok");
+    if (auto) return `${where} · ${res.added}건 더함${!dir && (await dirHandle()) ? " (폴더 허용이 풀려 다운로드 폴더로 · 일일동향 탭에서 저장 폴더를 다시 골라 '항상 허용')" : ""}`;
     Celebrate.done(btn);
     Celebrate.ding();
     await Celebrate.after();
     alert(msg);
   } catch (e) {
     setSummary(`일일동향 엑셀을 만들지 못했습니다: ${e.message || e}`, "err");
+    if (auto) return `못 만듦: ${e.message || e}`;
   } finally {
     btn.disabled = !rowsToAdd.length;
   }
@@ -430,6 +434,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadDay().catch(() => {});
   showUseBase().catch(() => {});
   chrome.storage.onChanged.addListener((ch, area) => {
-    if (area === "local" && ch.dailyPptUpdatedAt) loadDay().catch(() => {});
+    if (area === "local" && ch.dailyPptUpdatedAt && !dtAuto) loadDay().catch(() => {});
   });
+  window.dtReady = true;
 });
+// PPT 작성이 끝나면 그날 일일동향 엑셀을 지난 파일에 이어 자동 저장 (담당자 요청 2027-01-02)
+let dtAuto = false;
+window.DtBridge = {
+  async autoBuild(date) {
+    dtAuto = true;
+    try {
+      $("#dtDate").value = date;
+      await loadDay();
+      if (!rowsToAdd.length) return String($("#dtPptInfo").textContent || "그날 PPT 가 없음").slice(0, 80);
+      return await build({ auto: true });
+    } finally { dtAuto = false; }
+  },
+};
