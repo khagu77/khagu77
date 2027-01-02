@@ -1,13 +1,15 @@
 // 온라인 오전 일일동향 · 수집·결과 (담당자 요청 2027-01-02: 확장 '수집' 화면을 웹으로)
 //  지금은 확장 프로그램이 수집한 결과(웹 보관함의 데일리 DB)를 보여 줌 · 웹에서 바로 수집하는 것은 수집 PC 연결 단계에서 붙임
-import { esc, toast, busy, fmtNum } from "../ui.js";
-import { pad, isSafetyRow, isLeakRow, resultStats, downloadRunXlsx } from "../daily/common.js";
+import { esc, toast, busy, fmtNum, chIcon } from "../ui.js";
+import { pad, isSafetyRow, isLeakRow, isCafeRow, resultStats, downloadRunXlsx } from "../daily/common.js";
 
 const WD = "일월화수목금토";
 const md = (t) => { const d = new Date(t); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const dtm = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const dur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}시간 ${m}분` : m ? `${m}분 ${s % 60}초` : `${s}초`; };
 const CAT = { 품질: ["🔧", "c-q"], 응대: ["🎧", "c-s"], 결품: ["📦", "c-p"] };
+// 출처 아이콘: 네이버 동호회는 카페 아이콘, 자동차 커뮤니티는 그 사이트 아이콘 (담당자 요청 2027-01-02)
+const chOf = (r) => { const u = String(r.url || ""); return /bobaedream\./.test(u) ? "bobae" : /clien\.net/.test(u) ? "clien" : /ppomppu\./.test(u) ? "ppomppu" : isCafeRow(r) ? "cafe" : ""; };
 const short = (u) => String(u || "").replace(/^https?:\/\/(www\.|m\.)?/, "").replace(/^cafe\.naver\.com\//, "").replace(/[?#].*$/, "").slice(0, 40);
 
 export async function render(root, store) {
@@ -83,8 +85,8 @@ export async function render(root, store) {
     // 한 페이지에 모두 (담당자 요청 2027-01-02)
     el.innerHTML = list.length ? `<p class="hint" style="margin:0 0 6px">${fmtNum(list.length)}건</p><div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용 · URL</th><th>조회·댓글</th><th>노란색</th><th>보고</th></tr></thead><tbody>
       ${list.map(([r, i]) => { const c = CAT[r.category];
-        return `<tr data-i="${i}" class="${isSafetyRow(r) ? "cl-safe" : isLeakRow(r) ? "cl-leak" : ""} ${r.highlight ? "cl-yel" : ""}" title="${esc(r.title)}">
-        <td>${esc(r.community)}</td><td><b>${esc(r.car || "-")}</b></td><td class="cl-year">${esc(r.year || "-")}</td><td><span class="dd-nw">${r.date ? md(r.date) : "-"}</span></td>
+        return `<tr data-i="${i}" class="${isSafetyRow(r) ? "cl-safe" : isLeakRow(r) ? "cl-leak" : ""} ${r.highlight ? "cl-yel" : ""} ${r.report ? "cl-repr" : ""}" title="${esc(r.title)}">
+        <td><span class="cl-comm">${chOf(r) ? chIcon(chOf(r), true) : ""}<span>${esc(r.community)}</span></span></td><td><b>${esc(r.car || "-")}</b></td><td class="cl-year">${esc(r.year || "-")}</td><td><span class="dd-nw">${r.date ? md(r.date) : "-"}</span></td>
         <td>${c ? `<span class="cl-cat ${c[1]}">${c[0]} ${esc(r.category)}</span>` : esc(r.category || "-")}</td>
         <td class="cl-sum">${esc(r.summary || r.title)}<a href="${esc(r.url)}" target="_blank" rel="noopener" class="cl-url">${esc(short(r.url))} ↗</a></td>
         <td><span class="cl-vc ${hot(r) ? "hot" : ""}">👁 ${fmtNum(r.views ?? 0)}<br>💬 ${fmtNum(r.ccount ?? 0)}${hot(r) ? " 🔥" : ""}</span></td>
@@ -114,6 +116,7 @@ export async function render(root, store) {
     h.classList.toggle("on", !!r.highlight); h.textContent = r.highlight ? "🟡" : "○";
     p.classList.toggle("on", !!r.report); p.textContent = r.report ? "보고 필요" : "☐";
     tr.classList.toggle("cl-yel", !!r.highlight);
+    tr.classList.toggle("cl-repr", !!r.report);
     const rows = run.rows || [];
     const set = (sel, v) => { const e = body.querySelector(sel); if (e) e.textContent = v; };
     set("#clRepN", fmtNum(rows.filter((x) => x.report).length));
