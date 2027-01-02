@@ -14,7 +14,7 @@ const chOf = (r) => { const u = String(r.url || ""); return /bobaedream\./.test(
 const short = (u) => String(u || "").replace(/^https?:\/\/(www\.|m\.)?/, "").replace(/^cafe\.naver\.com\//, "").replace(/[?#].*$/, "").slice(0, 40);
 
 export async function render(root, store) {
-  root.innerHTML = `<div id="clBody"><div class="card"><p class="hint">수집 기록을 읽는 중…</p></div></div>`;
+  root.innerHTML = `<div id="clLiveBar"></div><div id="clBody"><div class="card"><p class="hint">수집 기록을 읽는 중…</p></div></div>`;
   const body = root.querySelector("#clBody");
   let idx = null, run = null, runId = null;
   const f = { cat: "", report: false, yellow: false, safety: false, q: "" };
@@ -86,10 +86,16 @@ export async function render(root, store) {
     const el = body.querySelector("#clPc");
     const focus = document.activeElement && el && el.contains(document.activeElement) && /clPc[SE]/.test(document.activeElement.id);
     if (el && !focus) el.innerHTML = pcHtml();
-    const running = !!(pc && pc.live && pc.live.running);
+    const running = !!(pc && pc.live && pc.live.running && (pc.now || Date.now()) - pc.live.at < 10 * 60e3);
+    const bar = root.querySelector("#clLiveBar");
+    if (bar) {
+      const l = running ? pc.live : null, c = pc && pc.cmd;
+      bar.innerHTML = l ? `<div class="cl-livebar"><span class="cl-spin"></span><b>수집 PC 에서 수집 중</b> · 모은 부정 이슈 ${fmtNum(l.n || 0)}건${l.range ? ` · ${dtm(l.range.start)} ~ ${dtm(l.range.end)}` : ""}<small>${esc(l.msg || "")} (${ago(l.at)})</small></div>`
+        : c && c.op === "start" ? `<div class="cl-livebar wait"><span class="cl-spin"></span><b>시작 요청을 보냈어요</b> · 수집 PC 가 1분 안에 시작해요 (${ago(c.at)})</div>` : "";
+    }
     if (wasRunning && !running) { idx = null; forget(); toast("수집이 끝났어요 — 새 기록을 불러와요", "ok"); runId = null; load(null); }
     wasRunning = running;
-    pcTimer = setTimeout(pollPc, running || (pc && pc.cmd) ? 10000 : 30000);
+    pcTimer = setTimeout(pollPc, running || (pc && pc.cmd) ? 8000 : 30000);
   }
 
   function draw() {

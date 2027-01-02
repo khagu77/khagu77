@@ -3678,3 +3678,9 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ds-t .input { width: 100%; min-width: 80px; padding: 5px 7px; }
 .ds-t .ds-car { min-width: 60px; width: 80px; }
 .ds-bar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 12px 0; margin-top: 14px; background: linear-gradient(transparent, var(--bg, #0b1020) 30%); z-index: 5; }
+/* 수집 중 진행 막대 (수집·결과 맨 위) */
+.cl-livebar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(90deg, rgba(56, 189, 248, .16), rgba(99, 102, 241, .16)); border: 1px solid rgba(56, 189, 248, .45); font-size: 14px; }
+.cl-livebar.wait { background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .45); }
+.cl-livebar small { flex-basis: 100%; opacity: .8; margin-left: 26px; word-break: break-all; }
+.cl-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); border-top-color: #38bdf8; animation: clspin .9s linear infinite; flex: none; }
+@keyframes clspin { to { transform: rotate(360deg); } }
