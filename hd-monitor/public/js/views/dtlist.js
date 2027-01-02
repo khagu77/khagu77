@@ -2,6 +2,7 @@
 //  지금은 확장이 만든 누적 파일(웹 보관함)을 웹에서 바로 읽어 보여 줌 · 이어 쓰기(새 파일 만들기)는 웹으로 옮길 때 붙임 (두 곳에서 따로 만들면 파일이 갈라짐)
 import { esc, toast, busy, fmtNum } from "../ui.js";
 import { pad, cachedIndex, cachedFile, forget } from "../daily/common.js";
+import * as SaveDir from "../daily/savedir.js";
 
 const PER = 50;
 const LV = { 주의: "lv-a", 경고: "lv-b", 심각: "lv-c" };
@@ -15,6 +16,7 @@ const loadTools = () => toolsReady || (toolsReady = (async () => {
 const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
 
 export async function render(root, store) {
+  let dirName = null; // 일일동향 엑셀 저장 폴더 이름
   root.innerHTML = `<div id="dtBody"><div class="card"><p class="hint">누적 일일동향 엑셀을 읽는 중…</p></div></div>`;
   const body = root.querySelector("#dtBody");
   let idx = null, rows = [], latest = null, err = "";
@@ -43,7 +45,8 @@ export async function render(root, store) {
       <div class="page-head"><div><h1><span class="dt-ico"></span>일일동향 엑셀 리스트 <span class="cl-day">· 누적 ${fmtNum(rows.length)}건</span></h1>
         <p>보고 날짜의 최종 PPT 내용을 누적 일일동향 엑셀에 이어 쓴 파일이에요. 확장 프로그램이 만들 때마다 웹 보관함에 같이 올라와요.</p></div>
         <div class="actions">${latest ? `<button class="btn primary" id="dtGet">📗 최신 파일 받기</button><span class="hint">${esc(latest.name)}</span>` : ""}<button class="btn" id="dtReload">↻ 다시 읽기</button></div></div>
-      <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 누적 파일을 그대로 읽어 보여 줘요. 이어 쓰기(새 파일 만들기)는 업무를 웹으로 옮길 때 열려요 (두 곳에서 따로 만들면 파일이 갈라져서).</div>
+      ${SaveDir.canPick() ? `<p class="hint" style="margin:-4px 0 12px">📁 저장 위치: <b id="dtDirName">${esc(dirName || "처음 받을 때 한 번 골라요")}</b> <button class="btn sm ghost" id="dtDirPick">폴더 바꾸기</button> · 같은 이름이면 덮어써요</p>` : ""}
+      <div class="card cl-note">🧩 <b>PPT 보고서 작성이 끝나면</b> 수집 PC 확장이 그날 PPT 내용으로 지난 파일에 이어 <b>그날 날짜 파일로 자동 저장</b>해요 (확장 1.10.199~). 여기서는 받기만 하면 돼요.는 업무를 웹으로 옮길 때 열려요 (두 곳에서 따로 만들면 파일이 갈라져서).</div>
       <div class="cl-stats">
         <div class="card cl-stat"><span>누적 건수</span><b>${fmtNum(rows.length)}건</b></div>
         <div class="card cl-stat"><span>마지막 게시일</span><b style="font-size:19px">${last}</b></div>
@@ -78,7 +81,9 @@ export async function render(root, store) {
   // 쪽 수가 많아(누적 수천 건) 앞뒤 몇 쪽만
   const pageBtns = (n) => { const p = f.page, set = new Set([0, n - 1]); for (let i = p - 3; i <= p + 3; i++) if (i >= 0 && i < n) set.add(i); let prev = -1, out = ""; for (const i of [...set].sort((a, b) => a - b)) { if (i - prev > 1) out += `<span class="hint">…</span>`; out += `<button class="btn sm ${i === p ? "primary" : "ghost"}" data-pg="${i}">${i + 1}</button>`; prev = i; } return out; };
 
+  SaveDir.where("dtrend").then((n) => { dirName = n; const el = body.querySelector("#dtDirName"); if (el && n) el.textContent = n; }).catch(() => {});
   body.addEventListener("click", (e) => {
+    if (e.target.closest("#dtDirPick")) { SaveDir.pick("dtrend").then((h) => { dirName = h.name; const el = body.querySelector("#dtDirName"); if (el) el.textContent = h.name; toast(`저장 위치: ${h.name}`, "ok"); }).catch((err) => { if (err && err.name !== "AbortError") toast(`폴더를 고르지 못했어요: ${err.message}`, "err"); }); return; }
     const t = e.target;
     if (t.closest("#dtReload")) { forget(); busy(t.closest("#dtReload"), load); return; }
     const k = t.closest("[data-kind]");
@@ -86,7 +91,13 @@ export async function render(root, store) {
     const pg = t.closest("[data-pg]");
     if (pg) { f.page = +pg.dataset.pg; table(); body.querySelector("#dtTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     const g = t.closest("#dtGet,[data-file]");
-    if (g) { const file = g.dataset.file || latest.file, name = g.dataset.name || latest.name; busy(g, async () => { try { save(await cachedFile(store.be, file, name), name); } catch (err) { toast(err.message, "err"); } }); }
+    if (g) {
+      // 확장 일일동향 '저장 폴더'처럼: 처음 한 번 폴더를 고르면 다음부터 그 폴더에 같은 이름으로 덮어씀 (폴더를 안 고르면 다운로드 폴더)
+      const file = g.dataset.file || latest.file, name = g.dataset.name || latest.name;
+      if (SaveDir.canPick() && !SaveDir.hasDir("dtrend")) toast("처음 한 번만: 일일동향 엑셀을 저장할 폴더를 골라 주세요 (확장 일일동향 저장 폴더와 같은 곳)");
+      const ready = SaveDir.prepare("dtrend");
+      busy(g, async () => { try { await ready; toast(`일일동향 엑셀 → ${await SaveDir.save("dtrend", name, await cachedFile(store.be, file, name), { overwrite: true })}`, "ok"); } catch (err) { toast(err.message, "err"); } });
+    }
   });
   let qt = 0;
   body.addEventListener("input", (e) => { if (e.target.id !== "dtQ") return; clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; f.page = 0; table(); }, 200); });

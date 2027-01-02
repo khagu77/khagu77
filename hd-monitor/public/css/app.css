@@ -3742,3 +3742,5 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .pr-run { margin-bottom: 14px; border-color: rgba(56, 189, 248, .35); }
 .pr-runtbl td:nth-child(3) { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-pptgo { background: linear-gradient(135deg, #c2410c, #f97316) !important; box-shadow: 0 6px 22px rgba(249, 115, 22, .25); }
+/* 수집 결과 목록 카드: 테두리를 굵게 (눈에 잘 들어오게 · 담당자 요청 2027-01-02) */
+.card.cl-main { border: 2px solid rgba(125, 160, 255, .55); box-shadow: 0 0 0 1px rgba(125, 160, 255, .12), 0 10px 30px rgba(0, 0, 0, .25); }
