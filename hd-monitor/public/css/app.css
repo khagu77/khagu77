@@ -3796,3 +3796,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .wk-when .mo-rinfo .mo-rdate { font-size: 1.15em; }
 @media(min-width:1101px){ .pr-top.mo-top { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } .mo-top .wk-when { flex-wrap: nowrap; } }
 .wk-when .mo-rinfo .hint { white-space: nowrap; }
+.mo-rf { border: 1px solid var(--line-2); background: rgba(255,255,255,.06); border-radius: 7px; padding: 0 5px; margin-right: 5px; cursor: pointer; font-size: 12px; line-height: 20px; }
+.mo-rf:hover { border-color: var(--brand); background: rgba(125,160,255,.16); }
+.mo-rf[disabled] { opacity: .45; pointer-events: none; }

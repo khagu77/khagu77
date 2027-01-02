@@ -254,7 +254,7 @@ export async function render(root, store) {
           ${msg ? `<span class="mo-err">${esc(msg)}</span>` : ""}</p><p class="hint mo-where" id="moWhere">${whereHtml()}</p></div>
       </div>
       <div class="card"><h3>② 1페이지 숫자 · 번외 추가 요청 보고 <span class="sub">${draft ? "확장 초안" : "초안 없음 · 집계 값만"}</span></h3><div class="mo-split"><div>${pvBox(1, "입력한 값이 들어가는 자리", pv1())}</div><div>
-        <div class="mo-nums">${NUMS.map(([k, label]) => `<div class="mo-num"><div class="k">${label}${k in edit ? ` <span class="mo-tag me">직접</span>` : (k === "extraCount" && exTot != null) || isAuto(k) ? ` <span class="mo-tag auto">자동</span>` : ""}</div>${ed ? `<input class="input v mo-in${isAuto(k) && !(k in edit) ? " auto" : ""}${k in edit ? " edited" : ""}" inputmode="numeric" data-num="${k}" value="${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "")}" placeholder="-">` : `<div class="v${isAuto(k) ? " auto" : ""}">${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "-")}</div>`}<div class="p">${s1[k] != null ? `지난달 ${fmtNum(s1[k])}` : ""}</div></div>`).join("")}</div>
+        <div class="mo-nums">${NUMS.map(([k, label]) => `<div class="mo-num"><div class="k">${ed && (k === "collect" || k === "youtube") ? `<button class="mo-rf" data-refetch="${k === "collect" ? "hd" : "yt"}" title="${k === "collect" ? "모니터링 사이트" : "유튜브 모니터링 사이트"}에서 이 기간 수치를 새로 읽어요 (수집 PC)" ${job.wait || job.on ? "disabled" : ""}>🔄</button>` : ""}${label}${k in edit ? ` <span class="mo-tag me">직접</span>` : (k === "extraCount" && exTot != null) || isAuto(k) ? ` <span class="mo-tag auto">자동</span>` : ""}</div>${ed ? `<input class="input v mo-in${isAuto(k) && !(k in edit) ? " auto" : ""}${k in edit ? " edited" : ""}" inputmode="numeric" data-num="${k}" value="${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "")}" placeholder="-">` : `<div class="v${isAuto(k) ? " auto" : ""}">${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "-")}</div>`}<div class="p">${s1[k] != null ? `지난달 ${fmtNum(s1[k])}` : ""}</div></div>`).join("")}</div>
         <div class="mo-2col">
           <div><div class="mo-lab">차량 화재 / 급발진 내용</div>${ed ? `<textarea class="input mo-ta${"fireNotes" in edit ? " edited" : ""}" data-txt="fireNotes" rows="4" placeholder="한 줄에 하나 (비우면 집계한 글로 자동)">${esc(d.fireNotes != null && d.fireNotes !== "" ? d.fireNotes : st && st.fires.length ? st.fires.map((r) => `${r.code} ${fireBody(r).slice(0, 60)}`).join("\n") : "")}</textarea>` : ""}${ed ? "" : lines(d.fireNotes).length ? `<ul class="mo-ul">${lines(d.fireNotes).map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : st && st.fires.length ? `<ul class="mo-ul">${st.fires.map((r) => `<li>${esc(r.code)} ${esc(fireBody(r).slice(0, 60))}</li>`).join("")}</ul>` : `<p class="hint">없음</p>`}</div>
           ${ed ? `<div><div class="mo-lab">번외 추가 요청 보고 <span class="hint">정기 업무 건수는 근무일·주 수로 자동 (초록) · 직접 고치면 그 값 유지 · 합계가 '번외 추가 요청 보고 (회)'</span></div>
@@ -304,6 +304,19 @@ export async function render(root, store) {
           const r = await store.be.dailyCollect({ op: "act", kind: "monthly", ym: ymKey(y, m), draft: Object.keys(edit).length ? { ...edit, ...(edit.extras ? { extras: curExtras() } : {}) } : null, ai, sites });
           job.wait = { id: r.cmd.id, at: Date.now() }; sessionStorage.setItem("moWait", JSON.stringify(job.wait));
           toast("수집 PC 에 월간 실적 보고 만들기를 보냈어요 — 곧 시작해요", "ok"); jobPoll();
+        } catch (err) { toast(err.message, "err"); }
+      });
+      return;
+    }
+    const rf = t.closest("[data-refetch]");
+    if (rf) {
+      const only = rf.dataset.refetch, key = only === "hd" ? "collect" : "youtube";
+      busy(rf, async () => {
+        try {
+          delete edit[key];
+          const r = await store.be.dailyCollect({ op: "act", kind: "monthly", ym: ymKey(y, m), only, draft: Object.keys(edit).length ? { ...edit, ...(edit.extras ? { extras: curExtras() } : {}) } : null });
+          job.wait = { id: r.cmd.id, at: Date.now() }; sessionStorage.setItem("moWait", JSON.stringify(job.wait));
+          toast(`수집 PC 가 ${only === "hd" ? "모니터링 사이트" : "유튜브 사이트"} 수치를 새로 읽어요 — 1~2분 뒤 칸이 바뀌어요`, "ok"); jobPoll();
         } catch (err) { toast(err.message, "err"); }
       });
       return;

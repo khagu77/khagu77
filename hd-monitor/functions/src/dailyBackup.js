@@ -429,7 +429,7 @@ export async function collectCmd(req = {}, by = "") {
       for (const k of ["online", "fire", "collect", "cafes", "youtube", "extraCount"]) if (d[k] != null && /^\d{0,9}$/.test(String(d[k]))) draft[k] = String(d[k]);
       for (const k of ["ov1", "ov2", "issues", "fireNotes", "aiNote"]) if (typeof d[k] === "string") draft[k] = clip(d[k], 4000);
       if (Array.isArray(d.extras)) draft.extras = d.extras.slice(0, 30).filter((x) => x && typeof x === "object").map((x) => ({ title: clip(x.title, 200), date: clip(x.date, 40), count: /^\d{0,6}$/.test(String(x.count ?? "")) ? String(x.count ?? "") : "", countAuto: !!x.countAuto }));
-      mo = { ym, draft: Object.keys(draft).length ? draft : null, ai: !!req.ai, sites: !!req.sites };
+      mo = { ym, draft: Object.keys(draft).length ? draft : null, ai: !!req.ai, sites: !!req.sites, only: req.only === "hd" || req.only === "yt" ? req.only : "" }; // only: 🔄 그 칸 수치만 새로 읽기 (만들지 않음)
     }
     const url = String(req.url || "").trim();
     if (kind === "addUrl" && (!/^https?:\/\/\S+$/.test(url) || url.length > 500)) throw new Error("글 주소(https://…)를 넣어 주세요");
