@@ -2,7 +2,7 @@
 //  이 PC 크롬에 저장되는 기록을 온라인 이슈 모니터링 시스템의 비공개 저장소에 그대로 모아 둔다 → 나중에 웹 일일동향 화면이 씀
 //   · 크롬 저장소(chrome.storage.local): 수집 기록(dailyDb, 수집 한 번마다 파일 하나) · 학습 규칙 · 설정(키·비밀값은 빼고) 등
 //   · PPT·엑셀 저장소(IndexedDB report-extension): 그날 PPT 최종본 · 누적 일일동향 엑셀 · RAW · 주간·월간 보고 자료
-//  언제: 무엇이든 저장되면 30초 뒤(몰아서 한 번) · 10분마다 한 번 더 확인 · 크롬 켤 때 · 수집 중에는 미뤘다가 끝나면 바로
+//  언제: 무엇이든 저장되면 30초 뒤(몰아서 한 번) · 10분마다 한 번 더 확인 · 설치·업데이트·크롬 켤 때 (크롬 알람으로 깨움) · 수집 중에는 미뤘다가 끝나면 바로
 //  바뀐 것만 올림(내용 지문 sha-256 비교) · 실패하면 다음 차례에 다시 → 빠지는 날이 없게 · 큰 PPT 는 8MB 씩 나눠 올림
 //  웹에서는 지우지 않음 (이 PC 에서 지운 기록도 웹 보관에는 남음)
 //  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
@@ -61,6 +61,7 @@ const HdBackup = (() => {
     }
   }
   async function putOne(c, st, path, bytes, type) {
+    await chrome.storage.local.get(STATE); // 오래 걸리는 확인 중에도 백그라운드가 잠들지 않게
     const h = await sha(bytes);
     if (st.done[path] === h) return false;
     const r = await api(c, { op: "begin", path, size: bytes.length, sha: h, type });
@@ -183,19 +184,24 @@ const HdBackup = (() => {
     } });
     running = false;
     if (err) schedule(2 * 60 * 1000); // 실패: 2분 뒤 다시 (전부 확인)
-    if (again) { again = false; schedule(5000); }
+    if (again) { again = false; schedule(0); }
   }
 
-  let pending = new Set(), pendingAll = false;
-  function schedule(ms, keys) {
-    if (keys) keys.forEach((k) => pending.add(k));
-    else pendingAll = true;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      const ks = pendingAll ? undefined : [...pending];
-      pending = new Set(); pendingAll = false;
-      run(ks).catch(() => { running = false; });
-    }, ms);
+  // 미뤄 둔 차례: 백그라운드는 30초 쉬면 잠들기 때문에 일반 타이머 대신 크롬 알람으로 깨움 · 올릴 키는 세션 저장소에 적어 둠
+  const NOW = "hd-backup-now", PEND = "hdBackupPending";
+  async function schedule(ms, keys) {
+    const p = (await chrome.storage.session.get(PEND))[PEND] || { all: false, keys: [] };
+    if (keys) p.keys = [...new Set([...p.keys, ...keys])];
+    else p.all = true;
+    await chrome.storage.session.set({ [PEND]: p });
+    const old = await chrome.alarms.get(NOW);
+    const when = Date.now() + Math.max(ms, 30 * 1000);
+    if (!old || old.scheduledTime > when) chrome.alarms.create(NOW, { when });
+  }
+  async function fire() {
+    const p = (await chrome.storage.session.get(PEND))[PEND];
+    await chrome.storage.session.remove(PEND);
+    await run(p && !p.all ? p.keys : undefined).catch(() => { running = false; });
   }
 
   function start() {
@@ -204,12 +210,16 @@ const HdBackup = (() => {
       const keys = Object.keys(ch).filter((k) => !SKIP.has(k));
       if (keys.length) schedule(30 * 1000, keys); // 몰아서 30초 뒤 한 번 (PPT·엑셀 저장소도 그때 같이 확인)
       const t = ch.hdSync && ch.hdSync.newValue;
-      if (t && t.on && t.token && !(ch.hdSync.oldValue && ch.hdSync.oldValue.on && ch.hdSync.oldValue.token === t.token)) schedule(5000); // 켜거나 토큰을 넣으면 바로 처음부터
+      if (t && t.on && t.token && !(ch.hdSync.oldValue && ch.hdSync.oldValue.on && ch.hdSync.oldValue.token === t.token)) schedule(0); // 켜거나 토큰을 넣으면 바로 처음부터
     });
-    chrome.alarms.create(ALARM, { periodInMinutes: 10 });
-    chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) schedule(1000); });
-    schedule(60 * 1000); // 크롬·확장이 켜질 때
+    chrome.alarms.get(ALARM).then((a) => { if (!a) chrome.alarms.create(ALARM, { periodInMinutes: 10 }); });
+    chrome.alarms.onAlarm.addListener((a) => {
+      if (a.name === ALARM) run().catch(() => { running = false; });
+      if (a.name === NOW) fire();
+    });
   }
+  chrome.runtime.onInstalled.addListener(() => schedule(0)); // 설치·업데이트하면 30초 뒤 처음부터
+  chrome.runtime.onStartup.addListener(() => schedule(0)); // 크롬을 켤 때
 
   // 설정 화면에 보일 한 줄
   async function statusText() {
