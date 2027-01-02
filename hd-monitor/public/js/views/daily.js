@@ -2,6 +2,7 @@
 //  일일동향 확장 프로그램이 저장할 때마다 웹 보관함으로 올린 기록을 보고 받는 화면 (확장의 '데일리 DB' 탭과 같은 구성)
 //  수집 기록 · 일일 보고서 PPT 최종본 · RAW data · 일일동향 엑셀 리스트 · 주간 보고서 · 월간 실적 보고
 import { esc, toast, busy, modal, fmtNum } from "../ui.js";
+import { loadXlsx, toRows, saveBytes, downloadRunXlsx, isSafetyRow } from "../daily/common.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const dt = (t) => { if (!t) return "-"; const d = new Date(t); return `<span class="dd-nw">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${pad(d.getHours())}:${pad(d.getMinutes())}</span>`; };
@@ -57,15 +58,6 @@ const costCell = (cur, prev, label = "", bold = false) => {
   return `<td title="${esc(tip)}"><span class="dd-nw">${bold ? `<b>${amt}</b>` : amt}${diff == null ? "" : diff === 0 ? ` <span class="hint">– $0.00</span>` : ` <span class="${diff > 0 ? "dd-up" : "dd-down"}">${diff > 0 ? "▲" : "▼"} $${(Math.abs(diff) / 100).toFixed(2)}</span>`}</span></td>`;
 };
 const won = (v) => `약 ${Math.round(v * 1400).toLocaleString("ko-KR")}원`;
-// 확장의 보고서 엑셀 만들기(report-xlsx.js)를 그대로 씀
-let xlsxReady = null;
-const loadXlsx = () => xlsxReady || (xlsxReady = (async () => {
-  for (const src of ["/js/daily/report-template.js", "/js/daily/report-xlsx.js"]) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => no(new Error("엑셀 도구를 불러오지 못했어요")); document.head.append(sc); });
-  return window.ReportXlsx;
-})());
-const toRows = (rows) => rows.map((r) => ({ ...r, date: r.date ? new Date(r.date) : null }));
-const saveBytes = (bytes, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
-
 export async function render(root, store) {
   root.innerHTML = `
     <div class="page-head"><div><h1>🗄 데일리 DB <span class="dd-total" id="ddTotal"></span></h1>
@@ -246,13 +238,7 @@ export async function render(root, store) {
     if (xb) {
       busy(xb, async () => {
         try {
-          const [X, r] = await Promise.all([loadXlsx(), store.be.dailyDbRun(xb.dataset.xlsx, true)]);
-          const end = new Date(r.range ? r.range.end : r.finishedAt);
-          const ymd = `${String(end.getFullYear()).slice(2)}${pad(end.getMonth() + 1)}${pad(end.getDate())}`;
-          const cal = data.cal || {};
-          const prefix = cal.collectMode === "solo" && cal.soloPrefix ? `${String(cal.soloPrefix).replace(/[\\/:*?"<>|]/g, "_")}_` : "";
-          const name = (cal.fileName || "{날짜}_차종별 온라인 동향_통합").replace(/\{날짜\}/g, ymd).replace(/[\\/:*?"<>|]/g, "_").replace(/\.xlsx$/i, "").trim();
-          saveBytes(X.build(toRows(r.rows)), `${prefix}${name || ymd}.xlsx`);
+          await downloadRunXlsx(store.be, xb.dataset.xlsx, data.cal || {});
         } catch (err) { toast(err.message, "err"); }
       });
       return;
@@ -295,7 +281,7 @@ export async function render(root, store) {
         const shown = modal(`수집 결과 · ${dt(r.finishedAt).replace(/<[^>]+>/g, "")} · ${fmtNum(rows.length)}건 (보고 필요 ${fmtNum(r.report)}건)`,
           `<p class="hint">수집 기간 ${r.range ? `${dt(r.range.start)} ~ ${dt(r.range.end)}` : "-"}${r.base ? ` · 합본(${esc(r.base)})` : ""}</p>
           <div style="max-height:62vh;overflow-y:auto;overflow-x:hidden"><table class="tbl dd-tbl"><thead><tr><th>보고</th><th>구분</th><th>차종</th><th>동호회·커뮤니티</th><th>게시일</th><th>요약</th><th>조회</th><th>댓글</th></tr></thead><tbody>
-          ${rows.map((x) => `<tr${x.highlight ? ` class="dd-safe" title="안전 우려 글"` : ""}><td>${x.report ? `<span class="badge b-daily">보고</span>` : ""}</td><td>${esc(x.category)}</td><td><b>${esc(x.car)}</b></td><td>${esc(x.community)}</td><td class="hint">${x.date ? dt(x.date) : "-"}</td>
+          ${rows.map((x) => `<tr${isSafetyRow(x) ? ` class="dd-safe" title="안전 우려 글"` : ""}><td>${x.report ? `<span class="badge b-daily">보고</span>` : ""}</td><td>${esc(x.category)}</td><td><b>${esc(x.car)}</b></td><td>${esc(x.community)}</td><td class="hint">${x.date ? dt(x.date) : "-"}</td>
             <td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.summary || x.title)}</a></td><td>${x.views != null ? fmtNum(x.views) : "-"}</td><td>${x.ccount != null ? fmtNum(x.ccount) : "-"}</td></tr>`).join("")}
           </tbody></table></div>`, { ok: "닫기", cancel: null, wide: true });
         const m = [...document.querySelectorAll(".modal-back .modal")].pop();

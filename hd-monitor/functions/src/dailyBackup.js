@@ -138,6 +138,7 @@ export async function dailyDbRun(id, full = false) {
   const rows = (Array.isArray(e.rows) ? e.rows : []).filter(Boolean).map((r) => ({
     url: r.url || "", title: r.title || "", community: r.community || "", date: r.date || r.ts || null, car: r.car || "", year: r.year || "",
     category: r.category || "", kind: r.kind || "", summary: r.summary || "", views: r.views ?? null, ccount: r.ccount ?? null,
+    safety: typeof r.safety === "boolean" ? r.safety : null, leak: typeof r.leak === "boolean" ? r.leak : null, excerpt: String(r.excerpt || "").slice(0, 600),
     report: !!r.report, highlight: r.highlight && !r.highlightOff ? (typeof r.highlight === "string" ? r.highlight : "안전") : "",
   }));
   return { ...runSummary(e), rows };

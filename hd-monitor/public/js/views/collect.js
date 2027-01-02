@@ -1,0 +1,117 @@
+// 온라인 오전 일일동향 · 수집·결과 (담당자 요청 2027-01-02: 확장 '수집' 화면을 웹으로)
+//  지금은 확장 프로그램이 수집한 결과(웹 보관함의 데일리 DB)를 보여 줌 · 웹에서 바로 수집하는 것은 수집 PC 연결 단계에서 붙임
+import { esc, toast, busy, fmtNum } from "../ui.js";
+import { pad, isSafetyRow, isLeakRow, resultStats, downloadRunXlsx } from "../daily/common.js";
+
+const WD = "일월화수목금토";
+const md = (t) => { const d = new Date(t); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dtm = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}시간 ${m}분` : m ? `${m}분 ${s % 60}초` : `${s}초`; };
+const CAT = { 품질: ["🔧", "c-q"], 응대: ["🎧", "c-s"], 결품: ["📦", "c-p"] };
+const PER = 50;
+const short = (u) => String(u || "").replace(/^https?:\/\/(www\.|m\.)?/, "").replace(/^cafe\.naver\.com\//, "").replace(/[?#].*$/, "").slice(0, 40);
+
+export async function render(root, store) {
+  root.innerHTML = `<div id="clBody"><div class="card"><p class="hint">수집 기록을 읽는 중…</p></div></div>`;
+  const body = root.querySelector("#clBody");
+  let idx = null, run = null, runId = null;
+  const f = { cat: "", report: false, yellow: false, safety: false, q: "", page: 0 };
+
+  async function load(id) {
+    try {
+      idx = idx || (await store.be.dailyDbIndex());
+      const runs = idx.runs || [];
+      if (!runs.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 수집 기록이 없어요.</p></div>`; return; }
+      runId = id || runId || runs[0].id;
+      run = await store.be.dailyDbRun(runId);
+      f.page = 0;
+      draw();
+    } catch (e) { body.innerHTML = `<div class="card"><p class="hint">수집 기록을 읽지 못했어요: ${esc(e.message)}</p></div>`; }
+  }
+
+  function draw() {
+    const rows = run.rows || [];
+    const end = new Date(run.range ? run.range.end : run.finishedAt);
+    const meta = (idx.runs || []).find((e) => e.id === runId) || {};
+    const n = (fn) => rows.filter(fn).length;
+    const st = resultStats(rows);
+    const rest = (list) => (list.length > 1 ? list.slice(1, 3).map(([k, c]) => `${k} ${c}`).join(" · ") : "");
+    const tile = (label, main, sub, tip) => `<div class="cl-tile" title="${esc(tip)}"><span>${label}</span><b>${esc(main)}</b><small>${esc(sub)}</small></div>`;
+    const card = (label, v, cls = "") => `<div class="card cl-stat ${cls}"><span>${label}</span><b>${v}</b></div>`;
+    const cats = ["품질", "응대", "결품"].map((c) => [c, n((r) => r.category === c)]);
+    const opts = (idx.runs || []).slice(0, 40).map((e) => `<option value="${esc(e.id)}" ${e.id === runId ? "selected" : ""}>${dtm(e.finishedAt)} · ${fmtNum(e.count || 0)}건${e.auto ? " · 자동" : ""}${e.solo ? " · 1인용" : ""}</option>`).join("");
+    body.innerHTML = `
+      <div class="page-head"><div><h1>📋 온라인 오전 일일동향 <span class="cl-day">· ${md(end)} (${WD[end.getDay()]})</span></h1>
+        <p>관심 동호회 · 자동차 커뮤니티의 현대차·제네시스 부정 이슈(품질·응대·결품) · 수집 기간 ${run.range ? `${dtm(run.range.start)} ~ ${dtm(run.range.end)}` : "-"}</p></div>
+        <div class="actions"><select class="input" id="clRun" title="다른 수집 기록 보기">${opts}</select><button class="btn" id="clReload">↻ 다시 읽기</button></div></div>
+      <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 수집한 결과를 그대로 보여 줘요. 웹에서 바로 수집 시작 · 진행 보기는 수집 PC 연결 단계에서 열려요.
+        <span class="hint">이 기록: ${dtm(meta.finishedAt)} 수집 · ${meta.startedAt ? dur(meta.finishedAt - meta.startedAt) : "-"} · AI 비용 ${meta.costUsd ? `$${meta.costUsd.toFixed(2)}` : "-"}${meta.auto ? " · 자동" : ""}${meta.solo ? " · 1인용" : ""}${meta.workdayReport ? " · 근무일 합본" : ""}</span></div>
+      <div class="cl-stats">${card("부정 이슈", `${fmtNum(rows.length)}건`, "red")}${card("보고 필요", `${fmtNum(n((r) => r.report))}건`, "amber")}${cats.map(([c, k]) => card(`${CAT[c][0]} ${c}`, `${fmtNum(k)}건`)).join("")}${card("🟪 안전 우려", `${fmtNum(n(isSafetyRow))}건`, "violet")}${card("🟨 노란색", `${fmtNum(n((r) => r.highlight))}건`, "yellow")}</div>
+      <div class="cl-grid">
+        <div class="card cl-main">
+          <div class="cl-tiles">${tile("최다 차종", st.cars.length ? `${st.cars[0][0]} ${st.cars[0][1]}건` : "-", rest(st.cars), "차종 칸 값 그대로 센 건수")}${tile("최다 유사 이슈", st.issue ? `${st.issue.label} ${st.issue.n}건` : "-", st.issue ? st.issue.cars.join(" · ") : "", "주요 내용의 핵심 단어가 2개 이상 겹치는 글끼리 묶은 수")}${tile("최다 동호회", st.clubs.length ? `${st.clubs[0][0]} ${st.clubs[0][1]}건` : "-", rest(st.clubs), "네이버 카페 동호회별 건수")}</div>
+          <div class="cl-filter">
+            <div class="cl-seg">${[["", `전체 ${rows.length}`], ...cats.map(([c, k]) => [c, `${c} ${k}`])].map(([v, t]) => `<button class="${f.cat === v ? "on" : ""}" data-cat="${v}">${t}</button>`).join("")}</div>
+            <label><input type="checkbox" data-f="report" ${f.report ? "checked" : ""}> 보고 필요만</label>
+            <label><input type="checkbox" data-f="yellow" ${f.yellow ? "checked" : ""}> 노란색만</label>
+            <label><input type="checkbox" data-f="safety" ${f.safety ? "checked" : ""}> 안전사고 우려만</label>
+            <input class="input cl-q" id="clQ" placeholder="🔍 차종·내용·동호회 찾기" value="${esc(f.q)}">
+          </div>
+          <div id="clTable"></div>
+          <p class="hint cl-legend"><span class="sw v"></span>안전사고 우려(연보라) <span class="sw y"></span>노란색(집중 관리) <span class="sw m"></span>신차 이미지 유출(민트) · 🔥 조회·댓글 많은 글 · 고치기는 지금처럼 확장 프로그램에서</p>
+        </div>
+        <div class="cl-side">
+          <div class="card"><h3>보고서 만들기</h3><p class="hint">이번 결과로 바로</p>
+            <button class="btn primary cl-wide" id="clXlsx">📗 엑셀 받기</button>
+            <a class="btn cl-wide" href="#/daily">📊 PPT · RAW · 일일동향 · 주간 · 월간 파일 (데일리 DB)</a></div>
+          <div class="card"><h3>보고 필요</h3><p class="hint">지금 ${fmtNum(n((r) => r.report))}건 · 고르기는 확장 프로그램에서</p>
+            <button class="btn cl-wide" data-only="report">🎯 보고 필요만 보기</button></div>
+          <div class="card"><h3>최근 기록</h3>${(idx.runs || []).slice(0, 5).map((e) => `<a href="#" class="cl-hist ${e.id === runId ? "on" : ""}" data-run="${esc(e.id)}">${md(e.finishedAt)} ${pad(new Date(e.finishedAt).getHours())}:${pad(new Date(e.finishedAt).getMinutes())} · ${fmtNum(e.count || 0)}건${e.auto ? " · 자동" : ""}</a>`).join("")}
+            <a class="cl-more" href="#/daily">데일리 DB 전체 보기 ›</a></div>
+        </div>
+      </div>`;
+    table();
+  }
+
+  function table() {
+    const q = f.q.trim().toLowerCase();
+    const list = (run.rows || []).filter((r) => (!f.cat || r.category === f.cat) && (!f.report || r.report) && (!f.yellow || r.highlight) && (!f.safety || isSafetyRow(r))
+      && (!q || `${r.car} ${r.summary} ${r.title} ${r.community}`.toLowerCase().includes(q)));
+    const pages = Math.max(1, Math.ceil(list.length / PER));
+    f.page = Math.min(f.page, pages - 1);
+    const hot = (r) => (r.views || 0) >= 1000 || (r.ccount || 0) >= 20;
+    const el = body.querySelector("#clTable");
+    el.innerHTML = list.length ? `<div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용</th><th>조회·댓글 / URL</th><th>노란색</th><th>보고</th></tr></thead><tbody>
+      ${list.slice(f.page * PER, f.page * PER + PER).map((r) => { const c = CAT[r.category];
+        return `<tr class="${isSafetyRow(r) ? "cl-safe" : isLeakRow(r) ? "cl-leak" : ""} ${r.highlight ? "cl-yel" : ""}" title="${esc(r.title)}">
+        <td>${esc(r.community)}</td><td><b>${esc(r.car || "-")}</b></td><td class="cl-year">${esc(r.year || "-")}</td><td><span class="dd-nw">${r.date ? md(r.date) : "-"}</span></td>
+        <td>${c ? `<span class="cl-cat ${c[1]}">${c[0]} ${esc(r.category)}</span>` : esc(r.category || "-")}</td><td class="cl-sum">${esc(r.summary || r.title)}</td>
+        <td><span class="cl-vc ${hot(r) ? "hot" : ""}">👁 ${fmtNum(r.views ?? 0)} 💬 ${fmtNum(r.ccount ?? 0)}${hot(r) ? " 🔥" : ""}</span><br><a href="${esc(r.url)}" target="_blank" rel="noopener" class="cl-url">${esc(short(r.url))} ↗</a></td>
+        <td>${r.highlight ? "🟡" : `<span class="hint">○</span>`}</td><td>${r.report ? `<span class="cl-rep">보고 필요</span>` : ""}</td></tr>`; }).join("")}
+      </tbody></table></div>${pages > 1 ? `<div class="dd-pager">${Array.from({ length: pages }, (_, i) => `<button class="btn sm ${i === f.page ? "primary" : "ghost"}" data-pg="${i}">${i + 1}</button>`).join("")}</div>` : ""}`
+      : `<p class="hint" style="padding:20px 4px">조건에 맞는 글이 없어요.</p>`;
+    for (const t of el.querySelectorAll(".dd-tbl")) { const hs = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim()); for (const tr of t.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => td.setAttribute("data-l", hs[i] || "")); }
+  }
+
+  body.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.closest("#clReload")) { idx = null; busy(t.closest("#clReload"), () => load()); return; }
+    const cat = t.closest("[data-cat]");
+    if (cat) { f.cat = cat.dataset.cat; f.page = 0; for (const b of body.querySelectorAll("[data-cat]")) b.classList.toggle("on", b === cat); table(); return; }
+    const pg = t.closest("[data-pg]");
+    if (pg) { f.page = +pg.dataset.pg; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    const h = t.closest("[data-run]");
+    if (h) { e.preventDefault(); load(h.dataset.run); return; }
+    if (t.closest("[data-only=report]")) { f.report = true; f.page = 0; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    const x = t.closest("#clXlsx");
+    if (x) busy(x, async () => { try { await downloadRunXlsx(store.be, runId, idx.cal || {}); } catch (err) { toast(err.message, "err"); } });
+  });
+  body.addEventListener("change", (e) => {
+    if (e.target.id === "clRun") { load(e.target.value); return; }
+    const k = e.target.dataset.f;
+    if (k) { f[k] = e.target.checked; f.page = 0; table(); }
+  });
+  let qt = 0;
+  body.addEventListener("input", (e) => { if (e.target.id !== "clQ") return; clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; f.page = 0; table(); }, 200); });
+  await load();
+}

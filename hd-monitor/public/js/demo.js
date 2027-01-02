@@ -244,11 +244,12 @@ export function createDemoBackend() {
     makeIngestToken: async () => ({ token: "demo0123456789abcdef0123456789abcdef01234567" }),
     dailyBackupStatus: async () => ({ files: 419, size: 404234567, last: Date.now() - 120e3, runs: 91, ppts: 149 }),
     dailyDbIndex: async () => demoDaily(),
-    dailyDbRun: async (id) => ({ ...demoDaily().runs.find((r) => r.id === id), rows: [
-      { url: "https://cafe.naver.com/tucsonfamily/1", title: "경고등 점등 후 견인 입고", community: "투싼 패밀리", date: Date.now() - 20 * 3600e3, car: "NX5", category: "응대", kind: "주의", summary: "엔진 경고등이 점등되어 하이테크 센터에 견인 입고했으나 소비자 과실 판정을 받았다며 응대에 불만 토로", views: 1790, ccount: 11, report: true, highlight: "" },
-      { url: "https://cafe.naver.com/grandeurclub/2", title: "시동 OFF 시 시트 등받이 기울어짐", community: "그랜저 리더스 클럽", date: Date.now() - 18 * 3600e3, car: "GN7 PE", category: "품질", kind: "주의", summary: "시동 OFF 시 운전석 시트 등받이가 기울어지는 증상이 지속된다며 품질에 대해 불만 토로", views: 4308, ccount: 26, report: true, highlight: "안전" },
-      { url: "https://cafe.naver.com/gv80/3", title: "변속 시 떨림", community: "GV80 멤버스", date: Date.now() - 15 * 3600e3, car: "JX PE", category: "품질", kind: "주의", summary: "1,200km 주행 차량에서 변속 시 떨림이 발생", views: 1204, ccount: 18, report: false, highlight: "" },
-    ] }),
+    dailyDbRun: async (id) => {
+      const C = [["투싼 패밀리", "NX5"], ["그랜저 리더스 클럽", "GN7 PE"], ["GV80 멤버스", "JX PE"], ["아이오닉9 오너스", "ME1"], ["캐스퍼 일렉트릭 클럽", "AX EV"], ["클럽 싼타페", "MX5"]];
+      const S = ["엔진 경고등 점등 후 견인 입고했으나 소비자 과실 판정에 응대 불만", "시동 OFF 시 운전석 시트 등받이가 기울어지는 증상 지속", "주행 중 진동 발생 및 가속 불가로 사고 위험 경고", "변속 시 떨림 발생 후 변속기 교체 우려", "앱 원격 잠금 후 도어 잠금 해제 반복", "ICCU 무상수리 입고했으나 부품 재고 없어 3주 대기", "겨울철 전면 냉각팬 굉음 및 냉각수 감소 문의", "브레이크 밟을 때 페달 간섭으로 신발 걸림", "서비스센터 예약 지연 및 안내 미흡 불만"];
+      const rows = Array.from({ length: 34 }, (_, i) => ({ url: `https://cafe.naver.com/club${i % 6}/${1500 + i}`, title: S[i % 9], community: C[i % 6][0], date: Date.now() - (i + 2) * 1800e3, car: C[i % 6][1], year: i % 4 ? "" : `${23 + (i % 3)}년식`, category: ["품질", "품질", "응대", "결품"][i % 4], kind: i % 7 ? "cafe" : "community", summary: S[i % 9], views: [310, 4308, 166, 1790, 41, 512][i % 6], ccount: [7, 26, 4, 11, 1, 22][i % 6], report: i % 5 === 0, highlight: i % 8 === 3 ? "안전" : "" }));
+      return { ...demoDaily().runs.find((r) => r.id === id), rows };
+    },
     dailyDbFile: async () => new Blob(["demo"]),
     kakaoUnlink: async () => { users[0].kakaoConnected = false; },
   };
