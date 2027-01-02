@@ -408,16 +408,29 @@ export async function collectCmd(req = {}, by = "") {
   }
   if (req.op === "act") {
     // 보고 필요 다시 고르기 · 글 주소로 추가 (수집 PC 확장이 AI·네이버로 함, 1.10.195~)
-    const kind = req.kind === "pick" ? "pick" : req.kind === "add" ? "addUrl" : req.kind === "ppt" ? "ppt" : req.kind === "weekly" ? "weekly" : "";
+    const kind = req.kind === "pick" ? "pick" : req.kind === "add" ? "addUrl" : req.kind === "ppt" ? "ppt" : req.kind === "weekly" ? "weekly" : req.kind === "monthly" ? "monthly" : "";
     if (!kind) throw new Error("알 수 없는 요청");
-    const runId = kind === "weekly" ? "" : String(req.runId || "");
-    if (kind !== "weekly" && (!/^[\w.:-]{1,60}$/.test(runId) || !(await readJson(`local/dailyDb/${keyPath(runId)}.json`)))) throw new Error("그 수집 기록을 찾지 못했어요");
+    const noRun = kind === "weekly" || kind === "monthly";
+    const runId = noRun ? "" : String(req.runId || "");
+    if (!noRun && (!/^[\w.:-]{1,60}$/.test(runId) || !(await readJson(`local/dailyDb/${keyPath(runId)}.json`)))) throw new Error("그 수집 기록을 찾지 못했어요");
     // 주간 보고서 (확장 1.10.199~): 그 주 기준일 · 고른 글(날짜#번호) · 뺀 날
     const DAY = /^\d{4}-\d{2}-\d{2}$/;
     const week = kind === "weekly" ? String(req.week || "") : "";
     const keys = kind === "weekly" ? (Array.isArray(req.keys) ? req.keys : []).map(String).filter((k) => /^\d{4}-\d{2}-\d{2}#\d{1,3}$/.test(k)).slice(0, 30) : [];
     const off = kind === "weekly" ? (Array.isArray(req.off) ? req.off : []).map(String).filter((k) => DAY.test(k)).slice(0, 7) : [];
     if (kind === "weekly" && (!DAY.test(week) || !keys.length)) throw new Error("주와 고른 게시글을 확인해 주세요");
+    // 월간 실적 보고 (확장 1.10.202~): 보고 월 · 웹에서 고친 숫자·개요·이슈 · AI 로 쓰기 · 사이트 수치 새로 읽기
+    let mo = null;
+    if (kind === "monthly") {
+      const ym = String(req.ym || "");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error("보고 월을 확인해 주세요");
+      const d = req.draft && typeof req.draft === "object" ? req.draft : {};
+      const draft = {};
+      for (const k of ["online", "fire", "collect", "cafes", "youtube", "extraCount"]) if (d[k] != null && /^\d{0,9}$/.test(String(d[k]))) draft[k] = String(d[k]);
+      for (const k of ["ov1", "ov2", "issues", "fireNotes", "aiNote"]) if (typeof d[k] === "string") draft[k] = clip(d[k], 4000);
+      if (Array.isArray(d.extras)) draft.extras = d.extras.slice(0, 30).filter((x) => x && typeof x === "object").map((x) => ({ title: clip(x.title, 200), date: clip(x.date, 40), count: /^\d{0,6}$/.test(String(x.count ?? "")) ? String(x.count ?? "") : "", countAuto: !!x.countAuto }));
+      mo = { ym, draft: Object.keys(draft).length ? draft : null, ai: !!req.ai, sites: !!req.sites };
+    }
     const url = String(req.url || "").trim();
     if (kind === "addUrl" && (!/^https?:\/\/\S+$/.test(url) || url.length > 500)) throw new Error("글 주소(https://…)를 넣어 주세요");
     const [pc, live, old] = await Promise.all([readJson(PC), readJson(LIVE), readJson(CMD)]);
@@ -425,7 +438,7 @@ export async function collectCmd(req = {}, by = "") {
     if (old && Date.now() - old.at < 10 * 60e3) throw new Error("앞서 보낸 요청을 수집 PC 가 아직 처리 중이에요");
     if (await pptRunning()) throw new Error("수집 PC 가 지금 보고서를 작성 중이에요");
     if (!pc || Date.now() - pc.at > 5 * 60e3) throw new Error("수집 PC 가 연결돼 있지 않아요");
-    const cmd = { id: `c${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: kind, runId, url: kind === "addUrl" ? url : "", ...(kind === "weekly" ? { week, keys, off } : {}), at: Date.now(), by: clip(by, 40) };
+    const cmd = { id: `c${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: kind, runId, url: kind === "addUrl" ? url : "", ...(kind === "weekly" ? { week, keys, off } : {}), ...(mo || {}), at: Date.now(), by: clip(by, 40) };
     await putJson(CMD, cmd);
     return { ok: true, cmd };
   }
@@ -482,7 +495,7 @@ export function cleanLiveRun(r = {}) {
   const str = (v, n) => clip(v == null ? "" : String(v), n);
   const num = (v) => (Number.isFinite(+v) ? +v : 0);
   return {
-    id: str(r.id, 40), kind: ["ppt", "weekly"].includes(r.kind) ? r.kind : "collect", msg: str(r.msg, 160), at: num(r.at) || Date.now(), running: !!r.running, done: num(r.done), total: num(r.total),
+    id: str(r.id, 40), kind: ["ppt", "weekly", "monthly"].includes(r.kind) ? r.kind : "collect", msg: str(r.msg, 160), at: num(r.at) || Date.now(), running: !!r.running, done: num(r.done), total: num(r.total),
     // PPT 작성 진행 (웹 'PPT·RAW 작성 시작', 확장 1.10.197~): 글마다 번호·제목·상태
     items: (Array.isArray(r.items) ? r.items : []).slice(0, 60).map((x) => ({ no: num(x && x.no), title: str(x && x.title, 120), cafe: str(x && x.cafe, 40), car: str(x && x.car, 40), url: /^https?:\/\//.test(String((x && x.url) || "")) ? str(x.url, 300) : "", status: str(x && x.status, 60), cls: ["ok", "err"].includes(x && x.cls) ? x.cls : "" })),
     range: r.range && Number.isFinite(+r.range.start) ? { start: +r.range.start, end: +r.range.end } : null,
@@ -497,7 +510,7 @@ export function cleanLiveRun(r = {}) {
 }
 async function pptRunning() {
   const r = await readJson(LIVE_RUN);
-  return !!(r && (r.kind === "ppt" || r.kind === "weekly") && r.running && Date.now() - r.at < 2 * 60e3);
+  return !!(r && (r.kind === "ppt" || r.kind === "weekly" || r.kind === "monthly") && r.running && Date.now() - r.at < 2 * 60e3);
 }
 export async function liveRunGet() {
   return (await readJson(LIVE_RUN)) || null;

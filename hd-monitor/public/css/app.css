@@ -3776,3 +3776,18 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .btn.ghost { background: rgba(255, 255, 255, .05); border-color: var(--line-2); }
 .btn.ghost:hover { background: rgba(125, 160, 255, .14); border-color: var(--brand); }
 .btn.ghost.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, .12); }
+/* 월간: 웹에서 고치기 (2027-01-02) */
+.mo-num input.mo-in { width: 100%; height: 38px; font-size: 18px; font-weight: 800; padding: 0 10px; }
+.mo-num input.mo-in.auto { color: #4ade80; }
+.mo-in.edited, .mo-ta.edited { border-color: #f59e0b !important; box-shadow: 0 0 0 2px rgba(245, 158, 11, .2); }
+.mo-ta { width: 100%; resize: vertical; line-height: 1.6; padding: 8px 10px; margin: 2px 0 10px; font-size: 13.5px; }
+.mo-opts { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 12px; }
+.mo-edited { color: #fbbf24; }
+.mo-note { border-color: rgba(167, 139, 250, .55); background: rgba(167, 139, 250, .07); }
+.mo-ex { display: flex; flex-direction: column; gap: 5px; }
+.mo-exr { display: grid; grid-template-columns: minmax(0, 1fr) 96px 70px 38px auto auto auto; gap: 5px; align-items: center; }
+.mo-exr .input { height: 32px; font-size: 13px; padding: 0 8px; }
+.mo-exr .cnt.auto { color: #4ade80; border-color: rgba(34, 197, 94, .5); }
+.mo-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px; line-height: 1.5; text-align: center; }
+.mo-tag.auto { color: #4ade80; background: rgba(34, 197, 94, .14); border: 1px solid rgba(34, 197, 94, .4); }
+.mo-tag.me { color: #fbbf24; background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .4); }
