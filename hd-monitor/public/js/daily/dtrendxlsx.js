@@ -68,7 +68,11 @@
     const xml = Zip.text(files.get(sh.path));
     const sst = files.has("xl/sharedStrings.xml") ? Zip.text(files.get("xl/sharedStrings.xml")) : "";
     const texts = (frag) => [...String(frag).matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => unesc(m[1])).join("");
-    const si = [...sst.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1]));
+    const siRaw = [...sst.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => m[1]);
+    const si = siRaw.map(texts);
+    // 웹 사본: 불만구분 칸에서 색칠된 단계(주의 초록 · 경고 파랑 · 심각 빨강)만 읽음
+    const COLOR_LV = { FF00B050: "주의", FF0070C0: "경고", FFFF0000: "심각" };
+    const levelOf = (frag) => { for (const m of String(frag || "").matchAll(/<r>\s*<rPr>([\s\S]*?)<\/rPr>\s*<t\b[^>]*>([\s\S]*?)<\/t>/g)) { const c = (m[1].match(/rgb="([0-9A-Fa-f]{8})"/) || [])[1]; const lv = c && COLOR_LV[c.toUpperCase()]; if (lv && m[2].trim() === lv) return lv; } return ""; };
     const out = [];
     for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
       const r = {};
@@ -84,9 +88,10 @@
         else if (t === "str") val = unesc(v || "");
         else val = v != null ? +v : "";
         r[col] = val;
+        if (col === "C") r.lv = levelOf(t === "s" ? siRaw[+v] : body);
       }
       if (typeof r.F !== "number" || !r.A) continue; // 머리글·빈 줄 제외
-      out.push({ code: String(r.A).trim(), spec: String(r.B || "").trim(), kind: String(r.C || "").replace(/\(.*$/, "").trim(), level: (String(r.C || "").match(/\((.*)\)/) || [])[1] || "", media: String(r.D || "").trim(), cafe: String(r.E || "").trim(), serial: Math.floor(r.F), url: String(r.G || ""), content: String(r.H || ""), duplicate: String(r.I || "").trim(), region: String(r.J || "").trim() }); // 웹 사본: 제원·동호회·중복·지역도 읽음
+      out.push({ code: String(r.A).trim(), spec: String(r.B || "").trim(), kind: String(r.C || "").replace(/\(.*$/, "").trim(), level: r.lv || (/[/／]/.test((String(r.C || "").match(/\((.*)\)/) || [])[1] || "") ? "" : (String(r.C || "").match(/\((.*)\)/) || [])[1] || ""), media: String(r.D || "").trim(), cafe: String(r.E || "").trim(), serial: Math.floor(r.F), url: String(r.G || ""), content: String(r.H || ""), duplicate: String(r.I || "").trim(), region: String(r.J || "").trim() }); // 웹 사본: 제원·동호회·중복·지역도 읽음
     }
     return out;
   }
