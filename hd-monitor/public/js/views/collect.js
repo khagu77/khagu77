@@ -32,6 +32,52 @@ export async function render(root, store) {
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">수집 기록을 읽지 못했어요: ${esc(e.message)}</p></div>`; }
   }
 
+  // ── 🖥 수집 PC: 상태 · 진행 · 시작/중지 (확장이 1분마다 요청을 가져감) ──
+  let pc = null, pcTimer = 0, wasRunning = false;
+  const toLocal = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}초 전` : s < 3600 ? `${Math.round(s / 60)}분 전` : `${Math.round(s / 3600)}시간 전`; };
+  function defRange() {
+    const last = (idx && idx.runs || []).find((e) => e.range);
+    const end = new Date(); end.setSeconds(0, 0);
+    const start = last && last.range.end < end - 60e3 && end - last.range.end <= 7 * 86400e3 ? new Date(last.range.end) : new Date(end - 86400e3);
+    return { start, end };
+  }
+  function pcHtml() {
+    if (!pc) return `<h3>🖥 수집 PC</h3><p class="hint">상태 읽는 중…</p>`;
+    const now = pc.now || Date.now();
+    const online = pc.pc && now - pc.pc.at < 3 * 60e3;
+    const live = pc.live && pc.live.running && now - pc.live.at < 10 * 60e3 ? pc.live : null;
+    const ed = store.isEditor();
+    const r = defRange();
+    let h = `<h3>🖥 수집 PC <span class="badge ${online ? "b-daily" : "b-neu"}">${online ? "연결됨" : "연결 안 됨"}</span></h3>
+      <p class="hint">${pc.pc ? `마지막 신호 ${ago(pc.pc.at)} · ${esc(pc.pc.client || "")}` : "아직 신호 없음 (확장 1.10.187 이상 필요)"}</p>`;
+    if (live) {
+      h += `<div class="cl-live"><b>⏳ 수집 중 · ${fmtNum(live.n || 0)}건</b>${live.range ? `<small>${dtm(live.range.start)} ~ ${dtm(live.range.end)}</small>` : ""}<p class="hint">${esc(live.msg || "")} (${ago(live.at)})</p></div>`;
+      if (ed) h += `<button class="btn cl-wide" id="clPcStop" ${pc.cmd && pc.cmd.op === "stop" ? "disabled" : ""}>⏹ 중지 (모은 데까지 정리)</button>`;
+    } else if (pc.cmd && pc.cmd.op === "start") {
+      h += `<p class="hint">▶ 시작 요청 보냄 (${ago(pc.cmd.at)}) — 수집 PC 가 1분 안에 가져가요</p>`;
+    } else if (ed) {
+      h += `<label class="cl-rng">시작 <input class="input" type="datetime-local" id="clPcS" value="${toLocal(r.start)}"></label>
+        <label class="cl-rng">끝 <input class="input" type="datetime-local" id="clPcE" value="${toLocal(r.end)}"></label>
+        <button class="btn primary cl-wide" id="clPcStart" ${online ? "" : "disabled"}>💰 ▶ 수집 시작</button>
+        <p class="hint">시작은 지난 수집이 끝난 때부터 · 수집할 곳은 확장에 저장된 선택 그대로${online ? "" : " · 수집 PC 가 연결돼야 시작할 수 있어요"}</p>`;
+    }
+    if (pc.last && pc.last.done) h += `<p class="hint">지난 요청: ${pc.last.op === "start" ? "시작" : "중지"} · ${esc(pc.last.result || "")} (${ago(pc.last.done)}${pc.last.by ? ` · ${esc(pc.last.by)}` : ""})</p>`;
+    return h;
+  }
+  async function pollPc() {
+    clearTimeout(pcTimer);
+    if (!root.isConnected) return;
+    try { pc = await store.be.dailyCollect({ op: "status" }); } catch { /* 잠깐 못 읽으면 다음에 */ }
+    const el = body.querySelector("#clPc");
+    const focus = document.activeElement && el && el.contains(document.activeElement) && /clPc[SE]/.test(document.activeElement.id);
+    if (el && !focus) el.innerHTML = pcHtml();
+    const running = !!(pc && pc.live && pc.live.running);
+    if (wasRunning && !running) { idx = null; forget(); toast("수집이 끝났어요 — 새 기록을 불러와요", "ok"); runId = null; load(null); }
+    wasRunning = running;
+    pcTimer = setTimeout(pollPc, running || (pc && pc.cmd) ? 10000 : 30000);
+  }
+
   function draw() {
     const rows = run.rows || [];
     const end = new Date(run.range ? run.range.end : run.finishedAt);
@@ -47,7 +93,7 @@ export async function render(root, store) {
       <div class="page-head"><div><h1>📋 온라인 오전 일일동향 <span class="cl-day">· ${md(end)} (${WD[end.getDay()]})</span></h1>
         <p>관심 동호회 · 자동차 커뮤니티의 현대차·제네시스 부정 이슈(품질·응대·결품) · 수집 기간 ${run.range ? `${dtm(run.range.start)} ~ ${dtm(run.range.end)}` : "-"}</p></div>
         <div class="actions"><select class="input" id="clRun" title="다른 수집 기록 보기">${opts}</select><button class="btn" id="clReload">↻ 다시 읽기</button></div></div>
-      <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 수집한 결과를 그대로 보여 줘요. 웹에서 바로 수집 시작 · 진행 보기는 수집 PC 연결 단계에서 열려요.
+      <div class="card cl-note">🧩 수집(네이버 읽기)은 로그인된 <b>수집용 PC 크롬의 일일동향 확장</b>이 해요. 오른쪽 🖥 수집 PC 에서 시작·중지하고 진행을 볼 수 있어요.
         <span class="hint">이 기록: ${dtm(meta.finishedAt)} 수집 · ${meta.startedAt ? dur(meta.finishedAt - meta.startedAt) : "-"} · AI 비용 ${meta.costUsd ? `$${meta.costUsd.toFixed(2)}` : "-"}${meta.auto ? " · 자동" : ""}${meta.solo ? " · 1인용" : ""}${meta.workdayReport ? " · 근무일 합본" : ""}</span></div>
       <div class="cl-stats">${card("부정 이슈", `${fmtNum(rows.length)}건`, "red")}${card("보고 필요", `${fmtNum(n((r) => r.report))}건`, "amber")}${cats.map(([c, k]) => card(`${CAT[c][0]} ${c}`, `${fmtNum(k)}건`)).join("")}${card("🟪 안전 우려", `${fmtNum(n(isSafetyRow))}건`, "violet")}${card("🟨 노란색", `${fmtNum(n((r) => r.highlight))}건`, "yellow")}</div>
       <div class="cl-grid">
@@ -64,6 +110,7 @@ export async function render(root, store) {
           <p class="hint cl-legend"><span class="sw v"></span>안전사고 우려(연보라) <span class="sw y"></span>노란색: LX3 · 싼타페 · GV80 · 아이오닉9 의 2·3열 전동시트 끼임 불만 <span class="sw m"></span>신차 이미지 유출(민트) · 🔥 조회·댓글 많은 글 · ${store.isEditor() ? "노란색·보고 칸을 눌러 표시/해제 → 확장 프로그램에도 1분 안에 반영" : "표시/해제는 편집 권한이 있는 분만"}</p>
         </div>
         <div class="cl-side">
+          <div class="card" id="clPc">${pcHtml()}</div>
           <div class="card"><h3>보고서 만들기</h3><p class="hint">이번 결과로 바로</p>
             <button class="btn primary cl-wide" id="clXlsx">📗 엑셀 받기</button>
             <a class="btn cl-wide" href="#/daily">🗄 보고서 파일 모음</a></div>
@@ -140,6 +187,20 @@ export async function render(root, store) {
     const h = t.closest("[data-run]");
     if (h) { e.preventDefault(); load(h.dataset.run); return; }
     if (t.closest("[data-only=report]")) { f.report = true; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    const ps = t.closest("#clPcStart");
+    if (ps) {
+      const st = new Date(body.querySelector("#clPcS").value), en = new Date(body.querySelector("#clPcE").value);
+      if (!(st < en)) { toast("시작이 끝보다 앞서야 해요", "err"); return; }
+      if (!confirm(`수집 PC 에서 ${dtm(st)} ~ ${dtm(en)} 수집을 시작할까요?\n(AI 비용이 들어요 · 수집할 곳은 확장에 저장된 선택 그대로)`)) return;
+      busy(ps, async () => { try { await store.be.dailyCollect({ op: "start", start: +st, end: +en }); toast("시작 요청을 보냈어요 — 수집 PC 가 1분 안에 시작해요", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
+      return;
+    }
+    const pst = t.closest("#clPcStop");
+    if (pst) {
+      if (!confirm("수집을 중지할까요? 지금까지 모은 결과로 정리해요.")) return;
+      busy(pst, async () => { try { await store.be.dailyCollect({ op: "stop" }); toast("중지 요청을 보냈어요 — 1분 안에 멈춰요", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
+      return;
+    }
     const x = t.closest("#clXlsx");
     if (x) { if (SaveDir.canPick() && !SaveDir.hasDir("collect")) toast("처음 한 번만: 확장 설정의 '엑셀 저장 폴더'와 같은 폴더를 골라 주세요 (다음부터는 그 파일에 바로 덮어씀)"); const ready = SaveDir.prepare("collect"); busy(x, async () => { try { await ready; toast(`엑셀 → ${await downloadRunXlsx(store.be, runId, idx.cal || {})}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
@@ -151,4 +212,5 @@ export async function render(root, store) {
   let qt = 0;
   body.addEventListener("input", (e) => { if (e.target.id !== "clQ") return; clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; table(); }, 200); });
   await load();
+  pollPc();
 }

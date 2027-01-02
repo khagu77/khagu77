@@ -39,6 +39,7 @@ export async function dailyBackup(req = {}, client = "") {
   if (req.op === "edits") return { edits: await listEdits() };
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
+  if (["cmd", "cmdDone", "live"].includes(req.op)) return collectForExt(req, client);
   throw new Error("알 수 없는 요청");
 }
 
@@ -326,6 +327,55 @@ export async function webSavesForExt(req) {
   if (req.op === "webSaveDone") {
     const [files] = await bucket().getFiles({ prefix: `web/saves/${id}/` });
     await Promise.all(files.map((f) => f.delete().catch(() => {})));
+    return { ok: true };
+  }
+  throw new Error("알 수 없는 요청");
+}
+
+// ── 웹에서 수집 시작·중지 · 진행 보기 (담당자 요청 2027-01-02: 수집 부분부터 웹으로) ──
+//  네이버 읽기는 로그인된 수집용 PC 크롬(확장)만 할 수 있어서, 웹은 요청만 남기고 확장(1.10.187~)이 1분마다 가져가 실행
+//   web/cmd.json  = 기다리는 요청 하나 { id, op: start|stop, start, end, at, by }
+//   web/pc.json   = 수집 PC 가 마지막으로 가져가러 온 때 · 버전 · 수집 중인지
+//   web/live.json = 수집 중 진행 (20초마다: 마지막 기록 한 줄 · 모은 건수 · 기간)
+const CMD = "web/cmd.json", PC = "web/pc.json", LIVE = "web/live.json";
+const putJson = (p, v) => bucket().file(p).save(JSON.stringify(v), { contentType: "application/json", resumable: false });
+export async function collectStatus() {
+  const [pc, live, cmd, last] = await Promise.all([readJson(PC), readJson(LIVE), readJson(CMD), readJson("web/cmdLast.json")]);
+  return { pc, live, cmd, last, now: Date.now() };
+}
+export async function collectCmd(req = {}, by = "") {
+  if (req.op === "stop") {
+    const cmd = { id: `c${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: "stop", at: Date.now(), by: clip(by, 40) };
+    await putJson(CMD, cmd);
+    return { ok: true, cmd };
+  }
+  if (req.op !== "start") throw new Error("알 수 없는 요청");
+  const start = Number(req.start), end = Number(req.end), now = Date.now();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) throw new Error("수집 기간이 올바르지 않습니다");
+  if (end > now + 5 * 60e3) throw new Error("끝 시각이 지금보다 늦어요");
+  if (end - start > 10 * 86400e3) throw new Error("수집 기간은 10일까지예요");
+  const [pc, live] = await Promise.all([readJson(PC), readJson(LIVE)]);
+  if (live && live.running && now - live.at < 10 * 60e3) throw new Error("수집 PC 가 지금 수집 중이에요");
+  const cmd = { id: `c${now}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: "start", start, end, at: now, by: clip(by, 40) };
+  await putJson(CMD, cmd);
+  return { ok: true, cmd, pcSeen: pc ? pc.at : 0 };
+}
+// 확장이 부르는 것
+export async function collectForExt(req = {}, client = "") {
+  if (req.op === "cmd") {
+    const [cmd] = await Promise.all([readJson(CMD), putJson(PC, { at: Date.now(), client: clip(client, 40), busy: !!req.busy })]);
+    // 10분 넘게 못 가져간 시작 요청은 버림 (PC 가 꺼져 있다 켜졌을 때 엉뚱한 때 수집하지 않게)
+    if (cmd && cmd.op === "start" && Date.now() - cmd.at > 10 * 60e3) { await bucket().file(CMD).delete().catch(() => {}); return { cmd: null }; }
+    return { cmd: cmd || null };
+  }
+  if (req.op === "cmdDone") {
+    const cmd = await readJson(CMD);
+    if (cmd && cmd.id === req.id) { await bucket().file(CMD).delete().catch(() => {}); await putJson("web/cmdLast.json", { ...cmd, done: Date.now(), result: clip(req.result, 80) }); }
+    return { ok: true };
+  }
+  if (req.op === "live") {
+    const l = req.live || {};
+    await putJson(LIVE, { running: !!l.running, at: Number(l.at) || Date.now(), msg: clip(l.msg, 160), n: Number(l.n) || 0, range: l.range && Number.isFinite(+l.range.start) ? { start: +l.range.start, end: +l.range.end } : null });
     return { ok: true };
   }
   throw new Error("알 수 없는 요청");

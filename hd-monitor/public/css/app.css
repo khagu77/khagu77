@@ -3650,3 +3650,10 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .pr-e textarea.input{resize:vertical;min-height:52px;line-height:1.5}
 .pr-e span i{font-style:normal}
 .pr-cnt{color:var(--text-3)}.pr-cnt.err{color:#ef4444;font-weight:800}
+/* 웹 수집 화면: 🖥 수집 PC */
+#clPc .cl-live { background: rgba(56, 189, 248, .08); border: 1px solid rgba(56, 189, 248, .3); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+#clPc .cl-live b { display: block; }
+#clPc .cl-live small { display: block; opacity: .75; margin-top: 2px; }
+#clPc .cl-live .hint { margin: 4px 0 0; word-break: break-all; }
+#clPc .cl-rng { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
+#clPc .cl-rng .input { flex: 1; min-width: 0; padding: 4px 6px; }

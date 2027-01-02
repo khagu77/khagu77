@@ -582,6 +582,14 @@ export const dailyWebSave = onCall({ timeoutSeconds: 120, memory: "512MiB" }, wr
   if (req.data?.op === "pending") return { saves: await m.webSavesPending() };
   return m.dailyWebSave(req.data || {}, u.name || u.uid);
 }));
+// 웹 수집 화면: 수집 PC 상태·진행 보기 (누구나) · 수집 시작·중지 (편집 권한 이상) → 확장이 1분 안에 가져가 실행
+export const dailyCollect = onCall({ timeoutSeconds: 30, memory: "256MiB" }, wrap(async (req) => {
+  const m = await import("./src/dailyBackup.js");
+  const op = req.data?.op;
+  if (op === "status") { await requireUser(req); return m.collectStatus(); }
+  const u = await requireUser(req, "editor");
+  return m.collectCmd(req.data || {}, u.name || u.uid);
+}));
 // 파일 받기: /api/daily-file?path=…&name=… · Authorization: Bearer <로그인 토큰>
 export const dailyDbFile = onRequest({ timeoutSeconds: 300, memory: "512MiB", invoker: "public" }, async (req, res) => {
   try {
