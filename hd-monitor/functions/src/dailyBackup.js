@@ -41,6 +41,7 @@ export async function dailyBackup(req = {}, client = "") {
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
   if (["cmd", "cmdDone", "live"].includes(req.op)) return collectForExt(req, client);
+  if (["settingsEdit", "settingsEditDone"].includes(req.op)) return settingsForExt(req);
   // 새 PC 로 옮기기 (담당자 요청 2027-01-02: 일일동향 수집을 윈도우 PC 로): 웹 보관함 전체 목록 → 파일을 6MB 씩 받아 그 PC 크롬에 되살림
   // 서버 프롬프트 묶음 (배포 때 확장 가지 코드에서 뽑아 둔 것): 가진 것과 같으면 same
   if (req.op === "promptPack") {
@@ -404,6 +405,55 @@ export async function collectForExt(req = {}, client = "") {
   if (req.op === "live") {
     const l = req.live || {};
     await putJson(LIVE, { running: !!l.running, at: Number(l.at) || Date.now(), msg: clip(l.msg, 160), n: Number(l.n) || 0, range: l.range && Number.isFinite(+l.range.start) ? { start: +l.range.start, end: +l.range.end } : null });
+    return { ok: true };
+  }
+  throw new Error("알 수 없는 요청");
+}
+
+// ── 웹 일일동향 설정 (담당자 요청 2027-01-02: 확장 설정을 웹에서 보고 고치기) ──
+//  보기: 확장이 올려 둔 local/settings.json (키·비밀값은 확장이 빼고 올림) · 고치기: web/settings-edit.json 에 바꾼 칸만 모아 두면
+//  수집 PC 확장(1.10.191~)이 1분마다 가져가 자기 설정에 넣고 알림 → 지움 (키·카카오 키·저장 폴더는 웹에서 못 바꿈)
+export const SETTINGS_FIELDS = ["model", "autoRun", "autoRunTime", "rangeStartTime", "cutoffTime", "workdayReport", "collectOnHolidays", "workdays", "holidays", "speed",
+  "cafes", "communities", "highlights", "keywords", "terms", "carCodes", "priorityCars", "fileName", "customPrompt", "kakaoOn", "kakaoManual"];
+const SET_EDIT = "web/settings-edit.json";
+const SECRET = ["apiKey", "kakaoRestKey", "kakaoSecret"];
+function cleanPatch(p = {}) {
+  const out = {};
+  for (const k of SETTINGS_FIELDS) {
+    if (!(k in p)) continue;
+    const v = p[k];
+    if (["autoRun", "workdayReport", "collectOnHolidays", "kakaoOn", "kakaoManual"].includes(k)) out[k] = !!v;
+    else if (["autoRunTime", "rangeStartTime", "cutoffTime"].includes(k)) { if (/^\d{2}:\d{2}$/.test(v)) out[k] = v; }
+    else if (k === "workdays") { if (/^[0-6](,[0-6])*$/.test(v)) out[k] = v; }
+    else if (k === "speed") { if (["normal", "slow"].includes(v)) out[k] = v; }
+    else if (k === "model") { if (/^claude-[a-z0-9-]{3,40}$/.test(v)) out[k] = v; }
+    else if (k === "cafes") { if (Array.isArray(v) && v.length <= 300) out[k] = v.map((c) => ({ name: clip(c.name, 80), id: clip(c.id, 60).replace(/[^\w.-]/g, ""), car: clip(c.car, 80), on: c.on !== false, viaSearch: !!c.viaSearch, boards: clip(c.boards, 300) })).filter((c) => c.id); }
+    else if (k === "communities") { if (Array.isArray(v) && v.length <= 50) out[k] = v.map((c) => ({ name: clip(c.name, 60), url: clip(c.url, 400), on: c.on !== false })).filter((c) => /^https?:\/\//.test(c.url)); }
+    else if (k === "highlights") { if (Array.isArray(v) && v.length <= 60) out[k] = v.map((h) => ({ car: clip(h.car, 40), topic: clip(h.topic, 2000) })).filter((h) => h.car || h.topic); }
+    else if (typeof v === "string") out[k] = v.slice(0, 200000);
+  }
+  return out;
+}
+export async function settingsGet() {
+  const [s, edit, pc, last] = await Promise.all([readJson("local/settings.json"), readJson(SET_EDIT), readJson("web/pc.json"), readJson("web/settings-last.json")]);
+  const settings = s || null;
+  if (settings) for (const k of SECRET) delete settings[k];
+  return { settings, edit, pc, last };
+}
+export async function settingsSave(patch, by = "") {
+  const p = cleanPatch(patch);
+  if (!Object.keys(p).length) throw new Error("바꾼 칸이 없어요");
+  const prev = await readJson(SET_EDIT);
+  const edit = { at: Date.now(), by: clip(by, 40), patch: { ...(prev && prev.patch), ...p } };
+  await putJson(SET_EDIT, edit);
+  return { ok: true, edit };
+}
+export async function settingsForExt(req = {}) {
+  if (req.op === "settingsEdit") return { edit: await readJson(SET_EDIT) };
+  if (req.op === "settingsEditDone") {
+    const e = await readJson(SET_EDIT);
+    if (e && e.at === Number(req.at)) await bucket().file(SET_EDIT).delete().catch(() => {});
+    await putJson("web/settings-last.json", { at: Date.now(), editAt: Number(req.at) || 0, keys: (Array.isArray(req.keys) ? req.keys : []).slice(0, 40).map((x) => clip(x, 30)) });
     return { ok: true };
   }
   throw new Error("알 수 없는 요청");

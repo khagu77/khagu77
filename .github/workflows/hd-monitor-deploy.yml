@@ -84,8 +84,8 @@ jobs:
             printf '{"version":"%s","at":%s000}' "$V" "$(date +%s)" > /tmp/daily-version.json
             gcloud storage cp /tmp/daily.zip gs://linesquare--monitor-daily/ext/daily-extension.zip --quiet && gcloud storage cp /tmp/daily-version.json gs://linesquare--monitor-daily/ext/daily-version.json --quiet && echo "일일동향 확장 $V 올림" || echo "::warning::일일동향 확장 zip 을 올리지 못함"
             # 프롬프트 묶음: 확장이 한 시간마다 받아 설치된 버전보다 새것이면 씀 (프롬프트만 고칠 때 수집 PC 업데이트 없이)
-            rm -rf /tmp/dext && mkdir -p /tmp/dext && (cd /tmp/dext && unzip -q /tmp/daily.zip)
-            node build/promptpack.cjs /tmp/dext/hd-daily-extension > /tmp/prompt-pack.json && gcloud storage cp /tmp/prompt-pack.json gs://linesquare--monitor-daily/ext/prompt-pack.json --quiet && echo "프롬프트 묶음 $V 올림" || echo "::warning::프롬프트 묶음을 올리지 못함"
+            rm -rf /tmp/dext && mkdir -p /tmp/dext && git archive FETCH_HEAD:issue-monitor-extension | tar -x -C /tmp/dext && ls /tmp/dext | head -3
+            node build/promptpack.cjs /tmp/dext > /tmp/prompt-pack.json && gcloud storage cp /tmp/prompt-pack.json gs://linesquare--monitor-daily/ext/prompt-pack.json --quiet && echo "프롬프트 묶음 $V 올림" || echo "::warning::프롬프트 묶음을 올리지 못함"
           else echo "::warning::확장 가지를 못 가져옴"; fi
 
       - name: 화면 파일에 버전 붙이기 (휴대폰 브라우저가 예전 파일과 새 파일을 섞어 쓰지 않게)

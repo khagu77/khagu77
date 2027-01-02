@@ -594,6 +594,13 @@ export const dailyExtension = onCall({ timeoutSeconds: 60, memory: "256MiB" }, w
   if (!zb) throw new HttpsError("not-found", "아직 준비된 확장 파일이 없어요 (다음 배포 때 생겨요)");
   return { version: ver.version || "", b64: zb.toString("base64") };
 }));
+// 웹 일일동향 설정: 보기(누구나) · 고치기(편집 권한 이상) → 수집 PC 확장이 1분 안에 가져가 적용
+export const dailySettings = onCall({ timeoutSeconds: 30, memory: "256MiB" }, wrap(async (req) => {
+  const m = await import("./src/dailyBackup.js");
+  if (req.data?.op === "get") { await requireUser(req); return m.settingsGet(); }
+  const u = await requireUser(req, "editor");
+  return m.settingsSave(req.data?.patch || {}, u.name || u.uid);
+}));
 // 웹 수집 화면: 수집 PC 상태·진행 보기 (누구나) · 수집 시작·중지 (편집 권한 이상) → 확장이 1분 안에 가져가 실행
 export const dailyCollect = onCall({ timeoutSeconds: 30, memory: "256MiB" }, wrap(async (req) => {
   const m = await import("./src/dailyBackup.js");

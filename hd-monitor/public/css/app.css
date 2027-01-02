@@ -3659,3 +3659,22 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 #clPc .cl-rng .input { width: 100%; min-width: 0; padding: 5px 4px 5px 6px; font-size: 12px; letter-spacing: -.3px; }
 #clPc .cl-rng .input::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; width: 12px; }
 #clPc .cl-rng .input::-webkit-datetime-edit { padding: 0; }
+/* ⚙ 일일동향 설정 */
+.ds-card { margin-top: 14px; }
+.ds-note { margin-top: 10px; font-size: 13px; }
+.ds-note .ok { color: #22c55e; } .ds-note .warn { color: #f59e0b; }
+.ds-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ds-row .input, .ds-row select { width: auto; }
+.ds-time { width: 120px !important; }
+.ds-chk { display: block; margin: 8px 0; }
+.ds-day { margin-right: 6px; }
+.ds-wide { width: 100%; }
+.ds-area { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; line-height: 1.55; }
+.ds-det { margin: 8px 0; } .ds-det summary { cursor: pointer; color: var(--accent, #60a5fa); }
+.ds-tw { overflow-x: auto; }
+.ds-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ds-t th { text-align: left; font-weight: 600; opacity: .8; padding: 6px 4px; white-space: nowrap; }
+.ds-t td { padding: 3px 4px; } .ds-t td.c { text-align: center; }
+.ds-t .input { width: 100%; min-width: 80px; padding: 5px 7px; }
+.ds-t .ds-car { min-width: 60px; width: 80px; }
+.ds-bar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 12px 0; margin-top: 14px; background: linear-gradient(transparent, var(--bg, #0b1020) 30%); z-index: 5; }

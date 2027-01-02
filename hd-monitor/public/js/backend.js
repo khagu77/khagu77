@@ -155,6 +155,7 @@ export async function createBackend() {
     dailyWebSave: (d) => call("dailyWebSave", d),
     dailyCollect: (d) => call("dailyCollect", d),
     dailyExtension: (d) => call("dailyExtension", d),
+    dailySettings: (d) => call("dailySettings", d),
     // 데일리 DB 파일 받기 (로그인 토큰으로 /api/daily-file 에서 바로)
     dailyDbFile: async (path, name) => {
       const tok = await auth.currentUser.getIdToken();
