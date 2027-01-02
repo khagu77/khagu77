@@ -3744,3 +3744,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .cl-pptgo { background: linear-gradient(135deg, #c2410c, #f97316) !important; box-shadow: 0 6px 22px rgba(249, 115, 22, .25); }
 /* 수집 결과 목록 카드: 테두리를 굵게 (눈에 잘 들어오게 · 담당자 요청 2027-01-02) */
 .card.cl-main { border: 2px solid rgba(125, 160, 255, .55); box-shadow: 0 0 0 1px rgba(125, 160, 255, .12), 0 10px 30px rgba(0, 0, 0, .25); }
+.dd-dirs { padding: 12px 16px; margin-bottom: 12px; }
+.dd-dirs-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dd-dirs-list { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; font-size: 13px; }
+.dd-dir b { color: #7dd3fc; }

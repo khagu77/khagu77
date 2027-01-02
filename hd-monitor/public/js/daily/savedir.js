@@ -78,3 +78,20 @@ export async function write(t, name, blob) {
   return `다운로드 폴더/${name}`;
 }
 export async function save(kind, fileName, blob, opt) { const t = await target(kind, fileName, opt); return write(t, t.name, blob); }
+// 보관 파일 받기 (데일리 DB·PPT·주간·월간 화면의 ⬇ 받기): 파일 종류에 맞는 '이 PC(맥) 저장 폴더'에 같은 이름으로 덮어씀
+//  처음 한 번만 폴더를 고르면 이 브라우저가 기억 · 고르지 않거나 폴더 고르기가 안 되는 브라우저(사파리 등)는 다운로드 폴더 (담당자 요청 2027-01-02)
+export function kindOfFile(file = "", name = "") {
+  const s = `${file} ${name}`;
+  if (/dtFile|dtHistory|일일동향/.test(s)) return "dtrend";
+  if (/weekly|주간/i.test(s)) return "weekly";
+  if (/moFile|moHistory|월간/.test(s)) return "monthly";
+  if (/rawFile|rawHistory|raw data|\.pptx\b|dailyPpt/i.test(s)) return "ppt";
+  return "collect";
+}
+export const KIND_LABEL = { ppt: "PPT·RAW", dtrend: "일일동향 엑셀", weekly: "주간 보고서", monthly: "월간 실적", collect: "수집 엑셀" };
+// 버튼을 누른 그 순간(클릭 처리 안)에서 부를 것: 폴더 허락은 클릭 바로 그때만 물을 수 있음
+export function saveStored(getBlob, file, name) {
+  const kind = kindOfFile(file, name);
+  const ready = prepare(kind);
+  return (async () => { await ready; return save(kind, name || "file", await getBlob(), { overwrite: true }); })();
+}

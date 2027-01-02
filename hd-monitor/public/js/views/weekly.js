@@ -4,6 +4,7 @@
 //  담당자가 이 주에 고른 선택(weeklyPicks)이 있으면 그대로 (일일 보고서가 바뀌었으면 다시 추천)
 //  만들기(조회수·댓글 새로 읽기 → 양식 표 채우기)는 업무를 웹으로 옮길 때 붙임 (두 곳에서 따로 만들면 최종본이 갈라짐)
 import { esc, toast, busy, fmtNum } from "../ui.js";
+import * as SaveDir from "../daily/savedir.js";
 import { pad, cachedIndex, cachedFile } from "../daily/common.js";
 
 const TOTAL = 10, PER_DAY = 2;
@@ -222,7 +223,7 @@ export async function render(root, store) {
     const hp = t.closest("[data-hp]");
     if (hp) { histPage = +hp.dataset.hp; drawAll(false); return; }
     const g = t.closest("[data-file]");
-    if (g) busy(g, async () => { try { save(await cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.name); } catch (err) { toast(err.message, "err"); } });
+    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("change", (e) => {
     if (e.target.id === "wkDate" && e.target.value) { excluded.clear(); loadWeek(e.target.value); return; }

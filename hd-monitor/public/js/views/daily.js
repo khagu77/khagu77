@@ -68,9 +68,24 @@ export async function render(root, store) {
     <div class="page-head"><div><h1>🗄 데일리 DB <span class="dd-total" id="ddTotal"></span></h1>
       <p>일일동향 확장 프로그램이 저장할 때마다 웹 보관함에 같이 올라온 기록이에요. 여기서 지난 기록을 보고 파일을 다시 받을 수 있어요.</p></div>
       <div class="actions"><button class="btn" id="ddReload">↻ 다시 읽기</button></div></div>
+    ${SaveDir.canPick() ? `<div class="card dd-dirs" id="ddDirs"></div>` : `<div class="card cl-note">이 브라우저는 저장 폴더를 고를 수 없어 다운로드 폴더로 받아요 (맥에서는 크롬으로 열면 폴더를 정할 수 있어요).</div>`}
     <nav class="dd-tabs" id="ddTabs">${[["cost", "💰", "AI 비용"], ["runs", "🔍", "수집 기록"], ["ppts", "📊", "PPT 최종본"], ["raws", "🧾", "RAW data"], ["dts", "📋", "일일동향 엑셀"], ["weeks", "🗓", "주간 보고서"], ["months", "📈", "월간 실적"], ["mocost", "📆", "월간 AI 비용"], ["safety", "🛡", "안전 우려"]].map(([k, i, t]) => `<a href="#" data-go="${k}"><span>${ico(i)}</span>${t}<b class="dd-tc" data-c="${k}"></b></a>`).join("")}</nav>
     <div id="ddBody"><div class="card"><p class="hint">웹 보관함을 읽는 중…</p></div></div>`;
   const body = root.querySelector("#ddBody");
+  // 이 PC(맥) 저장 폴더: 받기 버튼이 종류별로 이 폴더에 같은 이름으로 덮어씀 (수집 PC 확장 폴더와는 따로 · 담당자 요청 2027-01-02)
+  const dirsEl = root.querySelector("#ddDirs");
+  const drawDirs = async () => {
+    if (!dirsEl) return;
+    const kinds = ["collect", "ppt", "dtrend", "weekly", "monthly"];
+    const names = await Promise.all(kinds.map((k) => SaveDir.where(k).catch(() => null)));
+    dirsEl.innerHTML = `<div class="dd-dirs-in"><b>📁 이 PC 저장 폴더</b><span class="hint">받기를 누르면 종류별로 이 폴더에 같은 이름으로 덮어써요 (처음 받을 때 한 번 고름)</span>
+      <div class="dd-dirs-list">${kinds.map((k, i) => `<span class="dd-dir">${esc(SaveDir.KIND_LABEL[k])}: <b>${esc(names[i] || "아직 안 고름")}</b> <button class="btn sm ghost" data-dirpick="${k}">바꾸기</button></span>`).join("")}</div></div>`;
+  };
+  drawDirs();
+  dirsEl?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-dirpick]");
+    if (b) SaveDir.pick(b.dataset.dirpick).then((h) => { toast(`${SaveDir.KIND_LABEL[b.dataset.dirpick]} 저장 폴더: ${h.name}`, "ok"); drawDirs(); }).catch((err) => { if (err && err.name !== "AbortError") toast(`폴더를 고르지 못했어요: ${err.message}`, "err"); });
+  });
   const pages = {};
   let data = null;
 
@@ -227,14 +242,11 @@ export async function render(root, store) {
     if (pg) { pages[pg.closest(".dd-pager").dataset.key] = +pg.dataset.p; draw(); return; }
     const fb = e.target.closest("[data-file]");
     if (fb) {
+      const saving = SaveDir.saveStored(() => store.be.dailyDbFile(fb.dataset.file, fb.dataset.name), fb.dataset.file, fb.dataset.name);
+      saving.catch(() => {});
       busy(fb, async () => {
         try {
-          const blob = await store.be.dailyDbFile(fb.dataset.file, fb.dataset.name);
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = fb.dataset.name || "file";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+          toast(`받음 → ${await saving}`, "ok");
         } catch (err) { toast(err.message, "err"); }
       });
       return;

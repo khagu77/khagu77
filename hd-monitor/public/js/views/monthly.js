@@ -7,6 +7,7 @@
 //  1페이지 숫자·개요·주요 이슈·번외 보고는 확장에서 써 둔 그 달 초안(moDraft) 그대로 보여 줌 (여기서 고친 값은 저장 안 됨)
 //  만들기는 업무를 웹으로 옮길 때 붙임 (두 곳에서 따로 만들면 최종본이 갈라짐)
 import { esc, toast, busy, fmtNum } from "../ui.js";
+import * as SaveDir from "../daily/savedir.js";
 import { pad, cachedIndex, cachedFile } from "../daily/common.js";
 
 const dk = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -204,7 +205,7 @@ export async function render(root, store) {
     if (t.closest("#moNext")) return go(...nextYm(y, m));
     if (t.closest("#moNow")) return go(...upcoming());
     const g = t.closest("[data-file]");
-    if (g) busy(g, async () => { try { save(await cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.name); } catch (err) { toast(err.message, "err"); } });
+    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("change", (e) => { if (e.target.id === "moMonth") { const v = e.target.value.match(/^(\d{4})-(\d{2})$/); if (v) go(+v[1], +v[2]); } });
   try {
