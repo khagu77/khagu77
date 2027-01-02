@@ -31,6 +31,30 @@ const HdSync = (() => {
     };
     showBk();
     chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.hdBackupState) showBk(); });
+    // 새 PC 로 옮기기 (1.10.189~)
+    const rb = document.getElementById("hdRestore"), rm = document.getElementById("hdRestoreMsg");
+    const showNeed = async () => {
+      const s = (await chrome.storage.local.get("hdBackupState")).hdBackupState || {};
+      if (s.needRestore && rm && !rb.disabled) { rm.textContent = "⚠ 이 PC 는 새 PC 예요 — 먼저 [웹 보관함에서 가져오기]를 눌러 주세요 (그 전에는 이 PC 의 기록을 웹에 올리지 않아요)"; rm.style.color = "#c2410c"; }
+    };
+    showNeed();
+    chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.hdBackupState) showNeed(); });
+    if (rb && typeof HdBackup !== "undefined") rb.addEventListener("click", async () => {
+      const { dailyDb } = await chrome.storage.local.get("dailyDb");
+      const has = Array.isArray(dailyDb) && dailyDb.length;
+      if (!confirm(`웹 보관함의 일일동향 기록·설정을 이 PC 로 가져올까요?${has ? `\n\n⚠ 이 PC 에 있는 수집 기록 ${dailyDb.length}개는 웹 보관함 것으로 바뀌어요.` : ""}\n(몇 분 걸려요 · 이 화면을 닫지 마세요)`)) return;
+      rb.disabled = true;
+      rm.style.color = "";
+      try {
+        const r = await HdBackup.restore((t) => { rm.textContent = `가져오는 중… ${t}`; });
+        rm.textContent = `✅ 가져왔어요: 수집 기록 ${r.runs}개 · 파일 ${r.files}개 — 화면을 새로고침해요. AI 키·카카오 연결·저장 폴더는 이 PC 에서 다시 넣어 주세요`;
+        setTimeout(() => location.reload(), 4000);
+      } catch (e) {
+        rm.textContent = `가져오지 못했어요: ${e.message} (다시 눌러 주세요)`;
+        rm.style.color = "#c2410c";
+        rb.disabled = false;
+      }
+    });
   }
 
   // 수집 끝: rows = 결과 행 · done = 끝까지 수집한 출처 키(cafe:아이디 · comm:게시판주소) · range = {start, end}

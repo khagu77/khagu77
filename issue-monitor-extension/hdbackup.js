@@ -163,6 +163,7 @@ const HdBackup = (() => {
     const c = await conf();
     if (!c.on || !c.token) return;
     if (await busyCollecting()) { schedule(5 * 60 * 1000, keys); return; } // 수집 중에는 네이버 읽기를 방해하지 않게 미룸
+    if (await needRestore(c).catch(() => true)) return; // 새 PC: 웹 보관함에서 가져오기 전에는 올리지 않음
     running = true;
     const prev = (await chrome.storage.local.get(STATE))[STATE] || {};
     const st = { done: prev.done || {}, sent: 0, fail: 0, err: "" };
@@ -195,7 +196,7 @@ const HdBackup = (() => {
   async function pullEdits() {
     if (pulling) return;
     const c = await conf();
-    if (!c.on || !c.token || (await busyCollecting())) return;
+    if (!c.on || !c.token || (await busyCollecting()) || (await needRestore(c).catch(() => true))) return;
     pulling = true;
     try {
       const { edits = [] } = await api(c, { op: "edits" });
@@ -300,7 +301,7 @@ const HdBackup = (() => {
   async function pullSaves() {
     if (pullingSaves) return;
     const c = await conf();
-    if (!c.on || !c.token || (await busyCollecting())) return;
+    if (!c.on || !c.token || (await busyCollecting()) || (await needRestore(c).catch(() => true))) return;
     pullingSaves = true;
     try {
       const { saves = [] } = await api(c, { op: "webSaves" });
@@ -355,7 +356,7 @@ const HdBackup = (() => {
   async function pullCmd() {
     if (pullingCmd) return;
     const c = await conf();
-    if (!c.on || !c.token || !c.webCmd) return; // '이 PC 에서 웹 수집 요청 받기'를 켠 PC 만
+    if (!c.on || !c.token || !c.webCmd || (await needRestore(c).catch(() => true))) return; // '이 PC 에서 웹 수집 요청 받기'를 켠 PC 만
     pullingCmd = true;
     try {
       const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
@@ -431,6 +432,121 @@ const HdBackup = (() => {
   chrome.runtime.onInstalled.addListener(() => schedule(0)); // 설치·업데이트하면 30초 뒤 처음부터
   chrome.runtime.onStartup.addListener(() => schedule(0)); // 크롬을 켤 때
 
+
+  // ── 새 PC 로 옮기기 (담당자 요청 2027-01-02: 일일동향 수집을 윈도우 PC 로, 1.10.189~) ──
+  //  이 PC 에 수집 기록이 하나도 없는데 웹 보관함에는 있으면 '새 PC' → 가져오기 전에는 아무것도 올리지 않음
+  //  (빈 설정이 다른 PC 의 보관본을 덮어쓰지 않게) · 웹 수정·웹 저장·웹 수집 요청도 가져오기 뒤에
+  let freshChecked = false;
+  async function needRestore(c) {
+    const st = (await chrome.storage.local.get(STATE))[STATE] || {};
+    if (st.needRestore) return true;
+    if (freshChecked || st.restoredAt || Object.keys(st.done || {}).length) return false;
+    const { dailyDb } = await chrome.storage.local.get("dailyDb");
+    if (Array.isArray(dailyDb) && dailyDb.length) { freshChecked = true; return false; }
+    const { files = [] } = await api(c, { op: "restoreList" });
+    freshChecked = true;
+    if (!files.some((f) => f.path.startsWith("local/dailyDb/"))) return false;
+    await chrome.storage.local.set({ [STATE]: { ...st, done: {}, needRestore: true, at: Date.now() } });
+    return true;
+  }
+  const RESTORE_SKIP = new Set([...SKIP, "autoTokens", "lastAutoStartAt", "runHeartbeat"]);
+  function unb64(s) {
+    const bin = atob(s || "");
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  function unpack(v) {
+    if (Array.isArray(v)) return v.map(unpack);
+    if (v && typeof v === "object") {
+      if (typeof v.$u8 === "string") return unb64(v.$u8);
+      if (typeof v.$blob === "string") return new Blob([unb64(v.$blob)], { type: v.type || "" });
+      if (typeof v.$date === "number" && Object.keys(v).length === 1) return new Date(v.$date);
+      const o = {};
+      for (const k of Object.keys(v)) o[k] = unpack(v[k]);
+      return o;
+    }
+    return v;
+  }
+  async function fetchFile(c, path) {
+    const parts = [];
+    let off = 0, size = 1;
+    while (off < size) {
+      const r = await api(c, { op: "restoreFile", path, off });
+      size = r.size || 0;
+      const u8 = unb64(r.b64);
+      if (!u8.length) break;
+      parts.push(u8);
+      off += u8.length;
+    }
+    const out = new Uint8Array(off);
+    let p = 0;
+    for (const x of parts) { out.set(x, p); p += x.length; }
+    return out;
+  }
+  const dec = new TextDecoder();
+  // 웹 보관함 → 이 PC 크롬 (크롬 저장소 · PPT·엑셀 저장소). 키·비밀값(AI 키·카카오)·카카오 연결·저장 폴더는 옮기지 않음 → 새 PC 에서 다시 넣기
+  async function restore(progress = () => {}) {
+    const c = await conf();
+    if (!c.on || !c.token) throw new Error("먼저 '모니터링 시스템 맞춤'을 켜고 수집 토큰을 넣어 주세요");
+    const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
+    if (hb && Date.now() - hb.at < 10 * 60 * 1000) throw new Error("수집 중에는 가져올 수 없어요");
+    const { files = [] } = await api(c, { op: "restoreList" });
+    const total = files.length;
+    let n = 0;
+    const tick = (what) => progress(`${++n}/${total} ${what}`);
+    // 1) 크롬 저장소
+    const runs = [];
+    for (const f of files.filter((x) => x.path.startsWith("local/"))) {
+      const name = f.path.slice(6);
+      if (name.startsWith("dailyDb/")) { runs.push(unpack(JSON.parse(dec.decode(await fetchFile(c, f.path))))); tick("수집 기록"); continue; }
+      if (!name.endsWith(".json") || name.includes("/")) { tick("건너뜀"); continue; }
+      const key = decodeURIComponent(name.slice(0, -5));
+      if (RESTORE_SKIP.has(key)) { tick("건너뜀"); continue; }
+      let val = unpack(JSON.parse(dec.decode(await fetchFile(c, f.path))));
+      if (key === "settings" && val && typeof val === "object") {
+        const mine = (await chrome.storage.local.get("settings")).settings || {};
+        for (const k of SECRET_FIELDS) if (mine[k]) val[k] = mine[k]; // 이 PC 에 넣어 둔 키는 그대로
+      }
+      await chrome.storage.local.set({ [key]: val });
+      tick(key);
+    }
+    runs.sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
+    if (runs.length) await chrome.storage.local.set({ dailyDb: runs });
+    // 2) PPT·엑셀 저장소
+    const db = await idb();
+    const putKv = (k, v) => new Promise((resolve, reject) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = resolve; t.onerror = () => reject(t.error); });
+    try {
+      for (const f of files.filter((x) => x.path.startsWith("idb/"))) {
+        const name = f.path.slice(4);
+        if (name.includes("/")) { tick("파일(목록에서 같이)"); continue; } // 목록 안 파일: 아래에서 목록과 같이
+        if (name.endsWith(".json")) {
+          const key = decodeURIComponent(name.slice(0, -5));
+          let v = unpack(JSON.parse(dec.decode(await fetchFile(c, f.path))));
+          if (Array.isArray(v)) {
+            for (const x of v) {
+              if (x && typeof x.file === "string" && x.file.startsWith("idb/")) {
+                x.bytes = await fetchFile(c, x.file);
+                delete x.file;
+              }
+            }
+          }
+          await putKv(key, v);
+          tick(key);
+        } else {
+          const key = decodeURIComponent(name);
+          await putKv(key, await fetchFile(c, f.path));
+          tick(key);
+        }
+      }
+    } finally {
+      db.close();
+    }
+    await chrome.storage.local.set({ [STATE]: { done: {}, restoredAt: Date.now(), at: Date.now() }, idbChangedAt: Date.now(), dailyPptUpdatedAt: Date.now() });
+    freshChecked = true;
+    return { runs: runs.length, files: total };
+  }
+
   // 설정 화면에 보일 한 줄
   async function statusText() {
     const s = (await chrome.storage.local.get(STATE))[STATE];
@@ -439,5 +555,5 @@ const HdBackup = (() => {
     return `${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "아직 완료 전"} · 보관 파일 ${n.toLocaleString()}개${s.err ? ` · 지난 시도 실패(다시 올리는 중): ${s.err}` : ""}`;
   }
 
-  return { start, run, statusText, pack, pullEdits, pullSaves };
+  return { start, run, statusText, pack, pullEdits, pullSaves, restore };
 })();
