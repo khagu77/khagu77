@@ -158,6 +158,8 @@ export async function render(root, store) {
   }
 
   function drawHead(loading) {
+    if (runBox.parentNode !== root) root.insertBefore(runBox, body); // 다시 그릴 때 지워지지 않게 잠깐 밖으로
+    queueMicrotask(() => { const h = body.querySelector(".page-head"); if (h) h.after(runBox); }); // 제목 바로 아래 (담당자 요청 2027-01-02)
     const canSave = store.isEditor();
     const raw = [...(idx.raws || [])].filter((r) => r.date === day.date && r.file).sort((a, b) => b.at - a.at)[0];
     const run = (idx.runs || []).find((e) => { if (!e.range) return false; const d = new Date(e.range.end); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === day.date; });

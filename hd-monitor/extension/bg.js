@@ -460,6 +460,7 @@ async function run() {
     if (items.length || Object.keys(cafeNames).length || Object.keys(newsComments).length || Object.keys(newsFind).length || Object.keys(cafeAuthors).length || counts.length || debugRows.length) {
       await step("시스템으로 보내기");
       const r = await fetch(c.endpoint, {
+        signal: AbortSignal.timeout(90000), // 시스템이 글이 많을 때 20초를 넘기기도 해서 (1.8.2~)
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
         body: JSON.stringify({ items, counts: counts.slice(0, 300), debugRows, cafeNames, newsComments, newsFind, cafeAuthors, client: `수집 도우미 ${chrome.runtime.getManifest().version}`, naver: [status.naver, status.fav, status.find, status.news, status.cafeNick].filter(Boolean).join(" · ") }),
