@@ -4637,6 +4637,20 @@ chrome.storage.onChanged.addListener((ch, area) => {
     if (!$("#tab-prompt").hidden) renderPrompt();
   }
   if (ch.learned) loadLearned().then(() => { if (!$("#tab-prompt").hidden) renderPrompt(); });
+  // 웹 일일동향 설정에서 고친 칸이 들어오면 (수집 중에는 들어오지 않음) 이 화면 설정도 새로
+  if (ch.webSettingsAt && ch.webSettingsAt.newValue && !state.running) {
+    loadSettings().then((s) => {
+      state.settings = s;
+      draft = structuredClone(s);
+      setIssueKeywords(s.keywords);
+      renderSettings();
+      renderPickList();
+      updateAutoInfo();
+      if (!$("#tab-prompt").hidden) renderPrompt();
+      const w = ch.webSettingsAt.newValue;
+      log(`웹 일일동향 설정에서 고친 칸을 반영했습니다 (${(w.keys || []).join(", ")}${w.by ? ` · ${w.by}` : ""})`);
+    });
+  }
 });
 
 (async function init() {

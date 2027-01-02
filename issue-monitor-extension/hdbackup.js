@@ -8,7 +8,7 @@
 //  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
 const HdBackup = (() => {
   const STATE = "hdBackupState";
-  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt"]);
+  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt", "webSettingsAt"]);
   const SECRET_FIELDS = ["apiKey", "kakaoRestKey", "kakaoSecret"]; // settings 안의 키·비밀값은 올리지 않음
   const CHUNK = 8 * 1024 * 1024;
   const ALARM = "hd-backup";
@@ -426,7 +426,7 @@ const HdBackup = (() => {
     chrome.alarms.onAlarm.addListener((a) => {
       if (a.name === ALARM) { run().catch(() => { running = false; }); pullPack(); pullShared(); }
       if (a.name === NOW) fire();
-      if (a.name === EDITS) { pullEdits(); pullSaves(); pullCmd(); }
+      if (a.name === EDITS) { pullEdits(); pullSaves(); pullCmd(); pullSettings(); }
     });
   }
   chrome.runtime.onInstalled.addListener(() => { schedule(0); pullPack(true); }); // 설치·업데이트하면 30초 뒤 처음부터 · 프롬프트 묶음도 바로
@@ -600,6 +600,49 @@ const HdBackup = (() => {
     }
   }
 
+
+  // 웹 일일동향 설정에서 고친 칸 가져오기 (1.10.191~, 1분마다): 그 칸만 이 PC 설정에 넣음 · 키·카카오 키·저장 폴더는 웹에서 안 옴
+  //  카페·커뮤니티는 같은 아이디·주소의 다른 칸(이 PC 만 아는 것)을 지키며 합침 · 수집 중에는 끝날 때까지 미룸
+  const WEB_SET = ["model", "autoRun", "autoRunTime", "rangeStartTime", "cutoffTime", "workdayReport", "collectOnHolidays", "workdays", "holidays", "speed",
+    "cafes", "communities", "highlights", "keywords", "terms", "carCodes", "priorityCars", "fileName", "customPrompt", "kakaoOn", "kakaoManual"];
+  let pullingSet = false;
+  async function pullSettings() {
+    if (pullingSet) return;
+    const c = await conf();
+    if (!c.on || !c.token || (await busyCollecting()) || (await needRestore(c).catch(() => true))) return;
+    pullingSet = true;
+    try {
+      const { edit } = await api(c, { op: "settingsEdit" });
+      if (!edit || !edit.patch) return;
+      const { settings = {} } = await chrome.storage.local.get("settings");
+      const s = { ...settings };
+      const keys = [];
+      for (const k of WEB_SET) {
+        if (!(k in edit.patch)) continue;
+        const v = edit.patch[k];
+        if (k === "customPrompt") {
+          if (String(v || "").trim() === String(s.customPrompt || "").trim()) continue;
+          s.customPrompt = String(v || "").trim();
+          s.customPromptUpdatedAt = Date.now();
+          s.promptHistory = [{ at: s.customPromptUpdatedAt, text: s.customPrompt, by: `웹 ${edit.by || ""}`.trim() }, ...(s.promptHistory || [])].slice(0, 50);
+        } else if (k === "cafes" && Array.isArray(v)) {
+          const old = new Map((s.cafes || []).map((x) => [x.id, x]));
+          s.cafes = v.map((x) => ({ ...(old.get(x.id) || {}), ...x }));
+        } else if (k === "communities" && Array.isArray(v)) {
+          const old = new Map((s.communities || []).map((x) => [x.url, x]));
+          s.communities = v.map((x) => ({ ...(old.get(x.url) || {}), ...x }));
+        } else s[k] = v;
+        keys.push(k);
+      }
+      if (keys.length) await chrome.storage.local.set({ settings: s, webSettingsAt: { at: Date.now(), keys, by: edit.by || "" } });
+      await api(c, { op: "settingsEditDone", at: edit.at, keys });
+    } catch (e) {
+      console.warn("웹 설정 가져오기 실패", e);
+    } finally {
+      pullingSet = false;
+    }
+  }
+
   // 설정 화면에 보일 한 줄
   async function statusText() {
     const s = (await chrome.storage.local.get(STATE))[STATE];
@@ -608,5 +651,5 @@ const HdBackup = (() => {
     return `${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "아직 완료 전"} · 보관 파일 ${n.toLocaleString()}개${s.err ? ` · 지난 시도 실패(다시 올리는 중): ${s.err}` : ""}`;
   }
 
-  return { start, run, statusText, pack, pullEdits, pullSaves, restore, pullShared, pullPack };
+  return { start, run, statusText, pack, pullEdits, pullSaves, restore, pullShared, pullPack, pullSettings };
 })();
