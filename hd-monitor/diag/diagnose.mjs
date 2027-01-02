@@ -1,2 +1,16 @@
-// 점검(읽기 전용) — 필요할 때만 내용을 바꿔 올림
-console.log("noop");
+import { initializeApp } from "firebase-admin/app"; initializeApp();
+import { getStorage } from "firebase-admin/storage";
+import { GoogleAuth } from "google-auth-library";
+const kst = (t) => new Date(t + 9 * 3600e3).toISOString().slice(5, 19).replace("T", " ");
+const b = getStorage().bucket("linesquare--monitor-daily");
+const [files] = await b.getFiles({ autoPaginate: true });
+const recent = files.filter((f) => Date.now() - Date.parse(f.metadata.updated) < 3 * 3600e3).sort((x, y) => Date.parse(y.metadata.updated) - Date.parse(x.metadata.updated));
+console.log(" R 최근 3시간 올라온 파일", recent.length, recent.slice(0, 6).map((f) => `${kst(Date.parse(f.metadata.updated))} ${f.name.slice(0, 40)} (${f.metadata.metadata?.client || "?"})`).join(" | "));
+const ed = files.filter((f) => f.name.startsWith("web/edits/"));
+console.log(" R 웹에서 고친 것 대기", ed.length, ed.map((f) => f.name).join(", "));
+const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/logging.read"] });
+const cl = await auth.getClient(); const pid = await auth.getProjectId();
+const since = new Date(Date.now() - 15 * 60e3).toISOString();
+const r = await cl.request({ url: "https://logging.googleapis.com/v2/entries:list", method: "POST", data: { resourceNames: [`projects/${pid}`], filter: `resource.type="cloud_run_revision" AND resource.labels.service_name="ingestexternal" AND httpRequest.requestMethod="POST" AND timestamp>="${since}"`, pageSize: 200, orderBy: "timestamp desc" } });
+const es = r.data.entries || [];
+console.log(" R 최근 15분 수집 주소 요청", es.length, "건 ·", es.slice(0, 12).map((e) => kst(Date.parse(e.timestamp)).slice(6)).join(" "));
