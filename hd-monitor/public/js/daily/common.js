@@ -59,6 +59,11 @@ export const loadXlsx = () => xlsxReady || (xlsxReady = (async () => {
 export const toRows = (rows) => rows.map((r) => ({ ...r, date: r.date ? new Date(r.date) : null }));
 export const saveBytes = (bytes, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
 // 수집 기록 한 개를 확장과 같은 보고서 엑셀로 (파일 이름도 확장 설정 그대로)
+// 수집 기록 → 보고서 엑셀 바이트 (RAW 만들기가 그날 수집 기록으로 이어 붙일 때)
+export async function runXlsxBytes(be, id) {
+  const [X, r] = await Promise.all([loadXlsx(), be.dailyDbRun(id, true)]);
+  return X.build(toRows(r.rows));
+}
 export async function downloadRunXlsx(be, id, cal = {}) {
   const [X, r] = await Promise.all([loadXlsx(), be.dailyDbRun(id, true)]);
   const end = new Date(r.range ? r.range.end : r.finishedAt);

@@ -2,7 +2,7 @@
 //  지금은 확장이 만든 그날 최종본 PPT 를 웹에서 바로 열어 글마다 내용·캡처를 보여 줌 · 받기
 //  캡처·요약·PPT 만들기는 업무를 웹으로 옮길 때 붙임 (캡처는 네이버 로그인된 수집용 PC 크롬이 해야 하고, 두 곳에서 따로 만들면 최종본이 갈라짐)
 import { esc, toast, busy, fmtNum } from "../ui.js";
-import { pad, cachedIndex, cachedFile } from "../daily/common.js";
+import { pad, cachedIndex, cachedFile, runXlsxBytes } from "../daily/common.js";
 import { slideHtml as slideHtmlBase } from "../daily/slidehtml.js";
 
 const WD = "일월화수목금토";
@@ -307,8 +307,12 @@ export async function render(root, store) {
   }
   // RAW 만들기 (확장 buildRawWork 그대로: 그날 전의 RAW 에 그날 수집 엑셀 모든 행 이어 붙이기)
   async function makeRaw() {
-    const lx = await store.be.dailyDbFile("idb/lastExcel.json", "lastExcel.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null);
-    if (!lx || !lx.bytes) throw new Error("그날 첨부한 수집 엑셀이 보관돼 있지 않아요");
+    // 그날(수집 끝 날짜) 수집 기록의 엑셀 전체로 (담당자 요청 2027-01-02) · 기록이 없을 때만 확장에 마지막으로 넣은 엑셀
+    const dayRun = (idx.runs || []).filter((e) => { if (!e.range || e.solo || e.stopped) return false; const d = new Date(e.range.end); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === day.date; }).sort((a, b) => b.finishedAt - a.finishedAt)[0];
+    let lx = null;
+    if (dayRun) lx = { bytes: await runXlsxBytes(store.be, dayRun.id), name: `수집 기록 ${dtm(dayRun.finishedAt)}` };
+    else lx = await store.be.dailyDbFile("idb/lastExcel.json", "lastExcel.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null);
+    if (!lx || !lx.bytes) throw new Error("그날 수집 기록도, 첨부한 수집 엑셀도 없어요");
     const base = [...(idx.raws || [])].filter((r) => r.file && r.date < day.date).sort((a, b) => (a.date < b.date ? 1 : -1) || b.at - a.at)[0];
     if (!base) throw new Error(`${day.date} 전의 RAW 파일이 보관함에 없어요`);
     const res = await buildRawFrom(tools, new Uint8Array(await (await cachedFile(store.be, base.file, base.name)).arrayBuffer()), lx.bytes, day.date);
