@@ -153,7 +153,7 @@ export async function streamFile(path, res, name) {
   const [pp, ref] = String(path || "").split("#");
   const p = safePath(pp);
   // 확장이 배운 배치(자르기·크기)는 웹 미리보기도 같게 그리려고 읽기 허용
-  if (!p || !(p.startsWith("idb/") || p === "local/layoutPrefs.json")) { res.status(400).json({ error: "파일 자리가 올바르지 않습니다" }); return; }
+  if (!p || !(p.startsWith("idb/") || /^local\/(layoutPrefs|pptSnapshots|pptLearned|pptExamples|layoutSamples|pptRules)\.json$/.test(p))) { res.status(400).json({ error: "파일 자리가 올바르지 않습니다" }); return; }
   const fname0 = String(name || p.split("/").pop()).replace(/[\r\n"]/g, "_").slice(0, 200);
   if (ref != null) {
     // 목록 파일 안에 든 파일: '번호' 또는 '번호.final'

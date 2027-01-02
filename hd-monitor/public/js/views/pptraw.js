@@ -126,11 +126,52 @@ export async function render(root, store) {
         <div class="card"><h3>📊 작성 정보</h3>
           <div class="pr-kv"><span>보고 필요</span><b class="dd-red">${fmtNum(day.f.count || 0)}건</b><span>수집</span><b>${run ? `${fmtNum(run.count || 0)}건 · ${dtm(run.finishedAt)}` : "-"}</b><span>소요</span><b>${cost && cost.ms ? `${Math.round(cost.ms / 1000)}초` : "-"}</b><span>AI 비용</span><b>${cost && cost.usd ? `$${cost.usd.toFixed(2)} · AI 호출 ${cost.calls}회` : "-"}</b></div></div>
       </div>
+      <div class="card" id="prLearn"><div class="pr-bar" style="margin:0"><h3>🎓 수정본 PPT 학습 <span class="sub">고친 글자·이미지 배치를 익혀 다음 작성부터 같은 수정이 안 나오게</span></h3>
+        <div class="actions"><label class="btn sm primary">📤 수정본 PPT 올려 보기<input type="file" id="prLearnFile" accept=".pptx" hidden></label></div></div>
+        <div id="prLearnOut">${learnHtml()}</div></div>
       <div class="pr-bar"><h3>PPT 미리보기 <span class="sub">${loading ? "읽는 중…" : `${details.length}장${details.some((x) => x.vis) ? ` · 캡처 골라 보기 가능: ${details.filter((x) => x.vis).map((x) => `No.${x.no}`).join(", ")}` : " · 캡처 보관 없음"}`}</span></h3><span class="hint">글마다 카드 한 장 = 슬라이드 한 장</span>
         <div class="actions"><button class="btn sm" id="prOpenAll">모두 펼치기</button><button class="btn sm ghost" id="prCloseAll">모두 접기</button></div></div>
       ${err ? `<div class="card"><p class="hint">${esc(err)}</p></div>` : ""}
       <div id="prCards">${loading ? `<div class="card"><p class="hint">PPT 를 여는 중…</p></div>` : details.map(card).join("")}</div>`;
   }
+
+  // 수정본 PPT 학습 (확장 learnFromPpt · learnLayout 그대로 · 전환 전에는 결과만 보여 주고 저장 안 함 — 실제 학습은 확장 '수정한 PPT 올리기')
+  let learnRes = null, learnMem = null, learnBusy = "";
+  const loadMem = async () => learnMem || (learnMem = Object.fromEntries(await Promise.all(["pptSnapshots", "pptLearned", "pptExamples", "layoutSamples", "pptRules"].map((k) => store.be.dailyDbFile(`local/${k}.json`, `${k}.json`).then((b) => b.text()).then((t) => [k, JSON.parse(t)]).catch(() => [k, []]))))));
+  function learnHtml() {
+    const lp = window.LayoutPrefs || {};
+    const now = [];
+    if (lp.stackComments) now.push("댓글 2개는 여유 있으면 위아래");
+    if (lp.textScale) now.push(`글자 캡처 크기 ${Math.round(lp.textScale * 100)}%`);
+    if (lp.headerScale) now.push(`제목 캡처 크기 ${Math.round(lp.headerScale * 100)}%`);
+    for (const [k, c] of Object.entries(lp.crop || {})) now.push(`${k === "header" ? "제목 캡처" : "첨부 사진"} 자르기(위 ${Math.round(c.t * 100)}%·아래 ${Math.round(c.b * 100)}%·왼 ${Math.round(c.l * 100)}%·오른 ${Math.round(c.r * 100)}%)`);
+    const m = learnMem;
+    let out = `<p class="hint" style="margin:8px 0 0">지금 적용 중인 배치 규칙: ${now.length ? `<b>${now.map(esc).join(" · ")}</b>` : "없음 (같은 방향으로 3번 넘게 고치면 생겨요)"}${m ? ` · 학습 메모 ${fmtNum((m.pptLearned || []).length)}건 · 확정 예시 ${fmtNum((m.pptExamples || []).length)}건 · 배치 견본 ${fmtNum((m.layoutSamples || []).length)}건 · 담당자 규칙 ${fmtNum((m.pptRules || []).length)}개` : ""}</p>
+      <p class="hint" style="margin:4px 0 0">지금은 올린 파일로 <b>무엇을 배울지 미리 보여 주기만</b> 해요 (저장 안 함). 실제 학습·최종본 저장은 확장 프로그램의 '수정한 PPT 올리기'로 해 주세요 — 두 곳에서 따로 배우면 규칙이 갈라져서.</p>`;
+    if (learnBusy) out += `<p class="hint" style="margin-top:8px">${esc(learnBusy)}</p>`;
+    const r = learnRes;
+    if (r) {
+      const F = r.FIELDS;
+      out += `<div class="pr-learn"><p style="margin:10px 0 6px"><b>${esc(r.name)}</b> · ${r.items.length}장 · 원본과 비교해 고친 글 <b>${r.diffs}</b>건${r.examples ? ` · 원본이 없어 확정 예시로 ${r.examples}건` : ""}</p>
+        <table class="tbl dd-tbl"><thead><tr><th>No</th><th>페이지 제목</th><th>고친 글자 (시스템 → 담당자)</th><th>이미지 배치</th></tr></thead><tbody>${r.items.map((i) => `<tr><td>${i.no}</td><td>${esc(i.title || "")}</td><td>${Object.keys(i.ch).length ? Object.entries(i.ch).map(([k, [a, b]]) => `<div><b>${esc(F[k] || k)}</b> <span class="pr-old">${esc(a || "(빈칸)")}</span> → <span class="pr-new">${esc(b)}</span></div>`).join("") : i.example ? `<span class="hint">원본 없음 → 확정 예시</span>` : `<span class="hint">그대로</span>`}</td><td>${i.layout.length ? esc(i.layout.join(", ")) : `<span class="hint">${i.orig ? "그대로" : "-"}</span>`}</td></tr>`).join("")}</tbody></table>
+        <p class="hint" style="margin-top:8px">→ ${r.applied.length ? `이 파일까지 배우면 다음 PPT 부터 적용: <b>${esc(r.applied.join(" · "))}</b>` : "이미지 배치는 기록만 (같은 방향으로 여러 번 고치면 적용)"}</p></div>`;
+    }
+    return out;
+  }
+  const redrawLearn = () => { const el = body.querySelector("#prLearnOut"); if (el) el.innerHTML = learnHtml(); };
+  async function onLearnFile(file) {
+    learnBusy = "수정본을 읽고 원본과 비교하는 중…"; learnRes = null; redrawLearn();
+    try {
+      await loadTools();
+      const [{ learnFromPpt, PPT_LEARN_FIELDS }, mem] = await Promise.all([import("../daily/learn.js"), loadMem()]);
+      const edited = await window.PptRead.read(new Uint8Array(await file.arrayBuffer()));
+      if (!edited.length) throw new Error("이 파일에서 상세 슬라이드를 찾지 못했어요");
+      learnRes = { ...learnFromPpt(edited, mem), name: file.name, FIELDS: PPT_LEARN_FIELDS };
+      learnBusy = "";
+    } catch (e) { learnBusy = `읽지 못했어요: ${e.message}`; }
+    redrawLearn();
+  }
+  loadMem().then(redrawLearn).catch(() => {});
 
   const f2 = (label, v, cls = "") => `<div class="pr-f ${cls}"><span>${label}</span><div>${v || `<span class="hint">-</span>`}</div></div>`;
   function card(x, i) {
@@ -242,6 +283,7 @@ export async function render(root, store) {
     if (g) busy(g, async () => { try { save(await cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.name); } catch (err) { toast(err.message, "err"); } });
   });
   body.addEventListener("change", (e) => {
+    if (e.target.id === "prLearnFile") { const f = e.target.files[0]; e.target.value = ""; if (f) onLearnFile(f); return; }
     if (e.target.id === "prDay") { load(e.target.value); return; }
     const pk = e.target.closest("[data-pick]");
     if (pk) {

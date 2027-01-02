@@ -109,6 +109,48 @@ export async function render(root, store) {
     loading = false; draw();
   }
 
+  // 확장 renderPreview · renderPreview2 그대로 (1페이지·2페이지 미리보기)
+  function pv1() {
+    const { start, end } = period();
+    const prev = (tpl && tpl.info.s1) || {}, notes = prev.notes || {}, d = draft || {};
+    const pm = prevYm(y, m)[1], yy = String(y).slice(2), md = (x) => `${x.getMonth() + 1}/${x.getDate()}`;
+    const lines = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    const v = (k) => { const x = d[k]; if (x != null && x !== "") return String(x); if (st && k === "online") return String(st.total); if (st && k === "fire") return String(st.fires.length); return ""; };
+    const num = (k, unit) => (v(k) === "" ? `<span class="pv-empty">?</span> ${unit}` : `${Number(String(v(k)).replace(/,/g, "")).toLocaleString()} ${unit}`);
+    const pnum = (k, unit) => (prev[k] != null ? `${Number(prev[k]).toLocaleString()} ${unit}` : "-");
+    const list = (arr, plain) => (arr.length ? arr.map((t) => `<div class="${plain ? "plain" : ""}">${esc(t)}</div>`).join("") : `<div class="plain">-</div>`);
+    const ov = lines(d.ov1), issues = lines(d.issues);
+    const ex = (d.extras || (prev.extras || [])).filter((x) => (x.title || "").trim()).map((x) => `${x.title.trim()}${(x.date || "").trim() ? ` (${x.date.trim()})` : ""}`);
+    const fireL = lines(d.fireNotes);
+    const cafesNote = (notes.cafes && notes.cafes[0] ? notes.cafes[0] : "").replace(/\d{2}(?=\s*년)/, yy).replace(/\d{1,2}(?=\s*월)/, String(m)).replace(/\d+(?=\s*개)/, v("cafes") || "$&");
+    return `<div class="pv-title">■ ‘${yy}.${m}월 온라인 여론 동향 정리 <small>(‘${String(start.getFullYear()).slice(2)}.${md(start)} ~ ‘${yy}.${md(end)})</small></div>
+      <div class="pv-row"><div class="pv-lab">개요</div><div class="pv-ov">${ov.length ? ov.map((t) => `<div>○ ${esc(t)}</div>`).join("") : '<span class="pv-empty">④ 에서 개요를 써 주세요</span>'}</div></div>
+      <table class="pv-t"><colgroup><col style="width:24%"><col style="width:15%"><col style="width:15%"><col></colgroup>
+        <tr><th>항 목</th><th>${y}년 ${m}월</th><th>${pm}월</th><th>내 용</th></tr>
+        <tr><td>온라인 상시 모니터링 (오전)</td><td class="cur">${num("online", "건")}</td><td class="prv">${pnum("online", "건")}</td><td class="txt">${issues.length ? list(issues) : '<div class="plain pv-empty">④ 주요 이슈</div>'}</td></tr>
+        <tr><td>차량 화재 / 급발진</td><td class="cur">${num("fire", "건")}</td><td class="prv">${pnum("fire", "건")}</td><td class="txt">${list(fireL)}</td></tr>
+        <tr><td>모니터링 시스템 수집</td><td class="cur">${num("collect", "건")}</td><td class="prv">${pnum("collect", "건")}</td><td class="txt">${list(notes.collect || [], true)}</td></tr>
+        <tr><td>모니터링 동호회</td><td class="cur">${num("cafes", "개")}</td><td class="prv">${pnum("cafes", "개")}</td><td class="txt">${cafesNote ? list([cafesNote]) : list([])}</td></tr>
+        <tr><td>유튜브 채널</td><td class="cur">${num("youtube", "건")}</td><td class="prv">${pnum("youtube", "건")}</td><td class="txt">${list(notes.youtube || [])}</td></tr>
+        <tr><td>번외 추가 요청 보고</td><td class="cur">${num("extraCount", "회")}</td><td class="prv">${pnum("extraCount", "회")}</td><td class="txt">${list(ex)}</td></tr>
+      </table>`;
+  }
+  function pv2() {
+    if (!st) return `<p class="pv-empty" style="padding:20px 0">집계가 끝나면 나와요</p>`;
+    const { start, end } = period();
+    const pm = prevYm(y, m)[1], yy = String(y).slice(2), md = (x) => `${x.getMonth() + 1}/${x.getDate()}`;
+    const pct = (n, t, dg = 2) => `${(t ? (n / t) * 100 : 0).toFixed(dg)}%`;
+    const ov = String((draft || {}).ov2 || "").split("\n").map((x) => x.trim()).filter(Boolean).join(" ");
+    const tbl = (cap, head, list, dg, top) => {
+      const prevT = list.reduce((a, c) => a + c.prev, 0), n5 = Math.min(5, list.length);
+      return `<div class="pv2-cap">${cap}</div><table class="pv-t s"><tr><th>${head}</th><th>${m}월</th><th>비율</th><th>${pm}월</th></tr>${list.map((c, i) => `<tr class="${top && i < n5 ? `t5${i === 0 ? " t5-first" : ""}${i === n5 - 1 ? " t5-last" : ""}` : ""}"><td>${esc(c.code || c.name)}</td><td>${c.cur}</td><td class="r">${pct(c.cur, st.total, dg)}</td><td>${c.prev}</td></tr>`).join("")}<tr class="sum"><td>합계</td><td>${st.total}</td><td>${pct(st.total, st.total, dg)}</td><td>${prevT}</td></tr></table>`;
+    };
+    return `<div class="pv-title">■ ‘${yy}.${m}월 온라인 여론 동향 정리 <small>(‘${String(start.getFullYear()).slice(2)}.${md(start)} ~ ‘${yy}.${md(end)})</small></div>
+      <div class="pv-row"><div class="pv-lab">개요</div><div class="pv-ov">${ov ? `○ ${esc(ov)}` : '<span class="pv-empty">④ 에서 2페이지 개요를 써 주세요</span>'}</div></div>
+      <div class="pv2-body"><div>${tbl("이슈 보고 內 차종 별 비율", "차종", st.cars, 2, true)}</div><div>${tbl("이슈 보고 內 카테고리 비율", "이슈 항목", st.cats, 2, false)}<div style="height:6px"></div>${tbl("이슈 보고 內 채널 별 비율", "채널", st.chans, 0, false)}</div></div>`;
+  }
+  const pvBox = (n, sub, html) => `<div class="pv-wrap"><div class="pv-cap">📄 ${n}페이지 미리보기<span>${sub}</span></div><div class="pv-slide">${html}</div></div>`;
+
   function draw() {
     const { start, end } = period();
     const diff = Math.round((new Date(end.getFullYear(), end.getMonth(), end.getDate()) - new Date(new Date().toDateString())) / 86400000);
@@ -137,14 +179,14 @@ export async function render(root, store) {
           ${st ? `📊 일일동향 엑셀: <b>${esc(st.xl.name)}</b><br>✅ 게시글 ${fmtNum(st.total)}건 집계 (${esc(st.basis)}) · 차량 화재/급발진 ${st.fires.length}건${st.lost ? ` · ⚠ 카테고리 표에 없는 불만구분 ${st.lost}건` : ""}` : ""}
           ${msg ? `<span class="mo-err">${esc(msg)}</span>` : ""}</p></div>
       </div>
-      <div class="card"><h3>② 1페이지 숫자 <span class="sub">${draft ? "확장 초안" : "초안 없음 · 집계 값만"}</span></h3>
+      <div class="card"><h3>② 1페이지 숫자 · 번외 추가 요청 보고 <span class="sub">${draft ? "확장 초안" : "초안 없음 · 집계 값만"}</span></h3><div class="mo-split"><div>${pvBox(1, "입력한 값이 들어가는 자리", pv1())}</div><div>
         <div class="mo-nums">${NUMS.map(([k, label]) => `<div class="mo-num"><div class="k">${label}</div><div class="v${isAuto(k) ? " auto" : ""}">${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "-")}</div><div class="p">${s1[k] != null ? `지난달 ${fmtNum(s1[k])}` : ""}</div></div>`).join("")}</div>
         <div class="mo-2col">
           <div><div class="mo-lab">차량 화재 / 급발진 내용</div>${lines(d.fireNotes).length ? `<ul class="mo-ul">${lines(d.fireNotes).map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : st && st.fires.length ? `<ul class="mo-ul">${st.fires.map((r) => `<li>${esc(r.code)} ${esc(fireBody(r).slice(0, 60))}</li>`).join("")}</ul>` : `<p class="hint">없음</p>`}</div>
           <div><div class="mo-lab">번외 추가 요청 보고</div>${(d.extras || s1.extras || []).length ? `<ul class="mo-ul">${(d.extras || s1.extras).map((x) => `<li>${esc(x.title)}${x.date ? ` (${esc(x.date)})` : ""}${x.count !== undefined && x.count !== "" ? ` · <b>${esc(String(x.count))}</b>회` : ""}</li>`).join("")}</ul>` : `<p class="hint">없음</p>`}</div>
-        </div></div>
-      <div class="card"><h3>③ 2페이지 표 <span class="sub">이번 달 · 비율 · 전월</span></h3>
-        ${st ? `<div class="mo-tbls"><div><div class="mo-lab">이슈 보고 內 차종 별 비율 (TOP5 파란 점선)</div>${tbl("차종", st.cars, 2, true)}</div><div><div class="mo-lab">이슈 보고 內 카테고리 비율</div>${tbl("이슈 항목", st.cats, 2, false)}<div class="mo-lab" style="margin-top:12px">이슈 보고 內 채널 별 비율</div>${tbl("채널", st.chans, 0, false)}</div></div>` : `<p class="hint">${loading ? "집계하는 중…" : "집계할 자료가 없어요"}</p>`}</div>
+        </div></div></div></div>
+      <div class="card"><h3>③ 2페이지 표 · 차종 / 카테고리 / 채널</h3><div class="mo-split r"><div>
+        ${st ? `<div class="mo-tbls"><div><div class="mo-lab">이슈 보고 內 차종 별 비율 (TOP5 파란 점선)</div>${tbl("차종", st.cars, 2, true)}</div><div><div class="mo-lab">이슈 보고 內 카테고리 비율</div>${tbl("이슈 항목", st.cats, 2, false)}<div class="mo-lab" style="margin-top:12px">이슈 보고 內 채널 별 비율</div>${tbl("채널", st.chans, 0, false)}</div></div>` : `<p class="hint">${loading ? "집계하는 중…" : "집계할 자료가 없어요"}</p>`}</div><div>${pvBox(2, "집계 결과와 ④의 2페이지 개요가 들어가는 자리", pv2())}</div></div></div>
       <div class="card"><h3>④ 개요 · 주요 이슈 <span class="sub">${d.aiOut ? "AI 초안 있음" : ""}</span></h3>
         <div class="mo-lab">1페이지 개요</div>${lines(d.ov1).length ? lines(d.ov1).map((s) => `<p class="mo-ov">○ ${esc(s)}</p>`).join("") : `<p class="hint">아직 안 썼어요</p>`}
         <div class="mo-lab">2페이지 개요</div>${lines(d.ov2).length ? `<p class="mo-ov">○ ${esc(lines(d.ov2).join(" "))}</p>` : `<p class="hint">아직 안 썼어요</p>`}
