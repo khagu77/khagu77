@@ -114,9 +114,9 @@ export async function render(root, store) {
       <div class="pr-top">
         <div class="card"><h3>📦 그날 PPT · RAW</h3>
           <div class="pr-file"><span class="badge ${day.f.kind === "system" ? "b-neu" : "b-daily"}">${PPT_KIND[day.f.kind] || esc(day.f.kind)}</span>${day.f.partial ? ` <span class="badge b-neu">일부</span>` : ""} <b>${esc(day.f.name)}</b> <span class="hint">${fmtNum(day.f.count || 0)}건 · ${dtm(day.f.at)}</span></div>
-          <div class="dd-acts" style="margin-top:10px"><button class="btn" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}">⬇ PPT 받기</button>${raw ? `<button class="btn" data-file="${esc(raw.file)}" data-name="${esc(raw.name)}">⬇ RAW 받기</button>` : ""}${canSave ? `<button class="btn primary" data-save="ppt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들기</button><button class="btn primary" data-save="raw">📊 RAW 만들기</button>` : `<button class="btn" id="prTestPpt" ${details.some((x) => x.fields) ? "" : "disabled"}>📄 PPT 만들어 받기</button><button class="btn" id="prTestRaw">📊 RAW 만들어 받기</button>`}${day.es.filter((e) => e.kind === "system" && e !== day.f).map((e) => `<button class="btn ghost sm" data-file="${esc(e.file)}" data-name="${esc(e.name)}">⬇ 시스템 작성본</button>`).join("")}</div>
-          ${canSave ? `<div class="pr-warn">⚠ 아래 카드에서 고친 뒤 <b>📄 PPT 만들기 · 📊 RAW 만들기</b>를 다시 누르면 <b>그날 파일을 새 파일로 바꿔요</b> (같은 이름에 덮어씀 · 폴더의 파일도 바뀜)</div>` : ""}
-          ${details.some((x) => x.fields) ? "" : `<p class="hint" style="margin:6px 0 0">이 날은 작성 기록(캡처·요약)이 없어 PPT 는 새로 만들 수 없어요.</p>`}
+          <div class="dd-acts" style="margin-top:10px">${canSave ? `${details.some((x) => x.fields) ? `<button class="btn primary" data-save="ppt">📄 PPT</button>` : `<button class="btn primary" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}" title="작성 기록이 없어 새로 만들 수 없는 날 · 보관된 최종본을 받아요">📄 PPT 받기</button>`}<button class="btn primary" data-save="raw">📊 RAW</button>` : `${details.some((x) => x.fields) ? `<button class="btn" id="prTestPpt">📄 PPT</button>` : `<button class="btn" data-file="${esc(day.f.file)}" data-name="${esc(day.f.name)}">📄 PPT 받기</button>`}<button class="btn" id="prTestRaw">📊 RAW</button>`}</div>
+          ${canSave ? `<div class="pr-warn">⚠ 누르면 아래 카드 내용으로 <b>새로 만들어 받고, 그날 파일을 바꿔요</b> (같은 이름에 덮어씀 · 폴더의 파일도 바뀜) · 고친 뒤 다시 누르면 또 바뀌어요</div>` : ""}
+          ${details.some((x) => x.fields) ? "" : `<p class="hint" style="margin:6px 0 0">이 날은 작성 기록(캡처·요약)이 없어 PPT 는 새로 만들 수 없어요 — 📄 PPT 받기는 보관된 최종본을 받아요.</p>`}
           <div class="pr-dir" id="prDir" style="margin:6px 0 0">${dirHtml()}</div>
           <p class="hint dd-red" id="prPending" style="margin:4px 0 0">${pendingHtml()}</p></div>
         <div class="card"><h3>📊 작성 정보</h3>
@@ -438,7 +438,7 @@ export async function render(root, store) {
       const isPpt = sv.dataset.save === "ppt";
       const ready = prep();
       ready.then(() => {
-      if (!confirm(`${day.date} ${isPpt ? "PPT(시스템 작성본)를" : "RAW data를"} 웹에서 만들어 저장할까요?\n확장 보관함의 같은 날 ${isPpt ? "시스템 작성본이" : "RAW가"} 이걸로 바뀌어요.`)) return;
+      if (!confirm(`${day.date} ${isPpt ? "PPT" : "RAW"} 를 지금 카드 내용으로 새로 만들어 받을까요?\n그날 ${isPpt ? "PPT(시스템 작성본)" : "RAW"} 파일이 이걸로 바뀌어요 (같은 이름에 덮어씀).`)) return;
       const label = sv.textContent;
       busy(sv, async () => { try { await saveWeb([sv.dataset.save], sv); } catch (err) { toast(`저장하지 못했어요: ${err.message}`, "err"); } finally { sv.textContent = label; } });
       });
