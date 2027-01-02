@@ -1,47 +1,77 @@
-// 웹에서 만든 파일 저장 위치 (담당자 요청 2027-01-02: 저장 위치 따로 설정)
-//  크롬·엣지: 폴더를 한 번 골라 두면 그 폴더에 바로 저장 (이 브라우저에만 기억 · 같은 이름이 있으면 (1), (2) … 로 덮어쓰지 않음)
-//  폴더를 안 골랐거나 다른 브라우저면 다운로드 폴더로 받음
-const DB = "hd-web", ST = "kv", KEY = "saveDir";
+// 웹에서 만든 파일 저장 위치 — 확장 프로그램과 똑같이 (담당자 요청 2027-01-02: 따로 설정 안 해도 되게)
+//  확장 규칙 그대로:
+//   · PPT·RAW 작성: 저장 폴더(saveDir) 바로 안에 · PPT 는 '_시스템 작성본' 사본도 같이 · 같은 이름이 있으면 '(1)', '(2)' … (짝 파일도 같은 번호)
+//   · 일일동향: 일일동향 폴더(dtSaveDir) → 없으면 저장 폴더
+//   · 주간 보고서: 주간 폴더(weeklySaveDir) → 저장 폴더 · 그 안에 보고 마지막 날(예: 20261231) 폴더
+//   · 월간 실적: 월간 폴더(moSaveDir) → 저장 폴더 · 그 안에 보고일(예: 20261225) 폴더 · 같은 이름은 덮어씀
+//  브라우저는 보안상 웹 사이트가 확장의 폴더를 그대로 쓸 수 없어서, 처음 저장할 때 한 번만 같은 폴더를 고르면 (이 브라우저에 기억) 그다음부터는 자동
+//  폴더 고르기가 안 되는 브라우저·고르지 않으면 다운로드 폴더로 받음
+const DB = "hd-web", ST = "kv";
+const KEYS = { ppt: "saveDir", dtrend: "dtSaveDir", weekly: "weeklySaveDir", monthly: "moSaveDir" };
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const kv = async (mode, fn) => { const db = await idb(); return new Promise((ok) => { const tx = db.transaction(ST, mode); const q = fn(tx.objectStore(ST)); tx.oncomplete = () => { ok(q && q.result); db.close(); }; tx.onerror = () => { ok(null); db.close(); }; }); };
 export const canPick = () => typeof window.showDirectoryPicker === "function";
-let cur = null; // 고른 폴더 (버튼 누른 그 순간에 바로 허락을 물을 수 있게 미리 읽어 둠)
-export const getDir = () => kv("readonly", (s) => s.get(KEY)).catch(() => null).then((h) => (cur = h || null));
-export async function pickDir() {
-  const h = await window.showDirectoryPicker({ id: "hd-report", mode: "readwrite" });
-  await kv("readwrite", (s) => s.put(h, KEY));
-  cur = h;
+// 버튼을 누른 그 순간에 바로 묻거나 고를 수 있게 미리 읽어 둠
+const cache = {};
+const loaded = Promise.all(Object.values(KEYS).map((k) => kv("readonly", (s) => s.get(k)).then((h) => (cache[k] = h || null)).catch(() => null)));
+const handleOf = (kind) => cache[KEYS[kind]] || cache.saveDir || null;
+export async function where(kind = "ppt") { await loaded; const h = handleOf(kind); return h ? h.name : null; }
+export async function pick(kind = "ppt") {
+  const h = await window.showDirectoryPicker({ id: "report-out", mode: "readwrite", startIn: "desktop" });
+  const key = kind === "ppt" ? "saveDir" : KEYS[kind];
+  await kv("readwrite", (s) => s.put(h, key));
+  cache[key] = h;
   return h;
 }
-export const clearDir = () => { cur = null; return kv("readwrite", (s) => s.delete(KEY)); };
-const download = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
-async function freeName(dir, name) {
-  const m = name.match(/^(.*?)(\.[^.]+)?$/);
+export async function clear(kind = "ppt") { const key = kind === "ppt" ? "saveDir" : KEYS[kind]; cache[key] = null; await kv("readwrite", (s) => s.delete(key)); }
+// 만들기 버튼을 누르자마자 부름 (오래 걸리는 만들기 뒤에는 브라우저가 묻지 못하게 막아서)
+//  폴더가 있으면 쓰기 허락 확인 · 아직 없으면 처음 한 번 폴더 고르기 (확장에서 쓰던 그 폴더를 고르면 됨) · 취소하면 다운로드 폴더
+export function prepare(kind = "ppt") {
+  if (!canPick()) return Promise.resolve(null);
+  const h = handleOf(kind);
+  if (h) return h.requestPermission({ mode: "readwrite" }).then(() => h).catch(() => null);
+  return pick(kind).catch(() => null);
+}
+async function exists(dir, n) { try { await dir.getFileHandle(n); return true; } catch { return false; } }
+// 확장 freeName 그대로: 같은 이름(짝 파일 포함)이 있으면 '이름 (1).확장자'
+async function freeName(dir, fileName, pair = []) {
+  const dot = fileName.lastIndexOf(".");
+  const base = dot > 0 ? fileName.slice(0, dot) : fileName, ext = dot > 0 ? fileName.slice(dot) : "";
   for (let i = 0; i < 100; i++) {
-    const n = i ? `${m[1]} (${i})${m[2] || ""}` : name;
-    try { await dir.getFileHandle(n); } catch { return n; }
+    const b = i ? `${base} (${i})` : base;
+    let taken = false;
+    for (const n of [`${b}${ext}`, ...pair.map((s) => `${b}${s}${ext}`)]) if (await exists(dir, n)) taken = true;
+    if (!taken) return `${b}${ext}`;
   }
-  return name;
+  return `${base} (${Date.now()})${ext}`;
 }
-// 버튼을 누른 바로 그때 폴더 쓰기 허락 받기 (만들기가 오래 걸리면 그 뒤엔 물을 수 없어서 · 확장 saveDirIfAllowed 와 같게)
-export function askPermission() {
-  if (!cur || !canPick()) return;
-  try { cur.requestPermission({ mode: "readwrite" }).catch(() => {}); } catch {} // 이미 허락했으면 묻지 않고 바로 끝남
-}
-// → 저장한 곳 글자 ("폴더이름/파일이름" 또는 "다운로드 폴더")
-export async function saveBlob(blob, name) {
-  const dir = canPick() ? cur || (await getDir()) : null;
-  if (dir) {
+const download = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
+// 저장할 곳 정하기 → { dir, name, label } (dir 없으면 다운로드)
+export async function target(kind, fileName, { folder = "", pair = [], overwrite = false } = {}) {
+  await loaded;
+  const h = canPick() ? handleOf(kind) : null;
+  if (h) {
     try {
-      if ((await dir.queryPermission({ mode: "readwrite" })) === "granted") {
-        const n = await freeName(dir, name);
-        const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
-        await w.write(blob);
-        await w.close();
-        return `${dir.name}/${n}`;
+      if ((await h.queryPermission({ mode: "readwrite" })) === "granted") {
+        const dir = folder ? await h.getDirectoryHandle(folder, { create: true }) : h;
+        const name = overwrite ? fileName : await freeName(dir, fileName, pair);
+        return { dir, name, label: `📁 ${h.name}/${folder ? `${folder}/` : ""}` };
       }
-    } catch (e) { console.warn("저장 폴더에 못 씀 → 다운로드", e); }
+    } catch (e) { console.warn("저장 폴더를 못 씀 → 다운로드 폴더", e); }
+  }
+  return { dir: null, name: fileName, label: "다운로드 폴더/" };
+}
+// 파일 쓰기 → 저장한 곳 글자
+export async function write(t, name, blob) {
+  if (t.dir) {
+    try {
+      const w = await (await t.dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(blob);
+      await w.close();
+      return `${t.label}${name}`;
+    } catch (e) { console.warn("저장 폴더에 못 씀 → 다운로드 폴더", e); }
   }
   download(blob, name);
-  return "다운로드 폴더";
+  return `다운로드 폴더/${name}`;
 }
+export async function save(kind, fileName, blob, opt) { const t = await target(kind, fileName, opt); return write(t, t.name, blob); }
