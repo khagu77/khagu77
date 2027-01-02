@@ -1,11 +1,9 @@
 import { initializeApp } from "firebase-admin/app"; initializeApp();
 import { getStorage } from "firebase-admin/storage";
 const b = getStorage().bucket("linesquare--monitor-daily");
-const [fs] = await b.getFiles({ prefix: "idb/pptProgress" });
-for (const f of fs) console.log(" R 파일", f.name, (f.metadata.size / 1048576).toFixed(1) + "MB", f.metadata.updated);
-if (fs[0]) {
-  const [x] = await fs[0].download(); const v = JSON.parse(x.toString());
-  const show = (o, d = 0) => typeof o !== "object" || !o ? typeof o : Array.isArray(o) ? `[${o.length}]${o[0] !== undefined ? show(o[0], d + 1) : ""}` : d > 3 ? "{…}" : `{${Object.keys(o).slice(0, 14).map((k) => `${k}:${show(o[k], d + 1)}`).join(",")}}`;
-  console.log(" R 모양", show(v).slice(0, 900));
-  const it = (v.items || [])[0]; if (it) console.log(" R 첫 글 댓글캡처", (it.cap?.comments || []).length, "고른", JSON.stringify(it.sel?.comments), "사진", (it.cap?.images || []).length, "고른", JSON.stringify(it.sel?.images), "날짜", new Date(v.at + 9 * 3600e3).toISOString());
-}
+const [fs] = await b.getFiles({ prefix: "idb/" });
+const g = {};
+for (const f of fs) { const k = f.name.slice(4).split(/[:/.]/)[0]; (g[k] ||= [0, 0, ""]); g[k][0]++; g[k][1] += +f.metadata.size; if (f.metadata.updated > g[k][2]) g[k][2] = f.metadata.updated; }
+for (const [k, [n, s, u]] of Object.entries(g)) console.log(" R", k, n, "개", (s / 1048576).toFixed(1) + "MB", u);
+const [st] = await b.file("local/hdBackupState.json").download().catch(() => [null]);
+console.log(" R 상태", st ? st.toString().slice(0, 300) : "없음");
