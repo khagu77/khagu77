@@ -305,18 +305,29 @@
     let bodyFirst = null;
     if (!chosen.fits && visuals.body) {
       const MIN_C = 1.2 * CM;
-      const reserve = n ? n * MIN_C + n * GAP : 0;
-      const avail0 = G.yBottom - y - reserve;
-      let sc = 0, bodyH = 0, cols = null;
-      for (const sc0 of [SCALES[1], 0.44 * tsc(), 0.42 * tsc(), 0.4 * tsc()]) {
-        const s1 = common(n, sc0);
-        const b = sizeAt(visuals.body, s1, Infinity);
-        if (b.h <= avail0) { sc = s1; bodyH = b.h; break; }
+      // 댓글 자리는 댓글마다 최대 1.2cm, 짧은 댓글은 그 배율에서의 실제 높이만큼만.
+      //  댓글이 본문 배율로 작아지면 비워 둔 자리가 남으므로, 정해진 배율로 댓글 자리를 다시 재서 최대 4번 맞춤 (2027-01-02 확인: 1.4cm 빈칸이 남아 본문이 작아지던 것)
+      const tryAt = (guess) => {
+        const reserve = n ? comments.slice(0, n).reduce((t, c) => t + Math.min(MIN_C, sizeAt(c, common(n, guess), Infinity).h), 0) + n * GAP : 0;
+        const avail0 = G.yBottom - y - reserve;
+        for (const sc0 of [SCALES[1], 0.44 * tsc(), 0.42 * tsc(), 0.4 * tsc()]) {
+          const s1 = common(n, sc0);
+          const b = sizeAt(visuals.body, s1, Infinity);
+          if (b.h <= avail0) return { sc: s1, bodyH: b.h, cols: null };
+        }
+        const c2 = splitBody(visuals.body, { scale: common(n, SCALES[1]), avail: avail0, cs: [] }, y, !!(visuals.images || []).length);
+        return c2 ? { sc: c2.plan.scale, bodyH: Math.max(...c2.placements.map((q) => q.h)), cols: c2 } : { sc: 0, bodyH: 0, cols: null };
+      };
+      // 댓글 자리를 잰 배율(g) ≥ 정해진 본문 배율 이어야 댓글이 잘리지 않음 → 그런 g 중 가장 작은 것을 반씩 좁혀 찾음 (8번)
+      let hi = SCALES[1], r = tryAt(hi);
+      if (r.sc && r.sc < hi) {
+        let lo = r.sc;
+        for (let t = 0; t < 8; t++) {
+          const mid = (lo + hi) / 2, rm = tryAt(mid);
+          if (rm.sc && rm.sc <= mid) { hi = mid; r = rm; } else lo = mid;
+        }
       }
-      if (!sc) {
-        cols = splitBody(visuals.body, { scale: common(n, SCALES[1]), avail: avail0, cs: [] }, y, !!(visuals.images || []).length);
-        if (cols) { sc = cols.plan.scale; bodyH = Math.max(...cols.placements.map((q) => q.h)); }
-      }
+      let { sc, bodyH, cols } = r;
       if (sc) {
         const full = comments.map((c) => sizeAt(c, sc, Infinity));
         const room = G.yBottom - y - bodyH - GAP - Math.max(0, n - 1) * GAP;
