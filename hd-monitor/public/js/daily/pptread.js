@@ -136,51 +136,156 @@
     return out.sort((a, b) => a.x - b.x || a.y - b.y);
   }
 
-  // 웹 사본: 슬라이드를 화면에 그대로 그리려고 꺼냄 (담당자 요청 2027-01-02: 미리보기는 실제 PPT 에 앉혀지는 모양으로)
-  //  { W, H, texts: [{x,y,w,h,paras:[{runs:[{t,b,sz,color}], algn}]}], tables: [{x,y,w,h,cols:[w], rows:[{h, cells:[{paras, fill, span, rowSpan, skip}]}]}], pics: [{x,y,w,h,crop,bytes,type}] }
+  // 웹 사본: 슬라이드를 화면에 그대로 그리려고 꺼냄 (담당자 요청 2027-01-02: 미리보기는 실제 PPT 에 앉혀지는 모양 그대로 — 자리·크기·글꼴·굵기·자간·셀 색·선)
+  //  마스터·레이아웃의 로고·선도 함께 · 테마 색(accent5 75% 등)을 실제 색으로
+  //  { W, H, items: [{t:"text"|"pic"|"line"|"cell", x,y,w,h, ...}] } (그리는 순서대로)
+  const RNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const xml = (files, path) => (files.has(path) ? new DOMParser().parseFromString(dec.decode(files.get(path)), "application/xml") : null);
+  const relsOf = (files, path) => {
+    const rp = path.replace(/([^/]+)$/, "_rels/$1.rels");
+    const m = new Map();
+    const d = xml(files, rp);
+    if (d) for (const r of d.getElementsByTagName("Relationship")) m.set(r.getAttribute("Id"), { target: r.getAttribute("Target"), type: r.getAttribute("Type") || "" });
+    return m;
+  };
+  const resolve = (base, t) => { if (t.startsWith("/")) return t.slice(1); const parts = base.split("/"); parts.pop(); for (const seg of t.split("/")) { if (seg === "..") parts.pop(); else if (seg !== ".") parts.push(seg); } return parts.join("/"); };
+  function hsl(hex) { const r = parseInt(hex.slice(0, 2), 16) / 255, g = parseInt(hex.slice(2, 4), 16) / 255, b = parseInt(hex.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+  function rgb(h, s, l) { const f = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; let r, g, b; if (!s) r = g = b = l; else { const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; r = f(p, q, h + 1 / 3); g = f(p, q, h); b = f(p, q, h - 1 / 3); } return [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0")).join(""); }
+  function colorOf(el, theme) {
+    if (!el) return "";
+    const c = [...el.children].find((k) => /^(srgbClr|schemeClr|sysClr|prstClr)$/.test(k.localName));
+    if (!c) return "";
+    let hex = "";
+    if (c.localName === "srgbClr") hex = c.getAttribute("val");
+    else if (c.localName === "sysClr") hex = c.getAttribute("lastClr") || "000000";
+    else if (c.localName === "prstClr") hex = { black: "000000", white: "FFFFFF", red: "FF0000" }[c.getAttribute("val")] || "000000";
+    else { const map = { bg1: "lt1", tx1: "dk1", bg2: "lt2", tx2: "dk2" }; const v = c.getAttribute("val"); hex = theme[map[v] || v] || "000000"; }
+    let [h, s, l] = hsl(hex);
+    for (const m of c.children) {
+      const v = Number(m.getAttribute("val")) / 100000;
+      if (m.localName === "lumMod") l *= v; else if (m.localName === "lumOff") l += v;
+      else if (m.localName === "tint") l = l + (1 - l) * (1 - v); else if (m.localName === "shade") l *= v;
+    }
+    return `#${rgb(h, s, Math.min(1, Math.max(0, l)))}`;
+  }
   async function slideView(files, slide) {
-    const pres = files.get("ppt/presentation.xml");
     let W = 9906000, H = 6858000;
-    if (pres) { const d = new DOMParser().parseFromString(dec.decode(pres), "application/xml"); const sz = all(d, P, "sldSz")[0]; if (sz) { W = +sz.getAttribute("cx") || W; H = +sz.getAttribute("cy") || H; } }
-    const doc = new DOMParser().parseFromString(dec.decode(files.get(slide)), "application/xml");
-    const relsPath = slide.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels");
-    const byId = new Map();
-    if (files.has(relsPath)) for (const r of new DOMParser().parseFromString(dec.decode(files.get(relsPath)), "application/xml").getElementsByTagName("Relationship")) byId.set(r.getAttribute("Id"), r.getAttribute("Target"));
-    const num = (el, a) => Number(el && el.getAttribute(a)) || 0;
+    const pres = xml(files, "ppt/presentation.xml");
+    if (pres) { const sz = all(pres, P, "sldSz")[0]; if (sz) { W = +sz.getAttribute("cx") || W; H = +sz.getAttribute("cy") || H; } }
+    // 슬라이드 → 레이아웃 → 마스터 → 테마
+    const chain = [slide];
+    let rel = relsOf(files, slide);
+    const lay = [...rel.values()].find((r) => /slideLayout$/.test(r.type));
+    let master = null;
+    if (lay) { const lp = resolve(slide, lay.target); chain.unshift(lp); const mr = [...relsOf(files, lp).values()].find((r) => /slideMaster$/.test(r.type)); if (mr) { master = resolve(lp, mr.target); chain.unshift(master); } }
+    const theme = {};
+    const tr = master && [...relsOf(files, master).values()].find((r) => /theme$/.test(r.type));
+    const td = tr ? xml(files, resolve(master, tr.target)) : xml(files, "ppt/theme/theme1.xml");
+    if (td) { const cs = all(td, A, "clrScheme")[0]; if (cs) for (const k of cs.children) { const c = k.children[0]; if (c) theme[k.localName] = c.getAttribute("val") === "windowText" || c.getAttribute("val") === "window" ? c.getAttribute("lastClr") : c.getAttribute("val"); } }
+    const fontOf = (rp) => { const la = rp && kids(rp, A, "latin")[0], ea = rp && kids(rp, A, "ea")[0], sy = rp && kids(rp, A, "sym")[0], cs = rp && kids(rp, A, "cs")[0]; const out = [ea && ea.getAttribute("typeface"), la && la.getAttribute("typeface")].filter((f) => f && !f.startsWith("+")); out.sym = [sy && sy.getAttribute("typeface"), cs && cs.getAttribute("typeface")].filter(Boolean).join(" "); return out; };
+    const num = (el, a, d = 0) => (el && el.hasAttribute(a) ? Number(el.getAttribute(a)) : d);
     const box = (xf) => { const off = xf && kids(xf, A, "off")[0], ext = xf && kids(xf, A, "ext")[0]; return { x: num(off, "x"), y: num(off, "y"), w: num(ext, "cx"), h: num(ext, "cy") }; };
-    const color = (el) => { const c = el && all(el, A, "srgbClr")[0]; return c ? `#${c.getAttribute("val")}` : ""; };
-    const paras = (el) => all(el, A, "p").map((p) => {
+    const fillOf = (pr) => { if (!pr) return ""; const f = kids(pr, A, "solidFill")[0]; return f ? colorOf(f, theme) : ""; };
+    const lineOf = (ln) => { if (!ln || kids(ln, A, "noFill")[0]) return null; const f = kids(ln, A, "solidFill")[0]; return f ? { color: colorOf(f, theme), w: num(ln, "w", 12700) } : null; };
+    const paras = (tb, defSz) => all(tb, A, "p").map((p) => {
       const pPr = kids(p, A, "pPr")[0];
-      return { algn: pPr ? pPr.getAttribute("algn") || "" : "", runs: kids(p, A, "r").map((r) => { const rp = kids(r, A, "rPr")[0]; const fill = rp && kids(rp, A, "solidFill")[0]; return { t: all(r, A, "t").map((t) => t.textContent).join(""), b: rp && rp.getAttribute("b") === "1", sz: rp ? num(rp, "sz") / 100 : 0, color: color(fill) }; }) };
+      const runs = [];
+      for (const r of p.children) {
+        if (r.localName === "br") { runs.push({ br: true }); continue; }
+        if (r.localName !== "r" && r.localName !== "fld") continue;
+        const rp = kids(r, A, "rPr")[0];
+        const f = rp && kids(rp, A, "solidFill")[0];
+        const link = rp && kids(rp, A, "hlinkClick")[0];
+        runs.push({ link: !!link, t: all(r, A, "t").map((t) => t.textContent).join(""), b: rp ? rp.getAttribute("b") === "1" : false, i: rp ? rp.getAttribute("i") === "1" : false, u: rp ? (rp.getAttribute("u") || "none") !== "none" : false, sz: rp && rp.hasAttribute("sz") ? num(rp, "sz") / 100 : defSz, spc: rp ? num(rp, "spc") / 100 : 0, color: f ? colorOf(f, theme) : link ? `#${theme.hlink || "0563C1"}` : "", font: fontOf(rp), sym: fontOf(rp).sym });
+        if (link) runs[runs.length - 1].u = true;
+      }
+      const end = kids(p, A, "endParaRPr")[0];
+      // 글머리표 (buChar) · 들여쓰기 (marL · indent)
+      const bu = pPr && kids(pPr, A, "buChar")[0];
+      const ls = pPr && kids(pPr, A, "lnSpc")[0], sb = pPr && kids(pPr, A, "spcBef")[0];
+      const sp = (el) => { if (!el) return null; const a = kids(el, A, "spcPts")[0], b = kids(el, A, "spcPct")[0]; return a ? { pt: num(a, "val") / 100 } : b ? { pct: num(b, "val") / 100000 } : null; };
+      return { lnSpc: sp(ls), spcBef: sp(sb), bullet: bu ? bu.getAttribute("char") || "•" : "", marL: num(pPr, "marL"), indent: num(pPr, "indent"), algn: pPr ? pPr.getAttribute("algn") || "" : "", runs, endSz: end && end.hasAttribute("sz") ? num(end, "sz") / 100 : defSz };
     });
-    const texts = [];
-    for (const sp of all(doc, P, "sp")) {
-      const spPr = kids(sp, P, "spPr")[0];
-      const xf = spPr && kids(spPr, A, "xfrm")[0];
-      const tb = kids(sp, P, "txBody")[0];
-      if (!xf) continue;
-      const fill = spPr && kids(spPr, A, "solidFill")[0];
-      const ln = spPr && kids(spPr, A, "ln")[0];
-      texts.push({ ...box(xf), paras: tb ? paras(tb) : [], fill: color(fill), line: ln ? color(kids(ln, A, "solidFill")[0]) : "" });
+    const bodyOf = (tb) => { const bp = tb && kids(tb, A, "bodyPr")[0]; return { anchor: bp ? bp.getAttribute("anchor") || "t" : "t", l: num(bp, "lIns", 91440), r: num(bp, "rIns", 91440), t: num(bp, "tIns", 45720), b: num(bp, "bIns", 45720) }; };
+    const items = [];
+    for (const path of chain) {
+      const doc = xml(files, path);
+      if (!doc) continue;
+      const rels = relsOf(files, path);
+      const isSlide = path === slide;
+      const tree = all(doc, P, "spTree")[0];
+      if (!tree) continue;
+      // 그룹: 안쪽 좌표(chOff·chExt)를 그룹 자리(off·ext)로 옮김
+      const walk = (node, tf = (b) => b) => {
+        const push0 = items.push.bind(items);
+        const pushT = (o) => push0({ ...o, ...tf(o) });
+        for (const el of node.children) {
+          const ln = el.localName;
+          const items_push = pushT;
+          if (ln === "grpSp") {
+            const gp = kids(el, P, "grpSpPr")[0];
+            const xf = gp && kids(gp, A, "xfrm")[0];
+            const o = xf && kids(xf, A, "off")[0], e = xf && kids(xf, A, "ext")[0], co = xf && kids(xf, A, "chOff")[0], ce = xf && kids(xf, A, "chExt")[0];
+            if (!xf) { walk(el, tf); continue; }
+            const sx = num(ce, "cx") ? num(e, "cx") / num(ce, "cx") : 1, sy = num(ce, "cy") ? num(e, "cy") / num(ce, "cy") : 1;
+            const inner = (b) => ({ x: num(o, "x") + (b.x - num(co, "x")) * sx, y: num(o, "y") + (b.y - num(co, "y")) * sy, w: b.w * sx, h: b.h * sy });
+            walk(el, (b) => tf(inner(b)));
+            continue;
+          }
+          if (ln === "sp" || ln === "cxnSp") {
+            if (!isSlide && all(el, P, "ph").length) continue; // 마스터·레이아웃의 빈 자리표시자는 안 보임
+            const spPr = kids(el, P, "spPr")[0];
+            const xf = spPr && kids(spPr, A, "xfrm")[0];
+            if (!xf) continue;
+            const b = box(xf);
+            const geom = spPr && kids(spPr, A, "prstGeom")[0];
+            const line = lineOf(spPr && kids(spPr, A, "ln")[0]);
+            if (ln === "cxnSp" || (geom && /line/i.test(geom.getAttribute("prst") || ""))) { if (line) items_push({ t: "line", ...b, ...line }); continue; }
+            const tb = kids(el, P, "txBody")[0];
+            items_push({ t: "text", ...b, fill: fillOf(spPr), line, paras: tb ? paras(tb, 18) : [], body: bodyOf(tb) });
+            continue;
+          }
+          if (ln === "pic") {
+            const blip = all(el, A, "blip")[0];
+            const r = blip && rels.get(blip.getAttributeNS(RNS, "embed"));
+            const spPr = kids(el, P, "spPr")[0];
+            const xf = spPr && kids(spPr, A, "xfrm")[0];
+            if (!r || !xf) continue;
+            const fp = resolve(path, r.target);
+            const bytes = files.get(fp);
+            if (!bytes) continue;
+            const src = all(el, A, "srcRect")[0];
+            const c = (k) => num(src, k) / 100000;
+            const nv = all(el, P, "cNvPr")[0];
+            items_push({ t: "pic", ...box(xf), crop: { l: c("l"), t: c("t"), r: c("r"), b: c("b") }, bytes, type: /\.png$/i.test(fp) ? "image/png" : /\.svg$/i.test(fp) ? "image/svg+xml" : "image/jpeg", name: nv ? nv.getAttribute("name") || "" : "", master: !isSlide });
+            continue;
+          }
+          if (ln === "graphicFrame") {
+            const tbl = all(el, A, "tbl")[0];
+            if (!tbl) continue;
+            const b = box(kids(el, P, "xfrm")[0]);
+            const cols = all(tbl, A, "gridCol").map((g) => num(g, "w"));
+            const trs = kids(tbl, A, "tr");
+            const rowsH = trs.map((r) => num(r, "h"));
+            // 칸마다 제자리·제크기 (합친 칸 포함)
+            const cx = cols.reduce((a, w) => (a.push(a[a.length - 1] + w), a), [0]);
+            const ry = rowsH.reduce((a, h) => (a.push(a[a.length - 1] + h), a), [0]);
+            trs.forEach((tr, ri) => kids(tr, A, "tc").forEach((tc, ci) => {
+              if (tc.getAttribute("hMerge") === "1" || tc.getAttribute("vMerge") === "1") return;
+              const gs = num(tc, "gridSpan", 1), rs = num(tc, "rowSpan", 1);
+              const pr = kids(tc, A, "tcPr")[0];
+              const bd = {};
+              for (const [k, n] of [["l", "lnL"], ["r", "lnR"], ["t", "lnT"], ["b", "lnB"]]) bd[k] = lineOf(pr && kids(pr, A, n)[0]);
+              items_push({ t: "cell", ri, ci, label: ci > 0 ? all(kids(tr, A, "tc")[ci - 1], A, "t").map((t) => t.textContent).join("").replace(/\s+/g, "") : "", x: b.x + cx[ci], y: b.y + ry[ri], w: cx[Math.min(cols.length, ci + gs)] - cx[ci], h: ry[Math.min(trs.length, ri + rs)] - ry[ri], fill: fillOf(pr), bd, paras: paras(tc, 18), body: { anchor: pr ? pr.getAttribute("anchor") || "t" : "t", l: num(pr, "marL", 91440), r: num(pr, "marR", 91440), t: num(pr, "marT", 45720), b: num(pr, "marB", 45720) } });
+            }));
+          }
+        }
+      };
+      walk(tree);
     }
-    const tables = [];
-    for (const gf of all(doc, P, "graphicFrame")) {
-      const tbl = all(gf, A, "tbl")[0];
-      if (!tbl) continue;
-      const b = box(kids(gf, P, "xfrm")[0]);
-      const cols = all(tbl, A, "gridCol").map((g) => num(g, "w"));
-      const rows = kids(tbl, A, "tr").map((tr) => ({ h: num(tr, "h"), cells: kids(tr, A, "tc").map((tc) => { const pr = kids(tc, A, "tcPr")[0]; const f = pr && kids(pr, A, "solidFill")[0]; return { paras: paras(tc), fill: color(f), span: +tc.getAttribute("gridSpan") || 1, rowSpan: +tc.getAttribute("rowSpan") || 1, skip: tc.getAttribute("hMerge") === "1" || tc.getAttribute("vMerge") === "1" }; }) }));
-      tables.push({ ...b, cols, rows });
-    }
-    const pics = [];
-    for (const p of readPics(doc)) {
-      const t = p.embed && byId.get(p.embed);
-      if (!t) continue;
-      const path = t.startsWith("/") ? t.slice(1) : `ppt/${t.replace(/^\.\.\//, "")}`;
-      const bytes = files.get(path);
-      if (bytes) pics.push({ ...p, bytes, type: /\.png$/i.test(path) ? "image/png" : "image/jpeg" });
-    }
-    return { W, H, texts, tables, pics };
+    // 예전 모양 호환: 슬라이드 그림만 따로
+    const pics = items.filter((x) => x.t === "pic" && !x.master);
+    return { W, H, items, pics, texts: [], tables: [] };
   }
 
   global.PptRead = { read, slideImages, slideView };

@@ -3528,7 +3528,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .pr-side .hint{margin-top:6px;text-align:center;font-size:11.5px}
 .pr-slidebtn{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:zoom-in}
 .pr-slidebtn:hover{outline:2px solid #38bdf8}
-.sl{position:relative;width:100%;background:#fff;container-type:inline-size;overflow:hidden;color:#111;font-family:"Malgun Gothic","맑은 고딕",sans-serif;line-height:1.2;text-align:left}
+.sl{font-synthesis:none;position:relative;width:100%;background:#fff;container-type:inline-size;overflow:hidden;color:#111;font-family:"Malgun Gothic","맑은 고딕",sans-serif;line-height:1.2;text-align:left}
 .sl-t,.sl-p,.sl-tb{position:absolute}
 .sl-t{overflow:hidden;white-space:pre-wrap;word-break:keep-all}
 .sl-p{overflow:hidden}
@@ -3556,3 +3556,12 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .pr-shot .pr-th{width:118px;height:78px}
 .pr-shot.off .pr-th{opacity:.35;filter:grayscale(.6)}
 .pr-shot:not(.off) .pr-th{outline:2px solid #38bdf8}
+/* 슬라이드 미리보기: 칸·글·선을 PPT 자리 그대로 */
+.sl-c,.sl-l{position:absolute;box-sizing:border-box}
+.sl-c,.sl-t{overflow:hidden}
+.sl-in{position:absolute;inset:0;display:flex;flex-direction:column;box-sizing:border-box;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;line-height:1.2}
+.sl-t{box-sizing:border-box}
+.sl-in>div:first-child{margin-top:0!important}
+/* 불만 구분 단계 색 (PPT 와 같게: 주의 초록 · 경고 파랑 · 심각 빨강) */
+.pr-f .lv-a,.cl-tbl .lv-a{color:#22c55e}.pr-f .lv-b,.cl-tbl .lv-b{color:#3b82f6}.pr-f .lv-c,.cl-tbl .lv-c{color:#ef4444}
+:root:not([data-theme="dark"]) .pr-f .lv-a{color:#00B050}:root:not([data-theme="dark"]) .pr-f .lv-b{color:#0070C0}:root:not([data-theme="dark"]) .pr-f .lv-c{color:#FF0000}

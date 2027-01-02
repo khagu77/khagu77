@@ -238,11 +238,20 @@
     }
 
     const comments = [...(visuals.comments || [])];
-    const plan = (keep, scale) => {
-      const cs = comments.slice(0, keep).map((c) => sizeAt(c, scale, G.xRight - G.xText));
+    // 본문·댓글은 언제나 같은 배율 (담당자 지정 2027-01-02: 글씨 크기가 같아야 함 · 본문 기준)
+    //  폭이 넓어 칸에 안 들어가는 캡처가 있으면 하나만 줄이지 않고 본문·댓글을 함께 그 배율로
+    const common = (keep, scale) => {
+      let sc = scale;
+      for (const c of comments.slice(0, keep)) sc = Math.min(sc, (G.xRight - G.xText) / (c.cssWidth * CSS_PX_EMU));
+      if (visuals.body) sc = Math.min(sc, (G.xRight - G.xBody) / (visuals.body.cssWidth * CSS_PX_EMU));
+      return sc;
+    };
+    const plan = (keep, scale0) => {
+      const scale = common(keep, scale0);
+      const cs = comments.slice(0, keep).map((c) => sizeAt(c, scale, Infinity));
       const commentsH = cs.reduce((s, c) => s + c.h, 0) + Math.max(0, cs.length - 1) * GAP;
       const avail = G.yBottom - commentsH - (cs.length ? GAP : 0) - y;
-      const body = visuals.body ? sizeAt(visuals.body, scale, G.xRight - G.xBody) : null;
+      const body = visuals.body ? sizeAt(visuals.body, scale, Infinity) : null;
       return { scale, cs, body, avail, fits: !body || body.h <= avail };
     };
     // 담당자가 고른 댓글(최대 2개)은 반드시 모두 넣는다 (2026-10-20 담당자 지적: 2개 골랐는데 1개만 들어감)
@@ -282,14 +291,53 @@
         if (totalW > G.xImgR - G.xText) continue;
         const rowH = Math.max(two[0].h, two[1].h);
         const avail = G.yBottom - rowH - GAP - y;
-        const body = sizeAt(visuals.body, SCALES[1], G.xRight - G.xBody);
-        rowMode = { two, rowH, plan: { scale: SCALES[1], cs: [], body, avail, fits: body.h <= avail } };
+        const body = sizeAt(visuals.body, sc, Infinity); // 댓글과 같은 배율
+        if (body.w > G.xRight - G.xBody) continue;
+        if (body.h > avail) continue; // 나란히 놓아도 본문이 안 들어가면 다음 방법으로
+        rowMode = { two, rowH, plan: { scale: sc, cs: [], body, avail, fits: true } };
         break;
       }
       if (rowMode) chosen = rowMode.plan;
     }
-    let split = null;
-    if (!chosen.fits && visuals.body) split = splitBody(visuals.body, chosen, y, !!(visuals.images || []).length);
+    // 본문 기준 (담당자 지정 2027-01-02): 댓글을 다 넣느라 본문을 줄이거나 자르거나 잘게 쪼개지 않는다
+    //  본문은 댓글 자리(댓글마다 최소 1.2cm)만 남기고 46%~40% 한 단 → 안 되면 단 나누기(확장 splitBody)
+    //  댓글은 본문과 같은 배율로 남은 자리에 — 길면 댓글 윗부분만
+    let bodyFirst = null;
+    if (!chosen.fits && visuals.body) {
+      const MIN_C = 1.2 * CM;
+      const reserve = n ? n * MIN_C + n * GAP : 0;
+      const avail0 = G.yBottom - y - reserve;
+      let sc = 0, bodyH = 0, cols = null;
+      for (const sc0 of [SCALES[1], 0.44 * tsc(), 0.42 * tsc(), 0.4 * tsc()]) {
+        const s1 = common(n, sc0);
+        const b = sizeAt(visuals.body, s1, Infinity);
+        if (b.h <= avail0) { sc = s1; bodyH = b.h; break; }
+      }
+      if (!sc) {
+        cols = splitBody(visuals.body, { scale: common(n, SCALES[1]), avail: avail0, cs: [] }, y, !!(visuals.images || []).length);
+        if (cols) { sc = cols.plan.scale; bodyH = Math.max(...cols.placements.map((q) => q.h)); }
+      }
+      if (sc) {
+        const full = comments.map((c) => sizeAt(c, sc, Infinity));
+        const room = G.yBottom - y - bodyH - GAP - Math.max(0, n - 1) * GAP;
+        const hs = full.map((c) => c.h);
+        const out = hs.map(() => 0);
+        let left = room, rest = hs.map((_, k) => k);
+        while (rest.length) {
+          const share = left / rest.length;
+          const small = rest.filter((k) => hs[k] <= share);
+          if (!small.length) { for (const k of rest) out[k] = share; break; }
+          for (const k of small) { out[k] = hs[k]; left -= hs[k]; }
+          rest = rest.filter((k) => hs[k] > share);
+        }
+        const cs = full.map((c, k) => ({ w: c.w, h: out[k], crop: out[k] < c.h ? out[k] / c.h : 1 })).filter((c) => c.h >= Math.min(0.6 * CM, c.h / (c.crop || 1) - 1));
+        bodyFirst = { cols, plan: { scale: sc, cs, body: cols ? null : sizeAt(visuals.body, sc, Infinity), avail: bodyH, fits: true } };
+        rowMode = null;
+        chosen = bodyFirst.plan;
+      }
+    }
+    let split = bodyFirst && bodyFirst.cols ? bodyFirst.cols : null;
+    if (!split && !chosen.fits && visuals.body) split = splitBody(visuals.body, chosen, y, !!(visuals.images || []).length);
     // 긴 본문을 2열로 나눴을 때: 댓글 2개는 나란히 말고 왼쪽에 위아래로 쌓음 (본문 글자 크기가 줄지 않을 때)
     // (담당자 수정 2026-12-08 avantemd/1967441: 댓글을 아래 한 줄에 나란히 → 왼쪽 위아래로, 사진 줄은 아래 안내선까지 크게)
     if (split && rowMode) {
@@ -300,7 +348,21 @@
         rowMode = null;
       }
     }
-    if (split) {
+    // 본문을 단으로 나누느라 본문 배율이 줄었으면 댓글도 같은 배율로 다시 (줄어든 댓글만큼 본문 자리가 늘어 다시 맞춤 · 최대 4번)
+    if (split && !rowMode && !bodyFirst) {
+      const keep = split.plan.cs.length;
+      for (let t = 0; t < 4 && split.plan.scale < (split.plan.cs[0] ? split.plan.cs[0].w / (comments[0].cssWidth * CSS_PX_EMU) : 0) * 0.999; t++) {
+        const again = plan(keep, split.plan.scale);
+        const s3 = splitBody(visuals.body, again, y, !!(visuals.images || []).length);
+        if (!s3) break;
+        split = s3;
+      }
+      // 마지막으로 댓글을 본문과 똑같은 배율로 (본문이 조금 더 줄었으면 댓글도)
+      split.plan.cs = comments.slice(0, keep).map((c) => sizeAt(c, split.plan.scale, Infinity));
+    }
+    if (split && bodyFirst) {
+      placements.push(...split.placements);
+    } else if (split) {
       chosen = split.plan;
       placements.push(...split.placements);
     } else if (!chosen.fits && !rowMode) {
@@ -329,7 +391,7 @@
     for (let k = chosen.cs.length - 1; k >= 0; k--) {
       const c = chosen.cs[k];
       cy -= c.h;
-      placements.push({ kind: "comment", item: comments[k], x: G.xText, y: cy, w: c.w, h: c.h });
+      placements.push({ kind: "comment", item: comments[k], x: G.xText, y: cy, w: c.w, h: c.h, ...(c.crop && c.crop < 1 ? { crop: c.crop } : {}) });
       cy -= GAP;
     }
 
