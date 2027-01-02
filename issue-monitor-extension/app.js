@@ -4612,6 +4612,19 @@ chrome.storage.onChanged.addListener((ch, area) => {
 });
 setInterval(() => markMonthlyDue(), 10 * 60 * 1000); // 날짜가 바뀌어도 맞게
 
+// 웹(모니터링 시스템 수집·결과 화면)에서 고친 노란색 · 보고 필요가 들어오면 지금 결과 표를 다시 그림 (hdbackup.js 가 lastResult 에 넣음)
+chrome.storage.onChanged.addListener(async (ch, area) => {
+  if (area !== "local" || !ch.webEditsAt || state.running) return;
+  const v = ch.webEditsAt.newValue;
+  if (!v || String(v.id) !== String(state.dbEntryId)) return;
+  const { lastResult } = await chrome.storage.local.get("lastResult");
+  if (!lastResult || String(lastResult.dbEntryId) !== String(state.dbEntryId)) return;
+  const byUrl = new Map(deserializeRows(lastResult.rows).map((r) => [r.url, r]));
+  for (const r of state.rows) { const n = byUrl.get(r.url); if (n) { r.highlight = n.highlight; r.report = n.report; if (n.highlightOff) r.highlightOff = true; else delete r.highlightOff; } }
+  renderResults();
+  $("#autoSaved").textContent = `✓ 웹에서 고친 노란색·보고 필요 반영 ${new Date().toTimeString().slice(0, 8)}`;
+});
+
 (async function init() {
   $("#version").textContent = `v${chrome.runtime.getManifest().version}`;
   state.settings = await loadSettings();

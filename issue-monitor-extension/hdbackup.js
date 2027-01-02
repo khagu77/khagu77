@@ -8,7 +8,7 @@
 //  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
 const HdBackup = (() => {
   const STATE = "hdBackupState";
-  const SKIP = new Set(["hdSync", STATE, "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt"]);
+  const SKIP = new Set(["hdSync", STATE, "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt"]);
   const SECRET_FIELDS = ["apiKey", "kakaoRestKey", "kakaoSecret"]; // settings 안의 키·비밀값은 올리지 않음
   const CHUNK = 8 * 1024 * 1024;
   const ALARM = "hd-backup";
@@ -187,6 +187,53 @@ const HdBackup = (() => {
     if (again) { again = false; schedule(0); }
   }
 
+  // 웹(수집·결과 화면)에서 고친 노란색 · 보고 필요 가져오기 (담당자 요청 2027-01-02, 1분마다)
+  //  그 수집의 데일리 DB 항목 · 지금 결과 표(lastResult)에 넣고, 넣은 만큼 서버에 알려 지우게 함 → 열린 화면은 'webEditsAt' 을 보고 다시 그림
+  //  수집 중에는 결과 표가 계속 저장되므로 끝날 때까지 미룸
+  const EDITS = "hd-edits";
+  let pulling = false;
+  async function pullEdits() {
+    if (pulling) return;
+    const c = await conf();
+    if (!c.on || !c.token || (await busyCollecting())) return;
+    pulling = true;
+    try {
+      const { edits = [] } = await api(c, { op: "edits" });
+      if (!edits.length) return;
+      const { dailyDb = [], lastResult } = await chrome.storage.local.get(["dailyDb", "lastResult"]);
+      let dbChanged = false, lrChanged = false;
+      const acks = [];
+      for (const { id, edits: byUrl } of edits) {
+        const entry = dailyDb.find((e) => e && e.id == id);
+        const lr = lastResult && lastResult.dbEntryId != null && String(lastResult.dbEntryId) === String(id) ? lastResult : null;
+        const done = {};
+        for (const [url, e] of Object.entries(byUrl || {})) {
+          done[url] = {};
+          for (const rows of [entry && entry.rows, lr && lr.rows]) {
+            for (const r of rows || []) {
+              if (!r || r.url !== url) continue;
+              if (e.highlight) { r.highlight = !!e.highlight.v; if (r.highlight) delete r.highlightOff; else r.highlightOff = true; }
+              if (e.report) r.report = !!e.report.v;
+              if (rows === (entry && entry.rows)) dbChanged = true; else lrChanged = true;
+            }
+          }
+          for (const k of ["highlight", "report"]) if (e[k]) done[url][k] = e[k].at; // 그 기록에 없는 글(지운 글)도 다 받은 것으로
+        }
+        if (entry) entry.editedAt = Date.now();
+        acks.push({ id, done });
+      }
+      const set = {};
+      if (dbChanged) set.dailyDb = dailyDb;
+      if (lrChanged) { set.lastResult = lastResult; set.webEditsAt = { at: Date.now(), id: lastResult.dbEntryId }; }
+      if (Object.keys(set).length) await chrome.storage.local.set(set);
+      for (const a of acks) await api(c, { op: "editsDone", id: a.id, done: a.done }).catch(() => {});
+    } catch (e) {
+      console.warn("웹에서 고친 내용 가져오기 실패", e);
+    } finally {
+      pulling = false;
+    }
+  }
+
   // 미뤄 둔 차례: 백그라운드는 30초 쉬면 잠들기 때문에 일반 타이머 대신 크롬 알람으로 깨움 · 올릴 키는 세션 저장소에 적어 둠
   const NOW = "hd-backup-now", PEND = "hdBackupPending";
   async function schedule(ms, keys) {
@@ -213,9 +260,11 @@ const HdBackup = (() => {
       if (t && t.on && t.token && !(ch.hdSync.oldValue && ch.hdSync.oldValue.on && ch.hdSync.oldValue.token === t.token)) schedule(0); // 켜거나 토큰을 넣으면 바로 처음부터
     });
     chrome.alarms.get(ALARM).then((a) => { if (!a) chrome.alarms.create(ALARM, { periodInMinutes: 10 }); });
+    chrome.alarms.get(EDITS).then((a) => { if (!a) chrome.alarms.create(EDITS, { periodInMinutes: 1 }); });
     chrome.alarms.onAlarm.addListener((a) => {
       if (a.name === ALARM) run().catch(() => { running = false; });
       if (a.name === NOW) fire();
+      if (a.name === EDITS) pullEdits();
     });
   }
   chrome.runtime.onInstalled.addListener(() => schedule(0)); // 설치·업데이트하면 30초 뒤 처음부터
@@ -229,5 +278,5 @@ const HdBackup = (() => {
     return `${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "아직 완료 전"} · 보관 파일 ${n.toLocaleString()}개${s.err ? ` · 지난 시도 실패(다시 올리는 중): ${s.err}` : ""}`;
   }
 
-  return { start, run, statusText, pack };
+  return { start, run, statusText, pack, pullEdits };
 })();
