@@ -310,7 +310,7 @@ export async function render(root, store) {
   // RAW 만들기 (확장 buildRawWork 그대로: 그날 전의 RAW 에 그날 수집 엑셀 모든 행 이어 붙이기)
   async function makeRaw() {
     // 그날(수집 끝 날짜) 수집 기록의 엑셀 전체로 (담당자 요청 2027-01-02) · 기록이 없을 때만 확장에 마지막으로 넣은 엑셀
-    const dayRun = (idx.runs || []).filter((e) => { if (!e.range || e.solo || e.stopped) return false; const d = new Date(e.range.end); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === day.date; }).sort((a, b) => b.finishedAt - a.finishedAt)[0];
+    const dayRun = dayRunOf();
     let lx = null;
     if (dayRun) lx = { bytes: await runXlsxBytes(store.be, dayRun.id), name: `수집 기록 ${dtm(dayRun.finishedAt)}` };
     else lx = await store.be.dailyDbFile("idb/lastExcel.json", "lastExcel.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null);
@@ -322,6 +322,34 @@ export async function render(root, store) {
     const name = `${String(rname || "{날짜}_차종별 온라인 동향 raw data").replace("{날짜}", ymd6()).replace(/[<>:"/\\|?*]/g, "_")}.xlsx`;
     const detail = res.sheets.map((s) => (s.count ? `${s.name} ${s.count}행 (연번 ${s.from}~${s.to})` : `${s.name} 0행`)).join(" · ");
     return { res, name, base, lx, detail: detail + (res.skipped ? ` · 이미 있던 글 ${res.skipped}건 뺌` : ""), sheetDetail: detail };
+  }
+  // 일일동향 엑셀 (확장 dtrend loadDay·build 그대로): 그날 PPT 게시글을 그 전 날짜의 일일동향 파일에 이어 붙여 그날 날짜 이름으로
+  //  웹에서 PPT 를 다시 만들면 같이 다시 만듦 (담당자 요청 2027-01-02) · 게시일은 그날 수집 기록에서, 없으면 보고일 하루 전
+  async function makeDt(pptBytes) {
+    if (!window.DailyTrend) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "/js/daily/dtrendxlsx.js"; sc.onload = ok; sc.onerror = () => no(new Error("일일동향 도구를 불러오지 못했어요")); document.head.append(sc); });
+    const DT = window.DailyTrend;
+    const base = [...(idx.dts || [])].filter((x) => x && x.file && x.date && x.date < day.date).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at))[0];
+    if (!base) throw new Error(`${day.date} 전의 일일동향 엑셀이 보관함에 없어요`);
+    const details = (await tools.PptRead.read(pptBytes)).filter((d) => d.title).sort((a, b) => (a.no || 0) - (b.no || 0));
+    const serialOf = (d) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 864e5);
+    const toSerial = (v) => { if (v == null || v === "") return 0; let n; if (typeof v === "number" || /^\s*\d+(\.\d+)?\s*$/.test(String(v))) { n = Number(v); n = n > 1e11 ? serialOf(new Date(n)) : Math.floor(n); } else { const d = new Date(String(v).replace(/\./g, "-").trim()); n = isNaN(d) ? 0 : serialOf(d); } return n >= 40179 && n <= 51136 ? n : 0; };
+    const dates = new Map();
+    const dr = dayRunOf();
+    if (dr) { const r = await store.be.dailyDbRun(dr.id, true).catch(() => null); for (const x of (r && r.rows) || []) { const k = DT.urlKey(x.url), sv = toSerial(x.date); if (k && sv && !dates.has(k)) dates.set(k, sv); } }
+    const fallback = serialOf(new Date(`${day.date}T00:00`)) - 1;
+    const rows = details.map((d) => {
+      const naver = /cafe\.naver\.com|naver\.me/i.test(d.url || "");
+      const reaction = String(d.reaction || "").trim();
+      return { no: d.no, code: d.code || "-", spec: d.spec || "-", kind: d.kind || "품질", level: d.level || "주의", media: naver ? "동호회" : "커뮤니티", cafe: String(d.cafe || "").replace(/^(동호회|커뮤니티)\s*/, "").trim(),
+        serial: dates.get(DT.urlKey(d.url)) || fallback, url: d.url || "", content: `${String(d.body || "").trim()}\n${reaction ? `댓글 반응 :${reaction}` : "댓글 반응 없음"}`, duplicate: d.duplicate || "신규", region: d.region || "-" };
+    });
+    if (!rows.length) throw new Error("PPT 에 게시글이 없어요");
+    const res = await DT.append(new Uint8Array(await (await cachedFile(store.be, base.file, base.name)).arrayBuffer()), rows);
+    const name = /^\d{6}/.test(base.name) ? base.name.replace(/^\d{6}/, ymd6()) : `${ymd6()}_${base.name}`;
+    return { bytes: res.bytes, name, added: res.added, skipped: res.skipped, base };
+  }
+  function dayRunOf() {
+    return (idx.runs || []).filter((e) => { if (!e.range || e.solo || e.stopped) return false; const d = new Date(e.range.end); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === day.date; }).sort((a, b) => b.finishedAt - a.finishedAt)[0];
   }
   const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation", XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   // 🧪 시험으로 만들어 받기만 (저장 안 함)
@@ -364,6 +392,14 @@ export async function render(root, store) {
       snapshot.fileName = tg.name;
       meta.ppt.where = await SaveDir.write(tg, tg.name, blob);
       await SaveDir.write(tg, tg.name.replace(/\.pptx$/i, "_시스템 작성본.pptx"), blob).catch(() => {});
+      // 일일동향 엑셀도 고친 PPT 로 다시 (확장 1.10.200~ 이 받아 넣음) · 못 만들면 PPT 는 그대로 저장하고 알려 줌
+      try {
+        note("일일동향 엑셀 만드는 중…");
+        const dt = await makeDt(r.bytes);
+        files.dt = dt.bytes;
+        meta.dt = { name: dt.name, size: dt.bytes.length, added: dt.added, skipped: dt.skipped };
+        meta.dt.where = await SaveDir.save("dtrend", dt.name, new Blob([dt.bytes], { type: XLSX }), { overwrite: true });
+      } catch (e) { toast(`일일동향 엑셀은 못 만들었어요: ${e.message}`, "err"); }
     }
     if (which.includes("raw")) {
       note("RAW 만드는 중…");
@@ -380,7 +416,7 @@ export async function render(root, store) {
     for (const f of Object.keys(files)) await upload(id, part, f, files[f], note);
     note("마무리 중…");
     await store.be.dailyWebSave({ op: "commit", id, meta });
-    toast(`저장했어요: ${[meta.ppt && `${meta.ppt.name} (${meta.ppt.count}건)`, meta.raw && `${meta.raw.name} (${meta.raw.detail})`].filter(Boolean).join(" · ")} — ${(meta.ppt || meta.raw).where} 에 저장했고, 확장이 1분 안에 가져가 보관함에 넣어요`, "ok");
+    toast(`저장했어요: ${[meta.ppt && `${meta.ppt.name} (${meta.ppt.count}건)`, meta.raw && `${meta.raw.name} (${meta.raw.detail})`, meta.dt && `${meta.dt.name} (${meta.dt.added}건 더함)`].filter(Boolean).join(" · ")} — ${(meta.ppt || meta.raw).where} 에 저장했고, 확장이 1분 안에 가져가 보관함에 넣어요`, "ok");
     await loadPending();
   }
   let dirName = null;
@@ -390,7 +426,7 @@ export async function render(root, store) {
   const drawDir = () => { const el = body.querySelector("#prDir"); if (el) el.innerHTML = dirHtml(); };
   SaveDir.where("ppt").then((n) => { dirName = n; drawDir(); }).catch(() => {});
   // 버튼 누른 그 순간: 폴더 허락 확인 · 처음이면 폴더 고르기 (확장에서 쓰던 저장 폴더를 고르면 됨)
-  const prep = () => { const first = !dirName && SaveDir.canPick(); if (first) toast("처음 한 번만: 확장 프로그램에서 쓰던 저장 폴더를 골라 주세요 (다음부터는 자동)"); return SaveDir.prepare("ppt").then((h) => { if (h) { dirName = h.name; drawDir(); } }); };
+  const prep = () => { const first = !dirName && SaveDir.canPick(); if (first) toast("처음 한 번만: 확장 프로그램에서 쓰던 저장 폴더를 골라 주세요 (다음부터는 자동)"); const dt = SaveDir.hasDir("dtrend") ? SaveDir.prepare("dtrend") : null; return Promise.all([SaveDir.prepare("ppt").then((h) => { if (h) { dirName = h.name; drawDir(); } }), dt]); }; // 일일동향 폴더 허락도 같이 (PPT 를 다시 만들면 일일동향 엑셀도 만듦)
   let pending = [], pendTimer = 0;
   async function loadPending() {
     pending = await store.be.dailyWebSave({ op: "pending" }).then((r) => r.saves || []).catch(() => []);
