@@ -213,8 +213,10 @@ export async function render(root, store) {
     for (const x of ready) list.push({ ...x.fields, no: x.no, noReaction: x.noReaction, pictures: await pictures(x, Number(ppi) || 150) });
     // 나눠 쓰기(1인용)였으면 그 범위 그대로: 작성 기록 번호가 1부터가 아니면 나눠 쓴 것
     const minNo = Math.min(...ready.map((x) => x.no));
-    const t = Math.min(16, Math.max(1, Number(total) || 1));
     const split = minNo > 1 || all === false;
+    // 나눠 쓴 날의 전체 칸 수: 그날 전체가 든 PPT(전체 첨부·수정본) 건수가 있으면 그것 (12/31 = 8건) · 없으면 설정 값
+    const fullPpt = (day.es || []).find((e) => !e.partial && e.count);
+    const t = fullPpt ? fullPpt.count : Math.min(16, Math.max(1, Number(total) || 1));
     const startNo = split ? (part === "front" ? 1 : minNo) : 1;
     const totalRows = split ? Math.max(t, minNo + list.length - 1) : list.length;
     const bytes = await tools.Pptx.build(tpl, { dateText: dateText(), items: list, startNo, totalRows });
