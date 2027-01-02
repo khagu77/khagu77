@@ -436,7 +436,7 @@ const HdBackup = (() => {
         // 웹에서 '보고 필요 다시 고르기' · '글 추가' (1.10.195~): 수집 화면을 열어 그 기록으로 하고, 끝나면 결과를 알림
         if (busy) result = "수집 중이라 하지 않음 (끝난 뒤 다시 눌러 주세요)";
         else {
-          if (cmd.op === "monthly") await chrome.storage.local.set({ webMoReq: { id: cmd.id, ym: String(cmd.ym || ""), draft: cmd.draft || null, ai: !!cmd.ai, sites: !!cmd.sites } }); // 월간 초안은 길어서 주소 대신 저장소로 (1.10.202~)
+          if (cmd.op === "monthly") await chrome.storage.local.set({ webMoReq: { id: cmd.id, ym: String(cmd.ym || ""), draft: cmd.draft || null, ai: !!cmd.ai, sites: !!cmd.sites, only: cmd.only || "" } }); // 월간 초안은 길어서 주소 대신 저장소로 (1.10.202~)
           const q = new URLSearchParams({ webact: cmd.id, wop: cmd.op, run: String(cmd.runId || ""), url: String(cmd.url || ""), wk: String(cmd.week || ""), keys: (Array.isArray(cmd.keys) ? cmd.keys : []).join(","), off: (Array.isArray(cmd.off) ? cmd.off : []).join(",") });
           await chrome.tabs.create({ url: `${chrome.runtime.getURL("app.html")}?${q}`, active: false });
           result = "수집 PC 에서 하는 중…";

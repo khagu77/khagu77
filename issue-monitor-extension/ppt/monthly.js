@@ -1495,7 +1495,7 @@ const AUTO_OF = { online: () => (onlineAuto = false), fire: () => (fireAuto = fa
 window.MonthlyBridge = {
   isBusy: () => moWorking,
   stop() {},
-  async webBuild({ ym, draft, ai, sites }) {
+  async webBuild({ ym, draft, ai, sites, only }) {
     if (moWorking) return { ok: false, msg: "이미 월간 실적 보고 작성 중" };
     moWorking = true;
     try {
@@ -1514,6 +1514,15 @@ window.MonthlyBridge = {
         if (typeof draft.fireNotes === "string") fireNotesAuto = false;
         if (Array.isArray(draft.extras)) { extras = draft.extras.map((x) => ({ title: String(x.title || ""), date: String(x.date || ""), count: x.count == null ? "" : String(x.count), countAuto: !!x.countAuto })); applyAutoCounts(); renderExtras(); }
         await saveDraft();
+      }
+      if (only === "hd" || only === "yt") {
+        // 웹 🔄 (1.10.203~): 이 칸만 사이트에서 새로 읽어 초안에 저장 (PPT 는 만들지 않음)
+        if (only === "hd") collectAuto = true; else ytAuto = true;
+        await refreshSites(only);
+        await saveDraft();
+        const [infoId, elId, label] = only === "yt" ? ["#ytInfo", "#moYoutube", "유튜브 채널"] : ["#hdInfo", "#moCollect", "모니터링 시스템 수집"];
+        const ok = $(infoId).classList.contains("done");
+        return { ok, msg: ok ? `${label} ${Number($(elId).value || 0).toLocaleString()}건으로 새로 읽음` : `${label} 수치를 읽지 못함 (수집 PC 에서 사이트 로그인 확인)` };
       }
       if (sites) {
         if (collectAuto) await refreshSites("hd");
