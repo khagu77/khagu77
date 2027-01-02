@@ -3327,8 +3327,8 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .nav a[data-route="settings"], .nav a[data-route="users"], .nav a[data-route="me"], .nav a#logout { height: calc(var(--nav-h, 34px) - 5px); }
 
 /* 일일동향 확장 프로그램에서 반영된 부정 이슈 */
-.badge.b-daily { color: #0f766e; background: rgba(20, 184, 166, .14); border-color: rgba(20, 184, 166, .4); font-weight: 600; }
-:root[data-theme="dark"] .badge.b-daily, .dark .badge.b-daily { color: #5eead4; }
+.badge.b-daily { color: #fff; background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #6d28d9; font-weight: 700; box-shadow: 0 1px 4px rgba(109, 40, 217, .35); }
+:root[data-theme="dark"] .badge.b-daily, .dark .badge.b-daily { color: #fff; background: linear-gradient(135deg, #8b5cf6, #7c3aed); border-color: #8b5cf6; }
 
 /* 데일리 DB (온라인 오전 일일동향) · 가로 스크롤 없이 화면 폭에 맞춤 (긴 칸은 줄바꿈) */
 .dd-total{font-size:13px;font-weight:500;color:var(--text-2);margin-left:6px}
