@@ -3605,7 +3605,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 @keyframes moLate{50%{opacity:.55}}
 
 .wk-tbl tr.wk-gap td{height:18px;padding:0;border:0;background:transparent!important}
-.wk-tbl tr.wk-sep td{border-top:2px solid rgba(127,150,220,.45);border-left:4px solid #7c3aed;font-size:13px;padding:7px 12px}
+.wk-tbl tr.wk-sep td{font-size:13px;padding:8px 14px}
 
 .pr-learn .pr-old{color:var(--text-3);text-decoration:line-through}
 .pr-learn .pr-new{color:#22c55e;font-weight:700}
@@ -3665,7 +3665,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .ds-note .ok { color: #22c55e; } .ds-note .warn { color: #f59e0b; }
 .ds-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .ds-row .input, .ds-row select { width: auto; }
-.ds-time { width: 120px !important; }
+.ds-time { width: 150px !important; min-width: 150px; padding-right: 8px !important; font-variant-numeric: tabular-nums; }
 .ds-chk { display: block; margin: 8px 0; }
 .ds-day { margin-right: 6px; }
 .ds-wide { width: 100%; }
@@ -3702,3 +3702,12 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .st-badge.st-reading, .st-badge.st-judging, .st-badge.st-listing { background: rgba(56, 189, 248, .22); color: #7dd3fc; animation: stpulse 1.4s ease-in-out infinite; }
 @keyframes stpulse { 50% { opacity: .55; } }
 .cl-srct tr.cl-wait td { text-align: left; opacity: .85; font-size: 12.5px; }
+/* 주간 보고: 하루 보고를 둥근 상자로 묶기 (담당자 요청 2027-01-02) */
+.wk-tbl{border-collapse:separate;border-spacing:0}
+.wk-tbl tbody.wk-grp::after{content:"";display:table-row;height:14px}
+.wk-tbl tbody.wk-grp tr td:first-child{border-left:1px solid rgba(127,150,220,.38)}
+.wk-tbl tbody.wk-grp tr td:last-child{border-right:1px solid rgba(127,150,220,.38)}
+.wk-tbl tbody.wk-grp tr.wk-sep td{border-top:1px solid rgba(127,150,220,.38);border-radius:14px 14px 0 0;background:rgba(127,150,220,.14)}
+.wk-tbl tbody.wk-grp tr:last-child td{border-bottom:1px solid rgba(127,150,220,.38)}
+.wk-tbl tbody.wk-grp tr:last-child td:first-child{border-bottom-left-radius:14px}
+.wk-tbl tbody.wk-grp tr:last-child td:last-child{border-bottom-right-radius:14px}

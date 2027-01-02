@@ -156,10 +156,11 @@ export async function render(root, store) {
     if (!cands.length) return `<p class="hint">이 주에 보관된 일일 PPT 가 없어요.</p>`;
     let last = "", rows = "";
     for (const c of [...cands].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.no - b.no))) {
-      if (c.date !== last) { if (last) rows += `<tr class="wk-gap"><td colspan="9"></td></tr>`; last = c.date; rows += `<tr class="wk-sep"><td colspan="9">${md(c.date)}(${dow(c.date)}) 보고</td></tr>`; }
+      // 하루 보고 = 둥근 상자 하나 (담당자 요청 2027-01-02)
+      if (c.date !== last) { if (last) rows += `</tbody><tbody class="wk-grp">`; last = c.date; rows += `<tr class="wk-sep"><td colspan="9">${md(c.date)}(${dow(c.date)}) 보고</td></tr>`; }
       rows += `<tr class="${c.picked ? "wk-on" : ""}${c.dup ? " wk-dup" : ""}"><td><input type="checkbox" data-key="${esc(c.key)}" ${c.picked ? "checked" : ""}></td><td>${md(c.date)}</td><td>${c.no}</td><td>${c.community ? "커뮤니티" : "동호회"}</td><td><b>${esc(c.code)}</b>${c.isNew ? " 🆕" : ""}</td><td>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.issue)}</a>` : esc(c.issue)}${c.dup ? ` <span class="hint">(앞서 보고한 글)</span>` : ""}</td><td class="${LV[c.level] || ""}"><b>${esc(c.level)}</b></td><td>${esc(c.viewsText || fmtNum(c.views))} / ${fmtNum(c.comments)}</td><td>${esc(c.duplicate)}</td></tr>`;
     }
-    return `<div class="dd-wrap"><table class="tbl dd-tbl cl-tbl wk-tbl"><thead><tr><th></th><th>보고일</th><th>No</th><th>구분</th><th>차종</th><th>현상</th><th>단계</th><th>조회 / 댓글 (일일 보고 때)</th><th>신규/중복</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="dd-wrap"><table class="tbl dd-tbl cl-tbl wk-tbl"><thead><tr><th></th><th>보고일</th><th>No</th><th>구분</th><th>차종</th><th>현상</th><th>단계</th><th>조회 / 댓글 (일일 보고 때)</th><th>신규/중복</th></tr></thead><tbody class="wk-grp">${rows}</tbody></table></div>`;
   }
   const redrawCands = () => { const el = body.querySelector("#wkCands"); if (el) el.innerHTML = candTable(); const n = cands.filter((c) => c.picked).length; const sub = body.querySelector(".card .pr-bar .sub"); if (sub) sub.textContent = `${n}건 선택${n !== TOTAL ? ` (보통 ${TOTAL}건)` : ""}`; };
   const shift = (days) => { const d = new Date(week.start); d.setDate(d.getDate() + days); base = d; loadWeek(); };
