@@ -3800,3 +3800,11 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .mo-rf:hover { border-color: var(--brand); background: rgba(125,160,255,.16); }
 .mo-rf[disabled] { opacity: .45; pointer-events: none; }
 .pv-slide .pv-hl { background: #fef3c7 !important; outline: 2px solid #f59e0b; outline-offset: -2px; }
+/* 명령 프롬프트 (2027-01-02) */
+.pm-pre { white-space: pre-wrap; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; line-height: 1.6; }
+.pm-add { display: grid; grid-template-columns: 190px minmax(0,1fr) auto; gap: 8px; align-items: start; margin-bottom: 10px; }
+.pm-list { display: flex; flex-direction: column; gap: 4px; }
+.pm-scroll { max-height: 520px; overflow: auto; padding-right: 4px; }
+.pm-item { display: grid; grid-template-columns: 80px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 9px; background: rgba(255,255,255,.03); font-size: 13px; }
+.pm-item.off { opacity: .45; text-decoration: line-through; }
+.pm-t { line-height: 1.5; word-break: break-all; }

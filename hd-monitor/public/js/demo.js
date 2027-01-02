@@ -260,7 +260,11 @@ export function createDemoBackend() {
         { community: "투싼 패밀리", car: "투싼(NX4)", category: "품질", summary: "주행 중 계기반 경고등 점등", title: "경고등", url: "https://cafe.naver.com/demo/3", date: Date.now() - 5400e3, safety: true, report: true, views: 800, ccount: 12 }] } }
       : d.op === "status" ? { now: Date.now(), pc: { at: Date.now() - 20e3, client: "daily 1.10.188", busy: false }, live: { running: true, at: Date.now() - 8e3, msg: "투싼 패밀리: 글 35개 확인", n: 17, done: 13, total: 55, range: { start: Date.now() - 86400e3, end: Date.now() } }, cmd: null, last: { op: "start", done: Date.now() - 300e3, result: "수집 화면을 열어 시작함", by: "데모" } } : { ok: true, cmd: { id: "c0000000000000demo" } }),
     dailyWebSave: async (d) => (d.op === "begin" ? { id: "w0000000000000demo", part: 3145728 } : d.op === "pending" ? { saves: [] } : { ok: true }),
-    dailyDbFile: async (path) => { try { const r = await fetch(`/api/daily-file?path=${encodeURIComponent(path)}`); if (r.ok) return await r.blob(); } catch {} return new Blob(["demo"]); },
+    dailyDbFile: async (path) => {
+      // 명령 프롬프트 예시 (데모)
+      const now = Date.now(), pm = { "local/pptRules.json": [{ at: now - 864e5, rule: "아이오닉9(ME1) 테일게이트 글은 '전동 테일게이트 작동 불량'으로 쓴다", request: "카드 수정 요청", car: "ME1" }], "local/captureExcludes.json": [{ at: now - 2 * 864e5, text: "카페 공지: 게시판 이용 안내" }],
+        "local/learned.json": [{ at: now - 3600e3, community: "그랜저 리더스 클럽", title: "주행 중 쏠림 문의", ch: { car: ["GN7", "GN7 PE"] } }], "local/pptLearned.json": [{ at: now - 7200e3, cafe: "투싼 패밀리", car: "NX4", ch: { short: ["소음", "2열 시트 잡소리"] } }] };
+      if (pm[path]) return new Blob([JSON.stringify(pm[path])]); try { const r = await fetch(`/api/daily-file?path=${encodeURIComponent(path)}`); if (r.ok) return await r.blob(); } catch {} return new Blob(["demo"]); },
     kakaoUnlink: async () => { users[0].kakaoConnected = false; },
   };
 }

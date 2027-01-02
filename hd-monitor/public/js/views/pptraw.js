@@ -408,7 +408,7 @@ export async function render(root, store) {
       const [y, m, d] = day.date.split("-").map(Number);
       const recent = await tools.Raw.readRows(r.res.bytes, tools.Raw.toSerial(y, m, d) - 40).catch(() => null);
       meta.raw = { name: r.name, size: r.res.bytes.length, detail: r.sheetDetail, rows: r.res.sheets.reduce((n, s) => n + (s.count || 0), 0), recent };
-      const tg = await SaveDir.target("ppt", r.name);
+      const tg = await SaveDir.target("ppt", r.name, { overwrite: true }); // RAW 도 같은 이름에 덮어씀 (담당자 요청 2027-01-02)
       meta.raw.name = tg.name;
       meta.raw.where = await SaveDir.write(tg, tg.name, new Blob([r.res.bytes], { type: XLSX }));
     }

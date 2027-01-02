@@ -195,7 +195,7 @@ export async function streamFile(path, res, name) {
   const [pp, ref] = String(path || "").split("#");
   const p = safePath(pp);
   // 확장이 배운 배치(자르기·크기)는 웹 미리보기도 같게 그리려고 읽기 허용
-  if (!p || !(p.startsWith("idb/") || /^local\/(layoutPrefs|pptSnapshots|pptLearned|pptExamples|layoutSamples|pptRules|templateB64|ppi|countAll|countTotal|countMine|countPart|fileName|rawName)\.json$/.test(p))) { res.status(400).json({ error: "파일 자리가 올바르지 않습니다" }); return; }
+  if (!p || !(p.startsWith("idb/") || /^local\/(layoutPrefs|pptSnapshots|pptLearned|pptExamples|layoutSamples|pptRules|captureExcludes|learned|pptPickLearned|templateB64|ppi|countAll|countTotal|countMine|countPart|fileName|rawName)\.json$/.test(p))) { res.status(400).json({ error: "파일 자리가 올바르지 않습니다" }); return; }
   const fname0 = String(name || p.split("/").pop()).replace(/[\r\n"]/g, "_").slice(0, 200);
   if (ref != null) {
     // 목록 파일 안에 든 파일: '번호' 또는 '번호.final'
@@ -346,7 +346,15 @@ export async function dailyWebSave(req = {}, by = "") {
       if (typeof m.wkset.name === "string") { const n = clip(m.wkset.name.trim(), 80).replace(/[<>:"/\\|?*]/g, "_"); if (n) w.name = n; }
       if (w.auto || w.name) meta.wkset = w;
     }
-    if (!SAVE_FILES.some((f) => meta[f]) && !meta.wkset) throw new Error("저장할 파일이 없습니다");
+    // 명령 프롬프트 (확장 1.10.204~): 담당자 규칙·캡처 제외 문구 추가 · 규칙·학습 메모 지우기
+    if (m.rules && typeof m.rules === "object") {
+      const KIND = ["rule", "exclude", "learned", "pptLearned", "pptPick"];
+      const add = (Array.isArray(m.rules.add) ? m.rules.add : []).slice(0, 20).filter((x) => x && (x.kind === "rule" || x.kind === "exclude") && String(x.text || "").trim()).map((x) => ({ kind: x.kind, text: clip(String(x.text).trim(), 1000) }));
+      const del = (Array.isArray(m.rules.del) ? m.rules.del : []).slice(0, 100).filter((x) => x && KIND.includes(x.kind) && Number(x.at) > 0).map((x) => ({ kind: x.kind, at: Number(x.at), text: clip(x.text, 200) }));
+      const clear = !!m.rules.clearLearned;
+      if (add.length || del.length || clear) meta.rules = { add, del, clearLearned: clear };
+    }
+    if (!SAVE_FILES.some((f) => meta[f]) && !meta.wkset && !meta.rules) throw new Error("저장할 파일이 없습니다");
     await bucket().file(`${dir}/meta.json`).save(JSON.stringify(meta), { contentType: "application/json", resumable: false });
     return { ok: true, id };
   }
@@ -358,7 +366,7 @@ export async function webSavesPending() {
   const out = [];
   for (const f of files) {
     const m = await f.download().then(([b]) => JSON.parse(b.toString())).catch(() => null);
-    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null, edit: m.edit ? { name: m.edit.name, count: m.edit.count } : null, dt: m.dt ? { name: m.dt.name, added: m.dt.added } : null, wkfinal: m.wkfinal ? { name: m.wkfinal.name, start: m.wkfinal.start } : null, wktpl: m.wktpl ? { name: m.wktpl.name } : null, wkset: m.wkset || null });
+    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null, edit: m.edit ? { name: m.edit.name, count: m.edit.count } : null, dt: m.dt ? { name: m.dt.name, added: m.dt.added } : null, wkfinal: m.wkfinal ? { name: m.wkfinal.name, start: m.wkfinal.start } : null, wktpl: m.wktpl ? { name: m.wktpl.name } : null, wkset: m.wkset || null, rules: m.rules ? { add: m.rules.add.length, del: m.rules.del.length, clear: m.rules.clearLearned } : null });
   }
   return out.sort((a, b) => a.at - b.at);
 }
