@@ -3818,6 +3818,8 @@ async function runCollection() {
     solo: settings.collectMode === "solo", // 1인용 수집 (안전 우려 모음은 그날 전체 엑셀 기준)
     rows: serializeRows(state.rows),
   });
+  // 온라인 이슈 모니터링 시스템과 결과 맞춤 (hdsync.js · 설정에서 켠 경우만)
+  if (typeof HdSync !== "undefined") await HdSync.send({ rows: state.rows, done: [...sourceRows].filter(([, tr]) => /^완료/.test(tr.children[5].textContent)).map(([k]) => k), range, stopped: state.stopRequested, log }).catch(() => {});
   await renderBaseOptions();
   renderResumeBox();
   await chrome.storage.local.set({
