@@ -127,7 +127,7 @@ export async function render(root, store) {
         const shown = modal(`수집 결과 · ${dt(r.finishedAt)} · ${fmtNum(rows.length)}건 (보고 필요 ${fmtNum(r.report)}건)`,
           `<p class="hint">수집 기간 ${r.range ? `${dt(r.range.start)} ~ ${dt(r.range.end)}` : "-"}${r.base ? ` · 합본(${esc(r.base)})` : ""}</p>
           <div style="max-height:62vh;overflow:auto"><table class="tbl dd-tbl"><thead><tr><th>보고</th><th>구분</th><th>차종</th><th>동호회·커뮤니티</th><th>게시일</th><th>요약</th><th>조회</th><th>댓글</th></tr></thead><tbody>
-          ${rows.map((x) => `<tr${x.highlight ? ` class="dd-safe" title="안전 우려 글"` : ""}><td>${x.report ? `<span class="badge b-daily">보고</span>` : ""}</td><td>${esc(x.category)}${x.kind ? `<span class="hint">(${esc(x.kind)})</span>` : ""}</td><td><b>${esc(x.car)}</b></td><td>${esc(x.community)}</td><td class="hint">${x.date ? dt(x.date) : "-"}</td>
+          ${rows.map((x) => `<tr${x.highlight ? ` class="dd-safe" title="안전 우려 글"` : ""}><td>${x.report ? `<span class="badge b-daily">보고</span>` : ""}</td><td>${esc(x.category)}</td><td><b>${esc(x.car)}</b></td><td>${esc(x.community)}</td><td class="hint">${x.date ? dt(x.date) : "-"}</td>
             <td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.summary || x.title)}</a></td><td>${x.views != null ? fmtNum(x.views) : "-"}</td><td>${x.ccount != null ? fmtNum(x.ccount) : "-"}</td></tr>`).join("")}
           </tbody></table></div>`, { ok: "닫기", cancel: null, wide: true });
         const m = [...document.querySelectorAll(".modal-back .modal")].pop();

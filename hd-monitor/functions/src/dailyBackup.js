@@ -41,7 +41,8 @@ export async function dailyBackup(req = {}, client = "") {
 
 // 보관 현황: 파일 수 · 전체 크기 · 마지막으로 올라온 때 · 수집 기록 수
 export async function backupStatus() {
-  const [files] = await bucket().getFiles({ autoPaginate: true });
+  const [all] = await bucket().getFiles({ autoPaginate: true });
+  const files = all.filter((f) => !f.name.startsWith("web/"));
   let size = 0, last = 0, runs = 0, ppts = 0;
   for (const f of files) {
     size += Number(f.metadata.size || 0);
@@ -75,13 +76,16 @@ export function runSummary(e) {
 
 // 수집 기록 요약은 파일이 바뀌지 않으면 다시 읽지 않음 (함수 인스턴스 안에서 기억)
 const runCache = new Map(); // 파일 이름 → { updated, sum }
+const RUN_INDEX = "web/runIndex.json"; // 수집 기록 요약 모음 (처음 열 때 91개 파일을 다 읽지 않게) · 파일 받기(idb/…)로는 못 받음
 export async function dailyDbIndex() {
   const [files] = await bucket().getFiles({ autoPaginate: true });
+  if (!runCache.size) { const saved = await readJson(RUN_INDEX); if (saved && typeof saved === "object") for (const [k, v] of Object.entries(saved)) runCache.set(k, v); }
   const has = new Set(files.map((f) => f.name));
   const runs = [];
   const todo = [];
   for (const f of files) {
     if (!f.name.startsWith("local/dailyDb/")) continue;
+    if (f.name === RUN_INDEX) continue;
     const c = runCache.get(f.name);
     if (c && c.updated === f.metadata.updated) runs.push(c.sum);
     else todo.push(f);
@@ -96,6 +100,7 @@ export async function dailyDbIndex() {
     }));
   }
   runs.sort((a, b) => b.finishedAt - a.finishedAt);
+  if (todo.length) await bucket().file(RUN_INDEX).save(JSON.stringify(Object.fromEntries(runCache)), { contentType: "application/json", resumable: false }).catch(() => {});
   const [ppts, raws, dts, weeks, months] = await Promise.all(["idb/dailyPpts.json", "idb/rawHistory.json", "idb/dtHistory.json", "idb/weeklyHistory.json", "idb/moHistory.json"].map(readJson));
   // 목록 안에 파일 내용(base64)이 들어 있는 것(주간 보고서 담당자 수정본 final 등)은 빼고 '목록#번호.final' 으로 받게
   const withFile = (list, prefix, src) => (Array.isArray(list) ? list : []).map((x, i) => {
@@ -107,12 +112,12 @@ export async function dailyDbIndex() {
     return out;
   }).filter(Boolean);
   let size = 0, last = 0;
-  for (const f of files) { size += Number(f.metadata.size || 0); last = Math.max(last, Date.parse(f.metadata.updated || 0) || 0); }
+  for (const f of files) { if (f.name.startsWith("web/")) continue; size += Number(f.metadata.size || 0); last = Math.max(last, Date.parse(f.metadata.updated || 0) || 0); }
   return {
     runs,
     ppts: withFile(ppts, "dailyPpt", "idb/dailyPpts.json"), raws: withFile(raws, "rawFile", "idb/rawHistory.json"), dts: withFile(dts, "dtFile", "idb/dtHistory.json"),
     weeks: withFile(weeks, "weekly", "idb/weeklyHistory.json"), months: withFile(months, "moFile", "idb/moHistory.json"),
-    files: files.length, size, last,
+    files: files.filter((f) => !f.name.startsWith("web/")).length, size, last,
   };
 }
 
