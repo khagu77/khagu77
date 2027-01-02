@@ -51,3 +51,110 @@ export async function backupStatus() {
   }
   return { files: files.length, size, last, runs, ppts };
 }
+
+// ── 웹 데일리 DB 화면이 읽는 부분 (담당자 요청 2027-01-02: 데일리 DB 화면 만들기) ──
+// 확장과 같은 키 이름 규칙 (hdbackup.js keyPath 와 같게)
+export const keyPath = (k) => encodeURIComponent(k).replace(/%3A/gi, ":");
+
+async function readJson(path) {
+  const [buf] = await bucket().file(path).download().catch(() => [null]);
+  if (!buf) return null;
+  try { return JSON.parse(buf.toString("utf8")); } catch { return null; }
+}
+
+// 수집 기록 한 개 → 목록에 보일 요약 (행은 빼고)
+export function runSummary(e) {
+  const rows = Array.isArray(e.rows) ? e.rows : [];
+  return {
+    id: String(e.id), startedAt: e.startedAt || 0, finishedAt: e.finishedAt || 0,
+    range: e.range || null, count: e.count ?? rows.length, report: rows.filter((r) => r && r.report).length,
+    costUsd: e.costUsd || 0, model: e.model || "", base: e.base || "", stopped: !!e.stopped, blocked: e.blocked || "",
+    auto: !!e.auto, solo: !!e.solo, workdayReport: !!e.workdayReport, recovered: !!e.recoveredAt,
+  };
+}
+
+// 수집 기록 요약은 파일이 바뀌지 않으면 다시 읽지 않음 (함수 인스턴스 안에서 기억)
+const runCache = new Map(); // 파일 이름 → { updated, sum }
+export async function dailyDbIndex() {
+  const [files] = await bucket().getFiles({ autoPaginate: true });
+  const has = new Set(files.map((f) => f.name));
+  const runs = [];
+  const todo = [];
+  for (const f of files) {
+    if (!f.name.startsWith("local/dailyDb/")) continue;
+    const c = runCache.get(f.name);
+    if (c && c.updated === f.metadata.updated) runs.push(c.sum);
+    else todo.push(f);
+  }
+  for (let i = 0; i < todo.length; i += 8) {
+    await Promise.all(todo.slice(i, i + 8).map(async (f) => {
+      const e = await readJson(f.name);
+      if (!e) return;
+      const sum = { ...runSummary(e), path: f.name };
+      runCache.set(f.name, { updated: f.metadata.updated, sum });
+      runs.push(sum);
+    }));
+  }
+  runs.sort((a, b) => b.finishedAt - a.finishedAt);
+  const [ppts, raws, dts, weeks, months] = await Promise.all(["idb/dailyPpts.json", "idb/rawHistory.json", "idb/dtHistory.json", "idb/weeklyHistory.json", "idb/moHistory.json"].map(readJson));
+  // 목록 안에 파일 내용(base64)이 들어 있는 것(주간 보고서 담당자 수정본 final 등)은 빼고 '목록#번호.final' 으로 받게
+  const withFile = (list, prefix, src) => (Array.isArray(list) ? list : []).map((x, i) => {
+    if (!x) return null;
+    const { bytes, final, ...meta } = x;
+    const file = x.file || (x.id != null ? `idb/${keyPath(`${prefix}:${x.id}`)}` : "");
+    const out = { ...meta, file: has.has(file) ? file : bytes && bytes.$u8 ? `${src}#${i}` : "" };
+    if (final && typeof final === "object") { const { bytes: fb, ...fm } = final; out.final = { ...fm, file: fb && fb.$u8 ? `${src}#${i}.final` : "" }; }
+    return out;
+  }).filter(Boolean);
+  let size = 0, last = 0;
+  for (const f of files) { size += Number(f.metadata.size || 0); last = Math.max(last, Date.parse(f.metadata.updated || 0) || 0); }
+  return {
+    runs,
+    ppts: withFile(ppts, "dailyPpt", "idb/dailyPpts.json"), raws: withFile(raws, "rawFile", "idb/rawHistory.json"), dts: withFile(dts, "dtFile", "idb/dtHistory.json"),
+    weeks: withFile(weeks, "weekly", "idb/weeklyHistory.json"), months: withFile(months, "moFile", "idb/moHistory.json"),
+    files: files.length, size, last,
+  };
+}
+
+// 수집 기록 한 개의 결과 행 (결과 보기)
+export async function dailyDbRun(id) {
+  const e = await readJson(`local/dailyDb/${keyPath(String(id || ""))}.json`);
+  if (!e) throw new Error("그 수집 기록을 찾지 못했습니다");
+  const rows = (Array.isArray(e.rows) ? e.rows : []).filter(Boolean).map((r) => ({
+    url: r.url || "", title: r.title || "", community: r.community || "", date: r.date || r.ts || null, car: r.car || "", year: r.year || "",
+    category: r.category || "", kind: r.kind || "", summary: r.summary || "", views: r.views ?? null, ccount: r.ccount ?? null,
+    report: !!r.report, highlight: r.highlight && !r.highlightOff ? (typeof r.highlight === "string" ? r.highlight : "안전") : "",
+  }));
+  return { ...runSummary(e), rows };
+}
+
+// 파일 받기: 웹 보관함의 파일을 그대로 흘려보냄 (로그인한 사용자만 · 이 보관함 안의 파일만)
+export async function streamFile(path, res, name) {
+  const [pp, ref] = String(path || "").split("#");
+  const p = safePath(pp);
+  if (!p || !p.startsWith("idb/")) { res.status(400).json({ error: "파일 자리가 올바르지 않습니다" }); return; }
+  const fname0 = String(name || p.split("/").pop()).replace(/[\r\n"]/g, "_").slice(0, 200);
+  if (ref != null) {
+    // 목록 파일 안에 든 파일: '번호' 또는 '번호.final'
+    const m = /^(\d{1,5})(\.final)?$/.exec(ref);
+    const list = m && p.endsWith(".json") ? await readJson(p) : null;
+    const item = Array.isArray(list) ? list[+m[1]] : null;
+    const b = item && (m[2] ? item.final && item.final.bytes : item.bytes);
+    if (!b || !b.$u8) { res.status(404).json({ error: "파일이 없습니다" }); return; }
+    const buf = Buffer.from(b.$u8, "base64");
+    res.set("Content-Type", /\.pptx$/i.test(fname0) ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : /\.xlsx$/i.test(fname0) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream");
+    res.set("Content-Disposition", `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(fname0)}`);
+    res.set("Cache-Control", "private, no-store");
+    res.end(buf);
+    return;
+  }
+  const f = bucket().file(p);
+  const [meta] = await f.getMetadata().catch(() => [null]);
+  if (!meta) { res.status(404).json({ error: "파일이 없습니다" }); return; }
+  const fname = String(name || p.split("/").pop()).replace(/[\r\n"]/g, "_").slice(0, 200);
+  res.set("Content-Type", meta.contentType || "application/octet-stream");
+  res.set("Content-Length", String(meta.size));
+  res.set("Content-Disposition", `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(fname)}`);
+  res.set("Cache-Control", "private, no-store");
+  await new Promise((resolve, reject) => f.createReadStream().on("error", reject).on("end", resolve).pipe(res));
+}

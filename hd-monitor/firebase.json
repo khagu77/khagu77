@@ -46,6 +46,13 @@
           }
         },
         {
+          "source": "/api/daily-file",
+          "function": {
+            "functionId": "dailyDbFile",
+            "region": "asia-northeast3"
+          }
+        },
+        {
           "source": "/go",
           "function": {
             "functionId": "openPost",

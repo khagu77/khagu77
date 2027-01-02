@@ -557,6 +557,29 @@ export const dailyBackupStatus = onCall({ timeoutSeconds: 60 }, wrap(async (req)
   return (await import("./src/dailyBackup.js")).backupStatus();
 }));
 
+// 웹 데일리 DB 화면 (로그인한 사용자 누구나 보기·받기)
+export const dailyDbIndex = onCall({ timeoutSeconds: 120, memory: "1GiB" }, wrap(async (req) => {
+  await requireUser(req);
+  return (await import("./src/dailyBackup.js")).dailyDbIndex();
+}));
+export const dailyDbRun = onCall({ timeoutSeconds: 60, memory: "512MiB" }, wrap(async (req) => {
+  await requireUser(req);
+  return (await import("./src/dailyBackup.js")).dailyDbRun(req.data?.id);
+}));
+// 파일 받기: /api/daily-file?path=…&name=… · Authorization: Bearer <로그인 토큰>
+export const dailyDbFile = onRequest({ timeoutSeconds: 300, memory: "512MiB", invoker: "public" }, async (req, res) => {
+  try {
+    const tok = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const dec = await getAuth().verifyIdToken(tok).catch(() => null);
+    if (!dec) { res.status(401).json({ error: "로그인이 필요합니다" }); return; }
+    const u = (await db.doc(`users/${dec.uid}`).get()).data();
+    if (!u || u.status !== "active") { res.status(403).json({ error: "관리자 승인 후 사용할 수 있습니다" }); return; }
+    await (await import("./src/dailyBackup.js")).streamFile(String(req.query.path || ""), res, String(req.query.name || ""));
+  } catch (e) {
+    if (!res.headersSent) res.status(500).json({ error: e.message || String(e) });
+  }
+});
+
 // 수집 도우미 토큰 새로 만들기 (관리자) — 만든 값은 이 응답에서만 보임
 export const makeIngestToken = onCall(wrap(async (req) => {
   await requireUser(req, "admin");

@@ -125,6 +125,22 @@ const users = [
 ];
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
+function demoDaily() {
+  const day = 864e5, t0 = new Date(); t0.setHours(7, 30, 0, 0);
+  const runs = Array.from({ length: 12 }, (_, i) => { const end = +t0 - i * day; return { id: `run-${end + 3000e3}`, startedAt: end - 1800e3, finishedAt: end + 3000e3 - i * 60e3, range: { start: end - day, end }, count: 290 + ((i * 37) % 80), report: 6 + (i % 5), costUsd: 1.1 + (i % 4) * 0.13, model: "claude-opus-5-5", base: i === 3 ? "근무일 합본 2회" : "", stopped: i === 5, blocked: "", auto: true }; });
+  const dk = (i) => { const d = new Date(+t0 - i * day); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const ymd = (i) => dk(i).slice(2).replace(/-/g, "");
+  return {
+    runs,
+    ppts: Array.from({ length: 10 }, (_, i) => ({ id: `${dk(i)}-${i % 3 ? "system" : "full"}-1`, date: dk(i), kind: i % 3 ? "system" : "full", name: `${ymd(i)}_현대차 온라인 이슈 보고서.pptx`, count: 6 + (i % 5), at: +t0 - i * day + 5400e3, size: 900000 + i * 30000, file: "x" })),
+    raws: Array.from({ length: 6 }, (_, i) => ({ id: `raw-${i}`, date: dk(i), name: `${ymd(i)}_차종별 온라인 동향 raw data.xlsx`, at: +t0 - i * day + 6000e3, size: 3100000, detail: "품질 5행 · 응대 2행", file: "x" })),
+    dts: Array.from({ length: 6 }, (_, i) => ({ id: `dt-${i}`, date: dk(i), name: `${ymd(i)}_일일동향_리스트.xlsx`, added: 6 + i, at: +t0 - i * day + 6600e3, file: "x" })),
+    weeks: [{ at: +t0 - 2 * day, start: dk(6), end: dk(2), name: `${ymd(2)}_주간 모니터링 보고서.pptx`, count: 10, file: "x" }],
+    months: [{ id: "mo-1", ym: dk(8).slice(0, 7), reportDate: dk(8), name: `${dk(8).slice(2, 7).replace("-", "")}_월간 실적 보고.pptx`, at: +t0 - 8 * day, file: "x" }],
+    files: 419, size: 404234567, last: Date.now() - 120e3,
+  };
+}
+
 export function createDemoBackend() {
   let authCb = null;
   let signed = true;
@@ -226,6 +242,14 @@ export function createDemoBackend() {
     kakaoTest: async () => { await delay(600); },
     instagramConnect: async () => ({ username: "demo", page: "데모 페이지" }),
     makeIngestToken: async () => ({ token: "demo0123456789abcdef0123456789abcdef01234567" }),
+    dailyBackupStatus: async () => ({ files: 419, size: 404234567, last: Date.now() - 120e3, runs: 91, ppts: 149 }),
+    dailyDbIndex: async () => demoDaily(),
+    dailyDbRun: async (id) => ({ ...demoDaily().runs.find((r) => r.id === id), rows: [
+      { url: "https://cafe.naver.com/tucsonfamily/1", title: "경고등 점등 후 견인 입고", community: "투싼 패밀리", date: Date.now() - 20 * 3600e3, car: "NX5", category: "응대", kind: "주의", summary: "엔진 경고등이 점등되어 하이테크 센터에 견인 입고했으나 소비자 과실 판정을 받았다며 응대에 불만 토로", views: 1790, ccount: 11, report: true, highlight: "" },
+      { url: "https://cafe.naver.com/grandeurclub/2", title: "시동 OFF 시 시트 등받이 기울어짐", community: "그랜저 리더스 클럽", date: Date.now() - 18 * 3600e3, car: "GN7 PE", category: "품질", kind: "주의", summary: "시동 OFF 시 운전석 시트 등받이가 기울어지는 증상이 지속된다며 품질에 대해 불만 토로", views: 4308, ccount: 26, report: true, highlight: "안전" },
+      { url: "https://cafe.naver.com/gv80/3", title: "변속 시 떨림", community: "GV80 멤버스", date: Date.now() - 15 * 3600e3, car: "JX PE", category: "품질", kind: "주의", summary: "1,200km 주행 차량에서 변속 시 떨림이 발생", views: 1204, ccount: 18, report: false, highlight: "" },
+    ] }),
+    dailyDbFile: async () => new Blob(["demo"]),
     kakaoUnlink: async () => { users[0].kakaoConnected = false; },
   };
 }

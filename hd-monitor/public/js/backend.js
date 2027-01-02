@@ -148,6 +148,15 @@ export async function createBackend() {
     kakaoTest: () => call("kakaoTest"),
     makeIngestToken: (kind) => call("makeIngestToken", kind ? { kind } : {}),
     dailyBackupStatus: () => call("dailyBackupStatus"),
+    dailyDbIndex: () => call("dailyDbIndex"),
+    dailyDbRun: (id) => call("dailyDbRun", { id }),
+    // 데일리 DB 파일 받기 (로그인 토큰으로 /api/daily-file 에서 바로)
+    dailyDbFile: async (path, name) => {
+      const tok = await auth.currentUser.getIdToken();
+      const r = await fetch(`/api/daily-file?path=${encodeURIComponent(path)}&name=${encodeURIComponent(name || "")}`, { headers: { Authorization: `Bearer ${tok}` } });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+      return r.blob();
+    },
     instagramConnect: (code, redirectUri) => call("instagramConnect", { code, redirectUri }),
     kakaoUnlink: () => call("kakaoUnlink"),
   };

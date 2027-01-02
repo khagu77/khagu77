@@ -3329,3 +3329,14 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 /* 일일동향 확장 프로그램에서 반영된 부정 이슈 */
 .badge.b-daily { color: #0f766e; background: rgba(20, 184, 166, .14); border-color: rgba(20, 184, 166, .4); font-weight: 600; }
 :root[data-theme="dark"] .badge.b-daily, .dark .badge.b-daily { color: #5eead4; }
+
+/* 데일리 DB (온라인 오전 일일동향) */
+.dd-total{font-size:13px;font-weight:500;color:var(--text-2);margin-left:6px}
+.dd-tbl td,.dd-tbl th{white-space:nowrap;font-size:12.5px}
+.dd-tbl td:nth-child(6) a{white-space:normal;display:inline-block;min-width:320px;max-width:560px}
+.dd-red{color:#e5484d}
+.dd-up{color:#e5484d;font-size:11.5px}.dd-down{color:#3e8bff;font-size:11.5px}
+.dd-sum td{background:rgba(255,255,255,.03)}
+.dd-acts{display:flex;gap:6px;flex-wrap:wrap}
+.dd-pager{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+.dd-safe td{background:rgba(167,139,250,.12)}
