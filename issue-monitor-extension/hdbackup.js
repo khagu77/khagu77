@@ -8,7 +8,7 @@
 //  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
 const HdBackup = (() => {
   const STATE = "hdBackupState";
-  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt", "webSettingsAt", "liveRun"]);
+  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt", "webSettingsAt", "liveRun", "webActResult", "webLearnDelete"]);
   const SECRET_FIELDS = ["apiKey", "kakaoRestKey", "kakaoSecret"]; // settings 안의 키·비밀값은 올리지 않음
   const CHUNK = 8 * 1024 * 1024;
   const ALARM = "hd-backup";
@@ -212,13 +212,25 @@ const HdBackup = (() => {
       if (!edits.length) return;
       const { dailyDb = [], lastResult } = await chrome.storage.local.get(["dailyDb", "lastResult"]);
       let dbChanged = false, lrChanged = false;
-      const acks = [];
+      const acks = [], learnQ = [];
       for (const { id, edits: byUrl } of edits) {
         const entry = dailyDb.find((e) => e && e.id == id);
         const lr = lastResult && lastResult.dbEntryId != null && String(lastResult.dbEntryId) === String(id) ? lastResult : null;
         const done = {};
         for (const [url, e] of Object.entries(byUrl || {})) {
           done[url] = {};
+          // 웹에서 '빼기'(1.10.195~): 그 기록·결과 표에서 지우고, 학습('이런 글은 넣지 않는다')은 수집 화면이 열릴 때 넣음
+          if (e.del && e.del.v) {
+            for (const holder of [entry, lr]) {
+              if (!holder || !Array.isArray(holder.rows)) continue;
+              const gone = holder.rows.filter((r) => r && r.url === url);
+              if (!gone.length) continue;
+              holder.rows = holder.rows.filter((r) => !(r && r.url === url));
+              if (holder === entry) { dbChanged = true; if (typeof entry.count === "number") entry.count = entry.rows.length; learnQ.push(...gone); } else lrChanged = true;
+            }
+            done[url].del = e.del.at;
+            continue;
+          }
           for (const rows of [entry && entry.rows, lr && lr.rows]) {
             for (const r of rows || []) {
               if (!r || r.url !== url) continue;
@@ -234,6 +246,7 @@ const HdBackup = (() => {
       }
       const set = {};
       if (dbChanged) set.dailyDb = dailyDb;
+      if (learnQ.length) { const { webLearnDelete: q = [] } = await chrome.storage.local.get("webLearnDelete"); set.webLearnDelete = [...q, ...learnQ].slice(-200); }
       if (lrChanged) { set.lastResult = lastResult; set.webEditsAt = { at: Date.now(), id: lastResult.dbEntryId }; }
       if (Object.keys(set).length) await chrome.storage.local.set(set);
       for (const a of acks) await api(c, { op: "editsDone", id: a.id, done: a.done }).catch(() => {});
@@ -381,6 +394,14 @@ const HdBackup = (() => {
           await chrome.tabs.create({ url, active: false });
           result = "수집 화면을 열어 시작함";
         }
+      } else if (cmd.op === "pick" || cmd.op === "addUrl") {
+        // 웹에서 '보고 필요 다시 고르기' · '글 추가' (1.10.195~): 수집 화면을 열어 그 기록으로 하고, 끝나면 결과를 알림
+        if (busy) result = "수집 중이라 하지 않음 (끝난 뒤 다시 눌러 주세요)";
+        else {
+          const q = new URLSearchParams({ webact: cmd.id, wop: cmd.op, run: String(cmd.runId || ""), url: String(cmd.url || "") });
+          await chrome.tabs.create({ url: `${chrome.runtime.getURL("app.html")}?${q}`, active: false });
+          result = "수집 PC 에서 하는 중…";
+        }
       } else if (cmd.op === "stop") {
         await chrome.runtime.sendMessage({ type: "webStop" }).catch(() => {});
         result = busy ? "중지를 전함" : "수집 중이 아님";
@@ -393,6 +414,14 @@ const HdBackup = (() => {
       clearTimeout(fastTimer);
       if (Date.now() < fastUntil) fastTimer = setTimeout(() => { chrome.runtime.getPlatformInfo().catch(() => {}); pullCmd(); }, 4000); // 크롬 API 를 불러 백그라운드가 잠들지 않게
     }
+  }
+  // 웹 요청 처리 결과: 바뀐 기록을 먼저 웹 보관함에 올린 뒤 알림 (웹이 바로 새 기록을 읽게)
+  async function onActResult(v) {
+    const c = await conf();
+    if (!c.on || !c.token || !v || !v.id) return;
+    for (let i = 0; i < 30 && running; i++) await new Promise((r) => setTimeout(r, 2000));
+    await run(["dailyDb", "lastResult"]).catch(() => {});
+    await api(c, { op: "actDone", id: v.id, result: String(v.result || "").slice(0, 80) }).catch(() => {});
   }
   let fastUntil = 0, fastTimer = null;
   let liveAt = 0, liveTimer = null;
@@ -443,6 +472,7 @@ const HdBackup = (() => {
       if (area !== "local") return;
       if (ch.runHeartbeat) onBeat(ch.runHeartbeat.newValue || null);
       if (ch.liveRun && ch.liveRun.newValue) onLiveRun(ch.liveRun.newValue);
+      if (ch.webActResult && ch.webActResult.newValue) onActResult(ch.webActResult.newValue);
       const keys = Object.keys(ch).filter((k) => !SKIP.has(k));
       if (keys.length) schedule(30 * 1000, keys); // 몰아서 30초 뒤 한 번 (PPT·엑셀 저장소도 그때 같이 확인)
       const t = ch.hdSync && ch.hdSync.newValue;

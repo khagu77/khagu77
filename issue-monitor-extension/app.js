@@ -8,6 +8,8 @@ const AUTO_TOKEN = params.get("t") || "";
 const WEEKLY_AUTO = params.get("weekly") === "1"; // 마지막 근무일 정해진 시각: 주간 보고서 자동 작성
 // 웹(온라인 이슈 모니터링 시스템 수집 화면)에서 '수집 시작'을 눌러 열린 화면 (?webrun=<요청 번호>&ws=<시작 ms>&we=<끝 ms>) (1.10.187~)
 const WEB_RUN = /^c\d{13}[a-z0-9]{4}$/.test(params.get("webrun") || "") ? params.get("webrun") : "";
+// 웹에서 '보고 필요 다시 고르기'·'글 추가' 를 눌러 열린 화면 (?webact=<요청 번호>&wop=pick|addUrl&run=<기록 번호>&url=…) (1.10.195~)
+const WEB_ACT = /^c\d{13}[a-z0-9]{4}$/.test(params.get("webact") || "") ? params.get("webact") : "";
 
 const state = {
   settings: null,
@@ -4765,6 +4767,8 @@ chrome.storage.onChanged.addListener((ch, area) => {
       await sleep(3000);
       $("#start").click();
     }
+  } else if (WEB_ACT && !(await webRunHandled(WEB_ACT))) {
+    await webAct().catch((e) => webActDone(`하지 못함: ${e.message || e}`));
   } else {
     await loadLastResult();
     await renderResumeBox();
@@ -4772,6 +4776,40 @@ chrome.storage.onChanged.addListener((ch, area) => {
     cleanStrayWorker().catch(() => {});
   }
 })();
+
+async function webActDone(result) {
+  log(`웹 요청 결과: ${result}`);
+  await chrome.storage.local.set({ webActResult: { id: WEB_ACT, result, at: Date.now() } });
+  setTimeout(() => window.close(), 15000); // 웹 요청으로 연 탭은 잠시 뒤 닫음
+}
+async function webAct() {
+  const op = params.get("wop"), runId = params.get("run"), url = params.get("url") || "";
+  const entry = (await dbList()).find((e) => e && String(e.id) === String(runId));
+  if (!entry) return webActDone("그 수집 기록이 이 PC 데일리 DB 에 없음");
+  state.rows = deserializeRows(entry.rows);
+  state.range = { start: new Date(entry.range.start), end: new Date(entry.range.end) };
+  state.dbEntryId = entry.id;
+  renderResults();
+  setSummary(`웹 요청: 데일리 DB ${dbLabel(entry)}`);
+  if (op === "pick") {
+    const rows = state.rows.filter(isCafeRow);
+    if (!rows.length) return webActDone("보고 필요를 고를 네이버 카페 글이 없음");
+    const ai = state.settings.apiKey ? new AiClassifier(state.settings, log) : null;
+    const n = await pickReports(rows, ai, state.settings);
+    renderResults();
+    await saveLastResult();
+    await syncDbEntry();
+    return webActDone(`보고 필요 ${n}건을 다시 골랐어요${ai ? ` (AI 약 $${ai.costUsd().toFixed(3)})` : " (키워드 기준)"}`);
+  }
+  if (op === "addUrl") {
+    const before = state.rows.length;
+    await addPostByUrl(url);
+    const row = state.rows.find((r) => urlKey(r.url) === urlKey(url));
+    if (state.rows.length > before && row) { await syncDbEntry(); return webActDone(`추가했어요: [${row.community}] ${row.car} · ${row.summary}`.slice(0, 80)); }
+    return webActDone(String($("#summary").textContent || "추가하지 못함").slice(0, 80));
+  }
+  return webActDone("알 수 없는 요청");
+}
 
 async function webRunHandled(id) {
   const { autoTokens = [] } = await chrome.storage.local.get("autoTokens");
@@ -4783,6 +4821,17 @@ async function webRunHandled(id) {
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "webStop" && state.running && !state.stopRequested) { log("웹에서 중지를 눌렀습니다"); $("#stop").click(); }
 });
+
+// 웹에서 뺀 글 → 학습 메모('이런 글은 넣지 않는다')에 넣기 (백그라운드엔 학습 코드가 없어 이 화면이 함)
+async function webLearnFlush() {
+  const { webLearnDelete: q = [] } = await chrome.storage.local.get("webLearnDelete");
+  if (!q.length) return;
+  await chrome.storage.local.remove("webLearnDelete");
+  await learnDelete(deserializeRows(q)).catch(() => {});
+  log(`웹에서 뺀 글 ${q.length}건을 학습 메모에 넣었습니다`);
+}
+setTimeout(() => webLearnFlush(), 5000);
+chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.webLearnDelete && ch.webLearnDelete.newValue) webLearnFlush(); });
 
 // 화면을 열 때 한 번 (결과 표에서 고친 것 등도 웹 '안전 우려 게시글 모음'에 반영)
 setTimeout(() => saveWebSafety(), 20000);
