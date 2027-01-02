@@ -3330,13 +3330,65 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .badge.b-daily { color: #0f766e; background: rgba(20, 184, 166, .14); border-color: rgba(20, 184, 166, .4); font-weight: 600; }
 :root[data-theme="dark"] .badge.b-daily, .dark .badge.b-daily { color: #5eead4; }
 
-/* 데일리 DB (온라인 오전 일일동향) */
+/* 데일리 DB (온라인 오전 일일동향) · 가로 스크롤 없이 화면 폭에 맞춤 (긴 칸은 줄바꿈) */
 .dd-total{font-size:13px;font-weight:500;color:var(--text-2);margin-left:6px}
-.dd-tbl td,.dd-tbl th{white-space:nowrap;font-size:12.5px}
-.dd-tbl td:nth-child(6) a{white-space:normal;display:inline-block;min-width:320px;max-width:560px}
-.dd-red{color:#e5484d}
-.dd-up{color:#e5484d;font-size:11.5px}.dd-down{color:#3e8bff;font-size:11.5px}
+.dd-wrap{overflow:visible;display:block!important;width:100%}
+.dd-tbl{width:100%!important;table-layout:auto}
+.dd-nw{white-space:nowrap}
+.dd-tbl td,.dd-tbl th{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-size:12.5px;vertical-align:middle}
+.dd-tbl th{white-space:nowrap}
+.dd-tbl td a{white-space:normal}
+.dd-red{color:#e5484d;white-space:nowrap}
+.dd-up{color:#e5484d;font-size:11.5px;white-space:nowrap}.dd-down{color:#3e8bff;font-size:11.5px;white-space:nowrap}
 .dd-sum td{background:rgba(255,255,255,.03)}
 .dd-acts{display:flex;gap:6px;flex-wrap:wrap}
+.dd-tbl .btn{white-space:nowrap}
 .dd-pager{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
 .dd-safe td{background:rgba(167,139,250,.12)}
+.modal .dd-tbl{min-width:0}
+/* 좁은 화면: 표를 줄마다 카드로 (칸 이름을 앞에 붙여서) */
+@media (max-width:900px){
+  .dd-tbl thead{display:none}
+  .dd-tbl,.dd-tbl tbody,.dd-tbl tr{display:block;width:100%}
+  .dd-tbl tr{padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+  .dd-tbl td{display:inline-block;border:0!important;padding:3px 10px 3px 0!important}
+  .dd-tbl td[data-l]:not([data-l=""])::before{content:attr(data-l) " ";color:var(--text-2);font-size:11px;margin-right:4px}
+  .dd-tbl td:empty{display:none}
+  .dd-acts{display:flex;width:100%;margin-top:4px}
+}
+
+/* 데일리 DB 표 제목 아이콘 (표마다 색을 달리해 한눈에 구분) */
+.dd-h{display:flex;align-items:center;gap:10px;font-size:16px}
+.dd-ic{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;font-size:18px;background:var(--ddc,rgba(62,139,255,.16));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.dd-sec{border-left:3px solid var(--ddl,transparent)}
+.dd-runs{--ddc:rgba(62,139,255,.18);--ddl:#3e8bff}
+.dd-ppts{--ddc:rgba(255,138,76,.18);--ddl:#ff8a4c}
+.dd-raws{--ddc:rgba(46,204,113,.18);--ddl:#2ecc71}
+.dd-dts{--ddc:rgba(0,194,203,.18);--ddl:#00c2cb}
+.dd-weeks{--ddc:rgba(167,139,250,.2);--ddl:#a78bfa}
+.dd-months{--ddc:rgba(244,114,182,.18);--ddl:#f472b6}
+
+/* 메뉴가 늘어 사이드바가 꽉 차도 로고 칸이 눌려 '메뉴' 글자와 겹치지 않게 · 메뉴 글자·줄 간격 조금 줄여 여유 (담당자 요청 2027-01-02) */
+.brand, .nav { flex: none; }
+.sidebar { --nav-h: clamp(23px, 3.3vh, 31px); --nav-ch: clamp(21px, 2.8vh, 25px); }
+.nav a { font-size: 13.5px; }
+.nav a.child { font-size: 12.5px; }
+.nav a .ico { font-size: 14px; }
+.nav-sec { padding: 6px 10px 2px; }
+@media (max-height: 820px) { .nav-sec { padding: 4px 10px 1px; } }
+@media (max-height: 700px) { .sidebar { --nav-h: 25px; --nav-ch: 22px; } .nav a { font-size: 12.5px; } }
+
+/* 데일리 DB 책갈피 탭 (스크롤해도 위에 붙어 있음) */
+.dd-tabs{position:sticky;top:var(--dd-top,73px);z-index:12;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 12px;padding:8px;border-radius:14px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line)}
+.dd-tabs::-webkit-scrollbar{display:none}
+.dd-tabs a{flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:13px;color:var(--text-2);white-space:nowrap;transition:background .2s,color .2s}
+.dd-tabs a:hover{background:rgba(127,150,220,.1);color:var(--text)}
+.dd-tabs a.on{background:linear-gradient(90deg,rgba(0,170,210,.24),rgba(47,123,255,.14));color:var(--text);font-weight:600}
+.dd-tc{font-size:11px;font-weight:600;color:var(--text-3)}
+.dd-tc:empty{display:none}
+.dd-sec[id]{scroll-margin-top:140px}
+.dd-cost{--ddc:rgba(250,204,21,.18);--ddl:#facc15}
+.dd-mocost{--ddc:rgba(250,204,21,.14);--ddl:#eab308}
+.dd-safety{--ddc:rgba(167,139,250,.22);--ddl:#c4b5fd}
+.dd-big{font-size:26px;font-weight:800;color:#e5484d;margin:4px 0 6px}
+.dd-safetxt{white-space:normal!important;font-size:12px!important;color:var(--text-2);line-height:1.55}

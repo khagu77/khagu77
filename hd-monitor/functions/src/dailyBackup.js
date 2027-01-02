@@ -111,6 +111,12 @@ export async function dailyDbIndex() {
     if (final && typeof final === "object") { const { bytes: fb, ...fm } = final; out.final = { ...fm, file: fb && fb.$u8 ? `${src}#${i}.final` : "" }; }
     return out;
   }).filter(Boolean);
+  // 비용(섹션별·월간) 계산용: AI 비용 기록 · 근무 요일·휴일 · 월간 보고일 바꾼 달 (확장과 같은 계산을 웹에서)
+  const [costLog, settings, safety] = await Promise.all(["local/aiCostLog.json", "local/settings.json", "local/webSafety.json"].map(readJson));
+  const moOverride = {};
+  await Promise.all(files.filter((f) => /^idb\/moDateOverride:\d{4}-\d{2}\.json$/.test(f.name)).map(async (f) => { const v = await readJson(f.name); if (typeof v === "string") moOverride[f.name.slice(19, 26)] = v; }));
+  const st = settings || {};
+  const safetyDays = Array.isArray(safety?.days) ? safety.days.map((d) => ({ dayKey: d.dayKey, solo: !!d.solo, count: (d.rows || []).length, text: (d.rows || []).map((r) => `${r.car || ""} ${r.summary || ""}`.trim()).join(" · ") })) : null;
   let size = 0, last = 0;
   for (const f of files) { if (f.name.startsWith("web/")) continue; size += Number(f.metadata.size || 0); last = Math.max(last, Date.parse(f.metadata.updated || 0) || 0); }
   return {
@@ -118,13 +124,17 @@ export async function dailyDbIndex() {
     ppts: withFile(ppts, "dailyPpt", "idb/dailyPpts.json"), raws: withFile(raws, "rawFile", "idb/rawHistory.json"), dts: withFile(dts, "dtFile", "idb/dtHistory.json"),
     weeks: withFile(weeks, "weekly", "idb/weeklyHistory.json"), months: withFile(months, "moFile", "idb/moHistory.json"),
     files: files.filter((f) => !f.name.startsWith("web/")).length, size, last,
+    costLog: costLog && typeof costLog === "object" ? costLog : {},
+    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "" },
+    moOverride, safety: safetyDays, safetyAt: safety?.at || 0,
   };
 }
 
 // 수집 기록 한 개의 결과 행 (결과 보기)
-export async function dailyDbRun(id) {
+export async function dailyDbRun(id, full = false) {
   const e = await readJson(`local/dailyDb/${keyPath(String(id || ""))}.json`);
   if (!e) throw new Error("그 수집 기록을 찾지 못했습니다");
+  if (full) return { ...runSummary(e), rows: (Array.isArray(e.rows) ? e.rows : []).filter(Boolean) }; // 엑셀 받기: 확장과 같은 행 그대로
   const rows = (Array.isArray(e.rows) ? e.rows : []).filter(Boolean).map((r) => ({
     url: r.url || "", title: r.title || "", community: r.community || "", date: r.date || r.ts || null, car: r.car || "", year: r.year || "",
     category: r.category || "", kind: r.kind || "", summary: r.summary || "", views: r.views ?? null, ccount: r.ccount ?? null,
@@ -162,4 +172,11 @@ export async function streamFile(path, res, name) {
   res.set("Content-Disposition", `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(fname)}`);
   res.set("Cache-Control", "private, no-store");
   await new Promise((resolve, reject) => f.createReadStream().on("error", reject).on("end", resolve).pipe(res));
+}
+
+// 안전 우려 게시글 모음: 날짜 하나 또는 전체의 행 (엑셀 받기) · 확장이 계산해 올린 그대로
+export async function dailyDbSafety(dayKey) {
+  const s = await readJson("local/webSafety.json");
+  const days = Array.isArray(s?.days) ? s.days : [];
+  return { days: dayKey ? days.filter((d) => d.dayKey === dayKey) : days };
 }

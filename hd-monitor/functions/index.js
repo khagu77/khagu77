@@ -564,7 +564,11 @@ export const dailyDbIndex = onCall({ timeoutSeconds: 120, memory: "1GiB" }, wrap
 }));
 export const dailyDbRun = onCall({ timeoutSeconds: 60, memory: "512MiB" }, wrap(async (req) => {
   await requireUser(req);
-  return (await import("./src/dailyBackup.js")).dailyDbRun(req.data?.id);
+  return (await import("./src/dailyBackup.js")).dailyDbRun(req.data?.id, !!req.data?.full);
+}));
+export const dailyDbSafety = onCall({ timeoutSeconds: 60, memory: "512MiB" }, wrap(async (req) => {
+  await requireUser(req);
+  return (await import("./src/dailyBackup.js")).dailyDbSafety(req.data?.day || "");
 }));
 // 파일 받기: /api/daily-file?path=…&name=… · Authorization: Bearer <로그인 토큰>
 export const dailyDbFile = onRequest({ timeoutSeconds: 300, memory: "512MiB", invoker: "public" }, async (req, res) => {
