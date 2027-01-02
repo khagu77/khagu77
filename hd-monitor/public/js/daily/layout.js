@@ -276,10 +276,10 @@
       }
     }
     let rowMode = null;
+    const pxW = (c) => (c.canvas && c.canvas.width ? c.canvas.width : c.cssWidth * (c.dpr || 1));
+    const pxH = (c) => (c.canvas && c.canvas.height ? c.canvas.height : c.cssHeight * (c.dpr || 1));
+    const ink = (c) => Math.min(pxW(c), (c.inkWidth || pxW(c)) + Math.round(6 * (c.dpr || 1)));
     if (!chosen.fits && visuals.body && n >= 2) {
-      const pxW = (c) => (c.canvas && c.canvas.width ? c.canvas.width : c.cssWidth * (c.dpr || 1));
-      const pxH = (c) => (c.canvas && c.canvas.height ? c.canvas.height : c.cssHeight * (c.dpr || 1));
-      const ink = (c) => Math.min(pxW(c), (c.inkWidth || pxW(c)) + Math.round(6 * (c.dpr || 1)));
       for (const sc of [SCALES[1], 0.42, 0.38]) {
         const two = comments.slice(0, 2).map((c) => {
           const ePx = CSS_PX_EMU / (c.dpr || 1);
@@ -315,6 +315,22 @@
         if (body.h <= avail) { bodyFirst = { cols: null, plan: { scale: sc, cs, body, avail, fits: true } }; break; }
         const cols = splitBody(visuals.body, { scale: sc, avail, cs }, y, hasImg, 2); // 본문은 두 단까지 (3단 금지 · 담당자 지적)
         if (cols && cols.plan.scale >= sc * 0.999) { cols.plan.cs = cs; bodyFirst = { cols, plan: cols.plan }; break; }
+        // 위아래로 쌓으면 안 들어갈 때: 댓글 2개를 맨 아래 한 줄에 나란히 (긴 댓글 왼쪽 · 짧은 댓글은 그 옆으로 빼서)
+        //  댓글 높이가 긴 댓글 하나만큼만 들어 본문·댓글을 더 크게 (담당자 지적 2027-01-02 ioniq9owners No.7: 가독성)
+        if (n === 2) {
+          const order = cs[0].h >= cs[1].h ? [0, 1] : [1, 0];
+          const two = order.map((k) => { const c = comments[k]; const iw = ink(c); const w = iw * (CSS_PX_EMU / (c.dpr || 1)) * sc; return { idx: k, iw, w, h: (w * pxH(c)) / iw }; });
+          if (two[0].w + GAP + two[1].w <= G.xImgR - G.xText) {
+            const rowH = Math.max(two[0].h, two[1].h);
+            const availS = G.yBottom - rowH - GAP - y;
+            if (availS >= 1 * CM) {
+              const side = { two, rowH };
+              if (body.h <= availS && body.w <= G.xRight - G.xBody) { bodyFirst = { cols: null, side, plan: { scale: sc, cs: [], body, avail: availS, fits: true } }; break; }
+              const c2 = splitBody(visuals.body, { scale: sc, avail: availS, cs: [] }, y, hasImg, 2);
+              if (c2 && c2.plan.scale >= sc * 0.999) { c2.plan.cs = []; bodyFirst = { cols: c2, side, plan: c2.plan }; break; }
+            }
+          }
+        }
       }
       if (bodyFirst) chosen = bodyFirst.plan;
     }
@@ -358,11 +374,12 @@
       const crop = b.h > chosen.avail ? chosen.avail / b.h : 1;
       placements.push({ kind: "body", item: visuals.body, x: G.xBody, y, w: b.w, h: b.h * crop, crop });
     }
+    if (bodyFirst && bodyFirst.side) rowMode = bodyFirst.side;
     let imagesBottom = G.yBottom;
     if (rowMode) {
       let x = G.xText;
       rowMode.two.forEach((c, k) => {
-        const it = comments[k];
+        const it = comments[c.idx ?? k];
         placements.push({ kind: "comment", item: it, region: { y0: 0, y1: it.canvas && it.canvas.height ? it.canvas.height : Math.round(it.cssHeight * (it.dpr || 1)), w: c.iw }, x, y: G.yBottom - c.h, w: c.w, h: c.h });
         x += c.w + GAP;
       });
