@@ -52,7 +52,7 @@ export async function render(root, store) {
           ${!d.rules.length && !d.ex.length ? `<p class="hint">아직 없어요</p>` : ""}</div></div>
       <div class="card"><h3>🎓 자동 학습 메모 <span class="sub">수집 ${d.learned.length}건 · PPT ${d.pptL.length}건 · 댓글·사진 선택 ${d.pick.length}건</span>
         ${ed && learnHtml.length ? `<button class="btn sm ghost danger" id="pmClear" style="margin-left:8px">🗑 학습 메모 모두 지우기</button>` : ""}</h3>
-        <p class="hint" style="margin:4px 0 8px">결과 표·PPT 미리보기에서 담당자가 고친 사례예요. 다음 판정·작성 때 AI 가 같은 실수를 하지 않게 참고해요.</p>
+        <p class="hint" style="margin:4px 0 8px">결과 표·PPT 미리보기에서 담당자가 고친 사례예요. 다음 판정·작성 때 AI 가 같은 실수를 하지 않게 참고해요. <b>고칠 때마다 자동으로 쌓이고</b> 이 화면은 1분마다 새로 읽어요.</p>
         <div class="pm-list pm-scroll">${learnHtml.join("") || `<p class="hint">아직 없어요</p>`}</div></div>
       ${ed ? `<div class="ds-bar"><button class="btn primary" id="pmSave" ${del.length ? "" : "disabled"}>💾 저장 (수집 PC 로 보내기)</button><span class="hint">${del.length ? `지울 것 ${del.length}개 — 저장해야 수집 PC 에 가요` : "바뀐 것 없음"}</span></div>` : ""}`;
   }
@@ -78,5 +78,7 @@ export async function render(root, store) {
     }
   });
   await load();
-  return { cleanup: () => {} };
+  // 자동 학습은 수집 PC 에서 계속 쌓이니 1분마다 다시 읽음 (지울 것을 고르거나 규칙을 적는 중이면 건너뜀)
+  const timer = setInterval(() => { if (!root.isConnected) return clearInterval(timer); const tx = root.querySelector("#pmText"); if (del.length || (tx && tx.value.trim()) || document.hidden) return; load().catch(() => {}); }, 60e3);
+  return { cleanup: () => clearInterval(timer) };
 }
