@@ -1515,7 +1515,7 @@ async function freeName(saveDir, fileName, pairSuffixes = []) {
 }
 
 // 고른 저장 폴더에 쓰고(못 쓰면 다운로드 폴더로) 저장한 위치 글자를 돌려준다
-async function saveFile(saveDir, fileName, bytes, type) {
+async function saveFile(saveDir, fileName, bytes, type, overwrite = false) {
   if (saveDir) {
     try {
       const fh = await saveDir.getFileHandle(fileName, { create: true });
@@ -1526,6 +1526,15 @@ async function saveFile(saveDir, fileName, bytes, type) {
     } catch (e) {
       setSummary(`고른 폴더에 저장하지 못해 다운로드 폴더로 받습니다 (${e.message || e})`, "err");
     }
+  }
+  // 덮어쓰기(본 보고서): 크롬 다운로드로 같은 이름에 덮어씀
+  if (overwrite && chrome.downloads) {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    try {
+      await chrome.downloads.download({ url, filename: fileName, conflictAction: "overwrite", saveAs: false });
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return `다운로드 폴더/${fileName}`;
+    } catch {}
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([bytes], { type }));
@@ -1665,8 +1674,8 @@ async function buildPptWork(opts = {}) {
     const totalRows = plan.all ? list.length : plan.total;
     const bytes = await Pptx.build(template, { dateText: `${y}.${pad(m)}.${pad(d)}`, items: list, startNo, totalRows });
     const name = ($("#fileName").value.trim() || "{날짜}_현대차 온라인 이슈 보고서").replace("{날짜}", `${String(y).slice(2)}${pad(m)}${pad(d)}`);
-    // 다시 받아도 덮어쓰지 않음: 이름 (1), (2) … (시스템 작성본도 같은 번호로)
-    const fileName = await freeName(saveDir, `${name.replace(/[<>:"/\\|?*]/g, "_")}.pptx`, ["_시스템 작성본"]);
+    // 본 보고서는 같은 이름에 계속 덮어씀 (담당자 요청 2027-01-02: 시스템 작성본이 원본 역할을 하니 (1), (2) 사본 안 만듦)
+    const fileName = `${name.replace(/[<>:"/\\|?*]/g, "_")}.pptx`;
     const size = `${list.length}건, ${(bytes.length / 1024 / 1024).toFixed(1)}MB`;
     // 저장 끝: 소요 시간(캡처·요약 시작부터 PPT 저장까지)·예상 AI 비용과 함께 완료 알림
     const done = async (where, sz) => {
@@ -1696,10 +1705,10 @@ async function buildPptWork(opts = {}) {
       pptSnapshots.unshift({ at: Date.now(), fileName, items: ready.map((it) => ({ key: normUrl(it.fields.url || it.row.url), no: it.no, cafe: it.row.cafe || "", car: it.row.car || "", title: String(it.row.title || "").slice(0, 80), fields: { ...it.fields }, pics: ((list.find((l) => l.no === it.no) || {}).pictures || []).map((p) => ({ kind: p.kind, k: p.k, x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h) })) })) });
       await chrome.storage.local.set({ pptSnapshots: pptSnapshots.slice(0, 30) });
     } catch {}
-    const where = await saveFile(saveDir, fileName, bytes, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    const where = await saveFile(saveDir, fileName, bytes, "application/vnd.openxmlformats-officedocument.presentationml.presentation", true);
     // 시스템 원본을 한 부 더 (담당자가 PowerPoint 에서 고친 뒤에도 비교할 수 있게, 이 파일은 고치지 않고 둠)
     try {
-      await saveFile(saveDir, fileName.replace(/\.pptx$/i, "_시스템 작성본.pptx"), bytes, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+      await saveFile(saveDir, fileName.replace(/\.pptx$/i, "_시스템 작성본.pptx"), bytes, "application/vnd.openxmlformats-officedocument.presentationml.presentation", true);
     } catch {}
     // 데일리 DB 에 그날 PPT 로 보관 (주간 보고서 바탕). 나눠 쓴(1인용) PPT 는 일부로 표시
     try {
