@@ -51,7 +51,7 @@ export async function render(root, store) {
   root.innerHTML = `<div id="prBody"><div class="card"><p class="hint">보관된 PPT 를 읽는 중…</p></div></div>`;
   const body = root.querySelector("#prBody");
   let idx = null, days = [], day = null, details = [], files = null, urls = [], err = "", tools = null;
-  const open = new Set([0]);
+  const shut = new Set(); // 접은 카드 (기본은 모두 펼침 · 담당자 요청 2027-01-02)
 
   async function load(date) {
     try {
@@ -62,7 +62,7 @@ export async function render(root, store) {
       if (!days.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 PPT 가 없어요.</p></div>`; return; }
       day = days.find((x) => x.date === date) || days[0];
       for (const u of urls) URL.revokeObjectURL(u);
-      urls = []; details = []; files = null; err = ""; open.clear(); open.add(0);
+      urls = []; details = []; files = null; err = ""; shut.clear();
       drawHead(true);
       const [T, blob, prog, prefs] = await Promise.all([loadTools(), cachedFile(store.be, day.f.file, day.f.name),
         store.be.dailyDbFile("idb/pptProgress.json", "pptProgress.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null),
@@ -342,7 +342,7 @@ export async function render(root, store) {
 
   const f2 = (label, v, cls = "") => `<div class="pr-f ${cls}"><span>${label}</span><div>${v || `<span class="hint">-</span>`}</div></div>`;
   function card(x, i) {
-    const on = open.has(i);
+    const on = !shut.has(i);
     const lv = x.level ? `<b class="${LV[x.level] || ""}">${esc(x.level)}</b>` : "";
     return `<div class="card pr-card ${on ? "on" : ""}" data-i="${i}">
       <div class="pr-ch" data-tg="${i}"><b class="pr-no">No.${x.no}</b><b>${esc(x.code)} · ${esc(x.cafe)}</b>${on ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="cl-url">${esc(x.url.replace(/^https?:\/\//, ""))} ↗</a>` : `<span class="pr-sum1">${esc(x.short || x.title)}</span>`}<span class="pr-tg">${on ? "접기 ▴" : "펼치기 ▾"}</span></div>
@@ -423,9 +423,9 @@ export async function render(root, store) {
     const z = t.closest("[data-zoom]");
     if (z) { zoom(z.dataset.zoom, +z.dataset.i, +(z.dataset.k || 0), z.dataset.kind); return; }
     const tg = t.closest("[data-tg]");
-    if (tg && !t.closest("a")) { const i = +tg.dataset.tg; open.has(i) ? open.delete(i) : open.add(i); redraw(); return; }
-    if (t.closest("#prOpenAll")) { details.forEach((_, i) => open.add(i)); redraw(); return; }
-    if (t.closest("#prCloseAll")) { open.clear(); redraw(); return; }
+    if (tg && !t.closest("a")) { const i = +tg.dataset.tg; shut.has(i) ? shut.delete(i) : shut.add(i); redraw(); return; }
+    if (t.closest("#prOpenAll")) { shut.clear(); redraw(); return; }
+    if (t.closest("#prCloseAll")) { details.forEach((_, i) => shut.add(i)); redraw(); return; }
     if (t.closest("#prDirPick")) { SaveDir.pick("ppt").then((h) => { dirName = h.name; drawDir(); toast(`저장 위치: ${h.name}`, "ok"); }).catch((err) => { if (err && err.name !== "AbortError") toast(`폴더를 고르지 못했어요: ${err.message}`, "err"); }); return; }
     const ls = t.closest("#prLearnSave");
     if (ls) {
