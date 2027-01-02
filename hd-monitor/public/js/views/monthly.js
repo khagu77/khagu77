@@ -244,11 +244,10 @@ export async function render(root, store) {
       <div class="page-head"><div><h1><span class="wk-ico">📈</span>월간 실적 보고</h1>
         <p>지난달 보고서를 틀로, 보고일까지의 일일동향 엑셀에서 차종·카테고리·채널을 집계해요. 확장 프로그램과 같은 규칙이에요.</p></div></div>
       <div class="card cl-note">🧩 숫자·개요·주요 이슈는 확장에서 써 둔 이 달 초안에서 시작해요. 여기서 고친 뒤 ⑤ 만들기를 누르면 <b>수집 PC 가 고친 값 그대로</b> 만들어 저장해요 (확장 1.10.202~).${Object.keys(edit).length ? ` <b class="mo-edited">✎ 고친 칸 ${Object.keys(edit).length}개 — 만들기 때 보내요</b>` : ""}</div>
-      <div class="pr-top">
-        <div class="card"><h3>① 보고 월 · 보고일</h3>
-          <div class="wk-when"><input type="month" class="input" id="moMonth" value="${ymKey(y, m)}"><button class="btn sm" id="moPrev">◀ 지난달</button><button class="btn sm" id="moNext">다음 달 ▶</button><button class="btn sm ghost" id="moNow">📍 지금 보고 월</button></div>
-          <p style="margin:10px 0 4px">보고일 <span class="mo-rdate${late ? " late" : ""}">${fmt(end)} ${dlab}</span>${(idx.moOverride || {})[ymKey(y, m)] ? ` <span class="hint">(특정일 기준 요청)</span>` : ""}${isDone ? ` <span class="badge b-daily">작성함</span>` : ""}</p>
-          <p class="hint">기간 ${fmt(start)} ~ ${fmt(end)} · 매월 25일(주말·휴일이면 바로 전 근무일)</p></div>
+      <div class="pr-top mo-top">
+        <div class="card"><h3>① 보고 월 · 보고일 <span class="mo-rdate${late ? " late" : ""}">${fmt(end)} ${dlab}</span>${(idx.moOverride || {})[ymKey(y, m)] ? ` <span class="hint">(특정일 기준 요청)</span>` : ""}${isDone ? ` <span class="badge b-daily">작성함</span>` : ""}</h3>
+          <div class="wk-when"><input type="month" class="input" id="moMonth" value="${ymKey(y, m)}"><button class="btn sm" id="moPrev">◀ 지난달</button><button class="btn sm" id="moNext">다음 달 ▶</button><button class="btn sm ghost" id="moNow">📍 지금 보고 월</button><div class="mo-rinfo"><div class="hint" title="매월 25일 (주말·휴일이면 바로 전 근무일)">기간 ${fmt(start)} ~ ${fmt(end)}</div></div></div>
+          </div>
         <div class="card"><h3>틀 · 집계 자료</h3><p class="hint" style="margin-top:8px;line-height:1.7">
           ${tpl ? `📎 틀: <b>${esc(tpl.entry.name)}</b>${tpl.info.period ? ` (${esc(tpl.info.period)})` : ""}` : loading ? "읽는 중…" : "📎 틀: 없음"}<br>
           ${st ? `📊 일일동향 엑셀: <b>${esc(st.xl.name)}</b><br>✅ 게시글 ${fmtNum(st.total)}건 집계 (${esc(st.basis)}) · 차량 화재/급발진 ${st.fires.length}건${st.lost ? ` · ⚠ 카테고리 표에 없는 불만구분 ${st.lost}건` : ""}` : ""}
