@@ -59,7 +59,7 @@ function heartbeat(msg) {
   const now = Date.now();
   if (now - lastBeat < 15000) return;
   lastBeat = now;
-  chrome.storage.local.set({ runHeartbeat: { at: now, owner: RUN_OWNER, msg: String(msg || "").slice(0, 120), n: (state.rows || []).length, range: state.range ? { start: +new Date(state.range.start), end: +new Date(state.range.end) } : null } }).catch(() => {});
+  chrome.storage.local.set({ runHeartbeat: { at: now, owner: RUN_OWNER, msg: String(msg || "").slice(0, 120), n: (state.rows || []).length, done: (state.progress && state.progress.done) || 0, total: (state.progress && state.progress.total) || 0, range: state.range ? { start: +new Date(state.range.start), end: +new Date(state.range.end) } : null } }).catch(() => {});
 }
 
 // 다른 탭에서 수집 중인지 (진행 신호가 10분 안에 있었으면 수집 중으로 본다)

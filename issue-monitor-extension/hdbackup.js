@@ -387,7 +387,7 @@ const HdBackup = (() => {
     const c = await conf();
     if (!c.on || !c.token || !c.webCmd) return;
     liveAt = Date.now();
-    await api(c, { op: "live", live: hb ? { running: true, at: hb.at, msg: hb.msg || "", n: hb.n || 0, range: hb.range || null } : { running: false, at: Date.now() } }).catch(() => {});
+    await api(c, { op: "live", live: hb ? { running: true, at: hb.at, msg: hb.msg || "", n: hb.n || 0, done: hb.done || 0, total: hb.total || 0, range: hb.range || null } : { running: false, at: Date.now() } }).catch(() => {});
   }
   function onBeat(hb) {
     clearTimeout(liveTimer);
