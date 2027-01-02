@@ -12,15 +12,55 @@ const rank = (e) => (e.partial ? 0 : 4) + (e.kind === "system" ? 0 : 2);
 const LV = { 주의: "lv-a", 경고: "lv-b", 심각: "lv-c" };
 let toolsReady = null;
 const loadTools = () => toolsReady || (toolsReady = (async () => {
-  for (const src of ["/js/daily/zip.js", "/js/daily/pptread.js"]) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => { toolsReady = null; no(new Error("PPT 읽기 도구를 불러오지 못했어요")); }; document.head.append(sc); });
-  return { Zip: window.Zip, PptRead: window.PptRead };
+  for (const src of ["/js/daily/zip.js", "/js/daily/pptread.js", "/js/daily/imageproc.js", "/js/daily/layout.js"]) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => { toolsReady = null; no(new Error("PPT 읽기 도구를 불러오지 못했어요")); }; document.head.append(sc); });
+  return { Zip: window.Zip, PptRead: window.PptRead, ImageProc: window.ImageProc, Layout: window.Layout };
 })());
 const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
+
+// 확장 보관 JSON 풀기 ({$blob} → Blob · {$u8} → 바이트)
+function unpack(v) {
+  if (Array.isArray(v)) return v.map(unpack);
+  if (v && typeof v === "object") {
+    if (typeof v.$blob === "string") { const b = Uint8Array.from(atob(v.$blob), (c) => c.charCodeAt(0)); return new Blob([b], { type: v.type || "image/png" }); }
+    if (typeof v.$u8 === "string") return Uint8Array.from(atob(v.$u8), (c) => c.charCodeAt(0));
+    if (typeof v.$date === "number") return new Date(v.$date);
+    const o = {}; for (const k of Object.keys(v)) o[k] = unpack(v[k]); return o;
+  }
+  return v;
+}
+const normUrl = (u) => String(u || "").replace(/^https?:\/\/(m\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
+// 확장 ppt/app.js processCaptures 그대로 (제목은 줄 간격 그대로 · 길게 나눠 찍은 본문은 이어 붙임 · 영상은 테두리 잘라냄)
+async function processCaptures(IP, cap) {
+  const v = { header: null, body: null, comments: [], images: [] };
+  const dpr = cap.dpr;
+  if (cap.header) v.header = IP.compactText(await IP.toBitmap(cap.header), dpr, { collapse: false });
+  if (cap.body) {
+    let bodyBlob = cap.body;
+    if (Array.isArray(cap.body)) {
+      const parts = [];
+      for (const b of cap.body) if (b) parts.push(await IP.toBitmap(b));
+      const W = Math.max(...parts.map((p) => p.width)), H = parts.reduce((s, p) => s + p.height, 0);
+      const c = new OffscreenCanvas(W, H); const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+      let y = 0; for (const p of parts) { g.drawImage(p, 0, y); y += p.height; }
+      bodyBlob = await c.convertToBlob({ type: "image/png" });
+    }
+    v.body = IP.compactText(await IP.toBitmap(bodyBlob), dpr);
+  }
+  for (const b of cap.comments || []) v.comments.push(b ? IP.compactText(await IP.toBitmap(b), dpr) : null);
+  for (const [i, b] of (cap.images || []).entries()) {
+    if (!b) { v.images.push(null); continue; }
+    const im = IP.photo(await IP.toBitmap(b), dpr, !!(cap.imagesOriginal || [])[i]);
+    v.images.push(cap.info && cap.info.images && cap.info.images[i] && cap.info.images[i].video ? IP.trimBorders(im) : im);
+  }
+  for (const x of [v.header, v.body, ...v.comments, ...v.images]) if (x) x.url = await IP.previewUrl(x.canvas);
+  return v;
+}
 
 export async function render(root, store) {
   root.innerHTML = `<div id="prBody"><div class="card"><p class="hint">보관된 PPT 를 읽는 중…</p></div></div>`;
   const body = root.querySelector("#prBody");
-  let idx = null, days = [], day = null, details = [], files = null, urls = [], err = "";
+  let idx = null, days = [], day = null, details = [], files = null, urls = [], err = "", tools = null;
   const open = new Set([0]);
 
   async function load(date) {
@@ -34,7 +74,11 @@ export async function render(root, store) {
       for (const u of urls) URL.revokeObjectURL(u);
       urls = []; details = []; files = null; err = ""; open.clear(); open.add(0);
       drawHead(true);
-      const [T, blob] = await Promise.all([loadTools(), cachedFile(store.be, day.f.file, day.f.name)]);
+      const [T, blob, prog, prefs] = await Promise.all([loadTools(), cachedFile(store.be, day.f.file, day.f.name),
+        store.be.dailyDbFile("idb/pptProgress.json", "pptProgress.json").then((b) => b.text()).then((t) => unpack(JSON.parse(t))).catch(() => null),
+        store.be.dailyDbFile("local/layoutPrefs.json", "layoutPrefs.json").then((b) => b.text()).then((t) => JSON.parse(t)).catch(() => null)]);
+      window.LayoutPrefs = prefs && typeof prefs === "object" && !Array.isArray(prefs) ? prefs : {};
+      tools = T;
       try {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         files = await T.Zip.read(bytes);
@@ -45,8 +89,21 @@ export async function render(root, store) {
           for (const pc of x.view.pics) pc.url = toUrl(pc);
           x.imgs = [...x.view.pics].sort((a, b) => a.x - b.x || a.y - b.y);
         }
+        // 확장이 작성할 때 찍어 둔 캡처 전부 (제목·본문·댓글·첨부 이미지) 가 있으면 확장처럼 골라 보기
+        const byUrl = new Map(((prog && prog.items) || []).filter((p) => p && p.cap).map((p) => [normUrl(p.url), p]));
+        for (const x of details) {
+          const p = byUrl.get(normUrl(x.url));
+          if (!p) continue;
+          try {
+            x.vis = await processCaptures(T.ImageProc, p.cap);
+            for (const v of [x.vis.header, x.vis.body, ...x.vis.comments, ...x.vis.images]) if (v) urls.push(v.url);
+            x.info = p.cap.info || p.info || {};
+            x.sel = p.sel ? { header: p.sel.header !== false, body: p.sel.body !== false, comments: new Set(p.sel.comments || []), images: new Set(p.sel.images || []) } : { header: true, body: true, comments: new Set(), images: new Set() };
+          } catch (e) { console.warn("캡처 읽기 실패", e); }
+        }
       } catch { err = "PPT 를 읽지 못했어요 (받기로 열어 보세요)"; }
       drawHead(false);
+      requestAnimationFrame(() => paint(body));
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">읽지 못했어요: ${esc(e.message)}</p></div>`; }
   }
 
@@ -84,20 +141,71 @@ export async function render(root, store) {
         ${f2("조회수", esc(x.views))}${f2("댓글수", esc(x.commentCount))}
         ${f2(`본문 요약 <small>${[...(x.body || "")].length}자</small>`, esc(x.body), "w")}${f2(`댓글 반응 <small>${[...(x.reaction || "")].length}자</small>`, esc(x.reaction), "w")}
         ${f2("요약표 내용", esc(x.short))}${f2("신규/중복", esc(x.duplicate))}${f2("입고/운행지역", esc(x.region))}${f2("집중관리고객", esc(x.focus))}
-        <div class="pr-f w"><span>캡처 <small>${(x.imgs || []).length}장</small></span><div class="pr-thumbs">${x.imgs && x.imgs.length ? x.imgs.map((im, k) => `<button class="pr-th" data-zoom="img" data-i="${i}" data-k="${k}" title="눌러서 크게 · ${esc(im.name)}"><img src="${im.url}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">캡처 그림 없음</span>`}</div></div>
-      </div><div class="pr-side"><button class="pr-slidebtn" data-zoom="slide" data-i="${i}" title="눌러서 크게 보기">${slideHtml(x.view)}</button><p class="hint">실제 PPT 에 앉혀진 모양 · 누르면 크게</p></div></div>` : ""}
+        ${x.vis ? shots(x, i) : `<div class="pr-f w"><span>캡처 <small>${(x.imgs || []).length}장</small></span><div class="pr-thumbs">${x.imgs && x.imgs.length ? x.imgs.map((im, k) => `<button class="pr-th" data-zoom="img" data-i="${i}" data-k="${k}" title="눌러서 크게 · ${esc(im.name)}"><img src="${im.url}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">캡처 그림 없음</span>`}</div></div>`}
+      </div><div class="pr-side"><button class="pr-slidebtn" data-zoom="slide" data-i="${i}" title="눌러서 크게 보기">${slideHtml(x.view, x)}</button><p class="hint">${x.vis ? "고른 캡처로 실제 PPT 배치 규칙대로 · 누르면 크게" : "실제 PPT 에 앉혀진 모양 · 누르면 크게"}</p></div></div>` : ""}
     </div>`;
   }
+  // 확장 카드와 같은 캡처 고르기: 제목·본문 / 댓글(추천 2개 체크) / 첨부 이미지 · 바꾸면 오른쪽 미리보기에 바로
+  function shots(x, i) {
+    const v = x.vis;
+    const shot = (kind, k, it, label, on) => it ? `<div class="pr-shot ${on ? "" : "off"}"><label><input type="checkbox" data-pick="${kind}" data-i="${i}" data-k="${k}" ${on ? "checked" : ""}> ${esc(label)}</label><button class="pr-th" data-zoom="cap" data-i="${i}" data-kind="${kind}" data-k="${k}" title="눌러서 크게"><img src="${it.url}" alt=""></button></div>` : "";
+    const cm = (x.info.comments || []).map((c, n) => (v.comments[n] ? shot("comment", c.index, v.comments[n], `${c.hasSticker ? "[이모티콘] " : ""}${String(c.text || "").slice(0, 40)}`, x.sel.comments.has(c.index)) : "")).join("");
+    const im = v.images.map((it, n) => shot("image", n, it, `이미지 ${n + 1}`, x.sel.images.has(n))).join("");
+    const hb = shot("header", 0, v.header, "제목", x.sel.header) + shot("body", 0, v.body, "본문", x.sel.body);
+    return `<div class="pr-f w pr-shots">
+      ${hb ? `<h4>제목·본문 캡처</h4><div class="pr-shotrow">${hb}</div>` : ""}
+      ${cm ? `<h4>댓글 캡처 <small>(대댓글·작성자 댓글 제외 · 추천 2개 체크됨 · ${x.sel.comments.size}개 고름)</small></h4><div class="pr-shotrow">${cm}</div>` : ""}
+      ${im ? `<h4>본문 첨부 이미지 <small>(${x.sel.images.size}장 고름)</small></h4><div class="pr-shotrow">${im}</div>` : ""}
+    </div>`;
+  }
+  // 확장 selectedVisuals 그대로
+  const selectedVisuals = (x) => {
+    const v = x.vis;
+    const ci = (x.info.comments || []).map((c, n) => [c.index, n]).filter(([c]) => x.sel.comments.has(c)).map(([, n]) => n);
+    return { header: x.sel.header ? v.header : null, body: x.sel.body ? v.body : null, comments: ci.map((n) => v.comments[n]).filter(Boolean), images: [...x.sel.images].sort((a, b) => a - b).map((n) => v.images[n]).filter(Boolean) };
+  };
+  // 확장 pictures() 와 같은 자리·크기·자르기 (배운 자르기 LayoutPrefs.crop 포함)
+  function placements(x) {
+    const { placements: pl } = tools.Layout.layout(selectedVisuals(x));
+    return pl.map((p) => {
+      let sy = 0, sh = p.item.canvas.height, sw = p.item.canvas.width, sx = 0, px = p.x, py = p.y, w = p.w, h = p.h;
+      if (p.region) { sy = p.region.y0; sh = p.region.y1 - p.region.y0; sw = p.region.w; h = (p.w * sh) / sw; }
+      else if (p.crop && p.crop < 1) { sh = Math.floor(sh * p.crop); h = (p.w * sh) / sw; }
+      const cr = ((window.LayoutPrefs || {}).crop || {})[p.kind];
+      if (cr && (p.kind === "header" || p.kind === "image") && cr.l + cr.r < 0.6 && cr.t + cr.b < 0.6) {
+        const nsx = sx + sw * cr.l, nsy = sy + sh * cr.t, nsw = sw * (1 - cr.l - cr.r), nsh = sh * (1 - cr.t - cr.b);
+        if (nsw > 10 && nsh > 10) { px += w * cr.l; py += h * cr.t; w *= 1 - cr.l - cr.r; h *= 1 - cr.t - cr.b; sx = nsx; sy = nsy; sw = nsw; sh = nsh; }
+      }
+      return { kind: p.kind, src: p.item.canvas, sx, sy, sw, sh, x: px, y: py, w, h };
+    });
+  }
+  // 그림 칸(canvas)에 실제로 그리기 (미리보기·크게 보기 둘 다)
+  function paint(el) {
+    for (const cv of el.querySelectorAll("canvas[data-pl]")) {
+      const [i, k] = cv.dataset.pl.split(":").map(Number);
+      const p = (details[i] && details[i].pl || [])[k];
+      if (!p) continue;
+      const r = cv.getBoundingClientRect();
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+      const g = cv.getContext("2d"); g.imageSmoothingQuality = "high";
+      g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(p.src, p.sx, p.sy, p.sw, p.sh, 0, 0, cv.width, cv.height);
+    }
+  }
   // 슬라이드 한 장을 PPT 에 앉혀진 그대로 (위치·크기는 슬라이드 비율, 글자 크기는 슬라이드 폭 기준)
-  function slideHtml(v) {
+  function slideHtml(v, x) {
     if (!v) return "";
+    const edit = x && x.vis && tools;
+    if (edit) x.pl = placements(x);
+    const i = x ? details.indexOf(x) : -1;
     const X = (n) => `${(n / v.W) * 100}%`, Y = (n) => `${(n / v.H) * 100}%`;
     const fs = (pt) => `${((pt || 10) / (v.W / 12700)) * 100}cqw`;
     const para = (p) => `<div style="text-align:${p.algn === "ctr" ? "center" : p.algn === "r" ? "right" : "left"}">${p.runs.map((r) => `<span style="font-size:${fs(r.sz)};${r.b ? "font-weight:700;" : ""}${r.color ? `color:${r.color};` : ""}">${esc(r.t)}</span>`).join("") || "&nbsp;"}</div>`;
     const texts = v.texts.map((t) => `<div class="sl-t" style="left:${X(t.x)};top:${Y(t.y)};width:${X(t.w)};height:${Y(t.h)};${t.fill ? `background:${t.fill};` : ""}${t.line ? `border:1px solid ${t.line};` : ""}">${t.paras.map(para).join("")}</div>`).join("");
     const tables = v.tables.map((tb) => { const tot = tb.cols.reduce((a, b) => a + b, 0) || 1;
       return `<table class="sl-tb" style="left:${X(tb.x)};top:${Y(tb.y)};width:${X(tb.w)}"><colgroup>${tb.cols.map((c) => `<col style="width:${(c / tot) * 100}%">`).join("")}</colgroup>${tb.rows.map((r) => `<tr style="height:${((r.h / v.W) * 100).toFixed(3)}cqw">${r.cells.filter((c) => !c.skip).map((c) => `<td${c.span > 1 ? ` colspan="${c.span}"` : ""}${c.rowSpan > 1 ? ` rowspan="${c.rowSpan}"` : ""} style="${c.fill ? `background:${c.fill};` : ""}">${c.paras.map(para).join("")}</td>`).join("")}</tr>`).join("")}</table>`; }).join("");
-    const pics = v.pics.map((p) => { const cw = 1 - p.crop.l - p.crop.r, ch = 1 - p.crop.t - p.crop.b;
+    const pics = edit ? x.pl.map((p, k) => `<div class="sl-p" style="left:${X(p.x)};top:${Y(p.y)};width:${X(p.w)};height:${Y(p.h)}"><canvas data-pl="${i}:${k}" style="width:100%;height:100%;display:block"></canvas></div>`).join("") : v.pics.map((p) => { const cw = 1 - p.crop.l - p.crop.r, ch = 1 - p.crop.t - p.crop.b;
       return `<div class="sl-p" style="left:${X(p.x)};top:${Y(p.y)};width:${X(p.w)};height:${Y(p.h)}"><img src="${p.url}" alt="" style="width:${(100 / (cw || 1)).toFixed(2)}%;height:${(100 / (ch || 1)).toFixed(2)}%;left:${(-p.crop.l / (cw || 1) * 100).toFixed(2)}%;top:${(-p.crop.t / (ch || 1) * 100).toFixed(2)}%"></div>`; }).join("");
     return `<div class="sl" style="aspect-ratio:${v.W}/${v.H}">${texts}${tables}${pics}</div>`;
   }
@@ -105,25 +213,35 @@ export async function render(root, store) {
   function zoom(kind, i, k) {
     const x = details[i];
     if (!x) return;
-    const imgs = x.imgs || [];
+    let imgs = x.imgs || [];
+    if (kind === "cap") {
+      const v = x.vis;
+      imgs = [v.header, v.body, ...v.comments, ...v.images].filter(Boolean);
+      const want = k; const kd = arguments[3];
+      const it = kd === "header" ? v.header : kd === "body" ? v.body : kd === "image" ? v.images[want] : v.comments[(x.info.comments || []).findIndex((c) => c.index === want)];
+      k = Math.max(0, imgs.indexOf(it)); kind = "img";
+    }
     const box = document.createElement("div");
     box.className = "pr-zoom";
     const show = () => {
-      box.innerHTML = `<div class="pr-zin ${kind}"><button class="pr-zx" title="닫기 (Esc)">✕</button>${kind === "slide" ? `<div class="pr-zslide">${slideHtml(x.view)}</div><p class="pr-zcap">No.${x.no} · ${esc(x.title)}</p>` : `<img src="${imgs[k].url}" alt=""><p class="pr-zcap">No.${x.no} 캡처 ${k + 1} / ${imgs.length}${imgs.length > 1 ? " · ← → 로 넘기기" : ""}</p>`}</div>`;
+      box.innerHTML = `<div class="pr-zin ${kind}"><button class="pr-zx" title="닫기 (Esc)">✕</button>${kind === "slide" ? `<div class="pr-zslide">${slideHtml(x.view, x)}</div><p class="pr-zcap">No.${x.no} · ${esc(x.title)}</p>` : `<img src="${imgs[k].url}" alt=""><p class="pr-zcap">No.${x.no} 캡처 ${k + 1} / ${imgs.length}${imgs.length > 1 ? " · ← → 로 넘기기" : ""}</p>`}</div>`;
     };
     show();
+    requestAnimationFrame(() => paint(box));
     const close = () => { box.remove(); removeEventListener("keydown", key); };
     const key = (e) => { if (e.key === "Escape") close(); if (kind === "img" && imgs.length > 1 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { k = (k + (e.key === "ArrowRight" ? 1 : imgs.length - 1)) % imgs.length; show(); } };
     box.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".pr-zx")) close(); });
     addEventListener("keydown", key);
     document.body.append(box);
   }
-  const redraw = () => { const el = body.querySelector("#prCards"); if (el) el.innerHTML = details.map(card).join(""); };
+  const redraw = () => { const el = body.querySelector("#prCards"); if (el) { el.innerHTML = details.map(card).join(""); requestAnimationFrame(() => paint(el)); } };
+  // 카드 한 장만 다시 (고르기를 바꿨을 때)
+  const redrawCard = (i) => { const el = body.querySelector(`.pr-card[data-i="${i}"]`); if (!el) return; const y = scrollY; el.outerHTML = card(details[i], i); const n = body.querySelector(`.pr-card[data-i="${i}"]`); requestAnimationFrame(() => { paint(n); scrollTo(0, y); }); };
 
   body.addEventListener("click", (e) => {
     const t = e.target;
     const z = t.closest("[data-zoom]");
-    if (z) { zoom(z.dataset.zoom, +z.dataset.i, +(z.dataset.k || 0)); return; }
+    if (z) { zoom(z.dataset.zoom, +z.dataset.i, +(z.dataset.k || 0), z.dataset.kind); return; }
     const tg = t.closest("[data-tg]");
     if (tg && !t.closest("a")) { const i = +tg.dataset.tg; open.has(i) ? open.delete(i) : open.add(i); redraw(); return; }
     if (t.closest("#prOpenAll")) { details.forEach((_, i) => open.add(i)); redraw(); return; }
@@ -131,7 +249,16 @@ export async function render(root, store) {
     const g = t.closest("[data-file]");
     if (g) busy(g, async () => { try { save(await cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.name); } catch (err) { toast(err.message, "err"); } });
   });
-  body.addEventListener("change", (e) => { if (e.target.id === "prDay") load(e.target.value); });
+  body.addEventListener("change", (e) => {
+    if (e.target.id === "prDay") { load(e.target.value); return; }
+    const pk = e.target.closest("[data-pick]");
+    if (pk) {
+      const x = details[+pk.dataset.i]; const kind = pk.dataset.pick, k = +pk.dataset.k;
+      if (kind === "header" || kind === "body") x.sel[kind] = pk.checked;
+      else { const set = kind === "comment" ? x.sel.comments : x.sel.images; pk.checked ? set.add(k) : set.delete(k); }
+      redrawCard(+pk.dataset.i);
+    }
+  });
   await load();
   return { cleanup: () => { for (const u of urls) URL.revokeObjectURL(u); } };
 }
