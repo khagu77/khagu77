@@ -233,6 +233,14 @@ function workNow() {
   }
   return null;
 }
+function monthlyFrameWin() {
+  try {
+    const f = $("#monthlyFrame");
+    return f && f.getAttribute("src") ? f.contentWindow : null;
+  } catch {
+    return null;
+  }
+}
 function weeklyFrameWin() {
   try {
     const f = $("#weeklyFrame");
@@ -4812,6 +4820,15 @@ async function webAct() {
     const date = params.get("wk") || "", keys = (params.get("keys") || "").split(",").filter(Boolean), off = (params.get("off") || "").split(",").filter(Boolean);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !keys.length) return webActDone("웹에서 보낸 주·글이 올바르지 않음");
     return webJob("weekly", win.WeeklyBridge, () => win.WeeklyBridge.webBuild({ date, keys, off }));
+  }
+  if (op === "monthly") {
+    // 웹 '월간 실적 보고 만들기' (1.10.202~): 웹에서 고친 숫자·개요·이슈 그대로 (원하면 AI 로 쓰고 · 사이트 수치 새로 읽고) → 만들어 저장
+    showTab("monthly");
+    const win = await frameReady(monthlyFrameWin, "MonthlyBridge", "monthlyReady");
+    if (!win) return webActDone("월간 실적 보고 화면을 열지 못함");
+    const { webMoReq: req } = await chrome.storage.local.get("webMoReq");
+    if (!req || req.id !== WEB_ACT || !/^\d{4}-\d{2}$/.test(req.ym || "")) return webActDone("웹에서 보낸 보고 월이 올바르지 않음");
+    return webJob("monthly", win.MonthlyBridge, () => win.MonthlyBridge.webBuild(req));
   }
   const entry = (await dbList()).find((e) => e && String(e.id) === String(runId));
   if (!entry) return webActDone("그 수집 기록이 이 PC 데일리 DB 에 없음");

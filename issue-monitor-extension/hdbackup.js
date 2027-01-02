@@ -419,7 +419,7 @@ const HdBackup = (() => {
     try {
       const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
       const { liveRun: lr } = await chrome.storage.local.get("liveRun");
-      const pptBusy = !!(lr && (lr.kind === "ppt" || lr.kind === "weekly") && lr.running && Date.now() - lr.at < 2 * 60e3); // 웹 요청 PPT 작성 중 (1.10.197~)
+      const pptBusy = !!(lr && (lr.kind === "ppt" || lr.kind === "weekly" || lr.kind === "monthly") && lr.running && Date.now() - lr.at < 2 * 60e3); // 웹 요청 PPT 작성 중 (1.10.197~)
       const busy = !!(hb && Date.now() - hb.at < 10 * 60 * 1000) || pptBusy;
       const { cmd, fast } = await api(c, { op: "cmd", busy });
       fastUntil = fast ? Date.now() + 30e3 : 0; // 웹 수집 화면을 누가 보고 있으면 4초마다 (1.10.194~)
@@ -432,10 +432,11 @@ const HdBackup = (() => {
           await chrome.tabs.create({ url, active: false });
           result = "수집 화면을 열어 시작함";
         }
-      } else if (cmd.op === "pick" || cmd.op === "addUrl" || cmd.op === "ppt" || cmd.op === "weekly") {
+      } else if (cmd.op === "pick" || cmd.op === "addUrl" || cmd.op === "ppt" || cmd.op === "weekly" || cmd.op === "monthly") {
         // 웹에서 '보고 필요 다시 고르기' · '글 추가' (1.10.195~): 수집 화면을 열어 그 기록으로 하고, 끝나면 결과를 알림
         if (busy) result = "수집 중이라 하지 않음 (끝난 뒤 다시 눌러 주세요)";
         else {
+          if (cmd.op === "monthly") await chrome.storage.local.set({ webMoReq: { id: cmd.id, ym: String(cmd.ym || ""), draft: cmd.draft || null, ai: !!cmd.ai, sites: !!cmd.sites } }); // 월간 초안은 길어서 주소 대신 저장소로 (1.10.202~)
           const q = new URLSearchParams({ webact: cmd.id, wop: cmd.op, run: String(cmd.runId || ""), url: String(cmd.url || ""), wk: String(cmd.week || ""), keys: (Array.isArray(cmd.keys) ? cmd.keys : []).join(","), off: (Array.isArray(cmd.off) ? cmd.off : []).join(",") });
           await chrome.tabs.create({ url: `${chrome.runtime.getURL("app.html")}?${q}`, active: false });
           result = "수집 PC 에서 하는 중…";

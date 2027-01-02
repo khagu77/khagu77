@@ -1016,6 +1016,7 @@ async function loadDraft() {
   $("#ov2").value = d ? d.ov2 || "" : "";
   $("#issues").value = d ? d.issues || "" : "";
   aiOut = (d && d.aiOut) || null;
+  if (d && typeof d.aiNote === "string") $("#aiRequest").value = d.aiNote;
   applyAutoCounts();
   renderExtras();
   updateLens();
@@ -1164,6 +1165,7 @@ async function saveDraft() {
   d.fireNotes = $("#fireNotes").value;
   d.fireNotesAuto = fireNotesAuto;
   d.aiOut = aiOut;
+  d.aiNote = $("#aiRequest").value; // AI 참고 메모 (웹에서도 씀 · 1.10.202~)
   await kvSet(draftKey(), d);
 }
 // 번외 보고 건수 합계 → '번외 추가 요청 보고 (회)' 자동 입력 (담당자 요청 2026-11-13)
@@ -1432,8 +1434,9 @@ async function ensureSaveDir() {
     showWhere();
   } catch {}
 }
-async function build() {
-  await ensureSaveDir(); // 버튼 누른 직후에 (늦으면 브라우저가 폴더 창을 막음)
+async function build(opts = {}) {
+  const auto = !!opts.auto; // 웹 요청 (1.10.202~): 묻지 않고 · 폴더 창 없이 · 끝 알림 창 없이
+  if (!auto) await ensureSaveDir(); // 버튼 누른 직후에 (늦으면 브라우저가 폴더 창을 막음)
   const t0 = Date.now(); // 데일리 DB 월간 '소요' 칸 (PPT 만들기 시간)
   if (!ctx || !ctx.tpl) return setSummary("지난달 월간 실적 보고 PPT 를 먼저 넣어 주세요", "err");
   if (!stats) await loadStats();
@@ -1446,7 +1449,7 @@ async function build() {
   if (!ov2.length) missing.push("2페이지 개요");
   if (!issues.length) missing.push("주요 이슈");
   for (const [id, , , label] of NUMS.map((x) => [...x, $(`#${x[0]}`).closest("label").firstChild.textContent.trim()])) if ($(`#${id}`).value === "") missing.push(label);
-  if (missing.length && !confirm(`아직 비어 있는 항목이 있습니다:\n- ${missing.join("\n- ")}\n\n비어 있는 개요·이슈는 지난달 문구가 그대로 남고, 빈 숫자는 지난달 숫자가 남습니다. 그래도 만들까요?`)) return;
+  if (missing.length && !auto && !confirm(`아직 비어 있는 항목이 있습니다:\n- ${missing.join("\n- ")}\n\n비어 있는 개요·이슈는 지난달 문구가 그대로 남고, 빈 숫자는 지난달 숫자가 남습니다. 그래도 만들까요?`)) return;
   const btn = $("#moBuild");
   btn.disabled = true;
   try {
@@ -1474,6 +1477,7 @@ async function build() {
     if (typeof CostLog !== "undefined") CostLog.addTime("monthly", ymKey(ctx.y, ctx.m), Date.now() - t0);
     const msg = `✅ 월간 실적 보고 저장 완료: ${where}`;
     setSummary(msg, "ok");
+    if (auto) return missing.length ? `${msg} · 비어 있던 ${missing.join("·")} 은 지난달 것이 남음` : msg;
     Celebrate.done(btn);
     Celebrate.ding();
     await Celebrate.after();
@@ -1484,6 +1488,50 @@ async function build() {
     btn.disabled = false;
   }
 }
+
+// 웹 '월간 실적 보고 만들기' (1.10.202~): 웹에서 고친 값 → 초안에 넣고 → (원하면) 사이트 수치 · AI 개요 → 만들기
+let moWorking = false;
+const AUTO_OF = { online: () => (onlineAuto = false), fire: () => (fireAuto = false), collect: () => (collectAuto = false), youtube: () => (ytAuto = false) };
+window.MonthlyBridge = {
+  isBusy: () => moWorking,
+  stop() {},
+  async webBuild({ ym, draft, ai, sites }) {
+    if (moWorking) return { ok: false, msg: "이미 월간 실적 보고 작성 중" };
+    moWorking = true;
+    try {
+      autoMonth = false;
+      xlOverride = null;
+      $("#moMonth").value = ym;
+      await refresh();
+      if (!ctx || !ctx.tpl) return { ok: false, msg: "지난달 월간 실적 보고 PPT(틀)가 이 PC 에 없음" };
+      if (!ctx.xl) return { ok: false, msg: "일일동향 엑셀이 이 PC 에 없음" };
+      await loadStats();
+      if (!stats) return { ok: false, msg: "이 기간을 집계하지 못함" };
+      if (draft && typeof draft === "object") {
+        for (const [id, k] of NUMS) if (draft[k] != null && /^\d*$/.test(String(draft[k]))) { $(`#${id}`).value = String(draft[k]); if (AUTO_OF[k]) AUTO_OF[k](); }
+        for (const id of ["ov1", "ov2", "issues", "fireNotes"]) if (typeof draft[id] === "string") $(`#${id}`).value = draft[id];
+        if (typeof draft.aiNote === "string") $("#aiRequest").value = draft.aiNote.split(/\n+/).map((x) => x.trim()).filter(Boolean).join(" · "); // 웹 'AI 참고 메모' → AI 가 가장 먼저 반영하는 요청 칸
+        if (typeof draft.fireNotes === "string") fireNotesAuto = false;
+        if (Array.isArray(draft.extras)) { extras = draft.extras.map((x) => ({ title: String(x.title || ""), date: String(x.date || ""), count: x.count == null ? "" : String(x.count), countAuto: !!x.countAuto })); applyAutoCounts(); renderExtras(); }
+        await saveDraft();
+      }
+      if (sites) {
+        if (collectAuto) await refreshSites("hd");
+        if (ytAuto) await refreshSites("yt");
+        await saveDraft();
+      }
+      if (ai) { await aiWrite(); await saveDraft(); }
+      const msg = await build({ auto: true });
+      return msg ? { ok: true, msg } : { ok: false, msg: String($("#summary").textContent || "만들지 못함").trim() };
+    } finally {
+      moWorking = false;
+    }
+  },
+  live() {
+    return { msg: String($("#summary").textContent || "").trim().slice(0, 160), done: 0, total: 0, items: [] };
+  },
+};
+window.monthlyReady = true;
 
 // 숫자 칸 3자리마다 콤마 (담당자 요청 2026-12-03). .value 로 읽으면 콤마 없는 숫자, 넣으면 콤마 붙여 보임
 function commaInput(el) {
