@@ -416,7 +416,10 @@ export async function collectCmd(req = {}, by = "") {
   if (end - start > 10 * 86400e3) throw new Error("수집 기간은 10일까지예요");
   const [pc, live] = await Promise.all([readJson(PC), readJson(LIVE)]);
   if (live && live.running && now - live.at < 10 * 60e3) throw new Error("수집 PC 가 지금 수집 중이에요");
-  const cmd = { id: `c${now}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: "start", start, end, at: now, by: clip(by, 40) };
+  // 이어서 작성할 데일리 DB 기록 · AI 판정 켜기/끄기 (확장 수집 화면과 같게 · 담당자 요청 2027-01-02)
+  const base = String(req.base || "");
+  if (base && (!/^[\w.:-]{1,60}$/.test(base) || !(await readJson(`local/dailyDb/${keyPath(base)}.json`)))) throw new Error("이어서 작성할 기록을 찾지 못했어요");
+  const cmd = { id: `c${now}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: "start", start, end, base, ai: req.ai !== false, at: now, by: clip(by, 40) };
   await putJson(CMD, cmd);
   return { ok: true, cmd, pcSeen: pc ? pc.at : 0 };
 }

@@ -493,7 +493,7 @@ function markNav(autoOpen = false) {
   const ind = $("#nav .nav-indicator");
   if (ind) {
     ind.style.opacity = on ? 1 : 0;
-    if (on) { ind.style.transform = `translateY(${on.offsetTop}px)`; ind.style.height = `${on.offsetHeight}px`; }
+    if (on) { ind.style.transform = `translateY(${on.offsetTop}px)`; ind.style.height = `${on.offsetHeight}px`; ind.style.left = `${on.offsetLeft}px`; ind.style.right = "auto"; ind.style.width = `${on.offsetWidth}px`; } // 일일동향 묶음 상자 안에서는 상자 안쪽 폭만큼
   }
 }
 

@@ -37,12 +37,13 @@ export async function render(root, store) {
 
   // ── 🖥 수집 PC: 상태 · 진행 · 시작/중지 (확장이 1분마다 요청을 가져감) ──
   let pc = null, pcTimer = 0, wasRunning = false;
+  const pcOpt = { base: "", ai: true }; // 이어서 작성 · AI 판정 (카드를 다시 그려도 고른 값 유지)
   const toLocal = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}초 전` : s < 3600 ? `${Math.round(s / 60)}분 전` : `${Math.round(s / 3600)}시간 전`; };
   // 기본 수집 기간: 확장 수집 화면과 같게 (전일 기준 시각 ~ 금일 기준 시각 · 근무일 보고서 모드면 오늘이 근무일일 때 직전 근무일부터)
   //  설정(기준 시각·근무 요일·휴일)은 수집 PC 확장이 올린 것 · 끝이 아직 안 왔으면 지금까지
   let dset = null;
-  store.be.dailySettings?.({ op: "get" }).then((r) => { dset = (r && r.settings) || null; const el = body.querySelector("#clPc"); if (el && !(document.activeElement && /clPc[SE]/.test(document.activeElement.id))) el.innerHTML = pcHtml(); }).catch(() => {});
+  store.be.dailySettings?.({ op: "get" }).then((r) => { dset = (r && r.settings) || null; const el = body.querySelector("#clPc"); if (el && !(document.activeElement && /clPc[SEB]/.test(document.activeElement.id))) el.innerHTML = pcHtml(); }).catch(() => {});
   function defRange() {
     const s = dset || {};
     const hm = (v) => { const m = String(v || "07:30").match(/^(\d{1,2}):(\d{2})/); return m ? [+m[1], +m[2]] : [7, 30]; };
@@ -75,7 +76,10 @@ export async function render(root, store) {
     } else if (ed) {
       h += `<label class="cl-rng">시작 <input class="input" type="datetime-local" id="clPcS" value="${toLocal(r.start)}"></label>
         <label class="cl-rng">끝 <input class="input" type="datetime-local" id="clPcE" value="${toLocal(r.end)}"></label>
-        <button class="btn primary cl-wide" id="clPcStart" ${online ? "" : "disabled"}>💰 ▶ 수집 시작</button>
+        <label class="cl-rng">이어서 작성 <select class="input" id="clPcB" title="고른 기록 뒤에 이어서 작성해요 (같은 게시물은 기존 것만 남김) · 시작은 그 기록이 끝난 때로 맞춰요">
+          <option value="">없음 (이번 수집만 새로 작성)</option>${((idx && idx.runs) || []).slice(0, 30).map((e) => `<option value="${esc(e.id)}" ${pcOpt.base === e.id ? "selected" : ""}>${dtm(e.finishedAt)} 수집 · ${fmtNum(e.count || 0)}건</option>`).join("")}</select></label>
+        <label class="cl-ai"><input type="checkbox" id="clPcAi" ${pcOpt.ai ? "checked" : ""}> AI(Claude)로 판정·요약 <span class="hint">끄면 키워드로만 고르고 '주요 내용'에 제목이 들어가요 (무료)</span></label>
+        <button class="btn primary cl-wide" id="clPcStart" ${online ? "" : "disabled"}>${pcOpt.ai ? "💰 " : ""}▶ 수집 시작</button>
         <button class="btn sm cl-wide" id="clPc3h" type="button">⏱ 최근 3시간 (시험용)</button>
         <p class="hint">기본은 확장과 같게 전일 ${esc((dset && (dset.rangeStartTime || dset.cutoffTime)) || "07:30")} ~ 금일 ${esc((dset && dset.cutoffTime) || "07:30")} · 수집할 곳은 확장에 저장된 선택 그대로${online ? "" : " · 수집 PC 가 연결돼야 시작할 수 있어요"}</p>`;
     }
@@ -87,7 +91,7 @@ export async function render(root, store) {
     if (!root.isConnected) return;
     try { pc = await store.be.dailyCollect({ op: "status" }); } catch { /* 잠깐 못 읽으면 다음에 */ }
     const el = body.querySelector("#clPc");
-    const focus = document.activeElement && el && el.contains(document.activeElement) && /clPc[SE]/.test(document.activeElement.id);
+    const focus = document.activeElement && el && el.contains(document.activeElement) && /clPc[SEB]/.test(document.activeElement.id);
     if (el && !focus) el.innerHTML = pcHtml();
     const running = !!(pc && pc.live && pc.live.running && (pc.now || Date.now()) - pc.live.at < 10 * 60e3);
     const bar = root.querySelector("#clLiveBar");
@@ -125,7 +129,7 @@ export async function render(root, store) {
     const isWait = (x) => !x.status || /^대기/.test(x.status);
     const waiting = src.filter(isWait);
     const srcSorted = [...active, ...src.filter((x) => !isWait(x) && !active.includes(x)).reverse()];
-    const scrollY = window.scrollY, pcFocus = document.activeElement && /clPc[SE]/.test(document.activeElement.id || "");
+    const scrollY = window.scrollY, pcFocus = document.activeElement && /clPc[SEB]/.test(document.activeElement.id || "");
     if (pcFocus) return; // 수집 PC 칸을 고치는 중엔 그리지 않음
     const wasOpen = body.querySelector("#clSrc")?.open;
     body.innerHTML = `
@@ -280,6 +284,18 @@ export async function render(root, store) {
     set(".cl-stat.yellow b", `${fmtNum(rows.filter((x) => x.highlight).length)}건`);
   }
 
+  body.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "clPcAi") { pcOpt.ai = t.checked; const b = body.querySelector("#clPcStart"); if (b) b.textContent = `${pcOpt.ai ? "💰 " : ""}▶ 수집 시작`; }
+    if (t.id === "clPcB") {
+      pcOpt.base = t.value;
+      // 확장과 같게: 시작을 그 기록이 끝난 때로
+      const bRun = ((idx && idx.runs) || []).find((x) => x.id === t.value);
+      const end = bRun && bRun.range ? bRun.range.end : bRun ? bRun.finishedAt : 0;
+      if (end) { const s = body.querySelector("#clPcS"), en = body.querySelector("#clPcE"); s.value = toLocal(end); if (!(new Date(en.value) > new Date(end))) { const n = new Date(); n.setSeconds(0, 0); en.value = toLocal(n); } }
+      t.blur();
+    }
+  });
   body.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("#clReload")) { idx = null; forget(); busy(t.closest("#clReload"), () => load()); return; }
@@ -315,8 +331,9 @@ export async function render(root, store) {
     if (ps) {
       const st = new Date(body.querySelector("#clPcS").value), en = new Date(body.querySelector("#clPcE").value);
       if (!(st < en)) { toast("시작이 끝보다 앞서야 해요", "err"); return; }
-      if (!confirm(`수집 PC 에서 ${dtm(st)} ~ ${dtm(en)} 수집을 시작할까요?\n(AI 비용이 들어요 · 수집할 곳은 확장에 저장된 선택 그대로)`)) return;
-      busy(ps, async () => { try { await store.be.dailyCollect({ op: "start", start: +st, end: +en }); toast("시작 요청을 보냈어요 — 수집 PC 가 곧 시작해요 (이 화면을 1분 넘게 열어 두면 몇 초 안에)", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
+      const bRun = pcOpt.base ? ((idx && idx.runs) || []).find((e) => e.id === pcOpt.base) : null;
+      if (!confirm(`수집 PC 에서 ${dtm(st)} ~ ${dtm(en)} 수집을 시작할까요?${bRun ? `\n이어서 작성: ${dtm(bRun.finishedAt)} 수집 ${fmtNum(bRun.count || 0)}건 뒤에` : ""}\n${pcOpt.ai ? "AI 판정·요약 (AI 비용이 들어요)" : "키워드로만 (무료)"} · 수집할 곳은 확장에 저장된 선택 그대로`)) return;
+      busy(ps, async () => { try { await store.be.dailyCollect({ op: "start", start: +st, end: +en, base: pcOpt.base, ai: pcOpt.ai }); toast("시작 요청을 보냈어요 — 수집 PC 가 곧 시작해요 (이 화면을 1분 넘게 열어 두면 몇 초 안에)", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
       return;
     }
     const pst = t.closest("#clPcStop");

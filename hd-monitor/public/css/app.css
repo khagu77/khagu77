@@ -3719,4 +3719,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 #content.nav-wait { opacity: .45; pointer-events: none; transition: opacity .15s; position: relative; }
 #content.nav-wait::before { content: "화면을 여는 중…"; position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 999px; background: rgba(15, 23, 42, .92); border: 1px solid rgba(56, 189, 248, .5); color: #e0f2fe; font-size: 13px; }
 /* 왼쪽 메뉴: 온라인 오전 일일동향 묶음 상자 (담당자 요청 2027-01-02) */
-.nav-box { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; padding: 6px; border-radius: 14px; border: 1px solid rgba(127, 150, 220, .28); background: rgba(127, 150, 220, .06); }
+.nav-box { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; padding: 6px 7px; border-radius: 14px; border: 1px solid rgba(127, 150, 220, .28); background: rgba(127, 150, 220, .06); }
+.nav-box a { margin: 0 3px; }
+.nav-box a:hover { transform: none; }
+.nav-indicator { transition: transform .45s var(--spring), height .3s var(--ease), left .3s var(--ease), width .3s var(--ease), opacity .2s; }
