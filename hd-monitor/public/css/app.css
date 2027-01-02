@@ -3603,3 +3603,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .mo-t tr.mo-sum td{font-weight:800;border-top:2px solid var(--line)}
 @media (max-width:1100px){.mo-nums{grid-template-columns:repeat(3,1fr)}.mo-2col,.mo-tbls{grid-template-columns:1fr}}
 @keyframes moLate{50%{opacity:.55}}
+
+.wk-tbl tr.wk-gap td{height:18px;padding:0;border:0;background:transparent!important}
+.wk-tbl tr.wk-sep td{border-top:2px solid rgba(127,150,220,.45);border-left:4px solid #7c3aed;font-size:13px;padding:7px 12px}
