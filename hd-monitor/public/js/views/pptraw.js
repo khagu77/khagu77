@@ -90,7 +90,9 @@ export async function render(root, store) {
           x.imgs = [...x.view.pics].sort((a, b) => a.x - b.x || a.y - b.y);
         }
         // 확장이 작성할 때 찍어 둔 캡처 전부 (제목·본문·댓글·첨부 이미지) 가 있으면 확장처럼 골라 보기
-        const byUrl = new Map(((prog && prog.items) || []).filter((p) => p && p.cap).map((p) => [normUrl(p.url), p]));
+        // 작성 기록 주소는 짧은 주소(naver.me)일 수 있어 글 주소·카페 주소 모두로 맞춤
+        const byUrl = new Map();
+        for (const p of ((prog && prog.items) || [])) if (p && p.cap) for (const u of [p.url, p.fields && p.fields.url, p.cap.info && p.cap.info.canonicalUrl, p.info && p.info.canonicalUrl]) if (u) byUrl.set(normUrl(u), p);
         for (const x of details) {
           const p = byUrl.get(normUrl(x.url));
           if (!p) continue;
