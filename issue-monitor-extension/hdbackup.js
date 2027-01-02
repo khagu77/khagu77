@@ -371,6 +371,28 @@ const HdBackup = (() => {
             const curDate = cur && /^(\d{2})(\d{2})(\d{2})/.test(cur.name || "") ? `20${cur.name.slice(0, 2)}-${cur.name.slice(2, 4)}-${cur.name.slice(4, 6)}` : "";
             if (!cur || !curDate || curDate <= m.date) await kvPut(db, "dtBase", { name: m.dt.name, bytes, at: Date.now() });
           }
+          if (m.wkfinal) {
+            // 웹에서 올린 주간 보고서 담당자 수정본 (1.10.201~): 확장 '주간 보고서 올리기 (최종본)'와 같게 그 주 기록의 최종본으로
+            const bytes = await fetchSave(c, m.id, "wkfinal", m.wkfinal.parts);
+            if (bytes.length !== m.wkfinal.size) throw new Error("주간 보고서 크기가 맞지 않음");
+            const hist = (await kvGet(db, "weeklyHistory")) || [];
+            let h = hist.find((x) => x.start === m.wkfinal.start && x.end === m.wkfinal.end);
+            if (!h) { h = { at: Date.now(), start: m.wkfinal.start, end: m.wkfinal.end, name: m.wkfinal.name, bytes, count: m.wkfinal.count || 0, where: "", uploaded: true }; hist.unshift(h); }
+            h.final = { name: m.wkfinal.name, bytes, at: Date.now(), count: m.wkfinal.count || 0, web: m.by || true };
+            await kvPut(db, "weeklyHistory", hist);
+            chrome.storage.local.set({ weeklyUpdatedAt: Date.now() }).catch(() => {});
+          }
+          if (m.wktpl) {
+            const bytes = await fetchSave(c, m.id, "wktpl", m.wktpl.parts);
+            if (bytes.length !== m.wktpl.size) throw new Error("주간 양식 크기가 맞지 않음");
+            await kvPut(db, "weeklyTemplate", { name: m.wktpl.name, bytes, at: Date.now(), web: m.by || true });
+          }
+          if (m.wkset) {
+            const set = {};
+            if (m.wkset.auto) set.weeklyAuto = { on: !!m.wkset.auto.on, time: m.wkset.auto.time || "16:00" }; // background 가 바뀐 것을 보고 알람을 다시 맞춤
+            if (m.wkset.name) set.weeklyFileName = m.wkset.name;
+            await chrome.storage.local.set(set);
+          }
           if (m.edit) await importEdit(c, db, m);
         } finally {
           db.close();
