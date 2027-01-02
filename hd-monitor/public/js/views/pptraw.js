@@ -39,7 +39,12 @@ export async function render(root, store) {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         files = await T.Zip.read(bytes);
         details = (await T.PptRead.read(bytes)).filter((x) => x.no);
-        for (const x of details) x.imgs = (await T.PptRead.slideImages(files, x.slide)).map((im) => { const u = URL.createObjectURL(new Blob([im.bytes], { type: im.type })); urls.push(u); return { ...im, url: u }; });
+        const toUrl = (im) => { const u = URL.createObjectURL(new Blob([im.bytes], { type: im.type })); urls.push(u); return u; };
+        for (const x of details) {
+          x.view = await T.PptRead.slideView(files, x.slide);
+          for (const pc of x.view.pics) pc.url = toUrl(pc);
+          x.imgs = [...x.view.pics].sort((a, b) => a.x - b.x || a.y - b.y);
+        }
       } catch { err = "PPT 를 읽지 못했어요 (받기로 열어 보세요)"; }
       drawHead(false);
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">읽지 못했어요: ${esc(e.message)}</p></div>`; }
@@ -79,13 +84,46 @@ export async function render(root, store) {
         ${f2("조회수", esc(x.views))}${f2("댓글수", esc(x.commentCount))}
         ${f2(`본문 요약 <small>${[...(x.body || "")].length}자</small>`, esc(x.body), "w")}${f2(`댓글 반응 <small>${[...(x.reaction || "")].length}자</small>`, esc(x.reaction), "w")}
         ${f2("요약표 내용", esc(x.short))}${f2("신규/중복", esc(x.duplicate))}${f2("입고/운행지역", esc(x.region))}${f2("집중관리고객", esc(x.focus))}
-      </div><div class="pr-imgs">${x.imgs && x.imgs.length ? x.imgs.map((im) => `<a href="${im.url}" target="_blank" rel="noopener" title="${esc(im.name)}"><img src="${im.url}" alt="${esc(im.name)}" loading="lazy"></a>`).join("") : `<p class="hint">슬라이드에 캡처 그림이 없어요.</p>`}</div></div>` : ""}
+        <div class="pr-f w"><span>캡처 <small>${(x.imgs || []).length}장</small></span><div class="pr-thumbs">${x.imgs && x.imgs.length ? x.imgs.map((im, k) => `<button class="pr-th" data-zoom="img" data-i="${i}" data-k="${k}" title="눌러서 크게 · ${esc(im.name)}"><img src="${im.url}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">캡처 그림 없음</span>`}</div></div>
+      </div><div class="pr-side"><button class="pr-slidebtn" data-zoom="slide" data-i="${i}" title="눌러서 크게 보기">${slideHtml(x.view)}</button><p class="hint">실제 PPT 에 앉혀진 모양 · 누르면 크게</p></div></div>` : ""}
     </div>`;
+  }
+  // 슬라이드 한 장을 PPT 에 앉혀진 그대로 (위치·크기는 슬라이드 비율, 글자 크기는 슬라이드 폭 기준)
+  function slideHtml(v) {
+    if (!v) return "";
+    const X = (n) => `${(n / v.W) * 100}%`, Y = (n) => `${(n / v.H) * 100}%`;
+    const fs = (pt) => `${((pt || 10) / (v.W / 12700)) * 100}cqw`;
+    const para = (p) => `<div style="text-align:${p.algn === "ctr" ? "center" : p.algn === "r" ? "right" : "left"}">${p.runs.map((r) => `<span style="font-size:${fs(r.sz)};${r.b ? "font-weight:700;" : ""}${r.color ? `color:${r.color};` : ""}">${esc(r.t)}</span>`).join("") || "&nbsp;"}</div>`;
+    const texts = v.texts.map((t) => `<div class="sl-t" style="left:${X(t.x)};top:${Y(t.y)};width:${X(t.w)};height:${Y(t.h)};${t.fill ? `background:${t.fill};` : ""}${t.line ? `border:1px solid ${t.line};` : ""}">${t.paras.map(para).join("")}</div>`).join("");
+    const tables = v.tables.map((tb) => { const tot = tb.cols.reduce((a, b) => a + b, 0) || 1;
+      return `<table class="sl-tb" style="left:${X(tb.x)};top:${Y(tb.y)};width:${X(tb.w)}"><colgroup>${tb.cols.map((c) => `<col style="width:${(c / tot) * 100}%">`).join("")}</colgroup>${tb.rows.map((r) => `<tr style="height:${((r.h / v.W) * 100).toFixed(3)}cqw">${r.cells.filter((c) => !c.skip).map((c) => `<td${c.span > 1 ? ` colspan="${c.span}"` : ""}${c.rowSpan > 1 ? ` rowspan="${c.rowSpan}"` : ""} style="${c.fill ? `background:${c.fill};` : ""}">${c.paras.map(para).join("")}</td>`).join("")}</tr>`).join("")}</table>`; }).join("");
+    const pics = v.pics.map((p) => { const cw = 1 - p.crop.l - p.crop.r, ch = 1 - p.crop.t - p.crop.b;
+      return `<div class="sl-p" style="left:${X(p.x)};top:${Y(p.y)};width:${X(p.w)};height:${Y(p.h)}"><img src="${p.url}" alt="" style="width:${(100 / (cw || 1)).toFixed(2)}%;height:${(100 / (ch || 1)).toFixed(2)}%;left:${(-p.crop.l / (cw || 1) * 100).toFixed(2)}%;top:${(-p.crop.t / (ch || 1) * 100).toFixed(2)}%"></div>`; }).join("");
+    return `<div class="sl" style="aspect-ratio:${v.W}/${v.H}">${texts}${tables}${pics}</div>`;
+  }
+  // 크게 보기 (떠 있는 창 · 바깥을 누르거나 Esc 로 닫기 · 좌우 화살표로 넘기기)
+  function zoom(kind, i, k) {
+    const x = details[i];
+    if (!x) return;
+    const imgs = x.imgs || [];
+    const box = document.createElement("div");
+    box.className = "pr-zoom";
+    const show = () => {
+      box.innerHTML = `<div class="pr-zin ${kind}"><button class="pr-zx" title="닫기 (Esc)">✕</button>${kind === "slide" ? `<div class="pr-zslide">${slideHtml(x.view)}</div><p class="pr-zcap">No.${x.no} · ${esc(x.title)}</p>` : `<img src="${imgs[k].url}" alt=""><p class="pr-zcap">No.${x.no} 캡처 ${k + 1} / ${imgs.length}${imgs.length > 1 ? " · ← → 로 넘기기" : ""}</p>`}</div>`;
+    };
+    show();
+    const close = () => { box.remove(); removeEventListener("keydown", key); };
+    const key = (e) => { if (e.key === "Escape") close(); if (kind === "img" && imgs.length > 1 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { k = (k + (e.key === "ArrowRight" ? 1 : imgs.length - 1)) % imgs.length; show(); } };
+    box.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".pr-zx")) close(); });
+    addEventListener("keydown", key);
+    document.body.append(box);
   }
   const redraw = () => { const el = body.querySelector("#prCards"); if (el) el.innerHTML = details.map(card).join(""); };
 
   body.addEventListener("click", (e) => {
     const t = e.target;
+    const z = t.closest("[data-zoom]");
+    if (z) { zoom(z.dataset.zoom, +z.dataset.i, +(z.dataset.k || 0)); return; }
     const tg = t.closest("[data-tg]");
     if (tg && !t.closest("a")) { const i = +tg.dataset.tg; open.has(i) ? open.delete(i) : open.add(i); redraw(); return; }
     if (t.closest("#prOpenAll")) { details.forEach((_, i) => open.add(i)); redraw(); return; }

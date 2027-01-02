@@ -53,7 +53,8 @@
       }
       const sr = all(pic, A, "srcRect")[0];
       const c = (a) => (sr ? num(sr, a) / 100000 : 0);
-      out.push({ name: nv ? nv.getAttribute("name") || "" : "", x, y, w, h, crop: { l: c("l"), t: c("t"), r: c("r"), b: c("b") } });
+      const blip = all(pic, A, "blip")[0]; // 웹 사본: 그림 파일을 찾으려고 연결 id 도 둠
+      out.push({ name: nv ? nv.getAttribute("name") || "" : "", x, y, w, h, crop: { l: c("l"), t: c("t"), r: c("r"), b: c("b") }, embed: blip ? blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed") || "" : "" });
     }
     return out;
   }
@@ -135,5 +136,52 @@
     return out.sort((a, b) => a.x - b.x || a.y - b.y);
   }
 
-  global.PptRead = { read, slideImages };
+  // 웹 사본: 슬라이드를 화면에 그대로 그리려고 꺼냄 (담당자 요청 2027-01-02: 미리보기는 실제 PPT 에 앉혀지는 모양으로)
+  //  { W, H, texts: [{x,y,w,h,paras:[{runs:[{t,b,sz,color}], algn}]}], tables: [{x,y,w,h,cols:[w], rows:[{h, cells:[{paras, fill, span, rowSpan, skip}]}]}], pics: [{x,y,w,h,crop,bytes,type}] }
+  async function slideView(files, slide) {
+    const pres = files.get("ppt/presentation.xml");
+    let W = 9906000, H = 6858000;
+    if (pres) { const d = new DOMParser().parseFromString(dec.decode(pres), "application/xml"); const sz = all(d, P, "sldSz")[0]; if (sz) { W = +sz.getAttribute("cx") || W; H = +sz.getAttribute("cy") || H; } }
+    const doc = new DOMParser().parseFromString(dec.decode(files.get(slide)), "application/xml");
+    const relsPath = slide.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels");
+    const byId = new Map();
+    if (files.has(relsPath)) for (const r of new DOMParser().parseFromString(dec.decode(files.get(relsPath)), "application/xml").getElementsByTagName("Relationship")) byId.set(r.getAttribute("Id"), r.getAttribute("Target"));
+    const num = (el, a) => Number(el && el.getAttribute(a)) || 0;
+    const box = (xf) => { const off = xf && kids(xf, A, "off")[0], ext = xf && kids(xf, A, "ext")[0]; return { x: num(off, "x"), y: num(off, "y"), w: num(ext, "cx"), h: num(ext, "cy") }; };
+    const color = (el) => { const c = el && all(el, A, "srgbClr")[0]; return c ? `#${c.getAttribute("val")}` : ""; };
+    const paras = (el) => all(el, A, "p").map((p) => {
+      const pPr = kids(p, A, "pPr")[0];
+      return { algn: pPr ? pPr.getAttribute("algn") || "" : "", runs: kids(p, A, "r").map((r) => { const rp = kids(r, A, "rPr")[0]; const fill = rp && kids(rp, A, "solidFill")[0]; return { t: all(r, A, "t").map((t) => t.textContent).join(""), b: rp && rp.getAttribute("b") === "1", sz: rp ? num(rp, "sz") / 100 : 0, color: color(fill) }; }) };
+    });
+    const texts = [];
+    for (const sp of all(doc, P, "sp")) {
+      const spPr = kids(sp, P, "spPr")[0];
+      const xf = spPr && kids(spPr, A, "xfrm")[0];
+      const tb = kids(sp, P, "txBody")[0];
+      if (!xf) continue;
+      const fill = spPr && kids(spPr, A, "solidFill")[0];
+      const ln = spPr && kids(spPr, A, "ln")[0];
+      texts.push({ ...box(xf), paras: tb ? paras(tb) : [], fill: color(fill), line: ln ? color(kids(ln, A, "solidFill")[0]) : "" });
+    }
+    const tables = [];
+    for (const gf of all(doc, P, "graphicFrame")) {
+      const tbl = all(gf, A, "tbl")[0];
+      if (!tbl) continue;
+      const b = box(kids(gf, P, "xfrm")[0]);
+      const cols = all(tbl, A, "gridCol").map((g) => num(g, "w"));
+      const rows = kids(tbl, A, "tr").map((tr) => ({ h: num(tr, "h"), cells: kids(tr, A, "tc").map((tc) => { const pr = kids(tc, A, "tcPr")[0]; const f = pr && kids(pr, A, "solidFill")[0]; return { paras: paras(tc), fill: color(f), span: +tc.getAttribute("gridSpan") || 1, rowSpan: +tc.getAttribute("rowSpan") || 1, skip: tc.getAttribute("hMerge") === "1" || tc.getAttribute("vMerge") === "1" }; }) }));
+      tables.push({ ...b, cols, rows });
+    }
+    const pics = [];
+    for (const p of readPics(doc)) {
+      const t = p.embed && byId.get(p.embed);
+      if (!t) continue;
+      const path = t.startsWith("/") ? t.slice(1) : `ppt/${t.replace(/^\.\.\//, "")}`;
+      const bytes = files.get(path);
+      if (bytes) pics.push({ ...p, bytes, type: /\.png$/i.test(path) ? "image/png" : "image/jpeg" });
+    }
+    return { W, H, texts, tables, pics };
+  }
+
+  global.PptRead = { read, slideImages, slideView };
 })(window);
