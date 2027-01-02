@@ -1,7 +1,7 @@
 // 온라인 이슈 모니터링 시스템과 결과 맞춤 (담당자 요청 2027-01-02)
 //  수집이 끝나면 이번 기간의 부정 이슈 행 + 끝까지 수집한 동호회·커뮤니티 목록을 시스템으로 보냄
 //  → 시스템은 같은 출처·같은 기간의 이슈 목록을 이 결과와 똑같이 맞추고 '📋 일일동향' 뱃지를 붙임
-//  설정(켜기·주소·토큰)은 이 파일이 따로 저장 (chrome.storage.local 'hdSync') · 토큰은 시스템 설정 → API 키 → 크롬 수집 도우미 토큰
+//  설정(켜기·주소·토큰)은 이 파일이 따로 저장 (chrome.storage.local 'hdSync') · 토큰은 시스템 설정 → API 키 → 📋 일일동향 확장 프로그램 → 전용 토큰 만들기
 const HdSync = (() => {
   const KEY = "hdSync";
   const DEF = { on: false, endpoint: "https://hd-issue-monitor.web.app/api/ingest", token: "" };
