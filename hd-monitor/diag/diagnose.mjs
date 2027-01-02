@@ -30,7 +30,7 @@ const PUB = path.resolve("../public");
 const br = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 const page = await br.newPage();
 page.on("pageerror", (e) => console.log(" R 화면 오류", String(e.message).slice(0, 160), String(e.stack || "").split("\n")[1] || ""));
-await page.route("http://w.local/**", (r) => { const u = new URL(r.request().url()); if (u.pathname === "/") return r.fulfill({ body: "<html><body></body></html>", contentType: "text/html" }); const p = path.join(PUB, u.pathname); r.fulfill({ body: fs.readFileSync(p), contentType: p.endsWith(".js") ? "text/javascript" : "application/octet-stream" }); });
+await page.route("http://w.local/**", (r) => { const u = new URL(r.request().url()); if (u.pathname === "/") return r.fulfill({ body: "<html><head><meta charset=\"utf-8\"></head><body></body></html>", contentType: "text/html; charset=utf-8" }); const p = path.join(PUB, u.pathname); r.fulfill({ body: fs.readFileSync(p), contentType: p.endsWith(".js") ? "text/javascript; charset=utf-8" : "application/octet-stream" }); });
 await page.exposeFunction("getF", (k) => files[k]);
 await page.goto("http://w.local/");
 const out = await page.evaluate(async () => {
