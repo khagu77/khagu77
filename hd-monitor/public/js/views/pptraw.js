@@ -48,8 +48,63 @@ import * as SaveDir from "../daily/savedir.js";
 import { processCaptures, selectedVisuals as selVis, placementsOf, picturesOf, buildRawFrom } from "../daily/build.js";
 
 export async function render(root, store) {
-  root.innerHTML = `<div id="prBody"><div class="card"><p class="hint">보관된 PPT 를 읽는 중…</p></div></div>`;
+  root.innerHTML = `<div id="prRun"></div><div id="prBody"><div class="card"><p class="hint">보관된 PPT 를 읽는 중…</p></div></div>`;
   const body = root.querySelector("#prBody");
+  const runBox = root.querySelector("#prRun");
+  // ── 수집 PC 에서 PPT·RAW 작성 (웹 요청 · 확장 1.10.197~): 수집 기록의 보고 필요(G열 +) 글만 캡처·AI 요약 → PPT·RAW 저장, 진행은 실시간
+  let runSel = "", live = null, wait = null, pollT = 0, gone = false;
+  try { const w = JSON.parse(sessionStorage.getItem("prWait") || "null"); if (w && Date.now() - w.at < 3 * 3600e3) wait = w; } catch { /* 없음 */ }
+  const pptOn = () => !!(live && live.running && Date.now() - live.at < 120e3);
+  function runDraw() {
+    if (!idx || gone) return;
+    const runs = (idx.runs || []).filter((r) => !r.solo && r.report > 0 && r.range).slice(0, 12);
+    if (!runSel || !runs.some((r) => r.id === runSel)) runSel = (runs[0] || {}).id || "";
+    const on = pptOn();
+    const label = (r) => `${dtm(r.range.start)} ~ ${dtm(r.range.end)} · 수집 ${fmtNum(r.count || 0)}건 · 보고 필요 ${fmtNum(r.report || 0)}건`;
+    const canSave = store.isEditor();
+    const its = (live && live.items) || [];
+    const okN = its.filter((x) => x.cls === "ok").length;
+    const pct = live && live.total ? Math.min(100, Math.round((live.done / live.total) * 100)) : 0;
+    runBox.innerHTML = `<div class="card pr-run"><div class="pr-bar" style="margin:0"><h3 style="white-space:nowrap">🖥 수집 PC 에서 PPT·RAW 작성</h3>
+        <div class="actions">${on ? (canSave ? `<button class="btn" id="prRunStop">■ 중지</button>` : "") : runs.length ? `<select class="input" id="prRunSel" ${wait ? "disabled" : ""}>${runs.map((r) => `<option value="${esc(r.id)}" ${r.id === runSel ? "selected" : ""}>${esc(label(r))}</option>`).join("")}</select>${canSave ? `<button class="btn primary" id="prRunGo" ${wait ? "disabled" : ""}>💰 작성 시작</button>` : ""}` : `<span class="hint">보고 필요 글이 있는 수집 기록이 없어요</span>`}</div></div>
+      ${on ? `<div class="cl-livebar" style="margin-top:10px"><div class="cl-prog${live.total ? "" : " ind"}"><i style="width:${live.total ? pct : 100}%"></i></div><span class="cl-spin"></span><b>PPT 작성 중 · ${live.total ? `${fmtNum(live.done)} / ${fmtNum(live.total)}건` : "준비 중"}${okN ? ` · 완료 ${okN}건` : ""}</b><small>수집 PC: ${esc(live.msg || "")}</small></div>`
+        : wait ? `<div class="cl-livebar wait" style="margin-top:10px"><span class="cl-spin"></span><b>작성 요청을 보냈어요</b> · 수집 PC 가 곧 시작해요</div>` : ""}
+      ${its.length && (on || wait) ? `<div class="tbl-wrap" style="margin-top:10px"><table class="tbl pr-runtbl"><thead><tr><th>No</th><th>차종 · 카페</th><th>제목</th><th>상태</th></tr></thead><tbody>${its.map((x) => `<tr class="${x.cls === "ok" ? "cl-done" : ""}"><td>${x.no ? `No.${x.no}` : "-"}</td><td>${esc(x.car)} · ${esc(x.cafe)}</td><td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</td><td><span class="st-badge ${x.cls === "ok" ? "st-done" : x.cls === "err" ? "st-fail" : /중|읽|캡처|요약/.test(x.status) ? "st-run" : ""}">${esc(x.status)}</span></td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${on || wait ? "" : `<p class="hint" style="margin:8px 0 0">고른 수집 기록의 보고 필요(G열 +) 글만 캡처·AI 요약 → 끝나면 PPT·RAW 저장. RAW 는 지난 RAW 파일에 연번을 이어 '현대자동차'·'제네시스' 시트로 나눠 그날 날짜 파일로 저장돼요. 끝나면 이 화면이 새 PPT 로 바뀌어요.</p>`}</div>`;
+  }
+  async function poll() {
+    clearTimeout(pollT);
+    if (gone) return;
+    const [st, lr] = await Promise.all([store.be.dailyCollect({ op: "status" }).catch(() => null), store.be.dailyCollect({ op: "liveRun" }).then((r) => r.run).catch(() => null)]);
+    live = lr && lr.kind === "ppt" ? lr : null;
+    if (wait && st) {
+      const last = st.last;
+      if (last && last.id === wait.id && last.final) {
+        toast(`수집 PC: ${last.result || "끝"}`, /못 함|못함/.test(last.result || "") ? "err" : "ok");
+        wait = null; sessionStorage.removeItem("prWait");
+        const reload = () => { if (!gone) { idx = null; load(); } };
+        reload(); setTimeout(reload, 60e3); // 새 PPT 가 보관함에 올라오는 데 1분쯤
+      } else if (Date.now() - wait.at > 3 * 3600e3) { wait = null; sessionStorage.removeItem("prWait"); }
+    }
+    runDraw();
+    if (pptOn() || wait) pollT = setTimeout(poll, pptOn() ? 5000 : 3000);
+  }
+  runBox.addEventListener("change", (e) => { if (e.target.id === "prRunSel") runSel = e.target.value; });
+  runBox.addEventListener("click", (e) => {
+    const go = e.target.closest("#prRunGo"), stop = e.target.closest("#prRunStop");
+    if (go) {
+      const r = (idx.runs || []).find((x) => x.id === runSel);
+      if (!r || !confirm(`이 수집 기록의 보고 필요 ${r.report}건으로 PPT·RAW 를 작성할까요?\n(수집 PC 에서 캡처·AI 요약 · AI 비용이 들어요)`)) return;
+      busy(go, async () => {
+        try {
+          const res = await store.be.dailyCollect({ op: "act", kind: "ppt", runId: runSel });
+          wait = { id: res.cmd.id, at: Date.now() }; sessionStorage.setItem("prWait", JSON.stringify(wait));
+          toast("수집 PC 에 PPT 작성을 보냈어요 — 곧 시작해요", "ok"); poll();
+        } catch (err) { toast(err.message, "err"); }
+      });
+    }
+    if (stop) busy(stop, async () => { try { await store.be.dailyCollect({ op: "stop" }); toast("중지를 보냈어요 — 지금 글까지만 끝내고 멈춰요", "ok"); poll(); } catch (err) { toast(err.message, "err"); } });
+  });
   let idx = null, days = [], day = null, details = [], files = null, urls = [], err = "", tools = null;
   const shut = new Set(); // 접은 카드 (기본은 모두 펼침 · 담당자 요청 2027-01-02)
 
@@ -59,6 +114,7 @@ export async function render(root, store) {
       const byDate = new Map();
       for (const e of idx.ppts || []) { if (!e.file) continue; if (!byDate.has(e.date)) byDate.set(e.date, []); byDate.get(e.date).push(e); }
       days = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, es]) => { es.sort((a, b) => rank(b) - rank(a) || b.at - a.at); return { date: d, es, f: es[0] }; });
+      runDraw();
       if (!days.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 PPT 가 없어요.</p></div>`; return; }
       day = days.find((x) => x.date === date) || days[0];
       for (const u of urls) URL.revokeObjectURL(u);
@@ -472,5 +528,6 @@ export async function render(root, store) {
     }
   });
   await load();
-  return { cleanup: () => { for (const u of urls) URL.revokeObjectURL(u); } };
+  poll();
+  return { cleanup: () => { gone = true; clearTimeout(pollT); for (const u of urls) URL.revokeObjectURL(u); } };
 }

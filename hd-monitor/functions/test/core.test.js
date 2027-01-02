@@ -1910,6 +1910,16 @@ test("수집 중 실시간 결과: 칸·길이 정리, 이상한 주소 버림",
   assert.equal(cleanLiveRun({ rows: Array(900).fill({}) }).rows.length, 600);
 });
 
+test("웹 PPT 작성 진행: 종류·글 칸 정리", async () => {
+  const { cleanLiveRun } = await import("../src/dailyBackup.js");
+  const r = cleanLiveRun({ kind: "ppt", running: true, msg: "처리 중… 2 / 5건", items: [{ no: 1, title: "제목", cafe: "투싼", car: "NX5", url: "javascript:x", status: "완료", cls: "ok", pics: [1] }, { cls: "<b>" }] });
+  assert.equal(r.kind, "ppt"); assert.equal(r.msg, "처리 중… 2 / 5건");
+  assert.deepEqual(Object.keys(r.items[0]).sort(), ["cafe", "car", "cls", "no", "status", "title", "url"]);
+  assert.equal(r.items[0].url, ""); assert.equal(r.items[0].cls, "ok"); assert.equal(r.items[1].cls, "");
+  assert.equal(cleanLiveRun({ kind: "evil" }).kind, "collect");
+  assert.equal(cleanLiveRun({ items: Array(90).fill({}) }).items.length, 60);
+});
+
 test("데일리 DB 웹 보관: 웹에서 뺀 글은 목록에서 빠짐", async () => {
   const { applyEdits } = await import("../src/dailyBackup.js");
   const rows = [{ url: "https://a/1" }, { url: "https://a/2" }, { url: "https://a/3" }];

@@ -172,7 +172,7 @@ export async function render(root, store) {
         <p>관심 동호회 · 자동차 커뮤니티의 현대차·제네시스 부정 이슈(품질·응대·결품) · 수집 기간 ${run.range ? `${dtm(run.range.start)} ~ ${dtm(run.range.end)}` : "-"}</p></div>
         <div class="actions"><select class="input" id="clRun" title="다른 수집 기록 보기">${opts}</select><button class="btn" id="clReload">↻ 다시 읽기</button></div></div>
       <div class="card cl-note cl-note2"><div>🧩 수집(네이버 읽기)은 로그인된 <b>수집용 PC 크롬의 일일동향 확장</b>이 해요. 오른쪽 🖥 수집 PC 에서 시작·중지하고 진행을 볼 수 있어요.
-        <span class="hint">이 기록: ${dtm(meta.finishedAt)} 수집 · ${meta.startedAt ? dur(meta.finishedAt - meta.startedAt) : "-"} · AI 비용 ${meta.costUsd ? `$${meta.costUsd.toFixed(2)}` : "-"}${meta.auto ? " · 자동" : ""}${meta.solo ? " · 1인용" : ""}${meta.workdayReport ? " · 근무일 합본" : ""}</span></div><button class="btn primary cl-xbig" id="clXlsx2" title="이 수집 기록을 일일동향 엑셀로 받기">📗 ${md(end)} 엑셀 받기</button></div>
+        <span class="hint">이 기록: ${dtm(meta.finishedAt)} 수집 · ${meta.startedAt ? dur(meta.finishedAt - meta.startedAt) : "-"} · AI 비용 ${meta.costUsd ? `$${meta.costUsd.toFixed(2)}` : "-"}${meta.auto ? " · 자동" : ""}${meta.solo ? " · 1인용" : ""}${meta.workdayReport ? " · 근무일 합본" : ""}</span></div>${store.isEditor() && !meta.solo && n((r) => r.report) ? `<button class="btn primary cl-xbig cl-pptgo" id="clPpt" title="이 기록의 보고 필요(G열 +) 글로 수집 PC 가 캡처·AI 요약 → PPT·RAW 저장">📄 보고 필요 ${fmtNum(n((r) => r.report))}건 PPT 작성</button>` : ""}</div>
       <div class="cl-stats">${card("부정 이슈", `${fmtNum(rows.length)}건`, "red")}${card("보고 필요", `${fmtNum(n((r) => r.report))}건`, "amber")}${cats.map(([c, k]) => card(`${CAT[c][0]} ${c}`, `${fmtNum(k)}건`)).join("")}${card("🟪 안전 우려", `${fmtNum(n(isSafetyRow))}건`, "violet")}${card("🟨 노란색", `${fmtNum(n((r) => r.highlight))}건`, "yellow")}</div>
       <div class="cl-grid">
         <div class="card cl-main">
@@ -302,6 +302,20 @@ export async function render(root, store) {
     if (tg && !tg.disabled) { toggle(tg); return; }
     const dl = t.closest(".cl-del");
     if (dl && !dl.disabled) { delRow(dl); return; }
+    const pg = t.closest("#clPpt");
+    if (pg) {
+      const k = (run.rows || []).filter((r) => r.report).length;
+      if (!confirm(`이 기록의 보고 필요 ${k}건으로 PPT·RAW 를 작성할까요?\n(수집 PC 에서 캡처·AI 요약 · AI 비용이 들어요 · PPT·RAW 작성 화면에서 진행을 볼 수 있어요)`)) return;
+      busy(pg, async () => {
+        try {
+          const r = await store.be.dailyCollect({ op: "act", kind: "ppt", runId });
+          sessionStorage.setItem("prWait", JSON.stringify({ id: r.cmd.id, at: Date.now() }));
+          toast("수집 PC 에 PPT 작성을 보냈어요 — PPT·RAW 작성 화면으로 가요", "ok");
+          location.hash = "#/pptraw";
+        } catch (err) { toast(err.message, "err"); }
+      });
+      return;
+    }
     const pk = t.closest("#clPick");
     if (pk) {
       if (!confirm("이 기록의 보고 필요를 수집 PC 가 AI 로 다시 골라요 (지금 표시는 바뀌어요 · AI 비용 조금). 할까요?")) return;
