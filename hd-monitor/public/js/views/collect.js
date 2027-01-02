@@ -50,7 +50,7 @@ export async function render(root, store) {
     const ed = store.isEditor();
     const r = defRange();
     let h = `<h3>🖥 수집 PC <span class="badge ${online ? "b-daily" : "b-neu"}">${online ? "연결됨" : "연결 안 됨"}</span></h3>
-      <p class="hint">${pc.pc ? `마지막 신호 ${ago(pc.pc.at)} · ${esc(pc.pc.client || "")}` : "아직 신호 없음 (확장 1.10.187 이상 필요)"}</p>`;
+      <p class="hint">${pc.pc ? `마지막 신호 ${ago(pc.pc.at)} · ${esc(pc.pc.client || "")}` : "아직 신호 없음 — 수집용 PC 의 일일동향 확장(1.10.188 이상) 설정에서 '이 PC 에서 웹 수집 요청 받기'를 켜 주세요"}</p>`;
     if (live) {
       h += `<div class="cl-live"><b>⏳ 수집 중 · ${fmtNum(live.n || 0)}건</b>${live.range ? `<small>${dtm(live.range.start)} ~ ${dtm(live.range.end)}</small>` : ""}<p class="hint">${esc(live.msg || "")} (${ago(live.at)})</p></div>`;
       if (ed) h += `<button class="btn cl-wide" id="clPcStop" ${pc.cmd && pc.cmd.op === "stop" ? "disabled" : ""}>⏹ 중지 (모은 데까지 정리)</button>`;

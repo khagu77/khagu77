@@ -251,7 +251,7 @@ export function createDemoBackend() {
       return { ...demoDaily().runs.find((r) => r.id === id), rows };
     },
     dailyDbEdit: async () => ({ ok: true }),
-    dailyCollect: async (d) => (d.op === "status" ? { now: Date.now(), pc: { at: Date.now() - 20e3, client: "daily 1.10.187", busy: false }, live: { running: true, at: Date.now() - 8e3, msg: "[12/40] 투싼 패밀리: 글 35개 확인", n: 17, range: { start: Date.now() - 86400e3, end: Date.now() } }, cmd: null, last: { op: "start", done: Date.now() - 300e3, result: "수집 화면을 열어 시작함", by: "데모" } } : { ok: true }),
+    dailyCollect: async (d) => (d.op === "status" ? { now: Date.now(), pc: { at: Date.now() - 20e3, client: "daily 1.10.188", busy: false }, live: { running: true, at: Date.now() - 8e3, msg: "[12/40] 투싼 패밀리: 글 35개 확인", n: 17, range: { start: Date.now() - 86400e3, end: Date.now() } }, cmd: null, last: { op: "start", done: Date.now() - 300e3, result: "수집 화면을 열어 시작함", by: "데모" } } : { ok: true }),
     dailyWebSave: async (d) => (d.op === "begin" ? { id: "w0000000000000demo", part: 3145728 } : d.op === "pending" ? { saves: [] } : { ok: true }),
     dailyDbFile: async (path) => { try { const r = await fetch(`/api/daily-file?path=${encodeURIComponent(path)}`); if (r.ok) return await r.blob(); } catch {} return new Blob(["demo"]); },
     kakaoUnlink: async () => { users[0].kakaoConnected = false; },
