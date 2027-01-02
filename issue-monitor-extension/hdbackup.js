@@ -234,6 +234,76 @@ const HdBackup = (() => {
     }
   }
 
+
+  // 웹(PPT·RAW 작성 화면)에서 만들어 저장한 PPT·RAW 가져오기 (담당자 요청 2027-01-02, 1분마다 · 1.10.177~)
+  //  PPT 작성 화면이 저장하는 것과 똑같이 넣음: 그날 시스템 작성본(DailyPpt) · 학습용 원본(pptSnapshots)
+  //   · RAW 이력(rawFile·rawHistory) · 다음 날 이어 붙일 RAW(rawLatest, 가장 최근 날짜일 때만) · 안전 우려용 최근 행(rawRecent)
+  //  넣은 뒤 서버에 알려 지우게 함 → 평소처럼 보관함에 올라감
+  let pullingSaves = false;
+  const kvGet = (db, k) => idbReq(db, (s) => s.get(k));
+  const kvPut = (db, k, v) => new Promise((resolve, reject) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
+  const kvDel = (db, k) => new Promise((resolve) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").delete(k); tx.oncomplete = () => resolve(); tx.onerror = () => resolve(); });
+  async function fetchSave(c, id, file, parts) {
+    const bufs = [];
+    for (let n = 0; n < parts; n++) {
+      const { b64: s } = await api(c, { op: "webSaveFile", id, file, n });
+      bufs.push(Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)));
+    }
+    const out = new Uint8Array(bufs.reduce((a, b) => a + b.length, 0));
+    let o = 0;
+    for (const b of bufs) { out.set(b, o); o += b.length; }
+    return out;
+  }
+  async function pullSaves() {
+    if (pullingSaves) return;
+    const c = await conf();
+    if (!c.on || !c.token || (await busyCollecting())) return;
+    pullingSaves = true;
+    try {
+      const { saves = [] } = await api(c, { op: "webSaves" });
+      for (const m of saves) {
+        const db = await idb();
+        try {
+          if (m.ppt) {
+            const bytes = await fetchSave(c, m.id, "ppt", m.ppt.parts);
+            if (bytes.length !== m.ppt.size) throw new Error("PPT 크기가 맞지 않음");
+            // DailyPpt.add 와 같게: 같은 날짜·같은 종류는 새것으로
+            const list = (await kvGet(db, "dailyPpts")) || [];
+            const e = { id: `${m.date}-system-${Date.now()}`, at: Date.now(), partial: !!m.ppt.partial, count: m.ppt.count || 0, date: m.date, kind: "system", name: m.ppt.name, size: bytes.length, web: m.by || true };
+            await kvPut(db, `dailyPpt:${e.id}`, bytes);
+            for (const x of list.filter((x) => x.date === e.date && x.kind === e.kind)) await kvDel(db, `dailyPpt:${x.id}`);
+            await kvPut(db, "dailyPpts", [e, ...list.filter((x) => !(x.date === e.date && x.kind === e.kind))]);
+            if (m.ppt.snapshot) {
+              const { pptSnapshots = [] } = await chrome.storage.local.get("pptSnapshots");
+              if (!pptSnapshots.some((x) => x && x.webId === m.id)) await chrome.storage.local.set({ pptSnapshots: [{ ...m.ppt.snapshot, webId: m.id }, ...pptSnapshots].slice(0, 30) });
+            }
+          }
+          if (m.raw) {
+            const bytes = await fetchSave(c, m.id, "raw", m.raw.parts);
+            if (bytes.length !== m.raw.size) throw new Error("RAW 크기가 맞지 않음");
+            const id = `raw-${Date.now()}`;
+            await kvPut(db, `rawFile:${id}`, bytes);
+            const old = (await kvGet(db, "rawHistory")) || [];
+            const hist = old.filter((x) => x.name !== m.raw.name);
+            hist.unshift({ id, at: Date.now(), name: m.raw.name, size: bytes.length, date: m.date, where: "웹에서 저장", detail: m.raw.detail || "", rows: m.raw.rows || 0, web: m.by || true });
+            await kvPut(db, "rawHistory", hist);
+            // 다음 날 이어 붙일 바탕: 이 날짜가 가장 최근일 때만 (지난 날짜를 다시 만든 것이면 그대로 둠)
+            if (!old.some((x) => x && x.date > m.date)) await kvPut(db, "rawLatest", { name: m.raw.name, bytes, savedAt: new Date().toLocaleString("ko-KR") });
+            if (Array.isArray(m.raw.recent)) { const all = (await kvGet(db, "rawRecent")) || {}; all[m.date] = m.raw.recent; await kvPut(db, "rawRecent", all); }
+          }
+        } finally {
+          db.close();
+        }
+        await api(c, { op: "webSaveDone", id: m.id });
+        await chrome.storage.local.set({ idbChangedAt: Date.now(), dailyPptUpdatedAt: Date.now() }); // 열린 화면 다시 읽기 · 30초 뒤 보관함에 올림
+      }
+    } catch (e) {
+      console.warn("웹에서 저장한 PPT·RAW 가져오기 실패", e);
+    } finally {
+      pullingSaves = false;
+    }
+  }
+
   // 미뤄 둔 차례: 백그라운드는 30초 쉬면 잠들기 때문에 일반 타이머 대신 크롬 알람으로 깨움 · 올릴 키는 세션 저장소에 적어 둠
   const NOW = "hd-backup-now", PEND = "hdBackupPending";
   async function schedule(ms, keys) {
@@ -264,7 +334,7 @@ const HdBackup = (() => {
     chrome.alarms.onAlarm.addListener((a) => {
       if (a.name === ALARM) run().catch(() => { running = false; });
       if (a.name === NOW) fire();
-      if (a.name === EDITS) pullEdits();
+      if (a.name === EDITS) { pullEdits(); pullSaves(); }
     });
   }
   chrome.runtime.onInstalled.addListener(() => schedule(0)); // 설치·업데이트하면 30초 뒤 처음부터
@@ -278,5 +348,5 @@ const HdBackup = (() => {
     return `${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "아직 완료 전"} · 보관 파일 ${n.toLocaleString()}개${s.err ? ` · 지난 시도 실패(다시 올리는 중): ${s.err}` : ""}`;
   }
 
-  return { start, run, statusText, pack, pullEdits };
+  return { start, run, statusText, pack, pullEdits, pullSaves };
 })();
