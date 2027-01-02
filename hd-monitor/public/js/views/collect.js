@@ -77,7 +77,7 @@ export async function render(root, store) {
       h += `<label class="cl-rng">시작 <input class="input" type="datetime-local" id="clPcS" value="${toLocal(r.start)}"></label>
         <label class="cl-rng">끝 <input class="input" type="datetime-local" id="clPcE" value="${toLocal(r.end)}"></label>
         <label class="cl-rng">이어서 작성 <select class="input" id="clPcB" title="고른 기록 뒤에 이어서 작성해요 (같은 게시물은 기존 것만 남김) · 시작은 그 기록이 끝난 때로 맞춰요">
-          <option value="">없음 (이번 수집만 새로 작성)</option>${((idx && idx.runs) || []).slice(0, 30).map((e) => `<option value="${esc(e.id)}" ${pcOpt.base === e.id ? "selected" : ""}>${dtm(e.finishedAt)} 수집 · ${fmtNum(e.count || 0)}건</option>`).join("")}</select></label>
+          <option value="">자동 (주말·공휴일 기록은 알아서 이어서)</option>${((idx && idx.runs) || []).slice(0, 30).map((e) => `<option value="${esc(e.id)}" ${pcOpt.base === e.id ? "selected" : ""}>${dtm(e.finishedAt)} 수집 · ${fmtNum(e.count || 0)}건</option>`).join("")}</select></label>
         <label class="cl-ai"><input type="checkbox" id="clPcAi" ${pcOpt.ai ? "checked" : ""}> AI(Claude)로 판정·요약 <span class="hint">끄면 키워드로만 고르고 '주요 내용'에 제목이 들어가요 (무료)</span></label>
         <button class="btn primary cl-wide" id="clPcStart" ${online ? "" : "disabled"}>${pcOpt.ai ? "💰 " : ""}▶ 수집 시작</button>
         <button class="btn sm cl-wide" id="clPc3h" type="button">⏱ 최근 3시간 (시험용)</button>
