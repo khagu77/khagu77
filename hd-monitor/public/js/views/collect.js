@@ -36,10 +36,23 @@ export async function render(root, store) {
   let pc = null, pcTimer = 0, wasRunning = false;
   const toLocal = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}초 전` : s < 3600 ? `${Math.round(s / 60)}분 전` : `${Math.round(s / 3600)}시간 전`; };
+  // 기본 수집 기간: 확장 수집 화면과 같게 (전일 기준 시각 ~ 금일 기준 시각 · 근무일 보고서 모드면 오늘이 근무일일 때 직전 근무일부터)
+  //  설정(기준 시각·근무 요일·휴일)은 수집 PC 확장이 올린 것 · 끝이 아직 안 왔으면 지금까지
+  let dset = null;
+  store.be.dailySettings?.({ op: "get" }).then((r) => { dset = (r && r.settings) || null; const el = body.querySelector("#clPc"); if (el && !(document.activeElement && /clPc[SE]/.test(document.activeElement.id))) el.innerHTML = pcHtml(); }).catch(() => {});
   function defRange() {
-    const last = (idx && idx.runs || []).find((e) => e.range);
-    const end = new Date(); end.setSeconds(0, 0);
-    const start = last && last.range.end < end - 60e3 && end - last.range.end <= 7 * 86400e3 ? new Date(last.range.end) : new Date(end - 86400e3);
+    const s = dset || {};
+    const hm = (v) => { const m = String(v || "07:30").match(/^(\d{1,2}):(\d{2})/); return m ? [+m[1], +m[2]] : [7, 30]; };
+    const [h, mi] = hm(s.cutoffTime), [sh, sm] = hm(s.rangeStartTime || s.cutoffTime);
+    const hol = new Set(String(s.holidays || "").split("\n").map((l) => l.trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/)).filter(Boolean).map((m) => `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`));
+    const days = String(s.workdays || "1,2,3,4,5").split(",").map(Number);
+    const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const work = (d) => days.includes(d.getDay()) && !hol.has(ymd(d));
+    const now = new Date(); now.setSeconds(0, 0);
+    let end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, mi, 0);
+    let start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, sh, sm, 0);
+    if (s.workdayReport !== false && work(now)) for (let i = 0; i < 7 && !work(start); i++) start = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1, sh, sm, 0);
+    if (end > now) end = now;
     return { start, end };
   }
   function pcHtml() {
@@ -60,7 +73,8 @@ export async function render(root, store) {
       h += `<label class="cl-rng">시작 <input class="input" type="datetime-local" id="clPcS" value="${toLocal(r.start)}"></label>
         <label class="cl-rng">끝 <input class="input" type="datetime-local" id="clPcE" value="${toLocal(r.end)}"></label>
         <button class="btn primary cl-wide" id="clPcStart" ${online ? "" : "disabled"}>💰 ▶ 수집 시작</button>
-        <p class="hint">시작은 지난 수집이 끝난 때부터 · 수집할 곳은 확장에 저장된 선택 그대로${online ? "" : " · 수집 PC 가 연결돼야 시작할 수 있어요"}</p>`;
+        <button class="btn sm cl-wide" id="clPc3h" type="button">⏱ 최근 3시간 (시험용)</button>
+        <p class="hint">기본은 확장과 같게 전일 ${esc((dset && (dset.rangeStartTime || dset.cutoffTime)) || "07:30")} ~ 금일 ${esc((dset && dset.cutoffTime) || "07:30")} · 수집할 곳은 확장에 저장된 선택 그대로${online ? "" : " · 수집 PC 가 연결돼야 시작할 수 있어요"}</p>`;
     }
     if (pc.last && pc.last.done) h += `<p class="hint">지난 요청: ${pc.last.op === "start" ? "시작" : "중지"} · ${esc(pc.last.result || "")} (${ago(pc.last.done)}${pc.last.by ? ` · ${esc(pc.last.by)}` : ""})</p>`;
     return h;
@@ -187,6 +201,12 @@ export async function render(root, store) {
     const h = t.closest("[data-run]");
     if (h) { e.preventDefault(); load(h.dataset.run); return; }
     if (t.closest("[data-only=report]")) { f.report = true; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (t.closest("#clPc3h")) {
+      const en = new Date(); en.setSeconds(0, 0);
+      body.querySelector("#clPcS").value = toLocal(en - 3 * 3600e3);
+      body.querySelector("#clPcE").value = toLocal(en);
+      return;
+    }
     const ps = t.closest("#clPcStart");
     if (ps) {
       const st = new Date(body.querySelector("#clPcS").value), en = new Date(body.querySelector("#clPcE").value);
