@@ -42,6 +42,7 @@ export function learnFromPpt(edited, mem = {}) {
   const t = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
   const learned = [...(mem.pptLearned || [])], exList = [...(mem.pptExamples || [])], samples = [...(mem.layoutSamples || [])];
   const items = [];
+  const delta = { learned: [], examples: [], samples: [] }; // 이번 수정본에서 새로 생긴 것만 (확장이 자기 기록에 합칠 때 씀)
   let diffs = 0, examples = 0;
   for (const e of edited) {
     const key = normUrl(e.url);
@@ -53,11 +54,13 @@ export function learnFromPpt(edited, mem = {}) {
       if (Object.keys(item.ch).length) {
         const i = learned.findIndex((x) => x.key === key); if (i >= 0) learned.splice(i, 1);
         learned.unshift({ key, at: Date.now(), cafe: orig.cafe || e.cafe, car: orig.car || e.code, title: orig.title || "", ch: item.ch, from: "PPT 수정본" });
+        delta.learned.push(learned[0]);
         diffs++;
       }
     } else {
       const i = exList.findIndex((x) => x.key === key); if (i >= 0) exList.splice(i, 1);
       exList.unshift({ key, at: Date.now(), car: e.code, kind: e.kind, title: e.title, short: e.short, spec: e.spec, level: e.level, region: e.region, body: e.body, reaction: e.reaction });
+      delta.examples.push(exList[0]);
       item.example = true; examples++;
     }
     // 이미지 배치 (확장 learnLayout 그대로)
@@ -92,6 +95,7 @@ export function learnFromPpt(edited, mem = {}) {
     item.layout = [...new Set(notes)];
     const i = samples.findIndex((x) => x.key === sample.key); if (i >= 0) samples.splice(i, 1);
     samples.unshift(sample);
+    delta.samples.push(sample);
   }
   const keep = samples.slice(0, 200);
   const prefs = layoutPrefsFrom(keep);
@@ -100,5 +104,5 @@ export function learnFromPpt(edited, mem = {}) {
   if (prefs.textScale) applied.push(`글자 캡처 크기 ${Math.round(prefs.textScale * 100)}%`);
   if (prefs.headerScale) applied.push(`제목 캡처 크기 ${Math.round(prefs.headerScale * 100)}%`);
   for (const [k, c] of Object.entries(prefs.crop)) applied.push(`${KIND_NAME[k]} 자르기(위 ${Math.round(c.t * 100)}%·아래 ${Math.round(c.b * 100)}%·왼 ${Math.round(c.l * 100)}%·오른 ${Math.round(c.r * 100)}%)`);
-  return { items, diffs, examples, pptLearned: learned.slice(0, 150), pptExamples: exList.slice(0, 60), layoutSamples: keep, layoutPrefs: prefs, applied };
+  return { items, diffs, examples, pptLearned: learned.slice(0, 150), pptExamples: exList.slice(0, 60), layoutSamples: keep, layoutPrefs: prefs, applied, delta };
 }

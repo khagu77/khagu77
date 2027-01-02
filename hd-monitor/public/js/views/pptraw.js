@@ -144,14 +144,15 @@ export async function render(root, store) {
     for (const [k, c] of Object.entries(lp.crop || {})) now.push(`${k === "header" ? "제목 캡처" : "첨부 사진"} 자르기(위 ${Math.round(c.t * 100)}%·아래 ${Math.round(c.b * 100)}%·왼 ${Math.round(c.l * 100)}%·오른 ${Math.round(c.r * 100)}%)`);
     const m = learnMem;
     let out = `<p class="hint" style="margin:8px 0 0">지금 적용 중인 배치 규칙: ${now.length ? `<b>${now.map(esc).join(" · ")}</b>` : "없음 (같은 방향으로 3번 넘게 고치면 생겨요)"}${m ? ` · 학습 메모 ${fmtNum((m.pptLearned || []).length)}건 · 확정 예시 ${fmtNum((m.pptExamples || []).length)}건 · 배치 견본 ${fmtNum((m.layoutSamples || []).length)}건 · 담당자 규칙 ${fmtNum((m.pptRules || []).length)}개` : ""}</p>
-      <p class="hint" style="margin:4px 0 0">지금은 올린 파일로 <b>무엇을 배울지 미리 보여 주기만</b> 해요 (저장 안 함). 실제 학습·최종본 저장은 확장 프로그램의 '수정한 PPT 올리기'로 해 주세요 — 두 곳에서 따로 배우면 규칙이 갈라져서.</p>`;
+      <p class="hint" style="margin:4px 0 0">올리면 먼저 <b>무엇을 배울지 보여 줘요</b>. 맞으면 💾 학습 저장 — 확장 '수정한 PPT 올리기'와 똑같이 학습 메모·확정 예시·배치 견본에 넣고 이 파일을 그날 <b>담당자 수정본(최종본)</b>으로 보관해요 (확장이 1분 안에 가져가 자기 기록에 합쳐서 규칙이 갈라지지 않음).</p>`;
     if (learnBusy) out += `<p class="hint" style="margin-top:8px">${esc(learnBusy)}</p>`;
     const r = learnRes;
     if (r) {
       const F = r.FIELDS;
       out += `<div class="pr-learn"><p style="margin:10px 0 6px"><b>${esc(r.name)}</b> · ${r.items.length}장 · 원본과 비교해 고친 글 <b>${r.diffs}</b>건${r.examples ? ` · 원본이 없어 확정 예시로 ${r.examples}건` : ""}</p>
         <table class="tbl dd-tbl"><thead><tr><th>No</th><th>페이지 제목</th><th>고친 글자 (시스템 → 담당자)</th><th>이미지 배치</th></tr></thead><tbody>${r.items.map((i) => `<tr><td>${i.no}</td><td>${esc(i.title || "")}</td><td>${Object.keys(i.ch).length ? Object.entries(i.ch).map(([k, [a, b]]) => `<div><b>${esc(F[k] || k)}</b> <span class="pr-old">${esc(a || "(빈칸)")}</span> → <span class="pr-new">${esc(b)}</span></div>`).join("") : i.example ? `<span class="hint">원본 없음 → 확정 예시</span>` : `<span class="hint">그대로</span>`}</td><td>${i.layout.length ? esc(i.layout.join(", ")) : `<span class="hint">${i.orig ? "그대로" : "-"}</span>`}</td></tr>`).join("")}</tbody></table>
-        <p class="hint" style="margin-top:8px">→ ${r.applied.length ? `이 파일까지 배우면 다음 PPT 부터 적용: <b>${esc(r.applied.join(" · "))}</b>` : "이미지 배치는 기록만 (같은 방향으로 여러 번 고치면 적용)"}</p></div>`;
+        <p class="hint" style="margin-top:8px">→ ${r.applied.length ? `이 파일까지 배우면 다음 PPT 부터 적용: <b>${esc(r.applied.join(" · "))}</b>` : "이미지 배치는 기록만 (같은 방향으로 여러 번 고치면 적용)"}</p>
+        ${store.isEditor() ? `<div class="dd-acts" style="margin-top:8px">${r.saved ? `<span class="hint ok">✅ 저장했어요 — 확장이 가져가면 다음 PPT 작성부터 반영돼요</span>` : `<button class="btn sm primary" id="prLearnSave">💾 학습 저장 · ${esc(r.date)} 담당자 수정본으로 보관</button>`}</div>` : ""}</div>`;
     }
     return out;
   }
@@ -163,12 +164,36 @@ export async function render(root, store) {
       const [{ learnFromPpt, PPT_LEARN_FIELDS }, mem] = await Promise.all([import("../daily/learn.js"), loadMem()]);
       const edited = await window.PptRead.read(new Uint8Array(await file.arrayBuffer()));
       if (!edited.length) throw new Error("이 파일에서 상세 슬라이드를 찾지 못했어요");
-      learnRes = { ...learnFromPpt(edited, mem), name: file.name, FIELDS: PPT_LEARN_FIELDS };
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      learnRes = { ...learnFromPpt(edited, mem), name: file.name, FIELDS: PPT_LEARN_FIELDS, bytes, partial: !!edited.partial, count: edited.length, date: dateFromName(file.name) || day.date };
       learnBusy = "";
     } catch (e) { learnBusy = `읽지 못했어요: ${e.message}`; }
     redrawLearn();
   }
   loadMem().then(redrawLearn).catch(() => {});
+  // 확장 DailyPpt.dateFromName 그대로: 파일 이름에서 보고 날짜 ("261231", "2026-12-31", "20261231")
+  function dateFromName(name) {
+    const t = String(name || "");
+    let m = t.match(/(20\d{2})[-._]?(\d{2})[-._]?(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = t.match(/(?:^|[^\d])(2\d)(\d{2})(\d{2})(?:[^\d]|$)/);
+    if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return `20${m[1]}-${m[2]}-${m[3]}`;
+    return "";
+  }
+  // 💾 학습 저장: 수정본 파일 + 이번에 새로 배운 것만 서버에 맡김 → 확장이 가져가 자기 학습 기록에 합치고 그날 담당자 수정본으로 보관
+  async function saveLearn(btn) {
+    const r = learnRes;
+    if (!r || !r.bytes) return;
+    const note = (t) => { if (btn) btn.textContent = t; };
+    const { id, part } = await store.be.dailyWebSave({ op: "begin" });
+    await upload(id, part, "edit", r.bytes, note);
+    note("마무리 중…");
+    await store.be.dailyWebSave({ op: "commit", id, meta: { date: r.date, edit: { name: r.name, size: r.bytes.length, count: r.count, partial: r.partial, learned: r.delta.learned, examples: r.delta.examples, samples: r.delta.samples } } });
+    r.saved = true;
+    redrawLearn();
+    toast(`학습 저장: 고친 글 ${r.diffs}건${r.examples ? ` · 확정 예시 ${r.examples}건` : ""} · ${r.date} 담당자 수정본 — 확장이 1분 안에 가져가요`, "ok");
+    await loadPending();
+  }
 
   // 작성 칸 고치기 (확장 카드와 같은 칸·글자 수) · 고치면 오른쪽 미리보기를 실제 PPT 만들기로 다시 그림
   const cnt = (v, max) => { const n = [...String(v || "")].length; return `<small class="pr-cnt ${n > max ? "err" : ""}">${n}/${max}</small>`; };
@@ -314,7 +339,7 @@ export async function render(root, store) {
     clearTimeout(pendTimer);
     if (pending.length && el && el.isConnected) pendTimer = setTimeout(() => { if (el.isConnected) loadPending(); }, 20000);
   }
-  const pendingHtml = () => (pending.length ? `⏳ 확장이 아직 가져가지 않은 웹 저장 ${pending.length}건: ${pending.map((p) => `${esc(p.date)} ${[p.ppt && "PPT", p.raw && "RAW"].filter(Boolean).join("·")} (${dtm(p.at)}${p.by ? ` · ${esc(p.by)}` : ""})`).join(" / ")} — 수집용 PC 크롬이 켜져 있으면 1분 안에 가져가요` : "");
+  const pendingHtml = () => (pending.length ? `⏳ 확장이 아직 가져가지 않은 웹 저장 ${pending.length}건: ${pending.map((p) => `${esc(p.date)} ${[p.ppt && "PPT", p.raw && "RAW", p.edit && "수정본 학습"].filter(Boolean).join("·")} (${dtm(p.at)}${p.by ? ` · ${esc(p.by)}` : ""})`).join(" / ")} — 수집용 PC 크롬이 켜져 있으면 1분 안에 가져가요` : "");
 
   const f2 = (label, v, cls = "") => `<div class="pr-f ${cls}"><span>${label}</span><div>${v || `<span class="hint">-</span>`}</div></div>`;
   function card(x, i) {
@@ -403,6 +428,12 @@ export async function render(root, store) {
     if (t.closest("#prOpenAll")) { details.forEach((_, i) => open.add(i)); redraw(); return; }
     if (t.closest("#prCloseAll")) { open.clear(); redraw(); return; }
     if (t.closest("#prDirPick")) { SaveDir.pick("ppt").then((h) => { dirName = h.name; drawDir(); toast(`저장 위치: ${h.name}`, "ok"); }).catch((err) => { if (err && err.name !== "AbortError") toast(`폴더를 고르지 못했어요: ${err.message}`, "err"); }); return; }
+    const ls = t.closest("#prLearnSave");
+    if (ls) {
+      if (!confirm(`${learnRes.name} 로 배운 것을 저장하고, 이 파일을 ${learnRes.date} 담당자 수정본(최종본)으로 보관할까요?`)) return;
+      busy(ls, async () => { try { await saveLearn(ls); } catch (err) { toast(`저장하지 못했어요: ${err.message}`, "err"); redrawLearn(); } });
+      return;
+    }
     const sv = t.closest("[data-save]");
     if (sv) {
       const isPpt = sv.dataset.save === "ppt";

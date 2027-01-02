@@ -252,7 +252,7 @@ async function ackEdits(id, done = {}) {
 //  → 확장이 평소처럼 보관함에 올림 → 'webSaveDone' 으로 알려 주면 지움
 //  파일은 3MB 씩 나눠 받고 나눠 줌 (한 번에 주고받을 수 있는 크기 제한 때문)
 const SAVE_PART = 3 * 1024 * 1024;
-const SAVE_FILES = ["ppt", "raw"];
+const SAVE_FILES = ["ppt", "raw", "edit"];
 const saveId = (s) => (/^w\d{13}[a-z0-9]{4}$/.test(String(s || "")) ? String(s) : null);
 const clip = (v, n) => String(v ?? "").slice(0, n);
 export async function dailyWebSave(req = {}, by = "") {
@@ -284,12 +284,15 @@ export async function dailyWebSave(req = {}, by = "") {
       const size = parts.reduce((a, p) => a + Number(p.metadata.size || 0), 0);
       if (!parts.length || size !== Number(x.size)) throw new Error(`${f === "ppt" ? "PPT" : "RAW"} 파일이 다 올라오지 않았습니다`);
       const name = clip(x.name, 200).replace(/[<>:"/\\|?*]/g, "_");
-      if (!(f === "ppt" ? /\.pptx$/i : /\.xlsx$/i).test(name)) throw new Error("파일 이름이 올바르지 않습니다");
-      meta[f] = f === "ppt"
+      if (!(f === "raw" ? /\.xlsx$/i : /\.pptx$/i).test(name)) throw new Error("파일 이름이 올바르지 않습니다");
+      const arr = (v, n) => (Array.isArray(v) ? v.filter((o) => o && typeof o === "object" && typeof o.key === "string").slice(0, n) : []);
+      meta[f] = f === "edit"
+        ? { name, size, parts: parts.length, count: Number(x.count) || 0, partial: !!x.partial, learned: arr(x.learned, 150), examples: arr(x.examples, 60), samples: arr(x.samples, 200) }
+        : f === "ppt"
         ? { name, size, parts: parts.length, count: Number(x.count) || 0, partial: !!x.partial, snapshot: x.snapshot && typeof x.snapshot === "object" ? x.snapshot : null }
         : { name, size, parts: parts.length, detail: clip(x.detail, 300), rows: Number(x.rows) || 0, recent: Array.isArray(x.recent) ? x.recent : null };
     }
-    if (!meta.ppt && !meta.raw) throw new Error("저장할 파일이 없습니다");
+    if (!meta.ppt && !meta.raw && !meta.edit) throw new Error("저장할 파일이 없습니다");
     await bucket().file(`${dir}/meta.json`).save(JSON.stringify(meta), { contentType: "application/json", resumable: false });
     return { ok: true, id };
   }
@@ -301,7 +304,7 @@ export async function webSavesPending() {
   const out = [];
   for (const f of files) {
     const m = await f.download().then(([b]) => JSON.parse(b.toString())).catch(() => null);
-    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null });
+    if (m) out.push({ id: m.id, at: m.at, by: m.by, date: m.date, ppt: m.ppt ? { name: m.ppt.name, count: m.ppt.count } : null, raw: m.raw ? { name: m.raw.name, rows: m.raw.rows } : null, edit: m.edit ? { name: m.edit.name, count: m.edit.count } : null });
   }
   return out.sort((a, b) => a.at - b.at);
 }
