@@ -250,7 +250,7 @@ export function createDemoBackend() {
       const rows = Array.from({ length: 34 }, (_, i) => ({ url: `https://cafe.naver.com/club${i % 6}/${1500 + i}`, title: S[i % 9], community: C[i % 6][0], date: Date.now() - (i + 2) * 1800e3, car: C[i % 6][1], year: i % 4 ? "" : `${23 + (i % 3)}년식`, category: ["품질", "품질", "응대", "결품"][i % 4], kind: i % 7 ? "cafe" : "community", summary: S[i % 9], views: [310, 4308, 166, 1790, 41, 512][i % 6], ccount: [7, 26, 4, 11, 1, 22][i % 6], report: i % 5 === 0, highlight: i % 8 === 3 ? "안전" : "" }));
       return { ...demoDaily().runs.find((r) => r.id === id), rows };
     },
-    dailyDbFile: async () => new Blob(["demo"]),
+    dailyDbFile: async (path) => { try { const r = await fetch(`/api/daily-file?path=${encodeURIComponent(path)}`); if (r.ok) return await r.blob(); } catch {} return new Blob(["demo"]); },
     kakaoUnlink: async () => { users[0].kakaoConnected = false; },
   };
 }

@@ -64,6 +64,7 @@ const VIEWS = {
   me: () => import("./views/me.js"),
   daily: () => import("./views/daily.js"),
   collect: () => import("./views/collect.js"),
+  dtlist: () => import("./views/dtlist.js"),
 };
 
 const theme = (() => { try { return localStorage.getItem("hdmon-theme"); } catch { return null; } })();
@@ -436,7 +437,7 @@ function buildNav() {
       `<div class="nav-grp acc-grp${o ? " open" : ""}" data-subgrp="${t}"><div class="nav-grp-in">${sb.items.map(([v, n]) => `<a class="child ity-nav acc-nav" href="#/posts/it-${t}?${sb.key}=${encodeURIComponent(v)}&period=today" data-cat="it-${t}" data-sub="${esc(v)}" style="--ic:${ITYPE[t].c}">${esc(n)}<span class="cnt">${fmtN(itCnt(t, v))}</span></a>`).join("")}</div></div>`];
   };
   html += `<button type="button" class="nav-sec nav-fold${itOpen ? " open" : ""}" id="itFold" aria-expanded="${itOpen}" title="품질 · 응대 · 결품 · 사건・사고 · 보안・유출 · 리콜 별로 모아 보기">이슈 구분별<span class="nf-ar" aria-hidden="true"></span></button><div class="nav-grp${itOpen ? " open" : ""}" id="itNav"><div class="nav-grp-in">${ITYPE_ORDER.map((t) => { const [btn, grp] = subHtml(t); return `<a class="child ity-nav" href="#/posts/it-${t}?period=today" data-cat="it-${t}" style="--ic:${ITYPE[t].c}"><span class="ity-dot">${ITYPE[t].ic}</span>${esc(ITYPE[t].name)}<span class="cnt">${fmtN(itCnt(t))}</span>${btn}</a>${grp}`; }).join("")}</div></div>`;
-  html += `<div class="nav-sec">온라인 오전 일일동향</div><a href="#/collect" data-route="collect"><span class="ico">🔍</span>수집 · 결과</a><a href="#/daily" data-route="daily"><span class="ico">🗄</span>데일리 DB</a>`;
+  html += `<div class="nav-sec">온라인 오전 일일동향</div><a href="#/collect" data-route="collect"><span class="ico">🔍</span>수집 · 결과</a><a href="#/dtlist" data-route="dtlist"><span class="ico"><span class="nav-xls"></span></span>일일동향 엑셀 리스트</a><a href="#/daily" data-route="daily"><span class="ico">🗄</span>데일리 DB</a>`;
   html += `<div class="nav-sec">관리</div>`;
   if (store.isAdmin()) html += `<a href="#/settings" data-route="settings"><span class="ico">⚙</span>설정<span class="nav-alert ok" id="navAlert" title="최근 수집 상태 (누르면 설정 → 수집 현황)">수집 정상</span><span class="nav-hot" id="navHot" hidden></span></a><a href="#/users" data-route="users"><span class="ico">👥</span>사용자 관리</a>`;
   html += `<a href="#/me" data-route="me"><span class="ico">🔔</span>내 알림 · 정보</a><a href="#" id="logout"><span class="ico">⎋</span>로그아웃</a>`;

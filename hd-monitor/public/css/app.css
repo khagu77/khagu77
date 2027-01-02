@@ -3441,3 +3441,24 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 
 .dd-fico{width:22px;height:22px;display:block}
 .dd-tabs .dd-fico{width:17px;height:17px;display:inline-block;vertical-align:-3px}
+
+/* 수집·결과 오른쪽 칸 좁게 → 왼쪽 표 넓게 (담당자 요청 2027-01-02) */
+.cl-grid{grid-template-columns:minmax(0,1fr) 200px}
+.cl-side{gap:10px}
+.cl-side .card{padding:12px 12px}
+.cl-side h3{font-size:14px}
+.cl-side .hint{font-size:11.5px}
+.cl-side .cl-wide{padding:7px 8px;font-size:12.5px;margin-top:6px}
+.cl-hist{padding:5px 6px;font-size:12px}
+.cl-more{font-size:12px}
+@media(max-width:1100px){.cl-grid{grid-template-columns:1fr}}
+/* 수집·결과 오른쪽 칸: 스크롤해도 날개처럼 따라다님 (화면보다 길면 칸 안에서 스크롤) */
+@media(min-width:1101px){.cl-side{position:sticky;top:86px;max-height:calc(100vh - 100px);overflow-y:auto;scrollbar-width:none}.cl-side::-webkit-scrollbar{display:none}}
+
+/* 일일동향 엑셀 리스트 */
+.nav-xls,.dt-ico{display:inline-block;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2.5h7.5L19 7v13a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V4a1.5 1.5 0 0 1 1-1.5z' fill='%23fff' opacity='.92'/%3E%3Crect x='2' y='9' width='12' height='10' rx='2' fill='%231d6f42'/%3E%3Ctext x='8' y='16.9' text-anchor='middle' font-size='8.5' font-weight='800' fill='%23fff' font-family='Arial'%3EX%3C/text%3E%3C/svg%3E") center/contain no-repeat}
+.nav-xls{width:17px;height:17px;vertical-align:-3px}
+.dt-ico{width:30px;height:30px;vertical-align:-4px;margin-right:8px}
+.dt-tbl .lv-a{color:#22c55e}.dt-tbl .lv-b{color:#3b82f6}.dt-tbl .lv-c{color:#ef4444}
+.dt-tbl td a{color:var(--text)}
+.dt-tbl td a:hover{color:#38bdf8}

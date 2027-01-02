@@ -63,11 +63,11 @@ export async function render(root, store) {
         <div class="cl-side">
           <div class="card"><h3>보고서 만들기</h3><p class="hint">이번 결과로 바로</p>
             <button class="btn primary cl-wide" id="clXlsx">📗 엑셀 받기</button>
-            <a class="btn cl-wide" href="#/daily">📊 PPT · RAW · 일일동향 · 주간 · 월간 파일 (데일리 DB)</a></div>
-          <div class="card"><h3>보고 필요</h3><p class="hint">지금 ${fmtNum(n((r) => r.report))}건 · 고르기는 확장 프로그램에서</p>
-            <button class="btn cl-wide" data-only="report">🎯 보고 필요만 보기</button></div>
+            <a class="btn cl-wide" href="#/daily">🗄 보고서 파일 모음</a></div>
+          <div class="card"><h3>보고 필요</h3><p class="hint">지금 ${fmtNum(n((r) => r.report))}건 · 고르기는 확장에서</p>
+            <button class="btn cl-wide" data-only="report">🎯 보고 필요만</button></div>
           <div class="card"><h3>최근 기록</h3>${(idx.runs || []).slice(0, 5).map((e) => `<a href="#" class="cl-hist ${e.id === runId ? "on" : ""}" data-run="${esc(e.id)}">${md(e.finishedAt)} ${pad(new Date(e.finishedAt).getHours())}:${pad(new Date(e.finishedAt).getMinutes())} · ${fmtNum(e.count || 0)}건${e.auto ? " · 자동" : ""}</a>`).join("")}
-            <a class="cl-more" href="#/daily">데일리 DB 전체 보기 ›</a></div>
+            <a class="cl-more" href="#/daily">데일리 DB 전체 ›</a></div>
         </div>
       </div>`;
     table();
