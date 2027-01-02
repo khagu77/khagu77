@@ -3684,3 +3684,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .cl-livebar small { flex-basis: 100%; opacity: .8; margin-left: 26px; word-break: break-all; }
 .cl-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); border-top-color: #38bdf8; animation: clspin .9s linear infinite; flex: none; }
 @keyframes clspin { to { transform: rotate(360deg); } }
+.cl-livebar { position: relative; overflow: hidden; padding-top: 14px; }
+.cl-prog { position: absolute; left: 0; right: 0; top: 0; height: 5px; background: rgba(255, 255, 255, .08); }
+.cl-prog i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, #38bdf8 0 10px, #e0f2fe 10px 20px); background-size: 28px 28px; animation: clstripe 1s linear infinite; transition: width .6s; }
+@keyframes clstripe { to { background-position: 28px 0; } }

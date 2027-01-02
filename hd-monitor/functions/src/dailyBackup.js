@@ -404,7 +404,7 @@ export async function collectForExt(req = {}, client = "") {
   }
   if (req.op === "live") {
     const l = req.live || {};
-    await putJson(LIVE, { running: !!l.running, at: Number(l.at) || Date.now(), msg: clip(l.msg, 160), n: Number(l.n) || 0, range: l.range && Number.isFinite(+l.range.start) ? { start: +l.range.start, end: +l.range.end } : null });
+    await putJson(LIVE, { running: !!l.running, at: Number(l.at) || Date.now(), msg: clip(l.msg, 160), n: Number(l.n) || 0, done: Number(l.done) || 0, total: Number(l.total) || 0, range: l.range && Number.isFinite(+l.range.start) ? { start: +l.range.start, end: +l.range.end } : null });
     return { ok: true };
   }
   throw new Error("알 수 없는 요청");

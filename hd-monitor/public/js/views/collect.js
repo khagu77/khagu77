@@ -90,7 +90,8 @@ export async function render(root, store) {
     const bar = root.querySelector("#clLiveBar");
     if (bar) {
       const l = running ? pc.live : null, c = pc && pc.cmd;
-      bar.innerHTML = l ? `<div class="cl-livebar"><span class="cl-spin"></span><b>수집 PC 에서 수집 중</b> · 모은 부정 이슈 ${fmtNum(l.n || 0)}건${l.range ? ` · ${dtm(l.range.start)} ~ ${dtm(l.range.end)}` : ""}<small>${esc(l.msg || "")} (${ago(l.at)})</small></div>`
+      const pct = l && l.total ? Math.min(100, Math.round((l.done / l.total) * 100)) : 0;
+      bar.innerHTML = l ? `<div class="cl-livebar"><div class="cl-prog${l.total ? "" : " ind"}"><i style="width:${l.total ? pct : 100}%"></i></div><span class="cl-spin"></span><b>부정 이슈 수집 중 · ${l.total ? `${fmtNum(l.done)} / ${fmtNum(l.total)}곳` : "준비 중"} · 지금까지 ${fmtNum(l.n || 0)}건</b>${l.range ? `<span class="hint">${dtm(l.range.start)} ~ ${dtm(l.range.end)}</span>` : ""}<small>수집 PC: ${esc(l.msg || "")} (${ago(l.at)})</small></div>`
         : c && c.op === "start" ? `<div class="cl-livebar wait"><span class="cl-spin"></span><b>시작 요청을 보냈어요</b> · 수집 PC 가 1분 안에 시작해요 (${ago(c.at)})</div>` : "";
     }
     if (wasRunning && !running) { idx = null; forget(); toast("수집이 끝났어요 — 새 기록을 불러와요", "ok"); runId = null; load(null); }
