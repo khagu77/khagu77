@@ -306,7 +306,7 @@
     if (!chosen.fits && visuals.body && !rowMode) {
       const hasImg = !!(visuals.images || []).length;
       const top = common(n, SCALES[1]);
-      for (let sc = top; sc >= 0.18; sc -= 0.01) {
+      for (let sc = top; sc >= 0.04; sc = sc > 0.2 ? sc - 0.01 : sc * 0.97) { // 아주 긴 본문도 두 단 안에 (아래 한도 없이 · 다른 창 확인 2027-01-02)
         const cs = comments.map((c) => sizeAt(c, sc, Infinity));
         const commentsH = cs.reduce((a, c) => a + c.h, 0) + Math.max(0, n - 1) * GAP;
         const avail = G.yBottom - commentsH - (n ? GAP : 0) - y;
