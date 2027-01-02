@@ -563,7 +563,7 @@ export async function render(root, store, { arg }) {
           <li>'모니터링 시스템 맞춤'의 <b>이 PC 에서 웹 수집 요청 받기</b> 켜기 → 웹 수집 화면 🖥 수집 PC 가 '연결됨'이 되면 끝</li>
           <li><b>예전 PC</b>(맥북 등)는 일일동향 확장 설정에서 <b>자동 수집을 끄거나</b> 확장을 꺼 주세요 (두 PC 가 같이 수집하지 않게)</li>
         </ol>
-        <p class="hint">업데이트: 새 버전이 나오면 여기서 다시 내려받아 같은 폴더에 덮어쓰고 <code>chrome://extensions</code> 에서 ↻ 새로고침.</p>
+        <p class="hint">업데이트: <b>명령 프롬프트(기본 규칙·1~4단계)는 확장이 한 시간마다 서버에서 최신을 받아 써요</b> · 추가 지시사항·담당자 규칙·학습 메모는 PC 끼리 10분마다 맞춰져요. 확장 코드 자체가 바뀔 때만 여기서 다시 내려받아 같은 폴더에 덮어쓰고 <code>chrome://extensions</code> 에서 ↻ 새로고침.</p>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" id="saveKeys">🔐 입력한 키 저장</button><span class="hint" style="align-self:center">빈 칸은 그대로 둡니다.</span></div>`;
     const showStatus = (s) => {

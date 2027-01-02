@@ -42,6 +42,12 @@ export async function dailyBackup(req = {}, client = "") {
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
   if (["cmd", "cmdDone", "live"].includes(req.op)) return collectForExt(req, client);
   // 새 PC 로 옮기기 (담당자 요청 2027-01-02: 일일동향 수집을 윈도우 PC 로): 웹 보관함 전체 목록 → 파일을 6MB 씩 받아 그 PC 크롬에 되살림
+  // 서버 프롬프트 묶음 (배포 때 확장 가지 코드에서 뽑아 둔 것): 가진 것과 같으면 same
+  if (req.op === "promptPack") {
+    const pk = await readJson("ext/prompt-pack.json");
+    if (!pk) return {};
+    return Number(req.have) === pk.at ? { same: true } : { pack: pk };
+  }
   if (req.op === "restoreList") {
     const out = [];
     for (const prefix of ["local/", "idb/"]) {
