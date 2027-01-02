@@ -1,17 +1,2 @@
-import { initializeApp } from "firebase-admin/app"; initializeApp();
-import { getStorage } from "firebase-admin/storage";
-import fs from "fs"; import vm from "vm";
-const b = getStorage().bucket("linesquare--monitor-daily");
-const [list] = await b.file("idb/dtHistory.json").download();
-const dts = JSON.parse(list.toString()).sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.at - x.at);
-const top = dts[0];
-const [bytes] = await b.file(`idb/dtFile:${encodeURIComponent(top.id).replace(/%3A/gi, ":")}`).download();
-const res = await fetch("https://raw.githubusercontent.com/khagu77/khagu77/claude/determined-pascal-9tkcwj/hd-monitor/public/js/daily/zip.js").then((r) => r.text());
-const res2 = await fetch("https://raw.githubusercontent.com/khagu77/khagu77/claude/determined-pascal-9tkcwj/hd-monitor/public/js/daily/dtrendxlsx.js").then((r) => r.text());
-const g = { self: null, TextEncoder, TextDecoder, DecompressionStream, CompressionStream, Blob, Response, Uint8Array, console }; g.globalThis = g; g.self = g; g.window = g; vm.createContext(g);
-vm.runInContext(res, g); vm.runInContext(res2, g);
-const t = Date.now(); const rows = await g.DailyTrend.readRows(new Uint8Array(bytes));
-const cnt = (k) => rows.filter((r) => r.level === k).length;
-console.log(" R 파일", top.date, top.name, (bytes.length / 1048576).toFixed(1), "MB · 읽기", Date.now() - t, "ms · 행", rows.length);
-console.log(" R 단계 주의", cnt("주의"), "경고", cnt("경고"), "심각", cnt("심각"), "빈칸", cnt(""), "· 구분", ["품질", "응대", "결품"].map((k) => `${k} ${rows.filter((r) => r.kind === k).length}`).join(" "));
-const l = rows.at(-1); console.log(" R 마지막 줄", l.code, l.spec, `${l.kind}(${l.level})`, l.media, l.cafe, l.duplicate, l.region, String(l.content).slice(0, 30));
+// 점검(읽기 전용) — 필요할 때만 내용을 바꿔 올림
+console.log("noop");
