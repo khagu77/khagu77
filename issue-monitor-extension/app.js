@@ -4726,34 +4726,8 @@ chrome.storage.onChanged.addListener((ch, area) => {
     let start = prev && end - prev <= 7 * 86400000 && prev < end ? prev : new Date(end.getTime() - 86400000);
     // 지난 보고 이후에 직접(또는 휴일 자동) 수집해 둔 데일리 DB 기록이 있으면 자동으로 이어서 작성:
     // 그 기록들을 합쳐 기준으로 쓰고, 그 기록이 끝난 시각 이후만 새로 수집 (주말에 미리 모은 것·고친 것 그대로)
-    const since = Math.max(lastReportAt || 0, Date.now() - 10 * 86400000);
-    const prior = (await dbList())
-      // 지난 보고 이후의 휴일 자동 수집 기록은 모두 이어서 쓴다 (담당자 지적 2026-11-07:
-      // 주말 자동 수집이 전날 휴일 수집에 이어 쓰지 않고 새로 수집함 → 토 수집에 일 수집을 붙이고, 월 보고서는 주말 기록 전부에 이어서.
-      // 토·일이 따로 수집돼 있어도(예전 버전) 월요일에 둘 다 합친다. 같은 글은 나중 기록 우선)
-      .filter((e) => e.finishedAt > since && (e.rows || []).length && !e.stopped && e.range && e.range.end <= end.getTime() && (e.range.end > start.getTime() || (e.auto && state.settings.workdayReport && !!dayOffReason(new Date(e.range.end), state.settings))))
-      .sort((a, b) => a.finishedAt - b.finishedAt);
-    if (prior.length) {
-      const byKey = new Map();
-      for (const e of prior) for (const r of deserializeRows(e.rows)) byKey.set(urlKey(r.url), r); // 같은 글은 더 나중 기록(고친 것) 우선
-      const rows = [...byKey.values()];
-      state.base = { label: `지난 보고 이후 수집 기록 ${prior.length}개(${prior.map((e) => `${fmtDateTime(new Date(e.range.start))}~${fmtDateTime(new Date(e.range.end))}`).join(", ")})`, rows };
-      state.autoBaseUsed = true;
-      // 기록들이 지난 자동 수집 끝부터 빈틈없이 이어져 있으면 마지막 기록 끝부터, 중간에 빈 기간이 있으면 그 빈 곳부터 다시 수집
-      // (예: 일요일에 토 07:30~일 07:30 만 모아 두고 금 07:30~토 07:30 은 안 모았으면 금 07:30 부터. 겹치는 글은 모아 둔 것만 남김)
-      let cover = start.getTime();
-      let gap = null;
-      for (const e of [...prior].sort((a, b) => a.range.start - b.range.start)) {
-        if (e.range.start > cover + 60000) {
-          gap = cover;
-          break;
-        }
-        cover = Math.max(cover, e.range.end);
-      }
-      start = new Date(gap ?? cover);
-      log(`이전 수집 기록 ${prior.length}개(${rows.length}건)를 자동으로 이어서 작성합니다: ${prior.map((e) => dbLabel(e)).join(" / ")}`);
-      if (gap) log(`모아 둔 기록 사이에 빈 기간이 있어 ${fmtDateTime(new Date(gap))}부터 다시 수집합니다 (이미 모은 글은 모아 둔 것 그대로)`);
-    }
+    ({ start } = await autoPrior(start, end));
+    const prior = state.autoBaseUsed ? [1] : [];
     setRange(start, end);
     log(`자동 수집을 시작합니다 (${fmtDateTime(start)} ~ ${fmtDateTime(end)}: ${prior.length ? "이전 수집 기록에 이어서" : "지난 자동 수집에 이어서"})`);
     await sleep(3000);
@@ -4771,7 +4745,10 @@ chrome.storage.onChanged.addListener((ch, area) => {
         else log("웹에서 고른 '이어서 작성' 기록이 이 PC 데일리 DB 에 없어 새로 작성합니다", "err");
       }
       if (params.get("wai") === "0") { $("#useAi").checked = false; log("웹에서 AI 판정을 끄고 시작합니다 (키워드로만)"); }
-      setRange(ws, we); // 기간은 웹에서 고른 그대로 (이어서 작성을 골라도)
+      let ws2 = ws;
+      // 이어서 작성 '없음': 자동 수집처럼 지난 보고 이후 모아 둔 기록(주말·공휴일)에 자동으로 이어서
+      if (!wb) { try { ({ start: ws2 } = await autoPrior(ws, we)); } catch (e) { log(`이어 쓸 기록을 찾지 못해 새로 작성합니다 (${e.message || e})`, "err"); } if (!(ws2 < we)) ws2 = ws; }
+      setRange(ws2, we); // 기간은 웹에서 고른 그대로 (이어 쓸 기록이 있으면 그 끝부터)
       log(`웹에서 수집을 시작합니다 (${fmtDateTime(ws)} ~ ${fmtDateTime(we)})${state.base ? ` · 이어서 작성: ${state.base.label} ${state.base.rows.length}건` : ""}`);
       await sleep(3000);
       $("#start").click();
@@ -4786,6 +4763,40 @@ chrome.storage.onChanged.addListener((ch, area) => {
   }
 })();
 
+// 지난 보고 이후 모아 둔 기록(휴일 자동 수집 포함)을 기준으로 이어서 작성 · 새로 수집할 시작 시각을 돌려줌
+// (자동 수집 · 웹 '수집 시작'에서 이어서 작성 '없음'일 때 같이 씀 · 담당자 요청 2027-01-02)
+async function autoPrior(start, end) {
+  const { lastReportAt = 0 } = await chrome.storage.local.get("lastReportAt");
+  const since = Math.max(lastReportAt || 0, Date.now() - 10 * 86400000);
+  const prior = (await dbList())
+    // 지난 보고 이후의 휴일 자동 수집 기록은 모두 이어서 쓴다 (담당자 지적 2026-11-07:
+    // 주말 자동 수집이 전날 휴일 수집에 이어 쓰지 않고 새로 수집함 → 토 수집에 일 수집을 붙이고, 월 보고서는 주말 기록 전부에 이어서.
+    // 토·일이 따로 수집돼 있어도(예전 버전) 월요일에 둘 다 합친다. 같은 글은 나중 기록 우선)
+    .filter((e) => e.finishedAt > since && (e.rows || []).length && !e.stopped && e.range && e.range.end <= end.getTime() && (e.range.end > start.getTime() || (e.auto && state.settings.workdayReport && !!dayOffReason(new Date(e.range.end), state.settings))))
+    .sort((a, b) => a.finishedAt - b.finishedAt);
+  if (prior.length) {
+    const byKey = new Map();
+    for (const e of prior) for (const r of deserializeRows(e.rows)) byKey.set(urlKey(r.url), r); // 같은 글은 더 나중 기록(고친 것) 우선
+    const rows = [...byKey.values()];
+    state.base = { label: `지난 보고 이후 수집 기록 ${prior.length}개(${prior.map((e) => `${fmtDateTime(new Date(e.range.start))}~${fmtDateTime(new Date(e.range.end))}`).join(", ")})`, rows };
+    state.autoBaseUsed = true;
+    // 기록들이 지난 자동 수집 끝부터 빈틈없이 이어져 있으면 마지막 기록 끝부터, 중간에 빈 기간이 있으면 그 빈 곳부터 다시 수집
+    // (예: 일요일에 토 07:30~일 07:30 만 모아 두고 금 07:30~토 07:30 은 안 모았으면 금 07:30 부터. 겹치는 글은 모아 둔 것만 남김)
+    let cover = start.getTime();
+    let gap = null;
+    for (const e of [...prior].sort((a, b) => a.range.start - b.range.start)) {
+      if (e.range.start > cover + 60000) {
+        gap = cover;
+        break;
+      }
+      cover = Math.max(cover, e.range.end);
+    }
+    start = new Date(gap ?? cover);
+    log(`이전 수집 기록 ${prior.length}개(${rows.length}건)를 자동으로 이어서 작성합니다: ${prior.map((e) => dbLabel(e)).join(" / ")}`);
+    if (gap) log(`모아 둔 기록 사이에 빈 기간이 있어 ${fmtDateTime(new Date(gap))}부터 다시 수집합니다 (이미 모은 글은 모아 둔 것 그대로)`);
+  }
+  return { start, prior };
+}
 async function webActDone(result) {
   log(`웹 요청 결과: ${result}`);
   await chrome.storage.local.set({ webActResult: { id: WEB_ACT, result, at: Date.now() } });
