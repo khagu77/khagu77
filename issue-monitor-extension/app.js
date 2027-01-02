@@ -2916,149 +2916,48 @@ function applyBoardCars(src, items, judged) {
   }
 }
 
-// 출고 전 신차 출고 시작을 네이버 뉴스로 확인 (담당자 지정 2027-01-02: 신차 출시·출고 소식은 오전 8시 30분이면 언론 뉴스로 파악 가능)
-// 수집 시작·끝날 때 (2시간 안에 확인했으면 건너뜀). AI 비용 없음. 제목에 그 차 이름 + 출고·인도 시작/공식 출시/판매 돌입 → 그 기사 날짜로 '출고 시작'
-// 실제로 시작했다는 말 (출시·계약은 출고가 아님: 더 뉴 싼타페는 12/18 계약·12월 출시, 본격 출고는 1월 — 2026-12 기사)
-const NEWS_START_RE = /(출고|인도)(가|를|이|도)?\s*(본격(적으로)?\s*)?(시작(했|됐|되었|하며|해|한다|된다)|개시(했|됐|하며|한다))|본격\s*(출고|인도)(에|를)?\s*(들어갔|나섰|돌입|시작)|첫\s*(고객\s*)?인도(식)?(을|를)?\s*(마쳤|진행했|시작했|가졌)|(출고|인도)(에|를)?\s*돌입(했|하며|한다)/;
-const NEWS_NOT_RE = /예정|예상|전망|초읽기|앞두|앞둔|기다|대기|연기|미뤄|늦춘|계획|목표|[?？]/;
-// "오는 23일부터 출고가 시작될 예정" → 그 날(기사 날짜 기준)이 지났으면 그 날로
-const NEWS_PLAN_RE = /(?:(\d{1,2})\s*월\s*)?(\d{1,2})\s*일(?:부터)?[^.]{0,25}(?:출고|인도)(?:가|를|이)?\s*(?:시작|개시)/;
-function ymdOf(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function newsDate(text) {
-  const now = new Date();
-  if (/\d+\s*(분|시간)\s*전/.test(text)) return ymdOf(new Date(now - (/(\d+)\s*시간\s*전/.test(text) ? +text.match(/(\d+)\s*시간\s*전/)[1] * 3600000 : 0)));
-  const d = text.match(/(\d+)\s*일\s*전/);
-  if (d) return ymdOf(new Date(now - +d[1] * 86400000));
-  const w = text.match(/(\d+)\s*주\s*전/);
-  if (w) return ymdOf(new Date(now - +w[1] * 7 * 86400000));
-  const m = text.match(/(20\d{2})\.\s?(\d{1,2})\.\s?(\d{1,2})\./);
-  return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : "";
-}
-// 뉴스 검색 결과 → [{ date, text }] (기사마다: 날짜 표시 뒤의 제목·요약 글)
-function newsItems(doc) {
-  const parts = [];
-  const tw = doc.createTreeWalker(doc.body || doc, NodeFilter.SHOW_TEXT);
-  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-    const p = n.parentElement;
-    if (p && /^(SCRIPT|STYLE|NOSCRIPT)$/.test(p.tagName)) continue;
-    const t = n.nodeValue.replace(/\s+/g, " ").trim();
-    if (t) parts.push(t);
-  }
-  const text = parts.join(" ");
-  const re = /(\d+\s*(?:분|시간|일|주)\s*전|20\d{2}\.\s?\d{1,2}\.\s?\d{1,2}\.)/g;
-  const out = [];
-  let last = null;
-  for (let m; (m = re.exec(text)); ) {
-    if (last) out.push({ date: newsDate(last.tok), text: text.slice(last.end, m.index) });
-    last = { tok: m[1], end: m.index + m[0].length };
-  }
-  if (last) out.push({ date: newsDate(last.tok), text: text.slice(last.end, last.end + 1500) });
-  return out.filter((x) => x.date);
-}
-// 기사 글에서 그 차의 출고 시작일 찾기 → { date, sent, plan(예정일 기사) } 또는 null
-function newsStartDate(item, names) {
-  const norm = (t) => String(t || "").replace(/[\s'‘’"“”]/g, "").toLowerCase();
-  const today = ymdOf(new Date());
-  for (let sent of item.text.split(/(?<=[.!?…])\s+|\s*새 창 열림\s*/)) {
-    // 네이버는 검색어 강조 뒤에 띄어쓰기가 생김 ("출고 가 시작") → 붙임
-    sent = sent.replace(/(출고|인도|출시|판매)\s+(가|를|이|도|에|는)(?=\s)/g, "$1$2");
-    const ns = norm(sent);
-    if (!names.some((n) => ns.includes(norm(n)))) continue;
-    if (NEWS_START_RE.test(sent) && !NEWS_NOT_RE.test(sent)) return { date: item.date, sent, plan: false };
-    const pm = sent.match(NEWS_PLAN_RE);
-    if (pm && /예정|한다|된다/.test(sent) && !/연기|미뤄|늦춘/.test(sent)) {
-      const ad = new Date(item.date);
-      // 기준일: 문장의 "21일 업계에 따르면" 날짜 (기사 날짜가 '1주 전'처럼 대충일 때 더 정확)
-      const said = sent.match(/(\d{1,2})\s*일\s*(?:\S+\s*){0,2}(?:에\s*)?따르면/);
-      if (said && +said[1] <= 31) {
-        const sd = +said[1];
-        if (sd > ad.getDate() + 3) ad.setMonth(ad.getMonth() - 1); // 기사 날짜가 월초면 지난달 21일
-        ad.setDate(sd);
-      }
-      let mon = pm[1] ? +pm[1] - 1 : ad.getMonth();
-      let y = ad.getFullYear();
-      if (!pm[1] && +pm[2] < ad.getDate() - 7) mon += 1; // "오는 3일" 이 기준일보다 한참 앞이면 다음 달
-      if (pm[1] && mon < ad.getMonth() - 6) y += 1;
-      const d = ymdOf(new Date(y, mon, +pm[2]));
-      if (d <= today) return { date: d, sent, plan: true };
-    }
-  }
-  return null;
-}
-// 아직이라는 말 (예정일 뒤 기사에 이런 말이 있으면 예정 기사는 안 믿음)
-function newsStillWaiting(item, names) {
-  const norm = (t) => String(t || "").replace(/[\s'‘’"“”]/g, "").toLowerCase();
-  return item.text.split(/(?<=[.!?…])\s+|\s*새 창 열림\s*/).some((x) => names.some((n) => norm(x).includes(norm(n))) && /(출고|인도|출시)/.test(x) && /초읽기|초\.\.\.|앞두|앞둔|앞뒀|기다|대기|연기|미뤄|늦춘|지연/.test(x));
-}
-async function checkNewCarNews(force = false) {
-  const settings = state.settings;
-  const pending = pendingNewCars(settings.carCodes);
-  if (!pending.length) return;
-  const { newCarNewsAt = 0 } = await chrome.storage.local.get("newCarNewsAt");
-  const t830 = new Date();
-  t830.setHours(8, 30, 0, 0);
-  const missed830 = Date.now() >= t830.getTime() && newCarNewsAt < t830.getTime(); // 오늘 8:30 이후 아직 안 봄
-  if (!force && !missed830 && Date.now() - newCarNewsAt < 2 * 3600000) return;
-  await chrome.storage.local.set({ newCarNewsAt: Date.now() });
+// 출고 전 신차 출고 시작 판단 (담당자 지정 2027-01-02: 출고 시작은 언론에 거의 안 나오고 동호회에서 확인됨)
+// ① 동호회 글 목록의 제목·게시판 ("더 뉴 싼타페 출고했습니다", '출고 후기' 게시판) — 본문을 안 열고 AI 도 안 씀
+// ② AI 가 읽은 글에서 '실제로 출고 받았다'고 표시한 글 (new_delivery)
+// 서로 다른 글 2건(14일 안)이 모이면 가장 이른 글 날짜로 코드표에 'YYYY-MM-DD 출고 시작' 반영
+const DELIVERY_TITLE_RE = /(출고|인도)\s*(했|완료|받았|받음|받고|기념|후기|인증|신고|했어요|했습니다|했네요|하고|하던|당일|날|\s*ㅎ|\s*!)|(드디어|오늘|금일|어제|방금|무사히)\s*(출고|인도)|출고\s*했|출고기|(출고|인도)\s*$/;
+const DELIVERY_NOT_RE = /(출고|인도)\s*(대기|예정|언제|일정|지연|문의|시기|날짜\s*\?|전|안내|가능|될까|되나|되면|소식|임박|기다)|\?|？|계약|견적|할인|예상|질문|궁금|취소|연기|중고|판매|팝니다|매물/;
+const MENU_DELIVERY_RE = /출고\s*(후기|인증|신고|기념|자랑)|인도\s*후기/;
+function deliveryTitleVotes(src, posts) {
+  const pending = pendingNewCars(state.settings.carCodes);
+  if (!pending.length || !posts.length) return [];
+  const hints = String(src.car || "").split("/").map((x) => x.trim()).filter(Boolean);
   const norm = (t) => String(t || "").replace(/\s+/g, "").toLowerCase();
+  const out = [];
   for (const p of pending) {
-    const names = p.names.filter((n) => n.replace(/\s/g, "").length >= 3 || /^[A-Z]{1,3}\d{2}$/i.test(n));
-    if (!names.length) continue;
-    const hits = [], plans = [], waits = [];
-    for (const q of [`${names[0]} 출고`, `${names[0]} 출고 시작`]) {
-      try {
-        const doc = await fetchDocument(`https://search.naver.com/search.naver?where=news&sort=1&query=${encodeURIComponent(q)}`);
-        for (const it of newsItems(doc)) {
-          if (Date.now() - new Date(it.date).getTime() > 60 * 86400000) continue; // 60일 넘은 기사는 안 봄
-          if (newsStillWaiting(it, names)) waits.push(it.date);
-          const f = newsStartDate(it, names);
-          if (!f) continue;
-          const sent = f.sent.replace(/\s+/g, " ").trim().slice(0, 100);
-          if (!f.plan) hits.push({ date: f.date, sent, q });
-          else plans.push({ date: f.date, sent, q });
-        }
-      } catch (e) {
-        log(`신차 출고 뉴스 확인 실패 (${q}): ${e.message}`, "err");
-      }
+    const carCafe = hints.some((h) => h === p.code || (p.prev && h === p.prev));
+    // 신차라는 표시: 신차 이름(더 뉴 싼타페, GV90…) 또는 (그 차 카페에서) 페리·PE·부분변경·신형·더 뉴
+    const nameHit = (t) => p.names.some((n) => n.replace(/\s/g, "").length >= 3 && norm(t).includes(norm(n))) || new RegExp(`(^|[^A-Z0-9])${p.code.replace(/\s+/g, "\\s*")}([^A-Z0-9]|$)`, "i").test(t);
+    const newHit = (t) => nameHit(t) || (carCafe && (p.prev ? /페리|페이스\s*리프트|부분\s*변경|(^|[^A-Z])PE([^A-Z]|$)|신형|더\s*뉴|뉴\s*싼|27\s*년?\s*형|2027/i.test(t) : true));
+    for (const post of posts) {
+      const t = String(post.title || "");
+      const menuHit = MENU_DELIVERY_RE.test(post.menu || "");
+      if (!(DELIVERY_TITLE_RE.test(t) || menuHit) || DELIVERY_NOT_RE.test(t)) continue;
+      if (!newHit(t)) continue;
+      out.push({ code: p.code, url: post.url || `${src.key}:${post.articleId}`, ts: post.ts || Date.now(), title: t, src: src.name, by: menuHit ? "출고 게시판" : "제목" });
     }
-    // '출고 시작했다' 기사는 그대로, '○일부터 출고 예정' 기사는 그 날 뒤에 '초읽기·기다린다·연기' 기사가 없을 때만
-    const okPlans = plans.filter((x) => !waits.some((w) => w > x.date));
-    if (plans.length && !okPlans.length && !hits.length) log(`신차 출고 뉴스: ${p.code} (${p.names[0] || ""}) '${plans[0].date} 출고 예정' 기사가 있지만 그 뒤 '아직(초읽기·대기·연기)' 기사가 있어 출고 전으로 둡니다`);
-    const all = [...hits, ...okPlans].sort((a, b) => (a.date < b.date ? -1 : 1));
-    const hit = all[0] ? { date: all[0].date, title: all[0].sent, url: `네이버 뉴스 '${all[0].q}'` } : null;
-    if (!hit) continue;
-    settings.carCodes = markDeliveryStart(settings.carCodes, p.code, hit.date);
-    state.carCodeList = parseCarCodes(settings.carCodes);
-    state.codeYears = codeStartYears(settings.carCodes);
-    await saveSettings(settings);
-    const msg = `🚗 네이버 뉴스로 ${p.code} (${p.names[0] || ""}) 출고 시작 확인 → 차종 코드표에 '${hit.date} 출고 시작' 반영 (${hit.url} 검색 기사: "${hit.title}"). 이제 신차 출고·최신 연식 글은 ${p.code} 로 씁니다.`;
-    log(msg);
-    kakaoNotify(msg);
   }
+  return out;
 }
-
-// 출고 전 신차의 '실제 출고 받음' 글을 모아, 서로 다른 글 2건이 되면 코드표에 'YYYY-MM-DD 출고 시작'으로 자동 반영 (담당자 요청 2027-01-02)
-// 예: 더 뉴 싼타페(MX5 PE), GV90(JG). 반영 뒤로는 신차 출고·최신 연식 글이 신차 코드로 들어감 (AI 가 코드표를 봄)
-async function noteNewDeliveries(src, items, judged) {
+async function recordDeliveryVotes(found) {
+  if (!found.length) return;
   const settings = state.settings;
   const pending = pendingNewCars(settings.carCodes);
-  if (!pending.length) return;
   const codes = new Set(pending.map((x) => x.code));
-  const found = [];
-  for (const it of items) {
-    const j = judged.get(it.key);
-    const c = j && String(j.new_delivery || "").trim();
-    if (c && codes.has(c)) found.push({ code: c, url: it.url, ts: it.ts || Date.now(), title: it.title, src: src.name });
-  }
+  found = found.filter((f) => codes.has(f.code));
   if (!found.length) return;
   const { newCarVotes = [] } = await chrome.storage.local.get("newCarVotes");
   for (const f of found) {
-    if (!newCarVotes.some((v) => v.url === f.url)) newCarVotes.push(f);
-    log(`${src.name}: 「${f.title}」 출고 전 신차 ${f.code} 실제 출고 글로 봄 (출고 시작 판단용) ${f.url}`);
+    if (newCarVotes.some((v) => v.url === f.url)) continue;
+    newCarVotes.push(f);
+    log(`${f.src}: 「${f.title}」 출고 전 신차 ${f.code} 실제 출고 글로 봄 (${f.by || "본문"}, 출고 시작 판단용) ${f.url}`);
   }
-  const recent = newCarVotes.filter((v) => Date.now() - v.ts < 45 * 86400000);
+  const recent = newCarVotes.filter((v) => Date.now() - v.ts < 14 * 86400000);
   await chrome.storage.local.set({ newCarVotes: recent.slice(-200) });
   for (const p of pending) {
     const vs = recent.filter((v) => v.code === p.code);
@@ -3069,10 +2968,19 @@ async function noteNewDeliveries(src, items, judged) {
     state.carCodeList = parseCarCodes(settings.carCodes);
     state.codeYears = codeStartYears(settings.carCodes);
     await saveSettings(settings);
-    const msg = `🚗 ${p.code} (${p.names[0] || ""}) 출고 시작으로 판단해 차종 코드표에 '${date} 출고 시작'을 반영했습니다 (실제 출고 글 ${vs.length}건: ${vs.slice(0, 3).map((v) => v.url).join(" ")}). 이제 신차 출고·최신 연식 글은 ${p.code} 로 씁니다.`;
+    const msg = `🚗 ${p.code} (${p.names[0] || ""}) 출고 시작으로 판단해 차종 코드표에 '${date} 출고 시작'을 반영했습니다 (동호회 실제 출고 글 ${vs.length}건: ${vs.slice(0, 3).map((v) => `「${v.title}」 ${v.url}`).join(" / ")}). 이제 신차 출고·최신 연식 글은 ${p.code} 로 씁니다. 잘못 판단했으면 설정의 차종 코드표에서 그 줄을 '출시·출고 전'으로 되돌려 주세요.`;
     log(msg);
     kakaoNotify(msg);
   }
+}
+async function noteNewDeliveries(src, items, judged) {
+  const found = [];
+  for (const it of items) {
+    const j = judged.get(it.key);
+    const c = j && String(j.new_delivery || "").trim();
+    if (c) found.push({ code: c, url: it.url, ts: it.ts || Date.now(), title: it.title, src: src.name, by: "본문" });
+  }
+  await recordDeliveryVotes(found);
 }
 
 // 자동차 커뮤니티 글: 현대차·제네시스 결함인데 글자로는 차종을 알 수 없으면 첨부 사진(최대 3장)으로 AI 가 차종 확인
@@ -3289,6 +3197,7 @@ async function processSource(src, posts, readBody, ctx) {
   }
 
   posts = posts.filter((p) => !isAttendancePost(p.title));
+  if (!ctx.forceAdd) await recordDeliveryVotes(deliveryTitleVotes(src, posts)).catch((e) => log(`신차 출고 글 확인 실패: ${e.message}`, "err"));
   let candidates;
   const retry = ctx.retryPosts && ctx.retryPosts[src.key];
   if (retry) {
@@ -3724,7 +3633,6 @@ async function runCollection() {
   setSummary("수집 중…");
   kakaoNotify(`🚀 ${AUTO ? "자동 " : ""}수집 시작${resume ? " (멈춘 곳부터 이어서)" : ""}\n${kakaoHm(new Date(startedAt))} 시작 · 기간 ${fmtDateTime(range.start)} ~ ${fmtDateTime(range.end)}\n카페 ${cafes.length}곳 · 커뮤니티 ${communities.length}곳${settings.collectMode === "solo" ? " · 1인용" : ""}`);
 
-  await checkNewCarNews().catch((e) => log(`신차 출고 뉴스 확인 실패: ${e.message}`, "err"));
   const delays = DELAYS[settings.speed] || DELAYS.normal;
   const ai = useAi ? new AiClassifier(settings, log) : null;
   const isStopped = () => state.stopRequested;
@@ -3848,7 +3756,6 @@ async function runCollection() {
 
   clearInterval(cpTimer);
   await saveCheckpoint(true).catch(() => {});
-  await checkNewCarNews().catch(() => {}); // 수집이 8시 30분 전에 시작했으면 끝날 때 한 번 더 (2시간 안에 확인했으면 건너뜀)
   state.cp = null;
 
   // 보고 필요: 이번에 수집한 네이버 카페 글 중 심각한 4~6개 (신차 우선, 단순 정보 공유 제외)

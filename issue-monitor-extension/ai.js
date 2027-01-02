@@ -16,7 +16,7 @@ const ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 
 3) 결품: 입고했는데 부품 재고 부족·부품 수급 문제로 정비가 지연되는 불만. (고장으로 입고했더라도 불만의 무게가 부품 결품·정비 지연에 있으면 결품)`;
 
 // 기본 프롬프트(아래 규칙)를 마지막으로 고친 때 - '명령 프롬프트' 화면에 표시
-const PROMPT_BUILT_AT = "2027-01-02 (v1.10.161)";
+const PROMPT_BUILT_AT = "2027-01-02 (v1.10.162)";
 
 // '명령 프롬프트' 화면에서 사용자가 추가한 지시사항 (모든 AI 단계에 붙고, 기본 규칙보다 우선)
 function customInstructions(settings) {
@@ -166,7 +166,7 @@ ${settings.carCodes}${typeof learnedSection === "function" ? learnedSection("cla
 function pendingCarsSection(settings) {
   const list = typeof pendingNewCars === "function" ? pendingNewCars(settings.carCodes) : [];
   if (!list.length) return "";
-  return `출고 전 신차 (아직 출고가 시작되지 않은 코드 — 출고 시작은 프로그램이 글로 판단해 코드표에 '출고 시작'으로 바꿉니다):
+  return `출고 전 신차 (아직 출고가 시작되지 않은 코드 — 출고 시작은 프로그램이 동호회 출고 글로 판단해 코드표에 '출고 시작'으로 바꿉니다):
 ${list.map((x) => `- ${x.code} (${x.names.slice(0, 3).join(", ")})${x.prev ? ` — 출고 전에는 차주 차량 이야기를 이전 코드 ${x.prev} 로` : ""}`).join("\n")}
 - 출고가 시작되기 전에는 차주가 자기 차의 고장·불량을 이야기하면 그 차는 아직 신차가 아니다 → 이전 코드(위 '이전 코드')로 쓴다. 신차 코드는 그 신차의 유출·사전계약·출시 소식·출고 지연(대기) 불만 글에만 쓴다.
 - new_delivery: 글쓴이가 위 출고 전 신차를 '실제로 출고(인도) 받았다'고 분명히 쓴 글이면 그 코드(예: "${list[0].code}"), 아니면 "". (계약·대기·시승·전시차·유출·기사는 "")
