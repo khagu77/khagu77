@@ -173,12 +173,15 @@ async function runGuard(on) {
   } catch {}
   lastBeat = 0;
   if (on) {
+    state.runStartedAt = Date.now();
+    liveRunSave(true);
     await chrome.storage.local.set({ runHeartbeat: { at: Date.now(), owner: RUN_OWNER, msg: "수집 시작" } }).catch(() => {});
     chrome.runtime.sendMessage({ type: "runStarted" }).catch(() => {});
   } else {
     const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat").catch(() => ({}));
     if (!hb || !hb.owner || hb.owner === RUN_OWNER) await chrome.storage.local.remove("runHeartbeat").catch(() => {});
     document.title = state.stopRequested ? "⏹ 중지됨 - 부정 이슈 모니터링" : "✅ 수집 완료 - 부정 이슈 모니터링";
+    liveRunSave(true);
     chrome.runtime.sendMessage({ type: "runEnded" }).catch(() => {});
   }
 }
@@ -759,6 +762,21 @@ function showProgress(current) {
   state.progress = { done, total: rows.length };
   setSummary(`수집 진행 중: ${rows.length}곳 중 ${done}곳 끝 · 지금 ${name} ${st} · 지금까지 부정 이슈 ${state.rows.length}건 (결과는 한 곳씩 끝날 때마다 늘어나고, 전체는 보통 20~40분 걸립니다)`);
   document.title = `⏳ ${done}/${rows.length} 수집 중 - 부정 이슈 모니터링`;
+  liveRunSave();
+}
+
+// 웹 수집 화면에 실시간으로 (1.10.193~): 동호회별 진행 + 지금까지 모은 글을 'liveRun' 에 15초마다 → hdbackup.js 가 서버로
+let liveRunAt = 0, liveRunTimer = null;
+const LIVE_RUN_ID = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+function liveRunSave(force) {
+  clearTimeout(liveRunTimer);
+  const wait = force ? 0 : Math.max(0, 15000 - (Date.now() - liveRunAt));
+  liveRunTimer = setTimeout(() => {
+    liveRunAt = Date.now();
+    const src = [...sourceRows.values()].map((tr) => { const t = tr.children; return { name: t[0].textContent.slice(0, 40), listed: t[1].textContent, cand: t[2].textContent, read: t[3].textContent, issues: t[4].textContent, status: t[5].textContent.slice(0, 40) }; });
+    const rows = (state.rows || []).slice(0, 600).map((r) => ({ community: r.community, car: r.car, category: r.category, summary: r.summary, title: String(r.title || "").slice(0, 160), url: r.url, date: r.date ? +r.date : null, highlight: !!r.highlight, report: !!r.report, safety: !!r.safety, leak: !!r.leak, views: r.views ?? null, ccount: r.ccount ?? null, year: r.year || "" }));
+    chrome.storage.local.set({ liveRun: { id: LIVE_RUN_ID + (state.runStartedAt || ""), at: liveRunAt, running: !!state.running, done: (state.progress || {}).done || 0, total: (state.progress || {}).total || 0, range: state.range ? { start: +state.range.start, end: +state.range.end } : null, sources: src, rows } }).catch(() => {});
+  }, wait);
 }
 
 // ---------------------------------------------------------------------------

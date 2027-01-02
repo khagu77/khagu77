@@ -8,7 +8,7 @@
 //  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
 const HdBackup = (() => {
   const STATE = "hdBackupState";
-  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt", "webSettingsAt"]);
+  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt", "webSettingsAt", "liveRun"]);
   const SECRET_FIELDS = ["apiKey", "kakaoRestKey", "kakaoSecret"]; // settings 안의 키·비밀값은 올리지 않음
   const CHUNK = 8 * 1024 * 1024;
   const ALARM = "hd-backup";
@@ -389,6 +389,19 @@ const HdBackup = (() => {
     liveAt = Date.now();
     await api(c, { op: "live", live: hb ? { running: true, at: hb.at, msg: hb.msg || "", n: hb.n || 0, done: hb.done || 0, total: hb.total || 0, range: hb.range || null } : { running: false, at: Date.now() } }).catch(() => {});
   }
+  // 수집 중 동호회별 진행·모은 글 (1.10.193~): 20초에 한 번 · 끝나면 바로
+  let lrAt = 0, lrTimer = null, lrLast = null;
+  async function sendLiveRun() {
+    const c = await conf();
+    if (!c.on || !c.token || !c.webCmd || !lrLast) return;
+    lrAt = Date.now();
+    await api(c, { op: "liveRun", run: lrLast }).catch(() => {});
+  }
+  function onLiveRun(v) {
+    lrLast = v;
+    clearTimeout(lrTimer);
+    lrTimer = setTimeout(sendLiveRun, v.running ? Math.max(0, 20000 - (Date.now() - lrAt)) : 0);
+  }
   function onBeat(hb) {
     clearTimeout(liveTimer);
     const wait = hb ? Math.max(0, 20000 - (Date.now() - liveAt)) : 0;
@@ -416,6 +429,7 @@ const HdBackup = (() => {
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local") return;
       if (ch.runHeartbeat) onBeat(ch.runHeartbeat.newValue || null);
+      if (ch.liveRun && ch.liveRun.newValue) onLiveRun(ch.liveRun.newValue);
       const keys = Object.keys(ch).filter((k) => !SKIP.has(k));
       if (keys.length) schedule(30 * 1000, keys); // 몰아서 30초 뒤 한 번 (PPT·엑셀 저장소도 그때 같이 확인)
       const t = ch.hdSync && ch.hdSync.newValue;
