@@ -548,6 +548,7 @@ export async function render(root, store, { arg }) {
       <div class="card" style="margin-top:14px"><h3>📋 일일동향 확장 프로그램 (결과 맞춤) <span class="sub" id="dailySt"></span></h3>
         <p class="hint">온라인 오전 일일동향 확장 프로그램 설정 → '모니터링 시스템 맞춤 → 수집 토큰' 칸에 넣는 전용 토큰이에요. 결과 맞춤만 받고, 수집 도우미 토큰과는 따로라서 새로 만들어도 수집 도우미는 그대로 돌아가요.</p>
         <div class="frow"><button class="btn" id="mkDaily">🔑 전용 토큰 만들기</button><input class="input" id="dailyOut" readonly style="flex:1;font-family:ui-monospace,monospace" placeholder="전용 토큰 만들기를 누르면 여기에 나옵니다 (이때 한 번만 보임)"><button class="btn sm" id="copyDaily">복사</button></div>
+        <p class="hint" id="dailyBk" style="margin-top:8px">🗄 데일리 DB 웹 보관: 확인 중…</p>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" id="saveKeys">🔐 입력한 키 저장</button><span class="hint" style="align-self:center">빈 칸은 그대로 둡니다.</span></div>`;
     const showStatus = (s) => {
@@ -555,6 +556,11 @@ export async function render(root, store, { arg }) {
       const item = (ok, l) => `<span class="badge ${ok ? "b-pos" : "b-neu"}">${ok ? "✓" : "✕"} ${l}</span>`;
       v.querySelector("#extSt").textContent = s.ingestToken ? "토큰 있음" : "토큰 없음";
       v.querySelector("#dailySt").textContent = s.dailyToken ? "토큰 있음" : "토큰 없음";
+      store.be.dailyBackupStatus?.().then((b) => {
+        const e = v.querySelector("#dailyBk"); if (!e) return;
+        const mb = (n) => n >= 1073741824 ? `${(n / 1073741824).toFixed(2)}GB` : `${(n / 1048576).toFixed(1)}MB`;
+        e.textContent = b.files ? `🗄 데일리 DB 웹 보관: 파일 ${b.files.toLocaleString()}개 · ${mb(b.size)} · 수집 기록 ${b.runs}회 · PPT ${b.ppts}개 · 마지막 ${new Date(b.last).toLocaleString("ko-KR")}` : "🗄 데일리 DB 웹 보관: 아직 올라온 기록 없음 (확장 프로그램 1.10.166 부터 저장할 때마다 자동으로 올라와요)";
+      }).catch(() => { const e = v.querySelector("#dailyBk"); if (e) e.textContent = "🗄 데일리 DB 웹 보관: 현황을 읽지 못했어요"; });
       fetch("/download/extension-version.json", { cache: "no-store" }).then((r) => r.json()).then((j) => { const e = v.querySelector("#extVer"); if (e && j.version) e.textContent = `(최신 ${j.version} · 크롬 퍼즐 아이콘 → 수집 도우미 창 맨 아래에서 지금 버전 확인)`; }).catch(() => {});
       v.querySelector("#igSt").textContent = s.instagram ? `연결됨 · @${s.instagram.username} (${s.instagram.page})${s.instagram.expiresAt ? ` · 로그인 유효 ${new Date(s.instagram.expiresAt).toLocaleDateString("ko-KR")}까지(자동 연장)` : ""}` : s.metaAppId ? "앱 키 있음 · 연결 전" : "연결 전";
       const ia = v.querySelector("#igAuto");

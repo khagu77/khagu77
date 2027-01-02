@@ -147,6 +147,7 @@ export async function createBackend() {
     kakaoConnect: (code, redirectUri) => call("kakaoConnect", { code, redirectUri }),
     kakaoTest: () => call("kakaoTest"),
     makeIngestToken: (kind) => call("makeIngestToken", kind ? { kind } : {}),
+    dailyBackupStatus: () => call("dailyBackupStatus"),
     instagramConnect: (code, redirectUri) => call("instagramConnect", { code, redirectUri }),
     kakaoUnlink: () => call("kakaoUnlink"),
   };

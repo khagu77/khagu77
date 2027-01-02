@@ -1878,3 +1878,11 @@ test("일일동향 동기화: 같은 글 열쇠 · 채널 · 내릴 글 판단 �
   assert.equal(issueTypeOf({ isIssue: true, itypeExt: "service", title: "엔진 소음" }), "service");
   assert.equal(issueTypeOf({ isIssue: true, itypeExt: "service", itypeManual: "quality" }), "quality");
 });
+
+test("데일리 DB 웹 보관: 올릴 자리 검사", async () => {
+  const { safePath } = await import("../src/dailyBackup.js");
+  assert.equal(safePath("local/dailyDb/1735000000000.json"), "local/dailyDb/1735000000000.json");
+  assert.equal(safePath("idb/dailyPpt:2026-12-31-full"), "idb/dailyPpt:2026-12-31-full");
+  assert.equal(safePath("idb/dtBase.json"), "idb/dtBase.json");
+  for (const bad of ["", "other/x", "local/", "local/../secrets", "local//x", "local/a b", "local/a\\b", "/local/x", "local/" + "a".repeat(400)]) assert.equal(safePath(bad), null, bad);
+});

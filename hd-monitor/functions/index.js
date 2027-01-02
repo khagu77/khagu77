@@ -538,17 +538,24 @@ export const ingestExternal = onRequest({ timeoutSeconds: 300, memory: "512MiB",
   const token = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const secrets = await getSecrets();
   const same = (t) => !!t && token.length === t.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(t));
-  // 일일동향 확장 전용 토큰: 결과 맞춤(issueSync)만 받음 (수집 도우미 토큰과 따로 · 담당자 요청 2027-01-02)
-  const daily = same(secrets.dailyToken) && req.method === "POST" && req.body && req.body.issueSync;
+  // 일일동향 확장 전용 토큰: 결과 맞춤(issueSync)·데일리 DB 보관(dailyBackup)만 받음 (수집 도우미 토큰과 따로 · 담당자 요청 2027-01-02)
+  const daily = same(secrets.dailyToken) && req.method === "POST" && req.body && (req.body.issueSync || req.body.dailyBackup);
   const ok = same(secrets.ingestToken) || daily;
   if (!ok) { res.status(401).json({ error: "수집 토큰이 맞지 않습니다 (시스템 설정 → API 키 → 크롬 수집 도우미)" }); return; }
   try {
     if (req.method === "GET") { res.json(await extensionConfig(secrets)); return; }
+    if (daily && req.body.dailyBackup) { res.json({ dailyBackup: await (await import("./src/dailyBackup.js")).dailyBackup(req.body.dailyBackup, req.body.client) }); return; }
     res.json(await ingestFromExtension(daily ? { issueSync: req.body.issueSync, client: req.body.client } : req.body || {}, secrets));
   } catch (e) {
     res.status(500).json({ error: e.message || String(e) });
   }
 });
+
+// 일일동향 데일리 DB 웹 보관 현황 (관리자 설정 화면)
+export const dailyBackupStatus = onCall({ timeoutSeconds: 60 }, wrap(async (req) => {
+  await requireUser(req, "admin");
+  return (await import("./src/dailyBackup.js")).backupStatus();
+}));
 
 // 수집 도우미 토큰 새로 만들기 (관리자) — 만든 값은 이 응답에서만 보임
 export const makeIngestToken = onCall(wrap(async (req) => {
