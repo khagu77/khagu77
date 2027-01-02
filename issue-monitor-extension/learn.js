@@ -58,6 +58,19 @@ function learnRow(r) {
   );
 }
 
+// 웹 결과 표에서 고친 글 (노란색·보고 필요, 1.10.204~): 결과 표에서 고친 것과 똑같이 사례로
+async function learnEditRows(rows) {
+  const list = await loadLearned();
+  for (const r of rows.filter((r) => r && r.ai)) {
+    const key = urlKey(r.url);
+    const rest = list.filter((x) => !(x.key === key && x.type === "edit"));
+    list.length = 0; list.push(...rest);
+    const ch = learnDiff(r);
+    if (ch) list.unshift({ ...learnBase(r), type: "edit", ch, web: true });
+  }
+  await saveLearned(list);
+}
+
 // 담당자가 지운 글 = 보고서에 넣지 않을 글
 async function learnDelete(rows) {
   const del = rows.filter((r) => r && r.ai);

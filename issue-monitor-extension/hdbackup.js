@@ -212,7 +212,7 @@ const HdBackup = (() => {
       if (!edits.length) return;
       const { dailyDb = [], lastResult } = await chrome.storage.local.get(["dailyDb", "lastResult"]);
       let dbChanged = false, lrChanged = false;
-      const acks = [], learnQ = [];
+      const acks = [], learnQ = [], learnE = [];
       for (const { id, edits: byUrl } of edits) {
         const entry = dailyDb.find((e) => e && e.id == id);
         const lr = lastResult && lastResult.dbEntryId != null && String(lastResult.dbEntryId) === String(id) ? lastResult : null;
@@ -236,7 +236,7 @@ const HdBackup = (() => {
               if (!r || r.url !== url) continue;
               if (e.highlight) { r.highlight = !!e.highlight.v; if (r.highlight) delete r.highlightOff; else r.highlightOff = true; }
               if (e.report) r.report = !!e.report.v;
-              if (rows === (entry && entry.rows)) dbChanged = true; else lrChanged = true;
+              if (rows === (entry && entry.rows)) { dbChanged = true; if (e.highlight || e.report) learnE.push(r); } else lrChanged = true;
             }
           }
           for (const k of ["highlight", "report"]) if (e[k]) done[url][k] = e[k].at; // 그 기록에 없는 글(지운 글)도 다 받은 것으로
@@ -247,6 +247,7 @@ const HdBackup = (() => {
       const set = {};
       if (dbChanged) set.dailyDb = dailyDb;
       if (learnQ.length) { const { webLearnDelete: q = [] } = await chrome.storage.local.get("webLearnDelete"); set.webLearnDelete = [...q, ...learnQ].slice(-200); }
+      if (learnE.length) { const { webLearnEdit: q = [] } = await chrome.storage.local.get("webLearnEdit"); set.webLearnEdit = [...q, ...learnE].slice(-200); } // 웹에서 고친 노란색·보고 필요도 학습 (1.10.204~)
       if (lrChanged) { set.lastResult = lastResult; set.webEditsAt = { at: Date.now(), id: lastResult.dbEntryId }; }
       if (Object.keys(set).length) await chrome.storage.local.set(set);
       for (const a of acks) await api(c, { op: "editsDone", id: a.id, done: a.done }).catch(() => {});

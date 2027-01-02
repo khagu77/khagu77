@@ -4912,6 +4912,8 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 // 웹에서 뺀 글 → 학습 메모('이런 글은 넣지 않는다')에 넣기 (백그라운드엔 학습 코드가 없어 이 화면이 함)
 async function webLearnFlush() {
+  const { webLearnEdit: qe = [] } = await chrome.storage.local.get("webLearnEdit");
+  if (qe.length) { await chrome.storage.local.remove("webLearnEdit"); await learnEditRows(deserializeRows(qe)).catch(() => {}); log(`웹에서 고친 글 ${qe.length}건(노란색·보고 필요)을 학습 메모에 넣었습니다`); }
   const { webLearnDelete: q = [] } = await chrome.storage.local.get("webLearnDelete");
   if (!q.length) return;
   await chrome.storage.local.remove("webLearnDelete");
@@ -4919,7 +4921,7 @@ async function webLearnFlush() {
   log(`웹에서 뺀 글 ${q.length}건을 학습 메모에 넣었습니다`);
 }
 setTimeout(() => webLearnFlush(), 5000);
-chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.webLearnDelete && ch.webLearnDelete.newValue) webLearnFlush(); });
+chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ((ch.webLearnDelete && ch.webLearnDelete.newValue) || (ch.webLearnEdit && ch.webLearnEdit.newValue))) webLearnFlush(); });
 
 // 화면을 열 때 한 번 (결과 표에서 고친 것 등도 웹 '안전 우려 게시글 모음'에 반영)
 setTimeout(() => saveWebSafety(), 20000);
