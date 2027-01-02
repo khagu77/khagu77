@@ -3438,3 +3438,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .cl-legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}
 .cl-legend .sw.v{background:#a78bfa}.cl-legend .sw.y{background:#facc15}.cl-legend .sw.m{background:#2dd4bf}
 @media(max-width:1100px){.cl-grid{grid-template-columns:1fr}.cl-tiles{grid-template-columns:1fr}}
+
+.dd-fico{width:22px;height:22px;display:block}
+.dd-tabs .dd-fico{width:17px;height:17px;display:inline-block;vertical-align:-3px}

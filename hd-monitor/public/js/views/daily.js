@@ -13,6 +13,10 @@ const PPT_KIND = { full: "전체 PPT(첨부)", edited: "담당자 수정본", sy
 // 그날 최종본: 전체가 다 든 PPT > 일부 · 담당자가 올린 것 > 시스템 작성본 · 그 안에서 가장 나중 (확장 dailyppt.js 와 같게)
 const rank = (e) => (e.partial ? 0 : 4) + (e.kind === "system" ? 0 : 2);
 const PER = 15;
+// PPT · 엑셀 아이콘 (담당자 요청 2027-01-02: 일일 보고서 PPT 최종본 · 일일동향 엑셀 리스트)
+const FILE_ICO = (bg, ch) => `<svg class="dd-fico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5h7.5L19 7v13a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V4a1.5 1.5 0 0 1 1-1.5z" fill="#fff" opacity=".92"/><path d="M14.5 2.5V7H19" fill="none" stroke="#cbd5e1" stroke-width="1.2"/><rect x="2" y="9" width="12" height="10" rx="2" fill="${bg}"/><text x="8" y="16.9" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" font-family="Arial,sans-serif">${ch}</text></svg>`;
+const ICO = { "📊": FILE_ICO("#d24726", "P"), "📋": FILE_ICO("#1d6f42", "X") };
+const ico = (e) => ICO[e] || e;
 // 좁은 화면에서 카드처럼 보일 때 칸 이름을 앞에 붙이려고 각 칸에 머리글 이름을 적어 둠
 const labelCells = (el) => { for (const t of el.querySelectorAll(".dd-tbl")) { const hs = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim()); for (const tr of t.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => td.setAttribute("data-l", hs[i] || "")); } };
 
@@ -63,7 +67,7 @@ export async function render(root, store) {
     <div class="page-head"><div><h1>🗄 데일리 DB <span class="dd-total" id="ddTotal"></span></h1>
       <p>일일동향 확장 프로그램이 저장할 때마다 웹 보관함에 같이 올라온 기록이에요. 여기서 지난 기록을 보고 파일을 다시 받을 수 있어요.</p></div>
       <div class="actions"><button class="btn" id="ddReload">↻ 다시 읽기</button></div></div>
-    <nav class="dd-tabs" id="ddTabs">${[["cost", "💰", "AI 비용"], ["runs", "🔍", "수집 기록"], ["ppts", "📊", "PPT 최종본"], ["raws", "🧾", "RAW data"], ["dts", "📋", "일일동향 엑셀"], ["weeks", "🗓", "주간 보고서"], ["months", "📈", "월간 실적"], ["mocost", "📆", "월간 AI 비용"], ["safety", "🛡", "안전 우려"]].map(([k, i, t]) => `<a href="#" data-go="${k}"><span>${i}</span>${t}<b class="dd-tc" data-c="${k}"></b></a>`).join("")}</nav>
+    <nav class="dd-tabs" id="ddTabs">${[["cost", "💰", "AI 비용"], ["runs", "🔍", "수집 기록"], ["ppts", "📊", "PPT 최종본"], ["raws", "🧾", "RAW data"], ["dts", "📋", "일일동향 엑셀"], ["weeks", "🗓", "주간 보고서"], ["months", "📈", "월간 실적"], ["mocost", "📆", "월간 AI 비용"], ["safety", "🛡", "안전 우려"]].map(([k, i, t]) => `<a href="#" data-go="${k}"><span>${ico(i)}</span>${t}<b class="dd-tc" data-c="${k}"></b></a>`).join("")}</nav>
     <div id="ddBody"><div class="card"><p class="hint">웹 보관함을 읽는 중…</p></div></div>`;
   const body = root.querySelector("#ddBody");
   const pages = {};
@@ -102,7 +106,7 @@ export async function render(root, store) {
     const slice = items.slice(p * PER, p * PER + PER);
     const n = Math.ceil(items.length / PER);
     const pager = n > 1 ? `<div class="dd-pager" data-key="${key}">${Array.from({ length: n }, (_, i) => `<button class="btn sm ${i === p ? "primary" : "ghost"}" data-p="${i}">${i + 1}</button>`).join("")}</div>` : "";
-    return `<div class="card dd-sec dd-${key}" id="dd-${key}" style="margin-top:14px"><h3 class="dd-h">${title.replace(/^(\S+)\s/, '<span class="dd-ic">$1</span>')} <span class="sub">${items.length ? `${fmtNum(items.length)}개` : ""}</span></h3><p class="hint">${hint}</p>
+    return `<div class="card dd-sec dd-${key}" id="dd-${key}" style="margin-top:14px"><h3 class="dd-h">${title.replace(/^(\S+)\s/, (_, e) => `<span class="dd-ic">${ico(e)}</span>`)} <span class="sub">${items.length ? `${fmtNum(items.length)}개` : ""}</span></h3><p class="hint">${hint}</p>
       ${items.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr>${head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${sumRow}${slice.map(rowHtml).join("")}</tbody></table></div>${pager}` : `<p class="hint">${empty}</p>`}</div>`;
   };
   const getBtn = (file, name, label = "받기", cls = "primary") => file ? `<button class="btn sm ${cls}" data-file="${esc(file)}" data-name="${esc(name || "")}">⬇ ${label}</button>` : `<span class="hint">파일 없음</span>`;
