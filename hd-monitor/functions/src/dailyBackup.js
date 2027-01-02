@@ -51,7 +51,7 @@ export async function dailyBackup(req = {}, client = "") {
   if (req.op === "edits") return { edits: await listEdits() };
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
-  if (["cmd", "cmdDone", "live", "liveRun"].includes(req.op)) return collectForExt(req, client);
+  if (["cmd", "cmdDone", "live", "liveRun", "actDone"].includes(req.op)) return collectForExt(req, client);
   if (["settingsEdit", "settingsEditDone"].includes(req.op)) return settingsForExt(req);
   // 새 PC 로 옮기기 (담당자 요청 2027-01-02: 일일동향 수집을 윈도우 PC 로): 웹 보관함 전체 목록 → 파일을 6MB 씩 받아 그 PC 크롬에 되살림
   // 서버 프롬프트 묶음 (배포 때 확장 가지 코드에서 뽑아 둔 것): 가진 것과 같으면 same
@@ -233,12 +233,12 @@ export async function dailyDbSafety(dayKey) {
 //  web/edits/<수집 기록 id>.json = { [글 주소]: { highlight?: {v, at, by}, report?: {v, at, by} } }
 //  확장 프로그램(1.10.169~)이 1분마다 가져가 결과 표·데일리 DB 에 넣고 'editsDone' 으로 알려 주면 그만큼 지움
 //  그 사이 웹 화면은 보관된 기록 위에 이 고친 값을 얹어서 보여 줌
-const EDIT_FIELDS = ["highlight", "report"];
+const EDIT_FIELDS = ["highlight", "report", "del"]; // del: 웹에서 그 글을 결과에서 빼기 (확장 1.10.195~)
 const editPath = (id) => `web/edits/${keyPath(String(id || ""))}.json`;
 export async function readEdits(id) { return (await readJson(editPath(id))) || {}; }
 export function applyEdits(rows, edits) {
   if (!edits || !Object.keys(edits).length) return rows;
-  return rows.map((r) => {
+  return rows.filter((r) => !(r && edits[r.url] && edits[r.url].del && edits[r.url].del.v)).map((r) => {
     const e = edits[r.url];
     if (!e) return r;
     const o = { ...r };
@@ -393,6 +393,22 @@ export async function collectCmd(req = {}, by = "") {
     await putJson(CMD, cmd);
     return { ok: true, cmd };
   }
+  if (req.op === "act") {
+    // 보고 필요 다시 고르기 · 글 주소로 추가 (수집 PC 확장이 AI·네이버로 함, 1.10.195~)
+    const kind = req.kind === "pick" ? "pick" : req.kind === "add" ? "addUrl" : "";
+    if (!kind) throw new Error("알 수 없는 요청");
+    const runId = String(req.runId || "");
+    if (!/^[\w.:-]{1,60}$/.test(runId) || !(await readJson(`local/dailyDb/${keyPath(runId)}.json`))) throw new Error("그 수집 기록을 찾지 못했어요");
+    const url = String(req.url || "").trim();
+    if (kind === "addUrl" && (!/^https?:\/\/\S+$/.test(url) || url.length > 500)) throw new Error("글 주소(https://…)를 넣어 주세요");
+    const [pc, live, old] = await Promise.all([readJson(PC), readJson(LIVE), readJson(CMD)]);
+    if (live && live.running && Date.now() - live.at < 10 * 60e3) throw new Error("지금 수집 중이에요. 끝난 뒤에 해 주세요");
+    if (old && Date.now() - old.at < 10 * 60e3) throw new Error("앞서 보낸 요청을 수집 PC 가 아직 처리 중이에요");
+    if (!pc || Date.now() - pc.at > 5 * 60e3) throw new Error("수집 PC 가 연결돼 있지 않아요");
+    const cmd = { id: `c${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: kind, runId, url: kind === "addUrl" ? url : "", at: Date.now(), by: clip(by, 40) };
+    await putJson(CMD, cmd);
+    return { ok: true, cmd };
+  }
   if (req.op !== "start") throw new Error("알 수 없는 요청");
   const start = Number(req.start), end = Number(req.end), now = Date.now();
   if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) throw new Error("수집 기간이 올바르지 않습니다");
@@ -411,7 +427,7 @@ export async function collectForExt(req = {}, client = "") {
     const [cmd, watch] = await Promise.all([readJson(CMD), readJson(WATCH), Date.now() - pcWrote > 25e3 || pcBusy !== !!req.busy ? putJson(PC, { at: (pcWrote = Date.now()), client: clip(client, 40), busy: (pcBusy = !!req.busy) }) : null]);
     const fast = !!(watch && Date.now() - watch.at < 120e3);
     // 10분 넘게 못 가져간 시작 요청은 버림 (PC 가 꺼져 있다 켜졌을 때 엉뚱한 때 수집하지 않게)
-    if (cmd && cmd.op === "start" && Date.now() - cmd.at > 10 * 60e3) { await bucket().file(CMD).delete().catch(() => {}); return { cmd: null, fast }; }
+    if (cmd && cmd.op !== "stop" && Date.now() - cmd.at > 10 * 60e3) { await bucket().file(CMD).delete().catch(() => {}); return { cmd: null, fast }; }
     return { cmd: cmd || null, fast };
   }
   if (req.op === "cmdDone") {
@@ -422,6 +438,11 @@ export async function collectForExt(req = {}, client = "") {
   if (req.op === "live") {
     const l = req.live || {};
     await putJson(LIVE, { running: !!l.running, at: Number(l.at) || Date.now(), msg: clip(l.msg, 160), n: Number(l.n) || 0, done: Number(l.done) || 0, total: Number(l.total) || 0, range: l.range && Number.isFinite(+l.range.start) ? { start: +l.range.start, end: +l.range.end } : null });
+    return { ok: true };
+  }
+  if (req.op === "actDone") {
+    const last = await readJson("web/cmdLast.json");
+    if (last && last.id === req.id) await putJson("web/cmdLast.json", { ...last, result: clip(req.result, 80), done: Date.now(), final: true });
     return { ok: true };
   }
   if (req.op === "liveRun") {

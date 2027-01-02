@@ -1909,3 +1909,11 @@ test("수집 중 실시간 결과: 칸·길이 정리, 이상한 주소 버림",
   assert.equal(r.rows[1].url, "https://cafe.naver.com/a/1"); assert.equal(r.rows[1].date, null);
   assert.equal(cleanLiveRun({ rows: Array(900).fill({}) }).rows.length, 600);
 });
+
+test("데일리 DB 웹 보관: 웹에서 뺀 글은 목록에서 빠짐", async () => {
+  const { applyEdits } = await import("../src/dailyBackup.js");
+  const rows = [{ url: "https://a/1" }, { url: "https://a/2" }, { url: "https://a/3" }];
+  const out = applyEdits(rows, { "https://a/2": { del: { v: true, at: 1 } }, "https://a/3": { del: { v: false, at: 1 } } });
+  assert.deepEqual(out.map((r) => r.url), ["https://a/1", "https://a/3"]);
+  assert.equal(out[0], rows[0]);
+});

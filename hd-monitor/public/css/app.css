@@ -3711,3 +3711,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .wk-tbl tbody.wk-grp tr:last-child td{border-bottom:1px solid rgba(127,150,220,.38)}
 .wk-tbl tbody.wk-grp tr:last-child td:first-child{border-bottom-left-radius:14px}
 .wk-tbl tbody.wk-grp tr:last-child td:last-child{border-bottom-right-radius:14px}
+/* 결과 표 빼기 버튼 */
+.cl-del { background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; padding: 3px 6px; opacity: .55; font-size: 14px; }
+.cl-del:hover { opacity: 1; border-color: rgba(239, 68, 68, .5); background: rgba(239, 68, 68, .12); }

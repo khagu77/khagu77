@@ -79,7 +79,7 @@ export async function render(root, store) {
         <button class="btn sm cl-wide" id="clPc3h" type="button">⏱ 최근 3시간 (시험용)</button>
         <p class="hint">기본은 확장과 같게 전일 ${esc((dset && (dset.rangeStartTime || dset.cutoffTime)) || "07:30")} ~ 금일 ${esc((dset && dset.cutoffTime) || "07:30")} · 수집할 곳은 확장에 저장된 선택 그대로${online ? "" : " · 수집 PC 가 연결돼야 시작할 수 있어요"}</p>`;
     }
-    if (pc.last && pc.last.done) h += `<p class="hint">지난 요청: ${pc.last.op === "start" ? "시작" : "중지"} · ${esc(pc.last.result || "")} (${ago(pc.last.done)}${pc.last.by ? ` · ${esc(pc.last.by)}` : ""})</p>`;
+    if (pc.last && pc.last.done) h += `<p class="hint">지난 요청: ${({ start: "시작", stop: "중지", pick: "보고 필요 다시 고르기", addUrl: "글 추가" })[pc.last.op] || pc.last.op} · ${esc(pc.last.result || "")} (${ago(pc.last.done)}${pc.last.by ? ` · ${esc(pc.last.by)}` : ""})</p>`;
     return h;
   }
   async function pollPc() {
@@ -100,9 +100,14 @@ export async function render(root, store) {
     if (running) {
       try { const lr = (await store.be.dailyCollect({ op: "liveRun" })).run; if (lr && lr.rows && (lr.running || lr.at >= pc.live.at - 60e3)) { liveRun = lr; if (!liveMode) { savedRun = run; liveMode = true; } liveDraw(); } } catch { /* 다음에 */ }
     } else if (liveMode) { liveMode = false; liveRun = null; run = savedRun; }
+    if (actWait && pc && pc.last && pc.last.id === actWait.id && pc.last.final) {
+      const w = actWait; actWait = null;
+      toast(`수집 PC: ${pc.last.result}`, /하지 못|없음|않음/.test(pc.last.result) ? "err" : "ok");
+      idx = null; forget(); load(w.runId);
+    }
     if (wasRunning && !running) { idx = null; forget(); toast("수집이 끝났어요 — 새 기록을 불러와요", "ok"); runId = null; load(null); }
     wasRunning = running;
-    pcTimer = setTimeout(pollPc, pc && pc.cmd ? 3000 : running ? 5000 : 20000); // 요청을 보낸 뒤엔 3초 · 수집 중엔 5초
+    pcTimer = setTimeout(pollPc, (pc && pc.cmd) || actWait ? 3000 : running ? 5000 : 20000); // 요청을 보낸 뒤엔 3초 · 수집 중엔 5초
   }
 
   function liveDraw() {
@@ -179,7 +184,11 @@ export async function render(root, store) {
             <button class="btn primary cl-wide" id="clXlsx">📗 엑셀 받기</button>
             <a class="btn cl-wide" href="#/daily">🗄 보고서 파일 모음</a></div>
           <div class="card"><h3>보고 필요</h3><p class="hint">지금 <b id="clRepN">${fmtNum(n((r) => r.report))}</b>건 · 표에서 눌러 고르기</p>
-            <button class="btn cl-wide" data-only="report">🎯 보고 필요만</button></div>
+            <button class="btn cl-wide" data-only="report">🎯 보고 필요만</button>
+            ${store.isEditor() ? `<button class="btn cl-wide" id="clPick" title="이 기록의 네이버 카페 글 중에서 보고 필요를 AI 로 다시 골라요 (수집 PC 가 함 · 개수는 확장에 정한 대로)">💰 보고 필요 다시 고르기</button>` : ""}</div>
+          ${store.isEditor() ? `<div class="card"><h3>글 추가</h3><p class="hint">수집에서 빠진 글을 주소로 한 건 · 수집 PC 가 읽어 AI 로 판정해 이 기록에 넣어요</p>
+            <input class="input cl-wide" id="clAddUrl" placeholder="https://cafe.naver.com/카페주소/글번호">
+            <button class="btn cl-wide" id="clAdd">💰 ＋ 추가</button></div>` : ""}
           <div class="card"><h3>최근 기록</h3>${(idx.runs || []).slice(0, 5).map((e) => `<a href="#" class="cl-hist ${e.id === runId ? "on" : ""}" data-run="${esc(e.id)}">${md(e.finishedAt)} ${pad(new Date(e.finishedAt).getHours())}:${pad(new Date(e.finishedAt).getMinutes())} · ${fmtNum(e.count || 0)}건${e.auto ? " · 자동" : ""}</a>`).join("")}
             <a class="cl-more" href="#/daily">데일리 DB 전체 ›</a></div>
         </div>
@@ -196,7 +205,7 @@ export async function render(root, store) {
     const ed = store.isEditor() && !liveMode;
     const el = body.querySelector("#clTable");
     // 한 페이지에 모두 (담당자 요청 2027-01-02)
-    el.innerHTML = list.length ? `<p class="hint" style="margin:0 0 6px">${fmtNum(list.length)}건</p><div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용 · URL</th><th>조회·댓글</th><th>노란색</th><th>보고</th></tr></thead><tbody>
+    el.innerHTML = list.length ? `<p class="hint" style="margin:0 0 6px">${fmtNum(list.length)}건</p><div class="dd-wrap"><table class="tbl dd-tbl cl-tbl"><thead><tr><th>커뮤니티명</th><th>차종</th><th>확인 연식</th><th>게시일</th><th>구분</th><th>주요 내용 · URL</th><th>조회·댓글</th><th>노란색</th><th>보고</th>${ed ? "<th>빼기</th>" : ""}</tr></thead><tbody>
       ${list.map(([r, i]) => { const c = CAT[r.category];
         return `<tr data-i="${i}" class="${isSafetyRow(r) ? "cl-safe" : isLeakRow(r) ? "cl-leak" : ""} ${r.highlight ? "cl-yel" : ""} ${r.report ? "cl-repr" : ""}" title="${esc(r.title)}">
         <td><span class="cl-comm">${chOf(r) ? chIcon(chOf(r), true) : ""}<span>${esc(r.community)}</span></span></td><td><b>${esc(r.car || "-")}</b></td><td class="cl-year">${esc(r.year || "-")}</td><td><span class="dd-nw">${r.date ? md(r.date) : "-"}</span></td>
@@ -204,7 +213,7 @@ export async function render(root, store) {
         <td class="cl-sum">${esc(r.summary || r.title)}<a href="${esc(r.url)}" target="_blank" rel="noopener" class="cl-url">${esc(short(r.url))} ↗</a></td>
         <td><span class="cl-vc ${hot(r) ? "hot" : ""}">👁 ${fmtNum(r.views ?? 0)}<br>💬 ${fmtNum(r.ccount ?? 0)}${hot(r) ? " 🔥" : ""}</span></td>
         <td><button class="cl-tg cl-hl ${r.highlight ? "on" : ""}" data-t="highlight" ${ed ? "" : "disabled"} title="${ed ? "눌러서 노란색 표시/해제" : "편집 권한이 있는 분만 고칠 수 있어요"}">${r.highlight ? "🟡" : "○"}</button></td>
-        <td><button class="cl-tg cl-rp ${r.report ? "on" : ""}" data-t="report" ${ed ? "" : "disabled"} title="${ed ? "눌러서 보고 필요 표시/해제" : "편집 권한이 있는 분만 고칠 수 있어요"}">${r.report ? "보고 필요" : "☐"}</button></td></tr>`; }).join("")}
+        <td><button class="cl-tg cl-rp ${r.report ? "on" : ""}" data-t="report" ${ed ? "" : "disabled"} title="${ed ? "눌러서 보고 필요 표시/해제" : "편집 권한이 있는 분만 고칠 수 있어요"}">${r.report ? "보고 필요" : "☐"}</button></td>${ed ? `<td><button class="cl-del" title="이 글을 결과에서 빼기 (확장 데일리 DB·학습 메모에도 반영)">🗑</button></td>` : ""}</tr>`; }).join("")}
       </tbody></table></div>`
       : `<p class="hint" style="padding:20px 4px">조건에 맞는 글이 없어요.</p>`;
     for (const t of el.querySelectorAll(".dd-tbl")) { const hs = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim()); for (const tr of t.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => td.setAttribute("data-l", hs[i] || "")); }
@@ -228,6 +237,31 @@ export async function render(root, store) {
     catch (e) { r[field] = old; paint(tr, r); toast(e.message, "err"); }
     finally { btn.disabled = false; busyEdit = false; forgetRun(); }
   }
+  async function delRow(btn) {
+    const tr = btn.closest("tr");
+    const i = +tr.dataset.i, r = run.rows[i];
+    if (!r || !confirm(`이 글을 결과에서 뺄까요?\n[${r.community}] ${r.summary || r.title}\n(확장 데일리 DB 에서도 빠지고, 학습 메모에 '이런 글은 넣지 않는다'로 남아요)`)) return;
+    btn.disabled = true;
+    busyEdit = true;
+    try {
+      await store.be.dailyDbEdit(runId, r.url, "del", true);
+      run.rows.splice(i, 1);
+      toast("뺐어요 · 확장 프로그램에도 곧 반영돼요");
+      forgetRun();
+      draw();
+    } catch (e) { toast(e.message, "err"); btn.disabled = false; }
+    finally { busyEdit = false; }
+  }
+  // 보고 필요 다시 고르기 · 글 추가: 수집 PC 에 요청 → 끝나면 그 기록을 다시 읽음
+  let actWait = null;
+  async function act(o) {
+    try {
+      const r = await store.be.dailyCollect({ op: "act", runId, ...o });
+      actWait = { id: r.cmd.id, runId };
+      toast(o.kind === "pick" ? "수집 PC 에 보고 필요 다시 고르기를 보냈어요 — 1~2분 걸려요" : "수집 PC 에 글 추가를 보냈어요 — 1분쯤 걸려요", "ok");
+      pollPc();
+    } catch (e) { toast(e.message, "err"); }
+  }
   function paint(tr, r) {
     const h = tr.querySelector(".cl-hl"), p = tr.querySelector(".cl-rp");
     h.classList.toggle("on", !!r.highlight); h.textContent = r.highlight ? "🟡" : "○";
@@ -248,6 +282,21 @@ export async function render(root, store) {
     if (cat) { f.cat = cat.dataset.cat; for (const b of body.querySelectorAll("[data-cat]")) b.classList.toggle("on", b === cat); table(); return; }
     const tg = t.closest(".cl-tg");
     if (tg && !tg.disabled) { toggle(tg); return; }
+    const dl = t.closest(".cl-del");
+    if (dl && !dl.disabled) { delRow(dl); return; }
+    const pk = t.closest("#clPick");
+    if (pk) {
+      if (!confirm("이 기록의 보고 필요를 수집 PC 가 AI 로 다시 골라요 (지금 표시는 바뀌어요 · AI 비용 조금). 할까요?")) return;
+      busy(pk, () => act({ kind: "pick" }));
+      return;
+    }
+    const ad = t.closest("#clAdd");
+    if (ad) {
+      const url = body.querySelector("#clAddUrl").value.trim();
+      if (!/^https?:\/\//.test(url)) { toast("글 주소(https://…)를 넣어 주세요", "err"); return; }
+      busy(ad, () => act({ kind: "add", url }));
+      return;
+    }
     const h = t.closest("[data-run]");
     if (h) { e.preventDefault(); load(h.dataset.run); return; }
     if (t.closest("[data-only=report]")) { f.report = true; body.querySelector("[data-f=report]").checked = true; table(); body.querySelector("#clTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
