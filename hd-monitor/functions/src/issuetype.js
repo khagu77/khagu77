@@ -84,12 +84,14 @@ export function issueTypeOf(p) {
   const m = p?.itypeManual;
   if (m === "none") return "";
   if (ITYPES.includes(m)) return m;
+  // 일일동향 확장 프로그램이 본문을 보고 정한 구분 (품질·응대·결품)
+  if (ITYPES.includes(p?.itypeExt) && (p.isIssue || p.must) && !p.manualGarbage) return p.itypeExt;
   return autoIssueType(p);
 }
 
 // 글에 저장할 값 (수집·다시 분류 때)
 export function itypeFields(p) {
-  const t = autoIssueType(p);
+  const t = ITYPES.includes(p?.itypeExt) && (p.isIssue || p.must) && !p.manualGarbage ? p.itypeExt : autoIssueType(p);
   // itypeKw: 사고 낱말 (담당자가 사건・사고로 바꿨을 때도 보이게 이슈 글이면 늘 담아 둠)
   return { itype: t, itypeKw: p && (p.isIssue || p.must) ? accidentWords(p) : [] };
 }

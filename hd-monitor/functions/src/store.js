@@ -113,7 +113,7 @@ export async function ingest(items, ctx, log) {
       if (data.isIssue || data.must) {
         const ref = db.doc(`posts/${id}`);
         const old = (await ref.get()).data();
-        if (old && !(old.isIssue || old.must) && !old.manualGarbage) {
+        if (old && !(old.isIssue || old.must) && !old.manualGarbage && old.extSync !== "out") {
           const patch = { targets: data.targets, kw: data.kw, kwGroups: data.kwGroups, isIssue: data.isIssue, must: data.must, alert: data.alert, fav: data.fav, cats: data.cats, itype: data.itype || "", itypeKw: data.itypeKw || [] };
           if (String(data.desc || "").length > String(old.desc || "").length) patch.desc = data.desc;
           if (data.descFull) patch.descFull = data.descFull;
@@ -225,7 +225,7 @@ export function statsDiff(before, after) {
 }
 
 // 주의: merge 저장에서 빈 묶음 {} 은 기존 값을 통째로 지움 → 빈 묶음은 아예 빼고 저장
-const asInc = (o) => {
+export const asInc = (o) => {
   if (typeof o === "number") return FieldValue.increment(o);
   const r = {};
   for (const [k, v] of Object.entries(o)) {

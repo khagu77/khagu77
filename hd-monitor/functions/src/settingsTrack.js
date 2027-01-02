@@ -25,6 +25,9 @@ async function reclassDay(day, ctx) {
       : { ...p, cats: [], isIssue: false, excluded: true };
     // 담당자가 '가비지에서 제외'한 글은 다시 분류해도 이슈로 남음
     if (p.manualIssue && !next.excluded && !next.isIssue) { next.isIssue = true; next.cats = categoriesFor({ ...next, channel: p.channel }, ctx.categories); }
+    // 일일동향 확장 프로그램과 맞춘 글: 확장이 찾은 부정 이슈는 이슈로, 확장에 없던 글은 이슈 아님으로 (담당자가 직접 정한 글은 담당자 결정)
+    if (p.extSync === "issue" && !p.manualGarbage) { if (next.excluded) { next.excluded = false; next.kw = p.kw || []; next.targets = p.targets || []; next.kwGroups = p.kwGroups || []; } next.isIssue = true; next.alert = !!p.alert; next.cats = categoriesFor({ ...next, channel: p.channel }, ctx.categories); }
+    if (p.extSync === "out" && !p.manualIssue && !next.excluded) { next.isIssue = false; next.must = false; next.alert = false; next.cats = categoriesFor({ ...next, channel: p.channel }, ctx.categories); }
     // 관심 동호회·관심 유튜브에서 '이슈 제외'한 글은 다시 분류해도 관심 카테고리에 안 들어감 (카톡도 안 감)
     if (p.favOut && !next.excluded) { next.alert = false; next.cats = categoriesFor({ ...next, favOut: true, channel: p.channel }, ctx.categories); }
     // 이슈 구분도 지금 규칙으로 (담당자가 고른 구분 itypeManual 은 그대로 둠)

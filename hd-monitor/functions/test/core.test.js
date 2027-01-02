@@ -1849,3 +1849,32 @@ test("옛 기사: 화면 글자 작성일 읽기 · 재노출 판단", async () 
   assert.equal(isOldReprint("2026-12-30T10:04:00Z", Date.parse("2026-12-30T09:00:00Z"), now), false);
   assert.equal(isOldReprint("2026-12-30T10:04:00Z", 0, now), false);
 });
+
+test("일일동향 동기화: 같은 글 열쇠 · 채널 · 내릴 글 판단 · 구분", async () => {
+  const { postKey, channelOf, siteChannel, shouldDemote, extFields } = await import("../src/issueSync.js");
+  const { issueTypeOf } = await import("../src/issuetype.js");
+  assert.equal(postKey("https://cafe.naver.com/Casperclub/12345?x=1"), "cafe:casperclub/12345");
+  assert.equal(postKey("https://m.cafe.naver.com/casperclub/12345"), "cafe:casperclub/12345");
+  assert.equal(postKey("https://cafe.naver.com/f-e/cafes/111/articles/222"), "cafenum:111/222");
+  assert.equal(postKey("https://m.bobaedream.co.kr/view?code=national&No=9"), "bobae:national/9");
+  assert.equal(postKey("https://www.clien.net/service/board/cm_car/777?od=T31"), "clien:cm_car/777");
+  assert.equal(postKey("https://m.ppomppu.co.kr/zboard/view.php?id=car&no=5"), "ppomppu:car/5");
+  assert.equal(channelOf("https://cafe.naver.com/a/1"), "cafe");
+  assert.equal(channelOf("https://www.clien.net/service/board/cm_car/1"), "clien");
+  assert.equal(channelOf("https://example.com/x"), "");
+  assert.equal(siteChannel("https://www.bobaedream.co.kr/list?code=national"), "bobae");
+  const opt = { start: 1000, end: 5000, clubs: new Set(["casperclub"]), comms: new Set(["clien"]), keep: new Set(["cafe:casperclub/1"]) };
+  const p = (o) => ({ isIssue: true, channel: "cafe", sourceId: "casperclub", url: "https://cafe.naver.com/casperclub/2", time: new Date(2000), ...o });
+  assert.equal(shouldDemote(p({}), opt), true);
+  assert.equal(shouldDemote(p({ url: "https://cafe.naver.com/casperclub/1" }), opt), false); // 확장 결과에 있음
+  assert.equal(shouldDemote(p({ manualIssue: true }), opt), false); // 담당자 결정
+  assert.equal(shouldDemote(p({ time: new Date(6000) }), opt), false); // 기간 밖
+  assert.equal(shouldDemote(p({ sourceId: "other" }), opt), false); // 확장이 보지 않은 동호회
+  assert.equal(shouldDemote(p({ isIssue: false }), opt), false);
+  assert.equal(shouldDemote({ isIssue: true, channel: "clien", url: "https://www.clien.net/service/board/cm_car/3", time: new Date(2000) }, opt), true);
+  assert.equal(shouldDemote({ isIssue: true, channel: "bobae", url: "https://www.bobaedream.co.kr/view?code=national&No=3", time: new Date(2000) }, opt), false);
+  const f = extFields({ category: "결품", car: "NX4 PE", summary: "부품 없음" }, new Date());
+  assert.equal(f.itypeExt, "stock");
+  assert.equal(issueTypeOf({ isIssue: true, itypeExt: "service", title: "엔진 소음" }), "service");
+  assert.equal(issueTypeOf({ isIssue: true, itypeExt: "service", itypeManual: "quality" }), "quality");
+});

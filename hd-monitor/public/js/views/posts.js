@@ -680,6 +680,9 @@ export async function render(root, store, { arg, qs }) {
       p.star ? `<span class="badge b-warn">⭐ 중요</span>` : "",
       p.manualGarbage ? `<span class="badge b-neu" title="담당자가 가비지로 옮긴 글">🗑 직접 가비지</span>` : "",
       p.manualIssue ? `<span class="badge b-info" title="담당자가 가비지에서 제외해 이슈로 옮긴 글">✅ 직접 이슈</span>` : "",
+      // 일일동향 확장 프로그램(오전 일일동향 수집)과 맞춘 글: 확장이 찾은 부정 이슈 · 확장 결과에 없어 이슈에서 내린 글
+      p.extSync === "issue" ? `<span class="badge b-daily" title="${esc(`온라인 오전 일일동향 확장 프로그램에서 반영된 부정 이슈${p.extCat ? ` · ${p.extCat}` : ""}${p.extCar && p.extCar !== "-" ? ` · ${p.extCar}` : ""}${p.extSummary ? ` · ${p.extSummary}` : ""}`)}">📋 일일동향</span>` : "",
+      p.extSync === "out" ? `<span class="badge b-neu" title="일일동향 확장 프로그램 결과에 없어 이슈에서 내린 글 (같은 동호회·커뮤니티·기간)">📋 일일동향 제외</span>` : "",
       p.memo ? `<span class="badge b-kw">📝 메모</span>` : "",
     ].join("");
     const w = words(p);

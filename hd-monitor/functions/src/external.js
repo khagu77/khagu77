@@ -38,6 +38,8 @@ export function normalizeExternal(body) {
 }
 
 export async function ingestFromExtension(body, secrets) {
+  // 일일동향 확장 프로그램 결과와 맞춤 (그 출처·기간의 이슈 목록을 똑같이)
+  if (body.issueSync) return { issueSync: await (await import("./issueSync.js")).applyIssueSync({ ...body.issueSync, client: body.client }) };
   const log = [];
   // 수집 도우미가 네이버에서 알아 온 카페 이름 → 장부 + 이미 저장된 글의 빈 이름 채움
   if (body.cafeNames && typeof body.cafeNames === "object") {

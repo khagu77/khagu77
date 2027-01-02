@@ -3325,3 +3325,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .nav a.acc-nav { height: calc(var(--nav-ch, 28px) - 4px); }
 /* 아래쪽 메뉴(설정 · 사용자 관리 · 내 알림 · 정보 · 로그아웃) 줄간격 조금 줄임 */
 .nav a[data-route="settings"], .nav a[data-route="users"], .nav a[data-route="me"], .nav a#logout { height: calc(var(--nav-h, 34px) - 5px); }
+
+/* 일일동향 확장 프로그램에서 반영된 부정 이슈 */
+.badge.b-daily { color: #0f766e; background: rgba(20, 184, 166, .14); border-color: rgba(20, 184, 166, .4); font-weight: 600; }
+:root[data-theme="dark"] .badge.b-daily, .dark .badge.b-daily { color: #5eead4; }

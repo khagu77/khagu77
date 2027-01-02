@@ -98,7 +98,7 @@ export const isShorts = (p) => p.channel === "youtube" && (p.short === true || /
 // 성향 뱃지 + AI 가 판정한 성향이면 'AI 분석' 뱃지 (마우스를 올리면 판단 근거)
 export const sentBadge = (s, by, reason = "") => {
   const m = SENT[s] || SENT.neu;
-  const ai = by && by !== "rule" && by !== "manual";
+  const ai = by && by !== "rule" && by !== "manual" && by !== "ext"; // ext: 일일동향 확장 판정 (📋 일일동향 뱃지로 따로 표시)
   return `<span class="badge b-sent ${m.cls}">${m.name}</span>${ai ? `<span class="badge b-ai" title="${esc(`AI 성향 분석 (${by === "claude" ? "Claude" : "Gemini"})${reason ? ` · ${reason}` : ""}`)}"><i class="ai-star">✦</i>AI 분석</span>` : ""}`;
 };
 
