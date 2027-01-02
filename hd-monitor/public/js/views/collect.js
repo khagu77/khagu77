@@ -81,7 +81,7 @@ export async function render(root, store) {
     for (let i = 0; i < 20 && !next; i++) { const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0); if (d.getTime() > now && (st.collectOnHolidays || work(d))) next = d; }
     const WDs = ["일", "월", "화", "수", "목", "금", "토"];
     const ko = (t) => { const [h, m] = t.split(":").map(Number); return `${h < 12 ? "오전" : "오후"} ${pad(h % 12 || 12)}:${pad(m)}`; };
-    const when = `${st.collectOnHolidays ? "주말·휴일 포함" : "근무일 기준"} 매일 ${ko(time)} 자동 수집`;
+    const when = `${st.collectOnHolidays ? "주말·휴일 포함" : "근무일 기준"} 매일 ${ko(time)} 자동 수집 중…`;
     const nextTxt = next ? `${next.getMonth() + 1}/${next.getDate()}(${WDs[next.getDay()]}) ${ko(time)}` : "-";
     if (!online) return `<div class="cl-auto warn"><b>⚠ ${when} · 수집 PC 연결 안 됨</b><span>${cond} — PC·크롬이 꺼져 있으면 돌지 않아요 · 다음 예정 ${nextTxt}</span>${setLink}</div>`;
     return `<div class="cl-auto on"><b>✅ ${when}</b><span>${cond} · <b>다음 자동 수집 ${nextTxt}</b></span>${setLink}</div>`;
