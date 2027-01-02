@@ -45,7 +45,8 @@ async function kvSet(key, value) {
     const tx = db.transaction("kv", "readwrite");
     if (value == null) tx.objectStore("kv").delete(key);
     else tx.objectStore("kv").put(value, key);
-    tx.oncomplete = () => resolve();
+    // 저장하면 웹 보관함에도 바로 올리게 알림 (담당자 지적 2027-01-02: 월간 유튜브 건수를 고쳐도 한 시간 가까이 웹에 안 올라감)
+    tx.oncomplete = () => { chrome.storage.local.set({ idbChangedAt: Date.now() }).catch(() => {}); resolve(); };
     tx.onerror = () => resolve();
   });
 }
