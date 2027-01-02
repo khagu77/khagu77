@@ -103,7 +103,7 @@
   // 긴 본문일 때 사진은 오른쪽 끝 좁은 한 줄(3cm)로 세로로 쌓고, 본문은 그 앞까지 넓게 쓴다
   // (담당자 예시 2026-11-12 newgenesisdh/2358243: 본문 2열이 슬라이드 폭을 거의 다 쓰고 사진은 오른쪽 끝에 작게)
   const NARROW_W = 3 * CM;
-  function splitBody(body, p, y, hasImages = false) {
+  function splitBody(body, p, y, hasImages = false, maxCols = 4) {
     if (p.avail < 1 * CM) return null;
     const x0 = G.xText;
     const right = hasImages ? G.xImgR - NARROW_W - COL_GAP : G.xImgR;
@@ -113,7 +113,7 @@
     const emuPerPx = CSS_PX_EMU / body.dpr;
     let best = null;
     // 첨부 사진이 없으면 사진 영역까지 써서 최대 4단 (담당자 수정 2026-12-28 nexocafe 화재 글: 2단이라 글씨가 뭉개짐)
-    for (const k of hasImages ? [1, 2] : [1, 2, 3, 4]) {
+    for (const k of (hasImages ? [1, 2] : [1, 2, 3, 4]).filter((n) => n <= maxCols)) {
       const bounds = [0];
       if (k > 1) {
         if (!body.cuts || body.cuts.length < k) continue;
@@ -299,51 +299,24 @@
       }
       if (rowMode) chosen = rowMode.plan;
     }
-    // 본문 기준 (담당자 지정 2027-01-02): 댓글을 다 넣느라 본문을 줄이거나 자르거나 잘게 쪼개지 않는다
-    //  본문은 댓글 자리(댓글마다 최소 1.2cm)만 남기고 46%~40% 한 단 → 안 되면 단 나누기(확장 splitBody)
-    //  댓글은 본문과 같은 배율로 남은 자리에 — 길면 댓글 윗부분만
+    // 본문·댓글 같은 배율 · 댓글은 자르지 않고 전부 (담당자 지정 2027-01-02: 댓글을 임의로 줄이면 안 됨)
+    //  다 안 들어가면 본문·댓글을 함께 1%씩 줄여 가며, 본문은 한 단 → 안 되면 단 나누기(확장 splitBody, 같은 배율 그대로)
+    //  (본문만 줄이거나 댓글만 키우지 않음 · 고른 댓글은 빼지 않음)
     let bodyFirst = null;
-    if (!chosen.fits && visuals.body) {
-      const MIN_C = 1.2 * CM;
-      const reserve = n ? n * MIN_C + n * GAP : 0;
-      const avail0 = G.yBottom - y - reserve;
-      let sc = 0, bodyH = 0, cols = null;
-      for (const sc0 of [SCALES[1], 0.44 * tsc(), 0.42 * tsc(), 0.4 * tsc()]) {
-        const s1 = common(n, sc0);
-        const b = sizeAt(visuals.body, s1, Infinity);
-        if (b.h <= avail0) { sc = s1; bodyH = b.h; break; }
+    if (!chosen.fits && visuals.body && !rowMode) {
+      const hasImg = !!(visuals.images || []).length;
+      const top = common(n, SCALES[1]);
+      for (let sc = top; sc >= 0.18; sc -= 0.01) {
+        const cs = comments.map((c) => sizeAt(c, sc, Infinity));
+        const commentsH = cs.reduce((a, c) => a + c.h, 0) + Math.max(0, n - 1) * GAP;
+        const avail = G.yBottom - commentsH - (n ? GAP : 0) - y;
+        if (avail < 1 * CM) continue;
+        const body = sizeAt(visuals.body, sc, Infinity);
+        if (body.h <= avail) { bodyFirst = { cols: null, plan: { scale: sc, cs, body, avail, fits: true } }; break; }
+        const cols = splitBody(visuals.body, { scale: sc, avail, cs }, y, hasImg, 2); // 본문은 두 단까지 (3단 금지 · 담당자 지적)
+        if (cols && cols.plan.scale >= sc * 0.999) { cols.plan.cs = cs; bodyFirst = { cols, plan: cols.plan }; break; }
       }
-      if (!sc) {
-        cols = splitBody(visuals.body, { scale: common(n, SCALES[1]), avail: avail0, cs: [] }, y, !!(visuals.images || []).length);
-        if (cols) { sc = cols.plan.scale; bodyH = Math.max(...cols.placements.map((q) => q.h)); }
-      }
-      if (sc) {
-        const full = comments.map((c) => sizeAt(c, sc, Infinity));
-        const room = G.yBottom - y - bodyH - GAP - Math.max(0, n - 1) * GAP;
-        const hs = full.map((c) => c.h);
-        const out = hs.map(() => 0);
-        let left = room, rest = hs.map((_, k) => k);
-        while (rest.length) {
-          const share = left / rest.length;
-          const small = rest.filter((k) => hs[k] <= share);
-          if (!small.length) { for (const k of rest) out[k] = share; break; }
-          for (const k of small) { out[k] = hs[k]; left -= hs[k]; }
-          rest = rest.filter((k) => hs[k] > share);
-        }
-        // 잘라야 하는 댓글은 글줄 경계(cuts)에서 — 줄 중간이 잘려 보이지 않게 (담당자 지적 2027-01-02)
-        const atLine = (item, c, hMax) => {
-          if (hMax >= c.h) return { w: c.w, h: c.h, crop: 1 };
-          const H = item.canvas && item.canvas.height ? item.canvas.height : 0;
-          const want = H * (hMax / c.h);
-          const cut = H && item.cuts ? Math.max(0, ...item.cuts.filter((y) => y > 0 && y <= want)) : 0;
-          const f = cut > 0 ? cut / H : hMax / c.h;
-          return { w: c.w, h: c.h * f, crop: f };
-        };
-        const cs = full.map((c, k) => atLine(comments[k], c, out[k])).filter((c) => c.h >= Math.min(0.6 * CM, c.h / (c.crop || 1) - 1));
-        bodyFirst = { cols, plan: { scale: sc, cs, body: cols ? null : sizeAt(visuals.body, sc, Infinity), avail: bodyH, fits: true } };
-        rowMode = null;
-        chosen = bodyFirst.plan;
-      }
+      if (bodyFirst) chosen = bodyFirst.plan;
     }
     let split = bodyFirst && bodyFirst.cols ? bodyFirst.cols : null;
     if (!split && !chosen.fits && visuals.body) split = splitBody(visuals.body, chosen, y, !!(visuals.images || []).length);

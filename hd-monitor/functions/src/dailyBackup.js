@@ -114,7 +114,7 @@ export async function dailyDbIndex() {
     return out;
   }).filter(Boolean);
   // 비용(섹션별·월간) 계산용: AI 비용 기록 · 근무 요일·휴일 · 월간 보고일 바꾼 달 (확장과 같은 계산을 웹에서)
-  const [costLog, settings, safety] = await Promise.all(["local/aiCostLog.json", "local/settings.json", "local/webSafety.json"].map(readJson));
+  const [costLog, settings, safety, weeklyName] = await Promise.all(["local/aiCostLog.json", "local/settings.json", "local/webSafety.json", "local/weeklyFileName.json"].map(readJson));
   const moOverride = {};
   await Promise.all(files.filter((f) => /^idb\/moDateOverride:\d{4}-\d{2}\.json$/.test(f.name)).map(async (f) => { const v = await readJson(f.name); if (typeof v === "string") moOverride[f.name.slice(19, 26)] = v; }));
   const st = settings || {};
@@ -127,7 +127,7 @@ export async function dailyDbIndex() {
     weeks: withFile(weeks, "weekly", "idb/weeklyHistory.json"), months: withFile(months, "moFile", "idb/moHistory.json"),
     files: files.filter((f) => !f.name.startsWith("web/")).length, size, last,
     costLog: costLog && typeof costLog === "object" ? costLog : {},
-    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "", priorityCars: st.priorityCars || "" },
+    cal: { workdays: st.workdays || "1,2,3,4,5", holidays: st.holidays || "", fileName: st.fileName || "", soloPrefix: st.soloPrefix || "", collectMode: st.collectMode || "", priorityCars: st.priorityCars || "", weeklyName: typeof weeklyName === "string" ? weeklyName : "" },
     moOverride, safety: safetyDays, safetyAt: safety?.at || 0,
   };
 }
