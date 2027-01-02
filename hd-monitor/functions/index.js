@@ -582,6 +582,18 @@ export const dailyWebSave = onCall({ timeoutSeconds: 120, memory: "512MiB" }, wr
   if (req.data?.op === "pending") return { saves: await m.webSavesPending() };
   return m.dailyWebSave(req.data || {}, u.name || u.uid);
 }));
+// 일일동향 확장 내려받기 (설정 → 💻 새 PC 에 설치하기 · 편집 권한 이상): 배포 때 확장 가지에서 만든 zip 을 비공개 저장소에서
+export const dailyExtension = onCall({ timeoutSeconds: 60, memory: "256MiB" }, wrap(async (req) => {
+  await requireUser(req, "editor");
+  const { getStorage } = await import("firebase-admin/storage");
+  const b = getStorage().bucket("linesquare--monitor-daily");
+  const [vb] = await b.file("ext/daily-version.json").download().catch(() => [null]);
+  const ver = vb ? JSON.parse(vb.toString()) : {};
+  if (req.data?.op === "version") return ver;
+  const [zb] = await b.file("ext/daily-extension.zip").download().catch(() => [null]);
+  if (!zb) throw new HttpsError("not-found", "아직 준비된 확장 파일이 없어요 (다음 배포 때 생겨요)");
+  return { version: ver.version || "", b64: zb.toString("base64") };
+}));
 // 웹 수집 화면: 수집 PC 상태·진행 보기 (누구나) · 수집 시작·중지 (편집 권한 이상) → 확장이 1분 안에 가져가 실행
 export const dailyCollect = onCall({ timeoutSeconds: 30, memory: "256MiB" }, wrap(async (req) => {
   const m = await import("./src/dailyBackup.js");

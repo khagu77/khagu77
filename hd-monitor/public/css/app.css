@@ -3655,5 +3655,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 #clPc .cl-live b { display: block; }
 #clPc .cl-live small { display: block; opacity: .75; margin-top: 2px; }
 #clPc .cl-live .hint { margin: 4px 0 0; word-break: break-all; }
-#clPc .cl-rng { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
-#clPc .cl-rng .input { flex: 1; min-width: 0; padding: 4px 6px; }
+#clPc .cl-rng { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; font-size: 12px; opacity: .95; }
+#clPc .cl-rng .input { width: 100%; min-width: 0; padding: 5px 4px 5px 6px; font-size: 12px; letter-spacing: -.3px; }
+#clPc .cl-rng .input::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; width: 12px; }
+#clPc .cl-rng .input::-webkit-datetime-edit { padding: 0; }

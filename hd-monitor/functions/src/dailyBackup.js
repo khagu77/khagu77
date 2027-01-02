@@ -16,6 +16,7 @@ export function safePath(p) {
 }
 
 const bucket = () => getStorage().bucket(DAILY_BUCKET);
+const RESTORE_PART = 6 * 1024 * 1024;
 
 export async function dailyBackup(req = {}, client = "") {
   if (req.op === "begin") {
@@ -40,6 +41,27 @@ export async function dailyBackup(req = {}, client = "") {
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
   if (["cmd", "cmdDone", "live"].includes(req.op)) return collectForExt(req, client);
+  // 새 PC 로 옮기기 (담당자 요청 2027-01-02: 일일동향 수집을 윈도우 PC 로): 웹 보관함 전체 목록 → 파일을 6MB 씩 받아 그 PC 크롬에 되살림
+  if (req.op === "restoreList") {
+    const out = [];
+    for (const prefix of ["local/", "idb/"]) {
+      const [files] = await bucket().getFiles({ prefix });
+      for (const f of files) out.push({ path: f.name, size: Number(f.metadata.size) || 0 });
+    }
+    return { files: out };
+  }
+  if (req.op === "restoreFile") {
+    const path = safePath(req.path);
+    if (!path) throw new Error("파일 자리가 올바르지 않습니다");
+    const off = Math.max(0, Math.floor(Number(req.off) || 0));
+    const f = bucket().file(path);
+    const [meta] = await f.getMetadata();
+    const size = Number(meta.size) || 0;
+    if (off >= size) return { b64: "", size };
+    const end = Math.min(size, off + RESTORE_PART) - 1;
+    const [buf] = await f.download({ start: off, end });
+    return { b64: buf.toString("base64"), size };
+  }
   throw new Error("알 수 없는 요청");
 }
 

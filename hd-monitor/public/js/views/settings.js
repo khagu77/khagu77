@@ -550,6 +550,21 @@ export async function render(root, store, { arg }) {
         <div class="frow"><button class="btn" id="mkDaily">🔑 전용 토큰 만들기</button><input class="input" id="dailyOut" readonly style="flex:1;font-family:ui-monospace,monospace" placeholder="전용 토큰 만들기를 누르면 여기에 나옵니다 (이때 한 번만 보임)"><button class="btn sm" id="copyDaily">복사</button></div>
         <p class="hint" id="dailyBk" style="margin-top:8px">🗄 데일리 DB 웹 보관: 확인 중…</p>
       </div>
+      <div class="card" style="margin-top:14px"><h3>💻 일일동향 확장 새 PC 에 설치하기 <span class="sub" id="dxVer"></span></h3>
+        <p class="hint">일일동향 수집을 다른 PC(예: 수집용 윈도우 PC)로 옮길 때 그 PC 에서 이 화면을 열고 순서대로 하세요. 지금 PC 에 쌓인 수집 기록·설정·학습·PPT·엑셀·RAW·주간·월간 자료는 웹 보관함에 있어서 새 PC 로 그대로 옮겨져요. <b>크롬 수집 도우미(네이버 검색·뽐뿌)와는 다른 확장</b>이라 수집 도우미는 그대로 두세요.</p>
+        <ol class="hint" style="line-height:1.9;margin:0 0 8px;padding-left:18px">
+          <li><button class="btn sm" id="dxDown">📦 일일동향 확장 내려받기</button> → 내려받은 zip 을 <b>오래 둘 폴더</b>(예: 문서 폴더)에 압축 풀기 (<code>hd-daily-extension</code> 폴더가 생겨요 · 지우면 확장도 사라져요)</li>
+          <li>크롬 주소창에 <code>chrome://extensions</code> → 오른쪽 위 <b>개발자 모드</b> 켜기 → <b>압축해제된 확장 프로그램을 로드합니다</b> → 푼 <code>hd-daily-extension</code> 폴더 선택</li>
+          <li>크롬 오른쪽 위 퍼즐 아이콘 → <b>부정 이슈 모니터링</b> 📌 고정 → 눌러서 수집 화면 열기</li>
+          <li>이 크롬에서 <b>네이버에 로그인</b> (관심 카페 글을 읽으려면 가입된 계정으로)</li>
+          <li>수집 화면 <b>설정 → 모니터링 시스템 맞춤</b>: '결과를 … 맞춤' 켜기 → 위 📋 카드에서 <b>전용 토큰 만들기</b> → 복사해 '수집 토큰'에 붙여넣기<br><small>※ 새로 만들면 예전 PC 의 토큰은 못 쓰게 돼요 (예전 PC 는 더 이상 웹에 올리지 못함 = 새 PC 로 넘어감)</small></li>
+          <li>바로 아래 <b>⬇ 웹 보관함에서 가져오기</b> 누르기 → 몇 분 뒤 '가져왔어요'가 나오면 화면이 새로고침돼요 <small>(가져오기 전에는 새 PC 가 아무것도 올리지 않아서 예전 기록이 덮이지 않아요)</small></li>
+          <li>새 PC 에서 다시 넣을 것: <b>AI 키</b>(설정 → AI) · <b>카카오톡 연결</b> · <b>저장 폴더</b>(엑셀·PPT 저장 폴더) — 이 셋은 옮기지 않아요</li>
+          <li>'모니터링 시스템 맞춤'의 <b>이 PC 에서 웹 수집 요청 받기</b> 켜기 → 웹 수집 화면 🖥 수집 PC 가 '연결됨'이 되면 끝</li>
+          <li><b>예전 PC</b>(맥북 등)는 일일동향 확장 설정에서 <b>자동 수집을 끄거나</b> 확장을 꺼 주세요 (두 PC 가 같이 수집하지 않게)</li>
+        </ol>
+        <p class="hint">업데이트: 새 버전이 나오면 여기서 다시 내려받아 같은 폴더에 덮어쓰고 <code>chrome://extensions</code> 에서 ↻ 새로고침.</p>
+      </div>
       <div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" id="saveKeys">🔐 입력한 키 저장</button><span class="hint" style="align-self:center">빈 칸은 그대로 둡니다.</span></div>`;
     const showStatus = (s) => {
       store._naverKeys = s.naverKeys;
@@ -588,6 +603,21 @@ export async function render(root, store, { arg }) {
       if (v.querySelector("#dailySt").textContent === "토큰 있음" && !(await confirmBox("새로 만들면 일일동향 확장 프로그램에도 새 토큰을 다시 넣어야 합니다. 만들까요?"))) return;
       try { const r = await store.be.makeIngestToken("daily"); v.querySelector("#dailyOut").value = r.token; v.querySelector("#dailySt").textContent = "토큰 있음"; toast("전용 토큰을 만들었습니다. 복사해서 일일동향 확장 프로그램에 넣어 주세요"); } catch (err) { toast(err.message, "err"); }
     });
+    const dxv = v.querySelector("#dxVer");
+    store.be.dailyExtension?.({ op: "version" }).then((j) => { if (dxv && j.version) dxv.textContent = `최신 ${j.version}`; }).catch(() => {});
+    v.querySelector("#dxDown")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      try {
+        const j = await store.be.dailyExtension({ op: "zip" });
+        const bin = atob(j.b64), u8 = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([u8], { type: "application/zip" }));
+        a.download = `부정이슈모니터링_${j.version || "최신"}.zip`;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        toast(`내려받았어요 (${j.version}) — 압축을 풀고 2번부터 진행하세요`, "ok");
+      } catch (err) { toast(err.message, "err"); }
+    }));
     v.querySelector("#copyDaily").onclick = () => { const t = v.querySelector("#dailyOut").value; if (t) navigator.clipboard.writeText(t).then(() => toast("복사했습니다")); };
     v.querySelector("#copyToken").onclick = () => { const t = v.querySelector("#tokenOut").value; if (t) navigator.clipboard.writeText(t).then(() => toast("복사했습니다")); };
     v.querySelector("#copyR").onclick = () => navigator.clipboard.writeText(`${origin}/kakao.html`).then(() => toast("복사했습니다"));

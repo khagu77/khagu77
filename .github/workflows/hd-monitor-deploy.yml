@@ -76,6 +76,15 @@ jobs:
           cd extension && zip -qr ../public/download/hd-collector-extension.zip . -x "README.md"
           node -e 'const v=require("./manifest.json").version;require("fs").writeFileSync("../public/download/extension-version.json",JSON.stringify({version:v}))'
 
+      - name: 일일동향 확장 zip (설정 → 새 PC 에 설치하기 · 로그인한 편집자만 받는 비공개 저장소)
+        run: |
+          if git fetch -q --depth=1 origin claude/busy-goodall-38bta1; then
+            git archive --format=zip --prefix=hd-daily-extension/ -o /tmp/daily.zip FETCH_HEAD:issue-monitor-extension
+            V=$(git show FETCH_HEAD:issue-monitor-extension/manifest.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
+            printf '{"version":"%s","at":%s000}' "$V" "$(date +%s)" > /tmp/daily-version.json
+            gcloud storage cp /tmp/daily.zip gs://linesquare--monitor-daily/ext/daily-extension.zip --quiet && gcloud storage cp /tmp/daily-version.json gs://linesquare--monitor-daily/ext/daily-version.json --quiet && echo "일일동향 확장 $V 올림" || echo "::warning::일일동향 확장 zip 을 올리지 못함"
+          else echo "::warning::확장 가지를 못 가져옴"; fi
+
       - name: 화면 파일에 버전 붙이기 (휴대폰 브라우저가 예전 파일과 새 파일을 섞어 쓰지 않게)
         run: |
           V="${GITHUB_SHA::8}"
