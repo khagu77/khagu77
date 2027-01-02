@@ -6,6 +6,8 @@ const params = new URLSearchParams(location.search);
 let AUTO = params.get("auto") === "1";
 const AUTO_TOKEN = params.get("t") || "";
 const WEEKLY_AUTO = params.get("weekly") === "1"; // 마지막 근무일 정해진 시각: 주간 보고서 자동 작성
+// 웹(온라인 이슈 모니터링 시스템 수집 화면)에서 '수집 시작'을 눌러 열린 화면 (?webrun=<요청 번호>&ws=<시작 ms>&we=<끝 ms>) (1.10.187~)
+const WEB_RUN = /^c\d{13}[a-z0-9]{4}$/.test(params.get("webrun") || "") ? params.get("webrun") : "";
 
 const state = {
   settings: null,
@@ -57,7 +59,7 @@ function heartbeat(msg) {
   const now = Date.now();
   if (now - lastBeat < 15000) return;
   lastBeat = now;
-  chrome.storage.local.set({ runHeartbeat: { at: now, owner: RUN_OWNER, msg: String(msg || "").slice(0, 120) } }).catch(() => {});
+  chrome.storage.local.set({ runHeartbeat: { at: now, owner: RUN_OWNER, msg: String(msg || "").slice(0, 120), n: (state.rows || []).length, range: state.range ? { start: +new Date(state.range.start), end: +new Date(state.range.end) } : null } }).catch(() => {});
 }
 
 // 다른 탭에서 수집 중인지 (진행 신호가 10분 안에 있었으면 수집 중으로 본다)
@@ -4709,6 +4711,16 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
     log(`자동 수집을 시작합니다 (${fmtDateTime(start)} ~ ${fmtDateTime(end)}: ${prior.length ? "이전 수집 기록에 이어서" : "지난 자동 수집에 이어서"})`);
     await sleep(3000);
     $("#start").click();
+  } else if (WEB_RUN && !(await webRunHandled(WEB_RUN))) {
+    // 웹에서 고른 기간 그대로 · 수집할 곳은 이 화면에 저장된 선택 그대로 (새로고침해도 같은 요청을 다시 시작하지 않음)
+    const ws = new Date(Number(params.get("ws"))), we = new Date(Number(params.get("we")));
+    if (!(ws < we)) log("웹에서 보낸 수집 기간이 올바르지 않아 시작하지 않습니다", "err");
+    else {
+      setRange(ws, we);
+      log(`웹에서 수집을 시작합니다 (${fmtDateTime(ws)} ~ ${fmtDateTime(we)})`);
+      await sleep(3000);
+      $("#start").click();
+    }
   } else {
     await loadLastResult();
     await renderResumeBox();
@@ -4716,6 +4728,17 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
     cleanStrayWorker().catch(() => {});
   }
 })();
+
+async function webRunHandled(id) {
+  const { autoTokens = [] } = await chrome.storage.local.get("autoTokens");
+  if (autoTokens.includes(id)) return true;
+  await chrome.storage.local.set({ autoTokens: [id, ...autoTokens].slice(0, 20) });
+  return false;
+}
+// 웹에서 '중지'를 누르면 (백그라운드가 전해 줌): 지금까지 모은 결과로 정리
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === "webStop" && state.running && !state.stopRequested) { log("웹에서 중지를 눌렀습니다"); $("#stop").click(); }
+});
 
 // 화면을 열 때 한 번 (결과 표에서 고친 것 등도 웹 '안전 우려 게시글 모음'에 반영)
 setTimeout(() => saveWebSafety(), 20000);

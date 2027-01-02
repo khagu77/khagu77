@@ -348,6 +348,52 @@ const HdBackup = (() => {
     }
   }
 
+
+  // 웹 수집 화면과 연결 (1.10.187~): 1분마다 웹에서 보낸 '수집 시작·중지'를 가져오고(이 PC 가 켜져 있다는 신호도 같이)
+  //  수집 중에는 진행 신호(runHeartbeat)를 20초에 한 번 서버에 알려 웹에서 진행을 보게 함
+  let pullingCmd = false;
+  async function pullCmd() {
+    if (pullingCmd) return;
+    const c = await conf();
+    if (!c.on || !c.token) return;
+    pullingCmd = true;
+    try {
+      const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
+      const busy = !!(hb && Date.now() - hb.at < 10 * 60 * 1000);
+      const { cmd } = await api(c, { op: "cmd", busy });
+      if (!cmd) return;
+      let result = "";
+      if (cmd.op === "start") {
+        if (busy) result = "이미 수집 중이라 시작하지 않음";
+        else {
+          const url = `${chrome.runtime.getURL("app.html")}?webrun=${encodeURIComponent(cmd.id)}&ws=${Number(cmd.start)}&we=${Number(cmd.end)}`;
+          await chrome.tabs.create({ url, active: false });
+          result = "수집 화면을 열어 시작함";
+        }
+      } else if (cmd.op === "stop") {
+        await chrome.runtime.sendMessage({ type: "webStop" }).catch(() => {});
+        result = busy ? "중지를 전함" : "수집 중이 아님";
+      }
+      await api(c, { op: "cmdDone", id: cmd.id, result });
+    } catch (e) {
+      console.warn("웹 수집 요청 가져오기 실패", e);
+    } finally {
+      pullingCmd = false;
+    }
+  }
+  let liveAt = 0, liveTimer = null;
+  async function sendLive(hb) {
+    const c = await conf();
+    if (!c.on || !c.token) return;
+    liveAt = Date.now();
+    await api(c, { op: "live", live: hb ? { running: true, at: hb.at, msg: hb.msg || "", n: hb.n || 0, range: hb.range || null } : { running: false, at: Date.now() } }).catch(() => {});
+  }
+  function onBeat(hb) {
+    clearTimeout(liveTimer);
+    const wait = hb ? Math.max(0, 20000 - (Date.now() - liveAt)) : 0;
+    liveTimer = setTimeout(() => sendLive(hb), wait);
+  }
+
   // 미뤄 둔 차례: 백그라운드는 30초 쉬면 잠들기 때문에 일반 타이머 대신 크롬 알람으로 깨움 · 올릴 키는 세션 저장소에 적어 둠
   const NOW = "hd-backup-now", PEND = "hdBackupPending";
   async function schedule(ms, keys) {
@@ -368,6 +414,7 @@ const HdBackup = (() => {
   function start() {
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local") return;
+      if (ch.runHeartbeat) onBeat(ch.runHeartbeat.newValue || null);
       const keys = Object.keys(ch).filter((k) => !SKIP.has(k));
       if (keys.length) schedule(30 * 1000, keys); // 몰아서 30초 뒤 한 번 (PPT·엑셀 저장소도 그때 같이 확인)
       const t = ch.hdSync && ch.hdSync.newValue;
@@ -378,7 +425,7 @@ const HdBackup = (() => {
     chrome.alarms.onAlarm.addListener((a) => {
       if (a.name === ALARM) run().catch(() => { running = false; });
       if (a.name === NOW) fire();
-      if (a.name === EDITS) { pullEdits(); pullSaves(); }
+      if (a.name === EDITS) { pullEdits(); pullSaves(); pullCmd(); }
     });
   }
   chrome.runtime.onInstalled.addListener(() => schedule(0)); // 설치·업데이트하면 30초 뒤 처음부터
