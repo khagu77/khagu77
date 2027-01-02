@@ -1009,6 +1009,21 @@ async function dbSave(entry) {
   state.dbEntryId = entry.id; // 결과 표에서 고치면 이 DB 항목에도 반영
   list.unshift(entry);
   await chrome.storage.local.set({ dailyDb: list.slice(0, DB_MAX) });
+  saveWebSafety();
+}
+
+// 웹 데일리 DB 의 '안전 우려 게시글 모음'용 (담당자 요청 2027-01-02): 이 확장이 계산한 날짜별 목록(1인용 날의 전체 데이터 반영 포함)을
+// 그대로 'webSafety' 에 저장 → hdbackup.js 가 웹 보관함으로 올림 (웹에서 따로 계산하면 숫자가 어긋날 수 있어서)
+async function saveWebSafety(days) {
+  try {
+    days = days || (await safetyByDay());
+    const v = days.map((d) => ({ dayKey: d.dayKey, solo: !!d.solo, rows: d.rows.map(({ selected, ...r }) => ({ ...r, date: r.date instanceof Date ? r.date.getTime() : r.date ?? null })) }));
+    const { webSafety } = await chrome.storage.local.get("webSafety");
+    if (webSafety && JSON.stringify(webSafety.days) === JSON.stringify(v)) return;
+    await chrome.storage.local.set({ webSafety: { at: Date.now(), days: v } });
+  } catch (e) {
+    console.warn("웹 안전 우려 모음 저장 실패", e);
+  }
 }
 
 function fmtDuration(ms) {
@@ -1602,6 +1617,7 @@ async function saveSafetyDay(d) {
 }
 async function renderSafety() {
   const days = await safetyByDay().catch(() => []);
+  saveWebSafety(days);
   const tbody = $("#safetyTable tbody");
   tbody.textContent = "";
   const total = days.reduce((n, d) => n + d.rows.length, 0);
@@ -4687,3 +4703,6 @@ setInterval(() => markMonthlyDue(), 10 * 60 * 1000); // 날짜가 바뀌어도 �
     cleanStrayWorker().catch(() => {});
   }
 })();
+
+// 화면을 열 때 한 번 (결과 표에서 고친 것 등도 웹 '안전 우려 게시글 모음'에 반영)
+setTimeout(() => saveWebSafety(), 20000);
