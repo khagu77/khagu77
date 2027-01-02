@@ -25,7 +25,7 @@ export async function render(root, store) {
     try {
       idx = idx || (await cachedIndex(store.be, (v) => { idx = v; }));
       const runs = idx.runs || [];
-      if (!runs.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 수집 기록이 없어요.</p></div>`; return; }
+      if (!runs.length) { body.innerHTML = `<div id="clAuto">${autoHtml()}</div><div class="card"><p class="hint">아직 웹 보관함에 올라온 수집 기록이 없어요.</p></div>`; return; }
       runId = id || runId || runs[0].id;
       const want = runId;
       run = await cachedRun(store.be, runId, (v) => { if (runId === want && !busyEdit && !liveMode) { run = v; draw(); } }, runId === runs[0].id);
@@ -69,9 +69,9 @@ export async function render(root, store) {
     if (live) return `<div class="cl-auto run"><b>⏳ 지금 수집 중</b><span>${fmtNum(live.n || 0)}건 모음${live.range ? ` · ${dtm(live.range.start)} ~ ${dtm(live.range.end)}` : ""} · ${esc(live.msg || "")}</span></div>`;
     if (!pc && !dset && !idx) return "";
     const time = st.autoRunTime || "";
-    const cond = [`전일 ${esc(st.rangeStartTime || "-")} ~ 금일 ${esc(st.cutoffTime || "-")}`, st.workdayReport ? "근무일 보고서 모드 (휴일 것은 다음 근무일에 합침)" : "", st.collectOnHolidays ? "주말·휴일에도 미리 수집" : "주말·휴일엔 쉼"].filter(Boolean).join(" · ");
+    const cond = [`수집 기간 전일 ${esc(st.rangeStartTime || "-")} ~ 금일 ${esc(st.cutoffTime || "-")}`, st.workdayReport ? "주말·휴일 것은 다음 근무일 보고에 합침" : ""].filter(Boolean).join(" · ");
     const setLink = `<a class="btn sm ghost" href="#/dset">설정 바꾸기</a>`;
-    if (!st.autoRun || !/^\d{2}:\d{2}$/.test(time)) return `<div class="cl-auto off"><b>⚠ 자동 수집 꺼짐</b><span>매일 자동으로 모으지 않아요 — 오른쪽 🖥 수집 PC 에서 <b>▶ 수집 시작</b>으로 직접 수집해 주세요</span>${setLink}</div>`;
+    if (!st.autoRun || !/^\d{2}:\d{2}$/.test(time)) return `<div class="cl-auto off"><b>⚠ 자동 수집 꺼짐 · 수동 수집</b><span>매일 자동으로 모으지 않아요 — 오른쪽 🖥 수집 PC 에서 <b>▶ 수집 시작</b>으로 직접 수집해 주세요</span>${setLink}</div>`;
     // 다음 자동 수집 때: 휴일에 쉬면 다음 근무일 시각으로
     const wd = String(st.workdays || "1,2,3,4,5").split(",").map((x) => +x);
     const hol = new Set(String(st.holidays || "").split(/\n/).map((l) => (l.match(/\d{4}-\d{2}-\d{2}/) || [])[0]).filter(Boolean));
@@ -80,9 +80,11 @@ export async function render(root, store) {
     let next = null;
     for (let i = 0; i < 20 && !next; i++) { const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0); if (d.getTime() > now && (st.collectOnHolidays || work(d))) next = d; }
     const WDs = ["일", "월", "화", "수", "목", "금", "토"];
-    const nextTxt = next ? `${next.getMonth() + 1}/${next.getDate()}(${WDs[next.getDay()]}) ${time}` : "-";
-    if (!online) return `<div class="cl-auto warn"><b>⚠ 자동 수집 켜짐 · 그런데 수집 PC 연결 안 됨</b><span>매일 ${esc(time)} · ${cond} — PC·크롬이 꺼져 있으면 돌지 않아요. 다음 예정 ${nextTxt}</span>${setLink}</div>`;
-    return `<div class="cl-auto on"><b>✅ 자동 수집 켜짐 · 매일 ${esc(time)}</b><span>${cond} · <b>다음 자동 수집 ${nextTxt}</b></span>${setLink}</div>`;
+    const ko = (t) => { const [h, m] = t.split(":").map(Number); return `${h < 12 ? "오전" : "오후"} ${pad(h % 12 || 12)}:${pad(m)}`; };
+    const when = `${st.collectOnHolidays ? "주말·휴일 포함" : "근무일 기준"} 매일 ${ko(time)} 자동 수집`;
+    const nextTxt = next ? `${next.getMonth() + 1}/${next.getDate()}(${WDs[next.getDay()]}) ${ko(time)}` : "-";
+    if (!online) return `<div class="cl-auto warn"><b>⚠ ${when} · 수집 PC 연결 안 됨</b><span>${cond} — PC·크롬이 꺼져 있으면 돌지 않아요 · 다음 예정 ${nextTxt}</span>${setLink}</div>`;
+    return `<div class="cl-auto on"><b>✅ ${when}</b><span>${cond} · <b>다음 자동 수집 ${nextTxt}</b></span>${setLink}</div>`;
   }
   const drawAuto = () => { const el = body.querySelector("#clAuto"); if (el) el.innerHTML = autoHtml(); };
   function pcHtml() {

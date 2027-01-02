@@ -3757,7 +3757,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .wk-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); }
 .wk-set label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .wk-set #wkNameIn { width: 260px; }
-.wk-set #wkAutoTime { width: 110px; }
+.wk-set #wkAutoTime { width: 160px; min-width: 160px; }
 /* 일일동향 설정 저장 줄: 어두운 띠 대신 떠 있는 둥근 상자 (담당자 지적 2027-01-02: 우측 하단 어색) */
 .ds-bar { background: rgba(17, 24, 48, .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(125, 160, 255, .28); border-radius: 14px; padding: 10px 14px; bottom: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
 /* 수집: 자동 수집 상태 줄 (2027-01-02) */
