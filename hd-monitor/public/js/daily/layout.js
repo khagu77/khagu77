@@ -105,7 +105,7 @@
   const NARROW_W = 3 * CM;
   function splitBody(body, p, y, hasImages = false, maxCols = 4) {
     if (p.avail < 1 * CM) return null;
-    const x0 = G.xText;
+    const x0 = G.xBody; // 단으로 나눠도 본문은 본문 선(4.56cm)에서 시작 (담당자 수정 2027-01-02 ioniq9owners No.7: 위치는 언제나 본문 기준)
     const right = hasImages ? G.xImgR - NARROW_W - COL_GAP : G.xImgR;
     const areaW = right - x0;
     const H = body.canvas.height;
