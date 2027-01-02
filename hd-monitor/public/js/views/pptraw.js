@@ -137,7 +137,7 @@ export async function render(root, store) {
 
   // 수정본 PPT 학습 (확장 learnFromPpt · learnLayout 그대로 · 전환 전에는 결과만 보여 주고 저장 안 함 — 실제 학습은 확장 '수정한 PPT 올리기')
   let learnRes = null, learnMem = null, learnBusy = "";
-  const loadMem = async () => learnMem || (learnMem = Object.fromEntries(await Promise.all(["pptSnapshots", "pptLearned", "pptExamples", "layoutSamples", "pptRules"].map((k) => store.be.dailyDbFile(`local/${k}.json`, `${k}.json`).then((b) => b.text()).then((t) => [k, JSON.parse(t)]).catch(() => [k, []]))))));
+  const loadMem = async () => learnMem || (learnMem = Object.fromEntries(await Promise.all(["pptSnapshots", "pptLearned", "pptExamples", "layoutSamples", "pptRules"].map((k) => store.be.dailyDbFile(`local/${k}.json`, `${k}.json`).then((b) => b.text()).then((t) => [k, JSON.parse(t)]).catch(() => [k, []])))));
   function learnHtml() {
     const lp = window.LayoutPrefs || {};
     const now = [];
