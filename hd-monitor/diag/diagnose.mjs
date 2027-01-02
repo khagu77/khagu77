@@ -1,8 +1,8 @@
 import { initializeApp } from "firebase-admin/app"; initializeApp();
 import { getStorage } from "firebase-admin/storage";
 import { execSync } from "child_process"; import vm from "vm"; import { createRequire } from "module";
-execSync("npm i --no-save --prefix /tmp/ld linkedom@0.18 >/dev/null 2>&1");
-const { DOMParser } = createRequire("/tmp/ld/")("linkedom");
+execSync("npm i --no-save --prefix /tmp/ld @xmldom/xmldom@0.8 >/dev/null 2>&1");
+const { DOMParser: XD } = createRequire("/tmp/ld/")("@xmldom/xmldom"); class DOMParser { parseFromString(s, t) { return new XD().parseFromString(s, t); } }
 const b = getStorage().bucket("linesquare--monitor-daily");
 const [l] = await b.file("idb/dailyPpts.json").download();
 const rank = (e) => (e.partial ? 0 : 4) + (e.kind === "system" ? 0 : 2);

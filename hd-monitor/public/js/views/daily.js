@@ -2,7 +2,7 @@
 //  일일동향 확장 프로그램이 저장할 때마다 웹 보관함으로 올린 기록을 보고 받는 화면 (확장의 '데일리 DB' 탭과 같은 구성)
 //  수집 기록 · 일일 보고서 PPT 최종본 · RAW data · 일일동향 엑셀 리스트 · 주간 보고서 · 월간 실적 보고
 import { esc, toast, busy, modal, fmtNum } from "../ui.js";
-import { loadXlsx, toRows, saveBytes, downloadRunXlsx, isSafetyRow } from "../daily/common.js";
+import { loadXlsx, toRows, saveBytes, downloadRunXlsx, isSafetyRow, cachedIndex, forget } from "../daily/common.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const dt = (t) => { if (!t) return "-"; const d = new Date(t); return `<span class="dd-nw">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${pad(d.getHours())}:${pad(d.getMinutes())}</span>`; };
@@ -74,11 +74,12 @@ export async function render(root, store) {
   let data = null;
 
   async function load() {
-    try { data = await store.be.dailyDbIndex(); } catch (e) { body.innerHTML = `<div class="card"><p class="hint">웹 보관함을 읽지 못했어요: ${esc(e.message)}</p></div>`; return; }
-    root.querySelector("#ddTotal").innerHTML = `· 파일 ${fmtNum(data.files)}개 · ${mb(data.size)} · 마지막으로 올라온 때 ${dt(data.last)}`;
+    try { data = await cachedIndex(store.be, (v) => { data = v; head(); draw(); }); } catch (e) { body.innerHTML = `<div class="card"><p class="hint">웹 보관함을 읽지 못했어요: ${esc(e.message)}</p></div>`; return; }
+    head();
     draw();
   }
-  root.querySelector("#ddReload").onclick = (e) => busy(e.currentTarget, load);
+  const head = () => { root.querySelector("#ddTotal").innerHTML = `· 파일 ${fmtNum(data.files)}개 · ${mb(data.size)} · 마지막으로 올라온 때 ${dt(data.last)}`; };
+  root.querySelector("#ddReload").onclick = (e) => busy(e.currentTarget, () => { forget(); return load(); });
   // 책갈피 탭: 누르면 그 표로 · 스크롤하면 지금 보이는 표의 탭에 불
   const tabs = root.querySelector("#ddTabs");
   tabs.addEventListener("click", (e) => {

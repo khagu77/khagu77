@@ -68,3 +68,37 @@ export async function downloadRunXlsx(be, id, cal = {}) {
   const name = (cal.fileName || "{날짜}_차종별 온라인 동향_통합").replace(/\{날짜\}/g, ymd).replace(bad, "_").replace(/\.xlsx$/i, "").trim();
   saveBytes(X.build(toRows(r.rows)), `${prefix}${name || ymd}.xlsx`);
 }
+
+// ── 빨리 보이기 (담당자 요청 2027-01-02: 메뉴 들어갈 때 '읽는 중' 없이) ──
+//  목록·수집 기록: 전에 읽은 것을 브라우저에 기억해 두고 바로 보여 준 뒤, 뒤에서 새로 읽어 바뀐 게 있으면 다시 그림
+//  PPT·엑셀 파일: 한 번 받은 파일은 브라우저 저장소(Cache)에 두고 다시 받지 않음 (보관 파일은 한 번 올라가면 안 바뀜)
+const DEMO = typeof location !== "undefined" && /[?&]demo\b/.test(location.search);
+const LS = (k) => `hdDaily:${DEMO ? "demo:" : ""}${k}`;
+const mem = new Map();
+const lsGet = (k) => { try { const s = localStorage.getItem(LS(k)); return s ? JSON.parse(s) : null; } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch { /* 저장 공간이 차면 기억만 못 함 */ } };
+async function swr(key, fetcher, onUpdate, persist) {
+  const hit = mem.get(key) || (persist ? lsGet(key) : null);
+  const fresh = fetcher().then((v) => {
+    const same = hit && JSON.stringify(hit.v) === JSON.stringify(v);
+    const rec = { v, at: Date.now() };
+    mem.set(key, rec);
+    if (persist) lsSet(key, rec);
+    if (hit && !same && onUpdate) onUpdate(v);
+    return v;
+  });
+  if (hit) { fresh.catch(() => {}); return hit.v; }
+  return fresh;
+}
+export const cachedIndex = (be, onUpdate) => swr("index", () => be.dailyDbIndex(), onUpdate, true);
+// 수집 기록 한 개 (최근 것은 브라우저에도 · 나머지는 이번 화면 동안만)
+export const cachedRun = (be, id, onUpdate, persist = false) => swr(`run:${id}`, () => be.dailyDbRun(id), onUpdate, persist);
+export const forget = () => { mem.clear(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(LS(""))) localStorage.removeItem(k); } catch {} };
+export async function cachedFile(be, path, name) {
+  const key = `https://daily-file.local/${encodeURIComponent(path)}`;
+  let c = null;
+  try { c = await caches.open(DEMO ? "hd-daily-demo" : "hd-daily"); const r = await c.match(key); if (r) return await r.blob(); } catch { c = null; }
+  const blob = await be.dailyDbFile(path, name);
+  if (c && blob && blob.size > 64) c.put(key, new Response(blob)).catch(() => {});
+  return blob;
+}

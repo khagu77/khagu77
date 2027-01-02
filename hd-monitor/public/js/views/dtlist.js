@@ -1,7 +1,7 @@
 // 온라인 오전 일일동향 · 일일동향 엑셀 리스트 (담당자 요청 2027-01-02: 확장 '일일동향 엑셀 리스트' 화면을 웹으로)
 //  지금은 확장이 만든 누적 파일(웹 보관함)을 웹에서 바로 읽어 보여 줌 · 이어 쓰기(새 파일 만들기)는 웹으로 옮길 때 붙임 (두 곳에서 따로 만들면 파일이 갈라짐)
 import { esc, toast, busy, fmtNum } from "../ui.js";
-import { pad } from "../daily/common.js";
+import { pad, cachedIndex, cachedFile, forget } from "../daily/common.js";
 
 const PER = 50;
 const LV = { 주의: "lv-a", 경고: "lv-b", 심각: "lv-c" };
@@ -23,12 +23,12 @@ export async function render(root, store) {
   async function load() {
     err = "";
     try {
-      idx = await store.be.dailyDbIndex();
+      idx = await cachedIndex(store.be, (v) => { const a = (idx.dts || []).map((x) => x.file).join(), b = (v.dts || []).map((x) => x.file).join(); idx = v; if (a !== b) load(); });
       const dts = [...(idx.dts || [])].filter((x) => x.file).sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.at - a.at);
       latest = dts[0] || null;
       rows = [];
       if (latest) {
-        const [DT, blob] = await Promise.all([loadTools(), store.be.dailyDbFile(latest.file, latest.name)]);
+        const [DT, blob] = await Promise.all([loadTools(), cachedFile(store.be, latest.file, latest.name)]);
         try { rows = (await DT.readRows(new Uint8Array(await blob.arrayBuffer()))).reverse(); } catch { err = "파일을 읽지 못했어요 (받기로 열어 보세요)"; }
       }
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">읽지 못했어요: ${esc(e.message)}</p></div>`; return; }
@@ -80,13 +80,13 @@ export async function render(root, store) {
 
   body.addEventListener("click", (e) => {
     const t = e.target;
-    if (t.closest("#dtReload")) { busy(t.closest("#dtReload"), load); return; }
+    if (t.closest("#dtReload")) { forget(); busy(t.closest("#dtReload"), load); return; }
     const k = t.closest("[data-kind]");
     if (k) { f.kind = k.dataset.kind; f.page = 0; for (const b of body.querySelectorAll("[data-kind]")) b.classList.toggle("on", b === k); table(); return; }
     const pg = t.closest("[data-pg]");
     if (pg) { f.page = +pg.dataset.pg; table(); body.querySelector("#dtTable").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     const g = t.closest("#dtGet,[data-file]");
-    if (g) { const file = g.dataset.file || latest.file, name = g.dataset.name || latest.name; busy(g, async () => { try { save(await store.be.dailyDbFile(file, name), name); } catch (err) { toast(err.message, "err"); } }); }
+    if (g) { const file = g.dataset.file || latest.file, name = g.dataset.name || latest.name; busy(g, async () => { try { save(await cachedFile(store.be, file, name), name); } catch (err) { toast(err.message, "err"); } }); }
   });
   let qt = 0;
   body.addEventListener("input", (e) => { if (e.target.id !== "dtQ") return; clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; f.page = 0; table(); }, 200); });

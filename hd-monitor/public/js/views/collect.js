@@ -1,7 +1,7 @@
 // 온라인 오전 일일동향 · 수집·결과 (담당자 요청 2027-01-02: 확장 '수집' 화면을 웹으로)
 //  지금은 확장 프로그램이 수집한 결과(웹 보관함의 데일리 DB)를 보여 줌 · 웹에서 바로 수집하는 것은 수집 PC 연결 단계에서 붙임
 import { esc, toast, busy, fmtNum, chIcon } from "../ui.js";
-import { pad, isSafetyRow, isLeakRow, isCafeRow, resultStats, downloadRunXlsx } from "../daily/common.js";
+import { pad, isSafetyRow, isLeakRow, isCafeRow, resultStats, downloadRunXlsx, cachedIndex, cachedRun, forget } from "../daily/common.js";
 
 const WD = "일월화수목금토";
 const md = (t) => { const d = new Date(t); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -20,11 +20,12 @@ export async function render(root, store) {
 
   async function load(id) {
     try {
-      idx = idx || (await store.be.dailyDbIndex());
+      idx = idx || (await cachedIndex(store.be, (v) => { idx = v; }));
       const runs = idx.runs || [];
       if (!runs.length) { body.innerHTML = `<div class="card"><p class="hint">아직 웹 보관함에 올라온 수집 기록이 없어요.</p></div>`; return; }
       runId = id || runId || runs[0].id;
-      run = await store.be.dailyDbRun(runId);
+      const want = runId;
+      run = await cachedRun(store.be, runId, (v) => { if (runId === want && !busyEdit) { run = v; draw(); } }, runId === runs[0].id);
      
       draw();
     } catch (e) { body.innerHTML = `<div class="card"><p class="hint">수집 기록을 읽지 못했어요: ${esc(e.message)}</p></div>`; }
@@ -98,6 +99,9 @@ export async function render(root, store) {
   }
 
   // 노란색 · 보고 필요 표시/해제 → 서버에 적어 두면 확장 프로그램이 가져가 반영
+  let busyEdit = false;
+  // 고친 뒤엔 기억해 둔 그 기록을 지금 값으로 (다음에 들어와도 고친 대로 바로 보이게)
+  const forgetRun = () => { try { const k = `hdDaily:${/[?&]demo\b/.test(location.search) ? "demo:" : ""}run:${runId}`; if (localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ v: run, at: Date.now() })); } catch {} };
   async function toggle(btn) {
     const tr = btn.closest("tr");
     const r = run.rows[+tr.dataset.i];
@@ -107,9 +111,10 @@ export async function render(root, store) {
     r[field] = v;
     paint(tr, r);
     btn.disabled = true;
+    busyEdit = true;
     try { await store.be.dailyDbEdit(runId, r.url, field, v); toast(`${field === "report" ? "보고 필요" : "노란색"} ${v ? "표시" : "해제"} · 확장 프로그램에도 곧 반영돼요`); }
     catch (e) { r[field] = old; paint(tr, r); toast(e.message, "err"); }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; busyEdit = false; forgetRun(); }
   }
   function paint(tr, r) {
     const h = tr.querySelector(".cl-hl"), p = tr.querySelector(".cl-rp");
@@ -126,7 +131,7 @@ export async function render(root, store) {
 
   body.addEventListener("click", (e) => {
     const t = e.target;
-    if (t.closest("#clReload")) { idx = null; busy(t.closest("#clReload"), () => load()); return; }
+    if (t.closest("#clReload")) { idx = null; forget(); busy(t.closest("#clReload"), () => load()); return; }
     const cat = t.closest("[data-cat]");
     if (cat) { f.cat = cat.dataset.cat; for (const b of body.querySelectorAll("[data-cat]")) b.classList.toggle("on", b === cat); table(); return; }
     const tg = t.closest(".cl-tg");
