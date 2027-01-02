@@ -3748,3 +3748,6 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .dd-dirs-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .dd-dirs-list { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; font-size: 13px; }
 .dd-dir b { color: #7dd3fc; }
+/* 주간 보고서: ①·② 를 위아래 두 줄로 (아래가 비지 않게 · 담당자 요청 2027-01-02) */
+.pr-top.wk-top { grid-template-columns: 1fr; gap: 12px; }
+.pr-top.wk-top > .card h3 + p.hint { margin-top: 6px !important; }

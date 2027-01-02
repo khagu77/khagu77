@@ -161,7 +161,7 @@ export async function render(root, store) {
       <div class="page-head"><div><h1><span class="wk-ico">📅</span>주간 보고서</h1>
         <p>그 주(월 ~ 마지막 근무일) 일일 PPT 최종본에서 게시글을 모아 추천 10건을 골라 줘요. 확장 프로그램과 같은 규칙이에요.</p></div></div>
       <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 자료를 그대로 보여 줘요. 여기서 체크를 고친 뒤 ④ 만들기를 누르면 수집 PC 가 그 체크 그대로 만들어요 (두 곳에서 따로 만들면 최종본이 갈라져서).</div>
-      <div class="pr-top">
+      <div class="pr-top wk-top">
         <div class="card"><h3>① 주간 보고서 양식</h3><p class="hint" style="margin-top:8px">${tpl ? `📎 <b>${esc(tpl.name || "양식")}</b> · ${dtm(tpl.at)} 넣음 · 이 표 모양 그대로 채워요` : "양식이 아직 보관돼 있지 않아요 (확장에서 지난주 주간 보고서 PPT 를 넣어 두면 올라와요)"}</p></div>
         <div class="card"><h3>② 주간 기간과 일일 보고서</h3>
           <div class="wk-when"><input type="date" class="input" id="wkDate" value="${week ? dk(base) : ""}"><button class="btn sm" id="wkPrev">◀ 지난주</button><button class="btn sm" id="wkNext">다음 주 ▶</button><button class="btn sm ghost" id="wkToday">이번 주</button></div>
