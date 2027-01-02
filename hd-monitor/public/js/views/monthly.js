@@ -104,6 +104,24 @@ export async function render(root, store) {
     return [yy, mm];
   }
   const period = () => { const [py, pm] = prevYm(y, m); const pe = effDate(py, pm); return { start: new Date(pe.getFullYear(), pe.getMonth(), pe.getDate() + 1), end: effDate(y, m) }; };
+  // 만들 파일 이름 (확장 monthly.js fileName 그대로): 틀 이름의 날짜·월을 이번 보고일·월로
+  const moFileName = () => {
+    if (!tpl) return "";
+    const d = period().end, ymd8 = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+    let name = String(tpl.entry.name || "").normalize("NFC").replace(/\.pptx$/i, "");
+    if (/^\d{8}/.test(name)) name = name.replace(/^\d{8}/, ymd8); else if (/^\d{6}/.test(name)) name = name.replace(/^\d{6}/, ymd8.slice(2)); else name = `${ymd8.slice(2)}_${name}`;
+    const info = tpl.info || {}, tm = Number(info.month) || 0;
+    let hit = false;
+    const sub = (re) => { name = name.replace(re, (_, a, b) => { hit = true; return `${a}${m}${b}`; }); };
+    if (tm) sub(new RegExp(`(^|[^0-9])0?${tm}(\\s*월)`, "g"));
+    if (!hit) sub(/(^|[^0-9])\d{1,2}(\s*월)/g);
+    if (!hit) name = name.replace(/^(\d{6,8})_?/, `$1_${m}월 `);
+    if (info.year && Number(info.year) !== y) name = name.replace(new RegExp(`${info.year}(\\s*년)`, "g"), `${y}$1`);
+    return `${name}.pptx`;
+  };
+  let moDir = null;
+  SaveDir.where("monthly").then((n) => { moDir = n; const el = body.querySelector("#moWhere"); if (el) el.innerHTML = whereHtml(); }).catch(() => {});
+  const whereHtml = () => { const f = dk(period().end).replace(/-/g, ""), n = moFileName(); return `💾 저장 위치: 수집 PC <b>월간 저장 폴더/${f}/</b>${n ? `<b>${esc(n)}</b>` : ""}<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;이 PC 에서 받을 때: <b>${SaveDir.canPick() ? `${esc(moDir || "처음 받을 때 고르는 폴더")}/${f}/` : `다운로드 폴더`}</b> (같은 이름이면 덮어씀)`; };
   // 기간 안 근무일 수 · 주 수 (since 부터) — 확장 periodWork 그대로
   const periodWork = (since) => {
     const { start, end } = period();
@@ -234,7 +252,7 @@ export async function render(root, store) {
         <div class="card"><h3>틀 · 집계 자료</h3><p class="hint" style="margin-top:8px;line-height:1.7">
           ${tpl ? `📎 틀: <b>${esc(tpl.entry.name)}</b>${tpl.info.period ? ` (${esc(tpl.info.period)})` : ""}` : loading ? "읽는 중…" : "📎 틀: 없음"}<br>
           ${st ? `📊 일일동향 엑셀: <b>${esc(st.xl.name)}</b><br>✅ 게시글 ${fmtNum(st.total)}건 집계 (${esc(st.basis)}) · 차량 화재/급발진 ${st.fires.length}건${st.lost ? ` · ⚠ 카테고리 표에 없는 불만구분 ${st.lost}건` : ""}` : ""}
-          ${msg ? `<span class="mo-err">${esc(msg)}</span>` : ""}</p></div>
+          ${msg ? `<span class="mo-err">${esc(msg)}</span>` : ""}</p><p class="hint mo-where" id="moWhere">${whereHtml()}</p></div>
       </div>
       <div class="card"><h3>② 1페이지 숫자 · 번외 추가 요청 보고 <span class="sub">${draft ? "확장 초안" : "초안 없음 · 집계 값만"}</span></h3><div class="mo-split"><div>${pvBox(1, "입력한 값이 들어가는 자리", pv1())}</div><div>
         <div class="mo-nums">${NUMS.map(([k, label]) => `<div class="mo-num"><div class="k">${label}${k in edit ? ` <span class="mo-tag me">직접</span>` : (k === "extraCount" && exTot != null) || isAuto(k) ? ` <span class="mo-tag auto">자동</span>` : ""}</div>${ed ? `<input class="input v mo-in${isAuto(k) && !(k in edit) ? " auto" : ""}${k in edit ? " edited" : ""}" inputmode="numeric" data-num="${k}" value="${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "")}" placeholder="-">` : `<div class="v${isAuto(k) ? " auto" : ""}">${esc(val(k) !== "" ? fmtNum(Number(String(val(k)).replace(/,/g, "")) || 0) : "-")}</div>`}<div class="p">${s1[k] != null ? `지난달 ${fmtNum(s1[k])}` : ""}</div></div>`).join("")}</div>
