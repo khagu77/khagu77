@@ -195,7 +195,7 @@ export async function render(root, store) {
       <div class="card"><h3>⑤ 월간 실적 보고 만들기</h3><p class="hint" style="margin-top:8px">지난달 보고서의 서체·칸·점선을 그대로 두고 글자만 바꿔요.</p>
         <button class="btn primary" disabled title="업무를 웹으로 옮길 때 열려요">📄 월간 실적 보고 만들기 (전환 후)</button></div>
       <div class="card"><h3>월간 실적 보고 보관함 (월간 DB) <span class="sub">${fmtNum(hist.length)}개</span></h3>
-        ${hist.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr><th>보고 월</th><th>보고일</th><th>파일 이름</th><th>넣은 방법</th><th>만든 일시</th><th></th></tr></thead><tbody>${hist.map((h) => `<tr><td>${esc(h.ym || "-")}</td><td>${esc(h.date || "-")}</td><td>${esc(h.name)}</td><td>${h.uploaded ? `<span class="badge b-neu">직접 넣음</span>` : `<span class="badge b-daily">시스템 작성</span>`}</td><td>${dtm(h.at)}</td><td>${h.file ? `<button class="btn sm" data-file="${esc(h.file)}" data-name="${esc(h.name)}">⬇ 받기</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">아직 보관된 월간 보고서가 없어요.</p>`}</div>`;
+        ${hist.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr><th>보고 월</th><th>보고일</th><th>파일 이름</th><th>넣은 방법</th><th>만든 일시</th><th></th></tr></thead><tbody>${hist.map((h) => `<tr><td>${esc(h.ym || "-")}</td><td>${esc(h.date || "-")}</td><td>${esc(h.name)}</td><td>${h.uploaded ? `<span class="badge b-neu">직접 넣음</span>` : `<span class="badge b-daily">시스템 작성</span>`}</td><td>${dtm(h.at)}</td><td>${h.file ? `<button class="btn sm" data-folder="${esc(String(h.date || "").replace(/-/g, ""))}" data-file="${esc(h.file)}" data-name="${esc(h.name)}">⬇ 받기</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">아직 보관된 월간 보고서가 없어요.</p>`}</div>`;
   }
 
   const go = (yy, mm) => { y = yy; m = mm; compute(); };
@@ -205,7 +205,7 @@ export async function render(root, store) {
     if (t.closest("#moNext")) return go(...nextYm(y, m));
     if (t.closest("#moNow")) return go(...upcoming());
     const g = t.closest("[data-file]");
-    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
+    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name, g.dataset.folder || ""); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("change", (e) => { if (e.target.id === "moMonth") { const v = e.target.value.match(/^(\d{4})-(\d{2})$/); if (v) go(+v[1], +v[2]); } });
   try {

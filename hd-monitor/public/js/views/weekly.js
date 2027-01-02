@@ -179,7 +179,7 @@ export async function render(root, store) {
         <div id="wkJob">${jobHtml()}</div></div>
       <div class="card"><h3>주간 보고서 보관함 (주간 DB) <span class="sub">${fmtNum(weeks.length)}주</span></h3>
         ${weeks.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr><th>만든 일시</th><th>주간 기간</th><th>최종본</th><th>파일 이름</th><th>건수</th><th></th></tr></thead><tbody>
-          ${weeks.slice(histPage * per, histPage * per + per).map((h) => { const fin = h.final && h.final.file ? h.final : null; const f = fin || h; return `<tr><td>${dtm(h.at)}</td><td>${esc(md(h.start || ""))} ~ ${esc(md(h.end || ""))}</td><td>${fin ? `<span class="badge b-daily">담당자 수정본</span>` : `<span class="badge b-neu">시스템 작성본</span>`}</td><td>${esc(f.name || h.name || "")}</td><td>${fmtNum(h.count || 0)}</td><td>${f.file ? `<button class="btn sm" data-file="${esc(f.file)}" data-name="${esc(f.name || h.name)}">⬇ 받기</button>` : ""}${fin && h.file ? ` <button class="btn sm ghost" data-file="${esc(h.file)}" data-name="${esc(h.name)}">시스템본</button>` : ""}</td></tr>`; }).join("")}
+          ${weeks.slice(histPage * per, histPage * per + per).map((h) => { const fin = h.final && h.final.file ? h.final : null; const f = fin || h; return `<tr><td>${dtm(h.at)}</td><td>${esc(md(h.start || ""))} ~ ${esc(md(h.end || ""))}</td><td>${fin ? `<span class="badge b-daily">담당자 수정본</span>` : `<span class="badge b-neu">시스템 작성본</span>`}</td><td>${esc(f.name || h.name || "")}</td><td>${fmtNum(h.count || 0)}</td><td>${f.file ? `<button class="btn sm" data-folder="${esc(String(h.end || "").replace(/-/g, ""))}" data-file="${esc(f.file)}" data-name="${esc(f.name || h.name)}">⬇ 받기</button>` : ""}${fin && h.file ? ` <button class="btn sm ghost" data-folder="${esc(String(h.end || "").replace(/-/g, ""))}" data-file="${esc(h.file)}" data-name="${esc(h.name)}">시스템본</button>` : ""}</td></tr>`; }).join("")}
         </tbody></table></div>${pages > 1 ? `<div class="wk-pg">${[...Array(pages)].map((_, i) => `<button class="btn sm ${i === histPage ? "primary" : "ghost"}" data-hp="${i}">${i * per + 1}~${Math.min(weeks.length, i * per + per)}주</button>`).join("")}</div>` : ""}` : `<p class="hint">아직 만든 주간 보고서가 없어요.</p>`}</div>`;
   }
   function candTable() {
@@ -223,7 +223,7 @@ export async function render(root, store) {
     const hp = t.closest("[data-hp]");
     if (hp) { histPage = +hp.dataset.hp; drawAll(false); return; }
     const g = t.closest("[data-file]");
-    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
+    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name, g.dataset.folder || ""); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("change", (e) => {
     if (e.target.id === "wkDate" && e.target.value) { excluded.clear(); loadWeek(e.target.value); return; }

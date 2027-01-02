@@ -126,7 +126,7 @@ export async function render(root, store) {
     return `<div class="card dd-sec dd-${key}" id="dd-${key}" style="margin-top:14px"><h3 class="dd-h">${title.replace(/^(\S+)\s/, (_, e) => `<span class="dd-ic">${ico(e)}</span>`)} <span class="sub">${items.length ? `${fmtNum(items.length)}개` : ""}</span></h3><p class="hint">${hint}</p>
       ${items.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr>${head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${sumRow}${slice.map(rowHtml).join("")}</tbody></table></div>${pager}` : `<p class="hint">${empty}</p>`}</div>`;
   };
-  const getBtn = (file, name, label = "받기", cls = "primary") => file ? `<button class="btn sm ${cls}" data-file="${esc(file)}" data-name="${esc(name || "")}">⬇ ${label}</button>` : `<span class="hint">파일 없음</span>`;
+  const getBtn = (file, name, label = "받기", cls = "primary", folder = "") => file ? `<button class="btn sm ${cls}"${folder ? ` data-folder="${esc(String(folder).replace(/-/g, ""))}"` : ""} data-file="${esc(file)}" data-name="${esc(name || "")}">⬇ ${label}</button>` : `<span class="hint">파일 없음</span>`;
 
   function draw() {
     const d = data;
@@ -193,12 +193,12 @@ export async function render(root, store) {
       ["주", "최종본", "파일 이름", "건수", "만든·올린 일시", ""], weeks, (x) => { const f = x.final; return `<tr><td><b>${esc(x.start || "")} ~ ${esc(x.end || "")}</b></td>
         <td>${f ? `<span class="badge b-daily">담당자 수정본</span>` : x.uploaded ? `<span class="badge b-daily">올린 파일</span>` : "시스템 작성본"}</td><td>${esc(f ? f.name : x.name)}</td>
         <td><b class="dd-red">${fmtNum(f ? f.count : x.count)}건</b></td><td>${dt(f ? f.at : x.at)}</td>
-        <td class="dd-acts">${f ? getBtn(f.file, f.name, "최종본 받기") + (x.uploaded ? "" : getBtn(x.file, x.name, "시스템본 받기", "ghost")) : getBtn(x.file, x.name)}</td></tr>`; }, "아직 보관된 주간 보고서가 없어요.");
+        <td class="dd-acts">${f ? getBtn(f.file, f.name, "최종본 받기", "primary", x.end) + (x.uploaded ? "" : getBtn(x.file, x.name, "시스템본 받기", "ghost", x.end)) : getBtn(x.file, x.name, "받기", "primary", x.end)}</td></tr>`; }, "아직 보관된 주간 보고서가 없어요.");
 
     // ── 월간 실적 보고 ──
     const months = [...(d.months || [])].sort((a, b) => (b.ym || "").localeCompare(a.ym || "") || b.at - a.at);
     html += section("months", "📈 월간 실적 보고", "월간 실적 보고에서 만든 보고서와 넣은 지난 보고서예요 (보고 월 최근 순).",
-      ["보고 월", "보고일", "파일 이름", "만든·넣은 일시", "소요", "AI 비용", ""], months, (x) => { const mc = moCost(x.ym); const i = months.indexOf(x); const pv = months.slice(i + 1).find((y) => moCost(y.ym)); return `<tr><td><b>${esc(x.ym || "-")}</b></td><td>${esc(x.date || "-")}</td><td>${esc(x.name)}${x.uploaded ? ` <span class="badge b-neu">넣은 파일</span>` : ""}</td><td>${dt(x.at)}</td><td>${mc && mc.ms ? dur(mc.ms) : "-"}</td>${costCell(mc, pv && moCost(pv.ym), pv ? `전월(${pv.ym})` : "")}<td>${getBtn(x.file, x.name)}</td></tr>`; }, "아직 보관된 월간 실적 보고가 없어요.",
+      ["보고 월", "보고일", "파일 이름", "만든·넣은 일시", "소요", "AI 비용", ""], months, (x) => { const mc = moCost(x.ym); const i = months.indexOf(x); const pv = months.slice(i + 1).find((y) => moCost(y.ym)); return `<tr><td><b>${esc(x.ym || "-")}</b></td><td>${esc(x.date || "-")}</td><td>${esc(x.name)}${x.uploaded ? ` <span class="badge b-neu">넣은 파일</span>` : ""}</td><td>${dt(x.at)}</td><td>${mc && mc.ms ? dur(mc.ms) : "-"}</td>${costCell(mc, pv && moCost(pv.ym), pv ? `전월(${pv.ym})` : "")}<td>${getBtn(x.file, x.name, "받기", "primary", x.date)}</td></tr>`; }, "아직 보관된 월간 실적 보고가 없어요.",
       months.length ? (() => { const ms = months.reduce((n, x) => n + ((moCost(x.ym) || {}).ms || 0), 0), usd = months.reduce((n, x) => n + ((moCost(x.ym) || {}).usd || 0), 0); return `<tr class="dd-sum"><td><b>합계 (${months.length}개)</b></td><td></td><td></td><td class="hint">소요·AI 비용은 확장 v1.10.105~106 부터 기록</td><td><b>${ms ? dur(ms) : "-"}</b></td><td><b>${usd ? `$${usd.toFixed(2)}` : "-"}</b></td><td></td></tr>`; })() : "");
 
     // ── 📆 월간 AI 비용 (월간 실적 보고 기간마다) ──
@@ -242,7 +242,7 @@ export async function render(root, store) {
     if (pg) { pages[pg.closest(".dd-pager").dataset.key] = +pg.dataset.p; draw(); return; }
     const fb = e.target.closest("[data-file]");
     if (fb) {
-      const saving = SaveDir.saveStored(() => store.be.dailyDbFile(fb.dataset.file, fb.dataset.name), fb.dataset.file, fb.dataset.name);
+      const saving = SaveDir.saveStored(() => store.be.dailyDbFile(fb.dataset.file, fb.dataset.name), fb.dataset.file, fb.dataset.name, fb.dataset.folder || "");
       saving.catch(() => {});
       busy(fb, async () => {
         try {

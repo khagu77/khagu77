@@ -509,7 +509,7 @@ export async function render(root, store) {
     const tb = t.closest("#prTestPpt, #prTestRaw");
     if (tb) { const ready = prep(); busy(tb, async () => { await ready; try { await (tb.id === "prTestPpt" ? testPpt() : testRaw()); } catch (err) { toast(`만들지 못했어요: ${err.message}`, "err"); } }); return; }
     const g = t.closest("[data-file]");
-    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
+    if (g) { const saving = SaveDir.saveStored(() => cachedFile(store.be, g.dataset.file, g.dataset.name), g.dataset.file, g.dataset.name, g.dataset.folder || ""); saving.catch(() => {}); busy(g, async () => { try { toast(`받음 → ${await saving}`, "ok"); } catch (err) { toast(err.message, "err"); } }); }
   });
   body.addEventListener("input", (e) => {
     const f = e.target.closest("[data-f]");

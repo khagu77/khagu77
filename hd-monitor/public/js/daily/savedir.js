@@ -90,8 +90,10 @@ export function kindOfFile(file = "", name = "") {
 }
 export const KIND_LABEL = { ppt: "PPT·RAW", dtrend: "일일동향 엑셀", weekly: "주간 보고서", monthly: "월간 실적", collect: "수집 엑셀" };
 // 버튼을 누른 그 순간(클릭 처리 안)에서 부를 것: 폴더 허락은 클릭 바로 그때만 물을 수 있음
-export function saveStored(getBlob, file, name) {
+//  주간·월간은 확장처럼 저장 폴더 안에 날짜 폴더(주간: 보고 마지막 날 · 월간: 보고일, 예 20261231)를 만들어 그 안에
+export function saveStored(getBlob, file, name, folder = "") {
   const kind = kindOfFile(file, name);
   const ready = prepare(kind);
-  return (async () => { await ready; return save(kind, name || "file", await getBlob(), { overwrite: true }); })();
+  const sub = (kind === "weekly" || kind === "monthly") && /^\d{8}$/.test(folder) ? folder : "";
+  return (async () => { await ready; return save(kind, name || "file", await getBlob(), { overwrite: true, folder: sub }); })();
 }
