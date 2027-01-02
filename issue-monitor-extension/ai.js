@@ -16,7 +16,7 @@ const ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 
 3) 결품: 입고했는데 부품 재고 부족·부품 수급 문제로 정비가 지연되는 불만. (고장으로 입고했더라도 불만의 무게가 부품 결품·정비 지연에 있으면 결품)`;
 
 // 기본 프롬프트(아래 규칙)를 마지막으로 고친 때 - '명령 프롬프트' 화면에 표시
-const PROMPT_BUILT_AT = "2026-12-30 (v1.10.160)";
+const PROMPT_BUILT_AT = "2027-01-02 (v1.10.161)";
 
 // '명령 프롬프트' 화면에서 사용자가 추가한 지시사항 (모든 AI 단계에 붙고, 기본 규칙보다 우선)
 function customInstructions(settings) {
@@ -95,9 +95,12 @@ ${ISSUE_DEFINITION}
 - 글에 "23년식", "24년형", "2022년 출고" 같은 연식이 나오면 코드표의 적용 시기로 세대를 정한다 (예: 21년식 팰리세이드 → LX2, 25년식 팰리세이드 → LX3, 20년식 아반떼 → AD PE 또는 CN7 중 글 내용으로). '계열'이라는 말은 빼고 코드만 쓴다.
 - GV60 마그마(Magma) 글은 차종 코드 JW (주요 내용 끝의 "(마그마)" 표기는 프로그램이 붙인다).
 - 출고 지연·출고 대기 불만, 신차 출고 직후 발견한 불량처럼 신차 관련 이슈는 현재 판매 중인 최신 코드로 적는다. 예: 아이오닉6 출고 지연 → CE PE (CE 아님), 코드표에서 '현재'까지인 세대·부분변경을 고른다.
+- 차종은 '글이 다루는 이슈의 차'로 쓴다. 카페(동호회)의 차나 글쓴이가 타는 차가 아니다 (담당자 지정 2027-01-02).
+  예: G80(RG3) 동호회 글이고 글쓴이도 RG3 차주인데 GV80(JX) 결함·이슈를 공유하는 글 → car_code "JX", 주요 내용에 "GV80(JX)" 관련 내용임을 반드시 적는다 (예: "GV80(JX) 엔진 경고등 점등 관련 내용 공유").
+- 차종을 제목·본문·댓글·게시판·닉네임·연식으로 전혀 알 수 없으면 relevant=false 로 과감하게 제외한다 (담당자 지정 2027-01-02). 차종 추측 금지.
 - 현대모터클럽 글은 차종이 글에서 분명히 드러나지 않으면 relevant=false (추측 금지).
 - 자동차 커뮤니티(보배드림·클리앙·뽐뿌 등) 글: 차종은 추측하지 않는다. 글(제목·본문·댓글)에 차종이 분명하지 않아도, 현대차·제네시스 차량의 결함·품질·출고 불량 이슈임이 분명하면
-  relevant=true, car_code "-", car_uncertain=true 로 둔다 (프로그램이 첨부 사진으로 차종을 확인하고, 그래도 모르면 차종 '-' 로 수집). 현대차·제네시스 차인지도 분명하지 않으면 relevant=false.
+  relevant=true, car_code "-", car_uncertain=true 로 둔다 (프로그램이 첨부 사진으로 차종을 확인하고, 그래도 모르면 제외). 현대차·제네시스 차인지도 분명하지 않으면 relevant=false.
   (담당자 지적 2026-12-22 clien cm_car/19313107 "현대는 아직까지 이런 실수가 있나보군요(휠바뀜)": 싼타페 신차가 앞뒤 휠이 다르게 출고된 사진 글인데 차종이 사진에만 있어 수집 안 됨)
 - '차종 필수: 예' 표시가 붙은 글(예: 전기차 동호회 자유게시판)은 카페 기본 차종으로 추측하지 않는다. 제목·본문·댓글·닉네임에 근거가 없으면 car_code "-", car_uncertain=true 로 둔다 (프로그램이 작성자의 다른 글을 확인하고, 그래도 모르면 뺀다).
 - 본문에 차종·세대가 없으면 댓글에서 유추한다. [작성자] 표시가 붙은 작성자 본인 댓글(예: "저는 24년식 더 뉴예요")을 가장 믿고, 다른 사람 댓글은 "같은 차종 같은데요" 처럼 이 글의 차를 가리킬 때만 참고한다. 다른 사람이 자기 차 이야기를 한 것은 이 글의 차종으로 쓰지 않는다.
@@ -154,8 +157,21 @@ ${highlights || "(없음)"}
 
 ${keywordReference(settings)}
 
+${pendingCarsSection(settings)}
 차종 코드표:
 ${settings.carCodes}${typeof learnedSection === "function" ? learnedSection("classify") : ""}${customInstructions(settings)}`;
+}
+
+// 출고 전 신차 안내 (담당자 요청 2027-01-02): 출고 시작 전·후 차종 판단, 실제 출고 글 표시(new_delivery)
+function pendingCarsSection(settings) {
+  const list = typeof pendingNewCars === "function" ? pendingNewCars(settings.carCodes) : [];
+  if (!list.length) return "";
+  return `출고 전 신차 (아직 출고가 시작되지 않은 코드 — 출고 시작은 프로그램이 글로 판단해 코드표에 '출고 시작'으로 바꿉니다):
+${list.map((x) => `- ${x.code} (${x.names.slice(0, 3).join(", ")})${x.prev ? ` — 출고 전에는 차주 차량 이야기를 이전 코드 ${x.prev} 로` : ""}`).join("\n")}
+- 출고가 시작되기 전에는 차주가 자기 차의 고장·불량을 이야기하면 그 차는 아직 신차가 아니다 → 이전 코드(위 '이전 코드')로 쓴다. 신차 코드는 그 신차의 유출·사전계약·출시 소식·출고 지연(대기) 불만 글에만 쓴다.
+- new_delivery: 글쓴이가 위 출고 전 신차를 '실제로 출고(인도) 받았다'고 분명히 쓴 글이면 그 코드(예: "${list[0].code}"), 아니면 "". (계약·대기·시승·전시차·유출·기사는 "")
+  그런 글의 차종은 그 신차 코드로 쓴다. 연식이 그 신차 연식(예: 부분변경 이후 나온 새 연식)이면 그 신차 코드.
+`;
 }
 
 const TRIAGE_SCHEMA = {
@@ -184,8 +200,9 @@ const CLASSIFY_SCHEMA = {
           harsh: { type: "boolean" },
           safety: { type: "boolean" },
           leak: { type: "boolean" },
+          new_delivery: { type: "string" },
         },
-        required: ["id", "relevant", "category", "car_code", "summary", "highlight", "car_uncertain", "model_year", "harsh", "safety", "leak"],
+        required: ["id", "relevant", "category", "car_code", "summary", "highlight", "car_uncertain", "model_year", "harsh", "safety", "leak", "new_delivery"],
         additionalProperties: false,
       },
     },

@@ -242,7 +242,7 @@ JX: GV80 (쿠페, 2023~현재)
 JX PE: GV80 (1세대 F/L, 2023~현재)
 JX: GV80 (1세대, 2020~2023)
 # 제네시스 GV90
-JG: GV90 (대형 전기 SUV, 출시/양산 코드 확인 필요)
+JG: GV90 (대형 전기 SUV, 1세대 신차, 출시·출고 전)
 
 # 지난 보고서에서 쓰였지만 정리표에 없는 코드
 CN8: 차세대 아반떼, 디 올 뉴 아반떼 (8세대, 신차)
@@ -395,7 +395,7 @@ const MODELS = [
 ];
 
 // 예전 버전에서 저장한 설정에 새 기본값을 보태 준다
-const SETTINGS_VERSION = 24;
+const SETTINGS_VERSION = 25;
 function migrateSettings(s) {
   if ((s.settingsVersion || 1) < 2 && typeof s.keywords === "string") {
     const add = "출고 대기, 출고대기, 출고 기다, 검수 업체, 검수업체, 검수 대행, 검수대행, 광고, 홍보, 오일교환, 오일 교환".split(", ");
@@ -416,6 +416,10 @@ function migrateSettings(s) {
         return missing.length ? `${line}, ${missing.join(", ")}` : line;
       });
     }
+  }
+  if ((s.settingsVersion || 1) < 25 && typeof s.carCodes === "string") {
+    // GV90(JG) 곧 출고 시작 (담당자 지정 2027-01-02) → '출시·출고 전' 신차로 두고, 출고 시작은 수집한 글로 자동 판단
+    s.carCodes = s.carCodes.replace(/^JG:.*$/m, "JG: GV90 (대형 전기 SUV, 1세대 신차, 출시·출고 전)");
   }
   if ((s.settingsVersion || 1) < 24 && typeof s.carCodes === "string") {
     // XRT(오프로드 스타일 모델)는 별도 코드가 아니라 그 차종 안의 모델 (담당자 지정 2026-12-10): 투싼 XRT = NX5, 팰리세이드 XRT = LX3, 싼타페 XRT = MX5 PE

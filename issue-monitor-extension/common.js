@@ -507,3 +507,28 @@ function htmlToText(html) {
   const doc = new DOMParser().parseFromString(`<body>${html || ""}</body>`, "text/html");
   return (doc.body.textContent || "").replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").trim();
 }
+
+
+// ---------------------------------------------------------------------------
+// 출고 전 신차 (담당자 요청 2027-01-02): 코드표에서 '출시·출고 전'·'출시 예정'으로 적힌 코드 → [{ code, names, prev }]
+// prev: 같은 차의 이전 코드 (MX5 PE → MX5, RS4 PE → RS4). 출고가 시작되면 markDeliveryStart 로 코드표 줄을 고친다
+// ---------------------------------------------------------------------------
+function pendingNewCars(carCodes) {
+  const out = [];
+  const codes = new Set(parseCarCodes(carCodes).map((c) => c.code));
+  for (const line of String(carCodes || "").split("\n")) {
+    const m = line.trim().match(/^([^:#]+):\s*(.*)$/);
+    if (!m || !/출시\s*[·/]?\s*출고\s*전|출고\s*전|출시\s*예정/.test(m[2]) || /출고\s*시작/.test(m[2])) continue;
+    const code = m[1].trim();
+    const base = code.replace(/\s+PE$/, "");
+    out.push({ code, names: m[2].replace(/\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter(Boolean), prev: base !== code && codes.has(base) ? base : "" });
+  }
+  return out;
+}
+function markDeliveryStart(carCodes, code, date) {
+  const re = new RegExp(`^(${code.replace(/\s+/g, "\\s+")}:.*)$`, "m");
+  return String(carCodes).replace(re, (line) => {
+    const l = line.replace(/,?\s*(출시\s*[·/]?\s*출고\s*전|출고\s*전|출시\s*예정)/, `, ${date} 출고 시작, 집중 모니터링 신차`);
+    return l === line ? line.replace(/\)\s*$/, `, ${date} 출고 시작, 집중 모니터링 신차)`) : l;
+  });
+}
