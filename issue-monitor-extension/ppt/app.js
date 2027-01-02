@@ -1162,6 +1162,12 @@ async function loadLayoutPrefs() {
   return LayoutPrefs;
 }
 loadLayoutPrefs().catch(() => {});
+// 웹에서 올린 수정본 학습을 확장이 가져와 넣으면 열린 PPT 작성 화면도 바로 새 규칙으로 (1.10.183~)
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== "local") return;
+  if (ch.layoutPrefs) loadLayoutPrefs().catch(() => {});
+  if (ch.pptLearnedUpdatedAt) { loadPptLearned().catch(() => {}); loadPptExamples().catch(() => {}); }
+});
 const median = (a) => {
   const s = [...a].sort((x, y) => x - y);
   return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;

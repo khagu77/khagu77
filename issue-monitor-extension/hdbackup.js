@@ -254,6 +254,49 @@ const HdBackup = (() => {
     for (const b of bufs) { out.set(b, o); o += b.length; }
     return out;
   }
+
+  // 웹에서 올린 수정본 학습 (PPT 작성 화면 '수정한 PPT 올리기'와 똑같이): 그날 담당자 수정본으로 보관 + 새로 배운 것을 학습 기록 앞에 합침
+  //  같은 글(key)은 새것으로 · 한도는 확장과 같게 (학습 메모 150 · 확정 예시 60 · 배치 견본 200) · 배치 규칙(layoutPrefs)은 합친 견본으로 다시 계산
+  const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+  function layoutPrefsFrom(samples) {
+    const p = { crop: {}, n: samples.length };
+    const toStack = samples.filter((s) => s.comments === "toStack").length;
+    const toRow = samples.filter((s) => s.comments === "toRow").length;
+    if (toStack >= 1 && toStack > toRow) p.stackComments = true;
+    const recent = samples.slice(0, 30);
+    const tr = recent.flatMap((s) => s.textScale || []);
+    if (tr.length >= 3) { const m = median(tr); if (Math.abs(m - 1) >= 0.04) p.textScale = Math.max(0.8, Math.min(1.2, m)); }
+    const hr = recent.map((s) => s.headerScale).filter((v) => v);
+    if (hr.length >= 3) { const m = median(hr); if (Math.abs(m - 1) >= 0.04) p.headerScale = Math.max(0.8, Math.min(1.2, m)); }
+    for (const kind of ["header", "image"]) {
+      const cs = recent.flatMap((s) => (s.crops || []).filter((c) => c.kind === kind).map((c) => c.crop));
+      if (cs.length < 3) continue;
+      const c = {};
+      for (const side of ["l", "t", "r", "b"]) { const cut = cs.filter((x) => x[side] > 0.02); c[side] = cut.length >= cs.length / 2 ? Math.min(0.3, median(cut.map((x) => x[side]))) : 0; }
+      if (c.l || c.t || c.r || c.b) p.crop[kind] = c;
+    }
+    p.deleted = {};
+    for (const s of recent) for (const k of s.deleted || []) p.deleted[k] = (p.deleted[k] || 0) + 1;
+    return p;
+  }
+  const mergeByKey = (news, old, max) => { const keys = new Set(news.map((x) => x.key)); return [...news, ...(old || []).filter((x) => x && !keys.has(x.key))].slice(0, max); };
+  async function importEdit(c, db, m) {
+    const e = m.edit;
+    const bytes = await fetchSave(c, m.id, "edit", e.parts);
+    if (bytes.length !== e.size) throw new Error("수정본 크기가 맞지 않음");
+    const list = (await kvGet(db, "dailyPpts")) || [];
+    const entry = { id: `${m.date}-edited-${Date.now()}`, at: Date.now(), partial: !!e.partial, count: e.count || 0, date: m.date, kind: "edited", name: e.name, size: bytes.length, web: m.by || true };
+    await kvPut(db, `dailyPpt:${entry.id}`, bytes);
+    for (const x of list.filter((x) => x.date === entry.date && x.kind === entry.kind)) await kvDel(db, `dailyPpt:${x.id}`);
+    await kvPut(db, "dailyPpts", [entry, ...list.filter((x) => !(x.date === entry.date && x.kind === entry.kind))]);
+    const cur = await chrome.storage.local.get(["pptLearned", "pptExamples", "layoutSamples"]);
+    const set = {};
+    if ((e.learned || []).length) set.pptLearned = mergeByKey(e.learned, cur.pptLearned, 150);
+    if ((e.examples || []).length) set.pptExamples = mergeByKey(e.examples, cur.pptExamples, 60);
+    if (set.pptLearned || set.pptExamples) set.pptLearnedUpdatedAt = Date.now();
+    if ((e.samples || []).length) { set.layoutSamples = mergeByKey(e.samples, cur.layoutSamples, 200); set.layoutPrefs = layoutPrefsFrom(set.layoutSamples); }
+    if (Object.keys(set).length) await chrome.storage.local.set(set);
+  }
   async function pullSaves() {
     if (pullingSaves) return;
     const c = await conf();
@@ -291,6 +334,7 @@ const HdBackup = (() => {
             if (!old.some((x) => x && x.date > m.date)) await kvPut(db, "rawLatest", { name: m.raw.name, bytes, savedAt: new Date().toLocaleString("ko-KR") });
             if (Array.isArray(m.raw.recent)) { const all = (await kvGet(db, "rawRecent")) || {}; all[m.date] = m.raw.recent; await kvPut(db, "rawRecent", all); }
           }
+          if (m.edit) await importEdit(c, db, m);
         } finally {
           db.close();
         }
