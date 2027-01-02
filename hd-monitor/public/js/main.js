@@ -516,10 +516,13 @@ async function route() {
   $(".sidebar")?.classList.remove("open");
   const load = VIEWS[route] || VIEWS.dashboard;
   if ((route === "settings" || route === "users") && !store.isAdmin()) { location.hash = "#/dashboard"; return; }
-  const mod = await load();
+  // 누르자마자 반응이 보이게: 화면 파일을 받는 동안(처음 한 번은 1~2초) 지금 화면을 흐리게 + 읽는 중 표시
+  const content = $("#content");
+  const slow = setTimeout(() => { if (seq === routeSeq) content.classList.add("nav-wait"); }, 120);
+  let mod;
+  try { mod = await load(); } finally { clearTimeout(slow); if (seq === routeSeq) content.classList.remove("nav-wait"); }
   if (seq !== routeSeq) return;
   current?.cleanup?.();
-  const content = $("#content");
   content.innerHTML = "";
   const root = h(`<div class="view"></div>`);
   content.append(root);
