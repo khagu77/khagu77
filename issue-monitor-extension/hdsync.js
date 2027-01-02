@@ -17,8 +17,10 @@ const HdSync = (() => {
     on.checked = !!c.on;
     ep.value = c.endpoint;
     tk.value = c.token;
-    const save = async () => put({ ...(await get()), on: on.checked, endpoint: ep.value.trim() || DEF.endpoint, token: tk.value.trim() });
-    for (const e of [on, ep, tk]) e.addEventListener("change", save);
+    const wc = document.getElementById("hdWebCmdOn");
+    if (wc) wc.checked = !!c.webCmd;
+    const save = async () => put({ ...(await get()), on: on.checked, endpoint: ep.value.trim() || DEF.endpoint, token: tk.value.trim(), webCmd: !!(wc && wc.checked) });
+    for (const e of [on, ep, tk, wc].filter(Boolean)) e.addEventListener("change", save);
     if (st && c.last) st.textContent = c.last;
     // 데일리 DB 웹 보관 현황 (올리기는 백그라운드의 hdbackup.js 가 함)
     const bk = document.getElementById("hdBackupStatus");

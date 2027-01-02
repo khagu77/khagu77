@@ -39,7 +39,7 @@ const HdBackup = (() => {
 
   async function conf() {
     const { hdSync = {} } = await chrome.storage.local.get("hdSync");
-    return { endpoint: hdSync.endpoint || "https://hd-issue-monitor.web.app/api/ingest", token: hdSync.token || "", on: !!hdSync.on };
+    return { endpoint: hdSync.endpoint || "https://hd-issue-monitor.web.app/api/ingest", token: hdSync.token || "", on: !!hdSync.on, webCmd: !!hdSync.webCmd };
   }
   async function api(c, body) {
     const res = await fetch(c.endpoint, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` }, body: JSON.stringify({ client: `daily ${chrome.runtime.getManifest().version}`, dailyBackup: body }) });
@@ -349,13 +349,13 @@ const HdBackup = (() => {
   }
 
 
-  // 웹 수집 화면과 연결 (1.10.187~): 1분마다 웹에서 보낸 '수집 시작·중지'를 가져오고(이 PC 가 켜져 있다는 신호도 같이)
+  // 웹 수집 화면과 연결 (1.10.187~ · 1.10.188~ 는 그 설정을 켠 PC 만): 1분마다 웹에서 보낸 '수집 시작·중지'를 가져오고(이 PC 가 켜져 있다는 신호도 같이)
   //  수집 중에는 진행 신호(runHeartbeat)를 20초에 한 번 서버에 알려 웹에서 진행을 보게 함
   let pullingCmd = false;
   async function pullCmd() {
     if (pullingCmd) return;
     const c = await conf();
-    if (!c.on || !c.token) return;
+    if (!c.on || !c.token || !c.webCmd) return; // '이 PC 에서 웹 수집 요청 받기'를 켠 PC 만
     pullingCmd = true;
     try {
       const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
@@ -384,7 +384,7 @@ const HdBackup = (() => {
   let liveAt = 0, liveTimer = null;
   async function sendLive(hb) {
     const c = await conf();
-    if (!c.on || !c.token) return;
+    if (!c.on || !c.token || !c.webCmd) return;
     liveAt = Date.now();
     await api(c, { op: "live", live: hb ? { running: true, at: hb.at, msg: hb.msg || "", n: hb.n || 0, range: hb.range || null } : { running: false, at: Date.now() } }).catch(() => {});
   }
