@@ -3728,7 +3728,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .pr-bi { width: 18px !important; height: 18px !important; margin-right: 0; vertical-align: -4px !important; }
 /* PPT 미리보기: 오른쪽 슬라이드를 크게 · 왼쪽 칸은 한 줄씩 작게 (담당자 요청 2027-01-02) */
 @media(min-width:1101px){
-  .pr-grid{grid-template-columns:minmax(280px,.75fr) minmax(0,1.5fr);gap:18px}
+  .pr-grid{grid-template-columns:minmax(0,1fr) minmax(0,540px);gap:18px}
   .pr-fields{grid-template-columns:1fr;gap:5px}
   .pr-f{grid-template-columns:78px 1fr;gap:6px}
   .pr-f>span{font-size:11.5px;padding-top:5px}
