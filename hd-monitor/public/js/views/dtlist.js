@@ -46,13 +46,14 @@ export async function render(root, store) {
         <p>보고 날짜의 최종 PPT 내용을 누적 일일동향 엑셀에 이어 쓴 파일이에요. 확장 프로그램이 만들 때마다 웹 보관함에 같이 올라와요.</p></div>
         <div class="actions">${latest ? `<button class="btn primary" id="dtGet">📗 최신 파일 받기</button><span class="hint">${esc(latest.name)}</span>` : ""}<button class="btn" id="dtReload">↻ 다시 읽기</button></div></div>
       ${SaveDir.canPick() ? `<p class="hint" style="margin:-4px 0 12px">📁 저장 위치: <b id="dtDirName">${esc(dirName || "처음 받을 때 한 번 골라요")}</b> <button class="btn sm ghost" id="dtDirPick">폴더 바꾸기</button> · 같은 이름이면 덮어써요</p>` : ""}
-      <div class="card cl-note">🧩 <b>PPT 보고서 작성이 끝나면</b> 수집 PC 확장이 그날 PPT 내용으로 지난 파일에 이어 <b>그날 날짜 파일로 자동 저장</b>해요 (확장 1.10.199~). 여기서는 받기만 하면 돼요.는 업무를 웹으로 옮길 때 열려요 (두 곳에서 따로 만들면 파일이 갈라져서).</div>
+      <div class="card cl-note">🧩 <b>PPT 보고서 작성이 끝나면</b> 수집 PC 확장이 그날 PPT 내용으로 지난 파일에 이어 <b>그날 날짜 파일로 자동 저장</b>해요 (확장 1.10.199~). 여기서는 받기만 하면 돼요.</div>
       <div class="cl-stats">
         <div class="card cl-stat"><span>누적 건수</span><b>${fmtNum(rows.length)}건</b></div>
         <div class="card cl-stat"><span>마지막 게시일</span><b style="font-size:19px">${last}</b></div>
         ${kinds.map(([k, n]) => `<div class="card cl-stat"><span>${k}</span><b>${fmtNum(n)}건</b></div>`).join("")}
         <div class="card cl-stat"><span>기준 파일 만든 때</span><b style="font-size:15px">${latest ? dtm(latest.at) : "-"}</b></div>
       </div>
+      ${addedHtml()}
       <div class="card"><h3>📅 만든 기록 <span class="sub">${fmtNum(dts.length)}개</span></h3><p class="hint">날마다 만든 파일이에요. 다음 날은 이 파일 뒤에 이어 써요.</p>
         <div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr><th>보고 날짜</th><th>파일 이름</th><th>더한 글</th><th>만든·넣은 일시</th><th></th></tr></thead><tbody>
         ${dts.slice(0, 7).map((x) => `<tr><td><b class="dd-nw">${esc(x.date || "-")}</b></td><td>${esc(x.name)}${x.uploaded ? ` <span class="badge b-neu">넣은 기준 파일</span>` : ""}${x.attached ? ` <span class="badge b-neu">첨부(1인용)</span>` : ""}</td><td><b class="dd-red">${x.added != null ? `${fmtNum(x.added)}건` : "-"}</b></td><td><span class="dd-nw">${dtm(x.at)}</span></td><td>${x.file ? `<button class="btn sm primary" data-file="${esc(x.file)}" data-name="${esc(x.name)}">⬇ 받기</button>` : ""}</td></tr>`).join("")}
@@ -63,8 +64,19 @@ export async function render(root, store) {
           <input class="input cl-q" id="dtQ" placeholder="🔍 차종·내용·동호회·지역 찾기" value="${esc(f.q)}">
         </div>${err ? `<p class="hint">${esc(err)}</p>` : ""}<div id="dtTable"></div></div>`;
     table();
+    for (const t of body.querySelectorAll(".dt-added .dd-tbl")) { const hs = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim()); for (const tr of t.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => td.setAttribute("data-l", hs[i] || "")); }
   }
 
+  const rowHtml = (r) => `<tr><td><span class="dd-nw">${serialDay(r.serial)}</span></td><td><b class="dd-nw">${esc(r.code)}</b></td><td>${esc(r.spec || "-")}</td>
+        <td><span class="dd-nw">${esc(r.kind)}${r.level ? `<span class="${LV[(r.level.match(/주의|경고|심각/) || [])[0]] || ""}">(${esc(r.level)})</span>` : ""}</span></td><td>${esc(r.media)}</td><td>${esc(r.cafe)}</td>
+        <td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.content)}</a>` : esc(r.content)}</td><td>${/중복/.test(r.duplicate) ? `<span class="cl-rep">${esc(r.duplicate)}</span>` : esc(r.duplicate || "")}</td><td>${esc(r.region || "")}</td></tr>`;
+  // 그날 만든 파일에 새로 더한 글 (확장 일일동향 '더할 게시글' 미리보기처럼 · 담당자 요청 2027-01-02)
+  function addedHtml() {
+    if (!latest || !latest.added || !rows.length || latest.uploaded || latest.attached) return "";
+    const list = rows.slice(0, latest.added).reverse();
+    return `<div class="card dt-added"><h3>🆕 ${esc(latest.date || "")} 작성본 · 더한 글 <span class="dd-red">${fmtNum(list.length)}건</span> <span class="sub">${esc(latest.name)}</span></h3>
+      <div class="dd-wrap"><table class="tbl dd-tbl dt-tbl"><thead><tr><th>게시일</th><th>차종</th><th>제원</th><th>불만구분</th><th>매체</th><th>동호회명</th><th>내용</th><th>중복</th><th>지역</th></tr></thead><tbody>${list.map(rowHtml).join("")}</tbody></table></div></div>`;
+  }
   function table() {
     const q = f.q.trim().toLowerCase();
     const list = rows.filter((r) => (!f.kind || r.kind === f.kind) && (!q || `${r.code} ${r.spec} ${r.content} ${r.cafe} ${r.region} ${r.media}`.toLowerCase().includes(q)));
@@ -72,9 +84,7 @@ export async function render(root, store) {
     f.page = Math.min(f.page, pages - 1);
     const el = body.querySelector("#dtTable");
     el.innerHTML = list.length ? `<div class="dd-wrap"><table class="tbl dd-tbl dt-tbl"><thead><tr><th>게시일</th><th>차종</th><th>제원</th><th>불만구분</th><th>매체</th><th>동호회명</th><th>내용</th><th>중복</th><th>지역</th></tr></thead><tbody>
-      ${list.slice(f.page * PER, f.page * PER + PER).map((r) => `<tr><td><span class="dd-nw">${serialDay(r.serial)}</span></td><td><b class="dd-nw">${esc(r.code)}</b></td><td>${esc(r.spec || "-")}</td>
-        <td><span class="dd-nw">${esc(r.kind)}${r.level ? `<span class="${LV[(r.level.match(/주의|경고|심각/) || [])[0]] || ""}">(${esc(r.level)})</span>` : ""}</span></td><td>${esc(r.media)}</td><td>${esc(r.cafe)}</td>
-        <td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.content)}</a>` : esc(r.content)}</td><td>${/중복/.test(r.duplicate) ? `<span class="cl-rep">${esc(r.duplicate)}</span>` : esc(r.duplicate || "")}</td><td>${esc(r.region || "")}</td></tr>`).join("")}
+      ${list.slice(f.page * PER, f.page * PER + PER).map(rowHtml).join("")}
       </tbody></table></div>${pages > 1 ? `<div class="dd-pager">${pageBtns(pages)}</div>` : ""}` : `<p class="hint" style="padding:16px 4px">${rows.length ? "조건에 맞는 글이 없어요." : "아직 읽을 누적 파일이 없어요."}</p>`;
     for (const t of el.querySelectorAll(".dd-tbl")) { const hs = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim()); for (const tr of t.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => td.setAttribute("data-l", hs[i] || "")); }
   }

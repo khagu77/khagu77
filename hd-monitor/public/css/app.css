@@ -3751,3 +3751,4 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 /* 주간 보고서: ①·② 를 위아래 두 줄로 (아래가 비지 않게 · 담당자 요청 2027-01-02) */
 .pr-top.wk-top { grid-template-columns: 1fr; gap: 12px; }
 .pr-top.wk-top > .card h3 + p.hint { margin-top: 6px !important; }
+.dt-added { border: 2px solid rgba(34, 197, 94, .45); margin-bottom: 14px; }
