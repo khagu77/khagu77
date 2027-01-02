@@ -57,7 +57,7 @@ const RUN_OWNER = `${Date.now()}-${Math.random().toString(36).slice(2)}`; // 이
 function heartbeat(msg) {
   if (!state || !state.running) return;
   const now = Date.now();
-  if (now - lastBeat < 15000) return;
+  if (now - lastBeat < 6000) return;
   lastBeat = now;
   chrome.storage.local.set({ runHeartbeat: { at: now, owner: RUN_OWNER, msg: String(msg || "").slice(0, 120), n: (state.rows || []).length, done: (state.progress && state.progress.done) || 0, total: (state.progress && state.progress.total) || 0, range: state.range ? { start: +new Date(state.range.start), end: +new Date(state.range.end) } : null } }).catch(() => {});
 }
@@ -87,7 +87,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 async function kakaoNotify(text) {
   const s = state.settings || {};
   if (!s.kakaoOn || !s.kakaoRestKey || typeof Kakao === "undefined") return;
-  if (!AUTO && !s.kakaoManual) return;
+  if (!AUTO && !WEB_RUN && !s.kakaoManual) return; // 웹에서 시작한 수집도 자동 수집처럼 알림 (1.10.194~)
   try {
     await Kakao.send(`[🚨 오전 일일동향 🚨]\n\n${text}`, s);
   } catch (e) {
@@ -765,12 +765,12 @@ function showProgress(current) {
   liveRunSave();
 }
 
-// 웹 수집 화면에 실시간으로 (1.10.193~): 동호회별 진행 + 지금까지 모은 글을 'liveRun' 에 15초마다 → hdbackup.js 가 서버로
+// 웹 수집 화면에 실시간으로 (1.10.193~): 동호회별 진행 + 지금까지 모은 글을 'liveRun' 에 6초마다 → hdbackup.js 가 서버로
 let liveRunAt = 0, liveRunTimer = null;
 const LIVE_RUN_ID = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 function liveRunSave(force) {
   clearTimeout(liveRunTimer);
-  const wait = force ? 0 : Math.max(0, 15000 - (Date.now() - liveRunAt));
+  const wait = force ? 0 : Math.max(0, 6000 - (Date.now() - liveRunAt));
   liveRunTimer = setTimeout(() => {
     liveRunAt = Date.now();
     const src = [...sourceRows.values()].map((tr) => { const t = tr.children; return { name: t[0].textContent.slice(0, 40), listed: t[1].textContent, cand: t[2].textContent, read: t[3].textContent, issues: t[4].textContent, status: t[5].textContent.slice(0, 40) }; });
@@ -3695,7 +3695,7 @@ async function runCollection() {
   log(`v${chrome.runtime.getManifest().version} 수집 시작: ${fmtDateTime(range.start)} ~ ${fmtDateTime(range.end)}, 카페 ${cafes.length}곳, 커뮤니티 ${communities.length}곳, ${useAi ? `AI(${settings.model})` : "키워드 모드"}`);
   if (baseMsg) log(baseMsg);
   setSummary("수집 중…");
-  kakaoNotify(`🚀 ${AUTO ? "자동 " : ""}수집 시작${resume ? " (멈춘 곳부터 이어서)" : ""}\n${kakaoHm(new Date(startedAt))} 시작 · 기간 ${fmtDateTime(range.start)} ~ ${fmtDateTime(range.end)}\n카페 ${cafes.length}곳 · 커뮤니티 ${communities.length}곳${settings.collectMode === "solo" ? " · 1인용" : ""}`);
+  kakaoNotify(`🚀 ${AUTO ? "자동 " : WEB_RUN ? "웹 요청 " : ""}수집 시작${resume ? " (멈춘 곳부터 이어서)" : ""}\n${kakaoHm(new Date(startedAt))} 시작 · 기간 ${fmtDateTime(range.start)} ~ ${fmtDateTime(range.end)}\n카페 ${cafes.length}곳 · 커뮤니티 ${communities.length}곳${settings.collectMode === "solo" ? " · 1인용" : ""}`);
 
   const delays = DELAYS[settings.speed] || DELAYS.normal;
   const ai = useAi ? new AiClassifier(settings, log) : null;
@@ -3896,7 +3896,7 @@ async function runCollection() {
       if (where) savedAlert(where, true);
     }
   } else {
-    kakaoNotify(`${state.stopRequested ? "⏹ 수집 중지됨" : "✅ 수집 끝"}\n${kakaoHm(new Date(finishedAt))} 끝 · ${mins}분\n${kakaoCounts()}${state.naverBlocked ? `\n⚠ ${state.naverBlocked}` : ""}`);
+    kakaoNotify(`${state.stopRequested ? `⏹ ${WEB_RUN ? "웹 요청 " : ""}수집 중지됨` : `✅ ${WEB_RUN ? "웹 요청 " : ""}수집 끝`}\n${kakaoHm(new Date(finishedAt))} 끝 · ${mins}분\n${kakaoCounts()}${state.naverBlocked ? `\n⚠ ${state.naverBlocked}` : ""}`);
   }
 }
 

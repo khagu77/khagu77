@@ -99,6 +99,15 @@ const HdBackup = (() => {
           if (i >= 14 && st.done[path] && !full) continue;
           await put(c, st, path, json(await pack(e)), "application/json");
         }
+        // 데일리 DB 에서 지운 기록은 웹 보관함에서도 지움 (1.10.194~) · 이 PC 가 올렸던 것만, 한 번에 5개까지 (목록이 통째로 비는 사고가 번지지 않게)
+        if (v.length) {
+          const have = new Set(v.filter((e) => e && e.id != null).map((e) => `local/dailyDb/${keyPath(String(e.id))}.json`));
+          const gone = Object.keys(st.done).filter((p) => p.startsWith("local/dailyDb/") && !have.has(p)).slice(0, 5);
+          for (const p of gone) {
+            const r = await api(c, { op: "dropRun", path: p }).catch(() => null);
+            if (r && r.ok) delete st.done[p];
+          }
+        }
         continue;
       }
       let val = v;
@@ -361,7 +370,8 @@ const HdBackup = (() => {
     try {
       const { runHeartbeat: hb } = await chrome.storage.local.get("runHeartbeat");
       const busy = !!(hb && Date.now() - hb.at < 10 * 60 * 1000);
-      const { cmd } = await api(c, { op: "cmd", busy });
+      const { cmd, fast } = await api(c, { op: "cmd", busy });
+      fastUntil = fast ? Date.now() + 30e3 : 0; // 웹 수집 화면을 누가 보고 있으면 4초마다 (1.10.194~)
       if (!cmd) return;
       let result = "";
       if (cmd.op === "start") {
@@ -380,8 +390,11 @@ const HdBackup = (() => {
       console.warn("웹 수집 요청 가져오기 실패", e);
     } finally {
       pullingCmd = false;
+      clearTimeout(fastTimer);
+      if (Date.now() < fastUntil) fastTimer = setTimeout(() => { chrome.runtime.getPlatformInfo().catch(() => {}); pullCmd(); }, 4000); // 크롬 API 를 불러 백그라운드가 잠들지 않게
     }
   }
+  let fastUntil = 0, fastTimer = null;
   let liveAt = 0, liveTimer = null;
   async function sendLive(hb) {
     const c = await conf();
@@ -389,7 +402,7 @@ const HdBackup = (() => {
     liveAt = Date.now();
     await api(c, { op: "live", live: hb ? { running: true, at: hb.at, msg: hb.msg || "", n: hb.n || 0, done: hb.done || 0, total: hb.total || 0, range: hb.range || null } : { running: false, at: Date.now() } }).catch(() => {});
   }
-  // 수집 중 동호회별 진행·모은 글 (1.10.193~): 20초에 한 번 · 끝나면 바로
+  // 수집 중 동호회별 진행·모은 글 (1.10.193~): 8초에 한 번 · 끝나면 바로
   let lrAt = 0, lrTimer = null, lrLast = null;
   async function sendLiveRun() {
     const c = await conf();
@@ -400,11 +413,11 @@ const HdBackup = (() => {
   function onLiveRun(v) {
     lrLast = v;
     clearTimeout(lrTimer);
-    lrTimer = setTimeout(sendLiveRun, v.running ? Math.max(0, 20000 - (Date.now() - lrAt)) : 0);
+    lrTimer = setTimeout(sendLiveRun, v.running ? Math.max(0, 8000 - (Date.now() - lrAt)) : 0);
   }
   function onBeat(hb) {
     clearTimeout(liveTimer);
-    const wait = hb ? Math.max(0, 20000 - (Date.now() - liveAt)) : 0;
+    const wait = hb ? Math.max(0, 8000 - (Date.now() - liveAt)) : 0;
     liveTimer = setTimeout(() => sendLive(hb), wait);
   }
 
