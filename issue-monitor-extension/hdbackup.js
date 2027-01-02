@@ -357,6 +357,20 @@ const HdBackup = (() => {
             if (!old.some((x) => x && x.date > m.date)) await kvPut(db, "rawLatest", { name: m.raw.name, bytes, savedAt: new Date().toLocaleString("ko-KR") });
             if (Array.isArray(m.raw.recent)) { const all = (await kvGet(db, "rawRecent")) || {}; all[m.date] = m.raw.recent; await kvPut(db, "rawRecent", all); }
           }
+          if (m.dt) {
+            // 웹에서 PPT 를 다시 만들 때 같이 만든 일일동향 엑셀 (1.10.200~): 확장 일일동향 '만들기'와 같게 보관함 + 다음 날 이어 쓸 바탕
+            const bytes = await fetchSave(c, m.id, "dt", m.dt.parts);
+            if (bytes.length !== m.dt.size) throw new Error("일일동향 엑셀 크기가 맞지 않음");
+            const id = `dt-${Date.now()}`;
+            await kvPut(db, `dtFile:${id}`, bytes);
+            const old = (await kvGet(db, "dtHistory")) || [];
+            for (const x of old.filter((x) => x && x.date === m.date)) await kvDel(db, `dtFile:${x.id}`); // 같은 보고 날짜는 새 파일로 바꿈
+            await kvPut(db, "dtHistory", [{ id, at: Date.now(), date: m.date, name: m.dt.name, added: m.dt.added || 0, skipped: m.dt.skipped || 0, web: m.by || true }, ...old.filter((x) => !(x && x.date === m.date))]);
+            chrome.storage.local.set({ dtUpdatedAt: Date.now() }).catch(() => {});
+            const cur = await kvGet(db, "dtBase");
+            const curDate = cur && /^(\d{2})(\d{2})(\d{2})/.test(cur.name || "") ? `20${cur.name.slice(0, 2)}-${cur.name.slice(2, 4)}-${cur.name.slice(4, 6)}` : "";
+            if (!cur || !curDate || curDate <= m.date) await kvPut(db, "dtBase", { name: m.dt.name, bytes, at: Date.now() });
+          }
           if (m.edit) await importEdit(c, db, m);
         } finally {
           db.close();
