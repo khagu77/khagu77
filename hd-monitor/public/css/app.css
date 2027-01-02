@@ -3701,3 +3701,4 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .st-badge.st-skip { background: rgba(245, 158, 11, .18); color: #fcd34d; }
 .st-badge.st-reading, .st-badge.st-judging, .st-badge.st-listing { background: rgba(56, 189, 248, .22); color: #7dd3fc; animation: stpulse 1.4s ease-in-out infinite; }
 @keyframes stpulse { 50% { opacity: .55; } }
+.cl-srct tr.cl-wait td { text-align: left; opacity: .85; font-size: 12.5px; }

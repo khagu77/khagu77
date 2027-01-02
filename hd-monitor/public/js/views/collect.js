@@ -95,14 +95,14 @@ export async function render(root, store) {
       const l = running ? pc.live : null, c = pc && pc.cmd;
       const pct = l && l.total ? Math.min(100, Math.round((l.done / l.total) * 100)) : 0;
       bar.innerHTML = l ? `<div class="cl-livebar"><div class="cl-prog${l.total ? "" : " ind"}"><i style="width:${l.total ? pct : 100}%"></i></div><span class="cl-spin"></span><b>부정 이슈 수집 중 · ${l.total ? `${fmtNum(l.done)} / ${fmtNum(l.total)}곳` : "준비 중"} · 지금까지 ${fmtNum(l.n || 0)}건</b>${l.range ? `<span class="hint">${dtm(l.range.start)} ~ ${dtm(l.range.end)}</span>` : ""}<small>수집 PC: ${esc(l.msg || "")} (${ago(l.at)})</small></div>`
-        : c && c.op === "start" ? `<div class="cl-livebar wait"><span class="cl-spin"></span><b>시작 요청을 보냈어요</b> · 수집 PC 가 1분 안에 시작해요 (${ago(c.at)})</div>` : "";
+        : c && c.op === "start" ? `<div class="cl-livebar wait"><span class="cl-spin"></span><b>시작 요청을 보냈어요</b> · 수집 PC 가 곧 시작해요 (${ago(c.at)})</div>` : "";
     }
     if (running) {
       try { const lr = (await store.be.dailyCollect({ op: "liveRun" })).run; if (lr && lr.rows && (lr.running || lr.at >= pc.live.at - 60e3)) { liveRun = lr; if (!liveMode) { savedRun = run; liveMode = true; } liveDraw(); } } catch { /* 다음에 */ }
     } else if (liveMode) { liveMode = false; liveRun = null; run = savedRun; }
     if (wasRunning && !running) { idx = null; forget(); toast("수집이 끝났어요 — 새 기록을 불러와요", "ok"); runId = null; load(null); }
     wasRunning = running;
-    pcTimer = setTimeout(pollPc, running || (pc && pc.cmd) ? 8000 : 30000);
+    pcTimer = setTimeout(pollPc, pc && pc.cmd ? 3000 : running ? 5000 : 20000); // 요청을 보낸 뒤엔 3초 · 수집 중엔 5초
   }
 
   function liveDraw() {
@@ -116,18 +116,23 @@ export async function render(root, store) {
     const stc = (t) => (/^실패/.test(t) ? "fail" : /^본문 확인/.test(t) ? "reading" : /^판정/.test(t) ? "judging" : /^(글 목록|후보)/.test(t) ? "listing" : /^완료/.test(t) ? "done" : /^(건너뜀|중지)/.test(t) ? "skip" : "wait");
     const src = lr.sources || [];
     const active = src.filter((x) => /^(본문|판정|글 목록|후보)/.test(x.status));
+    // 지금 읽는 곳 → 끝난 곳(최근 순) 먼저, 아직 차례가 안 온 곳은 한 줄로 (55곳이 다 펼쳐져 글이 밀리지 않게)
+    const isWait = (x) => !x.status || /^대기/.test(x.status);
+    const waiting = src.filter(isWait);
+    const srcSorted = [...active, ...src.filter((x) => !isWait(x) && !active.includes(x)).reverse()];
     const scrollY = window.scrollY, pcFocus = document.activeElement && /clPc[SE]/.test(document.activeElement.id || "");
     if (pcFocus) return; // 수집 PC 칸을 고치는 중엔 그리지 않음
     const wasOpen = body.querySelector("#clSrc")?.open;
     body.innerHTML = `
       <div class="page-head"><div><h1>⏳ 지금 수집 중 <span class="cl-day">· 실시간</span></h1>
-        <p>수집 기간 ${lr.range ? `${dtm(lr.range.start)} ~ ${dtm(lr.range.end)}` : "-"} · 모인 글이 동호회별로 바로 보여요 (${ago(lr.at)} 기준 · 약 20초마다 새로) · 노란색·보고 필요 고치기는 수집이 끝난 뒤에</p></div></div>
+        <p>수집 기간 ${lr.range ? `${dtm(lr.range.start)} ~ ${dtm(lr.range.end)}` : "-"} · 모인 글이 동호회별로 바로 보여요 (${ago(lr.at)} 기준 · 몇 초마다 새로) · 노란색·보고 필요 고치기는 수집이 끝난 뒤에</p></div></div>
       <div class="cl-stats">${card("지금까지 부정 이슈", `${fmtNum(rows.length)}건`, "red")}${card("보고 필요", `${fmtNum(n((r) => r.report))}건`, "amber")}${cats.map(([c, k]) => card(`${CAT[c][0]} ${c}`, `${fmtNum(k)}건`)).join("")}${card("🟪 안전 우려", `${fmtNum(n(isSafetyRow))}건`, "violet")}${card("🟨 노란색", `${fmtNum(n((r) => r.highlight))}건`, "yellow")}</div>
       <div class="cl-grid">
         <div class="card cl-main">
           <details class="cl-src" id="clSrc" ${wasOpen === false ? "" : "open"}><summary><b>동호회별 진행</b> · ${fmtNum(lr.done || 0)} / ${fmtNum(lr.total || src.length)}곳 끝${active.length ? ` · 지금 ${active.map((x) => esc(x.name)).join(", ")}` : ""}</summary>
             <div class="dd-wrap"><table class="tbl cl-srct"><thead><tr><th>수집할 곳</th><th>목록</th><th>후보</th><th>본문 확인</th><th>부정 이슈</th><th>상태</th></tr></thead><tbody>
-            ${src.map((x) => `<tr class="${/^(본문|판정|글 목록|후보)/.test(x.status) ? "on" : ""}"><td>${esc(x.name)}</td><td>${esc(x.listed)}</td><td>${esc(x.cand)}</td><td>${esc(x.read)}</td><td><b>${esc(x.issues)}</b></td><td><span class="st-badge st-${stc(x.status)}">${esc(x.status || "대기")}</span></td></tr>`).join("")}
+            ${srcSorted.map((x) => `<tr class="${/^(본문|판정|글 목록|후보)/.test(x.status) ? "on" : ""}"><td>${esc(x.name)}</td><td>${esc(x.listed)}</td><td>${esc(x.cand)}</td><td>${esc(x.read)}</td><td><b>${esc(x.issues)}</b></td><td><span class="st-badge st-${stc(x.status)}">${esc(x.status || "대기")}</span></td></tr>`).join("")}
+            ${waiting.length ? `<tr class="cl-wait"><td colspan="6">⏸ 차례를 기다리는 곳 ${fmtNum(waiting.length)}곳 · <span class="hint">${waiting.slice(0, 12).map((x) => esc(x.name)).join(", ")}${waiting.length > 12 ? " …" : ""}</span></td></tr>` : ""}
             </tbody></table></div></details>
           <div id="clTable"></div>
         </div>
@@ -257,13 +262,13 @@ export async function render(root, store) {
       const st = new Date(body.querySelector("#clPcS").value), en = new Date(body.querySelector("#clPcE").value);
       if (!(st < en)) { toast("시작이 끝보다 앞서야 해요", "err"); return; }
       if (!confirm(`수집 PC 에서 ${dtm(st)} ~ ${dtm(en)} 수집을 시작할까요?\n(AI 비용이 들어요 · 수집할 곳은 확장에 저장된 선택 그대로)`)) return;
-      busy(ps, async () => { try { await store.be.dailyCollect({ op: "start", start: +st, end: +en }); toast("시작 요청을 보냈어요 — 수집 PC 가 1분 안에 시작해요", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
+      busy(ps, async () => { try { await store.be.dailyCollect({ op: "start", start: +st, end: +en }); toast("시작 요청을 보냈어요 — 수집 PC 가 곧 시작해요 (이 화면을 1분 넘게 열어 두면 몇 초 안에)", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
       return;
     }
     const pst = t.closest("#clPcStop");
     if (pst) {
       if (!confirm("수집을 중지할까요? 지금까지 모은 결과로 정리해요.")) return;
-      busy(pst, async () => { try { await store.be.dailyCollect({ op: "stop" }); toast("중지 요청을 보냈어요 — 1분 안에 멈춰요", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
+      busy(pst, async () => { try { await store.be.dailyCollect({ op: "stop" }); toast("중지 요청을 보냈어요 — 곧 멈춰요", "ok"); pollPc(); } catch (err) { toast(err.message, "err"); } });
       return;
     }
     const x = t.closest("#clXlsx");

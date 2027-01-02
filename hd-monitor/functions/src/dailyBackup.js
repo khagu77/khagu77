@@ -37,6 +37,17 @@ export async function dailyBackup(req = {}, client = "") {
     return { uri };
   }
   if (req.op === "status") return backupStatus();
+  // 확장 데일리 DB 에서 지운 수집 기록 → 웹 보관함에서도 (1.10.194~) · 수집 기록 파일 자리만, 웹에서 고친 것도 같이
+  if (req.op === "dropRun") {
+    const path = safePath(req.path);
+    const m = path && path.match(/^local\/dailyDb\/([^/]+)\.json$/);
+    if (!m) throw new Error("지울 기록 자리가 올바르지 않습니다");
+    await bucket().file(path).delete().catch(() => {});
+    let id = ""; try { id = decodeURIComponent(m[1]); } catch { /* 이상한 이름이면 고친 것 파일은 그대로 */ }
+    if (id) await bucket().file(editPath(id)).delete().catch(() => {});
+    runCache.delete(path);
+    return { ok: true };
+  }
   if (req.op === "edits") return { edits: await listEdits() };
   if (req.op === "editsDone") return { left: await ackEdits(req.id, req.done) };
   if (/^webSave/.test(req.op || "")) return webSavesForExt(req);
@@ -368,7 +379,11 @@ export async function webSavesForExt(req) {
 //   web/live.json = 수집 중 진행 (20초마다: 마지막 기록 한 줄 · 모은 건수 · 기간)
 const CMD = "web/cmd.json", PC = "web/pc.json", LIVE = "web/live.json";
 const putJson = (p, v) => bucket().file(p).save(JSON.stringify(v), { contentType: "application/json", resumable: false });
+// 웹 수집 화면을 누가 보고 있으면(2분 안) 수집 PC 가 요청을 몇 초마다 빨리 확인 · 평소엔 1분마다 (서버 창구가 붐비지 않게)
+const WATCH = "web/watch.json";
+let watchWrote = 0;
 export async function collectStatus() {
+  if (Date.now() - watchWrote > 30e3) { watchWrote = Date.now(); putJson(WATCH, { at: Date.now() }).catch(() => {}); }
   const [pc, live, cmd, last] = await Promise.all([readJson(PC), readJson(LIVE), readJson(CMD), readJson("web/cmdLast.json")]);
   return { pc, live, cmd, last, now: Date.now() };
 }
@@ -390,12 +405,14 @@ export async function collectCmd(req = {}, by = "") {
   return { ok: true, cmd, pcSeen: pc ? pc.at : 0 };
 }
 // 확장이 부르는 것
+let pcWrote = 0, pcBusy = null;
 export async function collectForExt(req = {}, client = "") {
   if (req.op === "cmd") {
-    const [cmd] = await Promise.all([readJson(CMD), putJson(PC, { at: Date.now(), client: clip(client, 40), busy: !!req.busy })]);
+    const [cmd, watch] = await Promise.all([readJson(CMD), readJson(WATCH), Date.now() - pcWrote > 25e3 || pcBusy !== !!req.busy ? putJson(PC, { at: (pcWrote = Date.now()), client: clip(client, 40), busy: (pcBusy = !!req.busy) }) : null]);
+    const fast = !!(watch && Date.now() - watch.at < 120e3);
     // 10분 넘게 못 가져간 시작 요청은 버림 (PC 가 꺼져 있다 켜졌을 때 엉뚱한 때 수집하지 않게)
-    if (cmd && cmd.op === "start" && Date.now() - cmd.at > 10 * 60e3) { await bucket().file(CMD).delete().catch(() => {}); return { cmd: null }; }
-    return { cmd: cmd || null };
+    if (cmd && cmd.op === "start" && Date.now() - cmd.at > 10 * 60e3) { await bucket().file(CMD).delete().catch(() => {}); return { cmd: null, fast }; }
+    return { cmd: cmd || null, fast };
   }
   if (req.op === "cmdDone") {
     const cmd = await readJson(CMD);
