@@ -1917,6 +1917,7 @@ test("웹 PPT 작성 진행: 종류·글 칸 정리", async () => {
   assert.deepEqual(Object.keys(r.items[0]).sort(), ["cafe", "car", "cls", "no", "status", "title", "url"]);
   assert.equal(r.items[0].url, ""); assert.equal(r.items[0].cls, "ok"); assert.equal(r.items[1].cls, "");
   assert.equal(cleanLiveRun({ kind: "evil" }).kind, "collect");
+  assert.equal(cleanLiveRun({ kind: "weekly" }).kind, "weekly");
   assert.equal(cleanLiveRun({ items: Array(90).fill({}) }).items.length, 60);
 });
 

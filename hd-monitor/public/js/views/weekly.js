@@ -33,6 +33,34 @@ export async function render(root, store) {
   let idx = null, week = null, cands = [], basis = [], chips = [], picks = null, tpl = null, info = "", base = null, histPage = 0;
   const excluded = new Set();
   const details = new Map(); // 날짜 → 그날 최종본 상세 (다시 그릴 때 또 읽지 않게)
+  // 웹 '주간 보고서 만들기' (수집 PC 확장 1.10.199~): 진행은 실시간 · 끝나면 보관함 다시 읽기
+  const job = { on: false, live: null, wait: null, t: 0, gone: false };
+  try { const w = JSON.parse(sessionStorage.getItem("wkWait") || "null"); if (w && Date.now() - w.at < 3600e3) job.wait = w; } catch { /* 없음 */ }
+  function jobHtml() {
+    const l = job.live;
+    if (!job.on && !job.wait) return "";
+    const its = (l && l.items) || [];
+    const pct = l && l.total ? Math.min(100, Math.round((l.done / l.total) * 100)) : 0;
+    return (job.on ? `<div class="cl-livebar" style="margin-top:10px"><div class="cl-prog${l.total ? "" : " ind"}"><i style="width:${l.total ? pct : 100}%"></i></div><span class="cl-spin"></span><b>주간 보고서 작성 중 · ${l.total ? `${fmtNum(l.done)} / ${fmtNum(l.total)}건` : "준비 중"}</b><small>수집 PC: ${esc(l.msg || "")}</small>${store.isEditor() ? `<button class="btn sm" id="wkStop">■ 중지</button>` : ""}</div>`
+      : `<div class="cl-livebar wait" style="margin-top:10px"><span class="cl-spin"></span><b>만들기 요청을 보냈어요</b> · 수집 PC 가 곧 시작해요</div>`)
+      + (its.length && job.on ? `<div class="tbl-wrap" style="margin-top:10px"><table class="tbl pr-runtbl"><thead><tr><th>No</th><th>차종</th><th>이슈</th><th>상태</th></tr></thead><tbody>${its.map((x) => `<tr><td>${x.no}</td><td>${esc(x.car)}</td><td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</td><td><span class="st-badge ${x.cls === "ok" ? "st-done" : /읽는/.test(x.status) ? "st-run" : ""}">${esc(x.status)}</span></td></tr>`).join("")}</tbody></table></div>` : "");
+  }
+  const jobDraw = () => { const el = body.querySelector("#wkJob"); if (el) el.innerHTML = jobHtml(); const b = body.querySelector("#wkBuild"); if (b) b.disabled = !cands.some((c) => c.picked) || !!job.wait || job.on; };
+  async function jobPoll() {
+    clearTimeout(job.t);
+    if (job.gone) return;
+    const [st, lr] = await Promise.all([store.be.dailyCollect({ op: "status" }).catch(() => null), store.be.dailyCollect({ op: "liveRun" }).then((r) => r.run).catch(() => null)]);
+    job.live = lr && lr.kind === "weekly" ? lr : null;
+    job.on = !!(job.live && job.live.running && Date.now() - job.live.at < 120e3);
+    if (job.wait && st && st.last && st.last.id === job.wait.id && st.last.final) {
+      toast(`수집 PC: ${st.last.result || "끝"}`, /못 함|못함/.test(st.last.result || "") ? "err" : "ok");
+      job.wait = null; sessionStorage.removeItem("wkWait");
+      const reload = () => { if (!job.gone) { idx = null; load(); } };
+      setTimeout(reload, 20e3); setTimeout(reload, 80e3); // 새 주간 보고서가 보관함에 올라오는 데 1분쯤
+    } else if (job.wait && Date.now() - job.wait.at > 3600e3) { job.wait = null; sessionStorage.removeItem("wkWait"); }
+    jobDraw();
+    if (job.on || job.wait) job.t = setTimeout(jobPoll, job.on ? 5000 : 3000);
+  }
 
   const isWorkday = (d) => { const cal = idx.cal || {}; const days = String(cal.workdays || "1,2,3,4,5").split(",").map((x) => +x); return days.includes(d.getDay()) && !holidayMap(cal.holidays).has(dk(d)); };
   const isNewCar = (code) => { const list = String((idx.cal || {}).priorityCars || "").split(",").map((x) => x.trim()).filter(Boolean); const c = String(code || "").trim(); return list.some((p) => c === p || c.startsWith(`${p} `)); };
@@ -131,7 +159,7 @@ export async function render(root, store) {
     body.innerHTML = `
       <div class="page-head"><div><h1><span class="wk-ico">📅</span>주간 보고서</h1>
         <p>그 주(월 ~ 마지막 근무일) 일일 PPT 최종본에서 게시글을 모아 추천 10건을 골라 줘요. 확장 프로그램과 같은 규칙이에요.</p></div></div>
-      <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 자료를 그대로 보여 줘요. 여기서 바꾼 체크는 저장되지 않고, 주간 보고서 만들기는 업무를 웹으로 옮길 때 열려요 (두 곳에서 따로 만들면 최종본이 갈라져서).</div>
+      <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 자료를 그대로 보여 줘요. 여기서 체크를 고친 뒤 ④ 만들기를 누르면 수집 PC 가 그 체크 그대로 만들어요 (두 곳에서 따로 만들면 최종본이 갈라져서).</div>
       <div class="pr-top">
         <div class="card"><h3>① 주간 보고서 양식</h3><p class="hint" style="margin-top:8px">${tpl ? `📎 <b>${esc(tpl.name || "양식")}</b> · ${dtm(tpl.at)} 넣음 · 이 표 모양 그대로 채워요` : "양식이 아직 보관돼 있지 않아요 (확장에서 지난주 주간 보고서 PPT 를 넣어 두면 올라와요)"}</p></div>
         <div class="card"><h3>② 주간 기간과 일일 보고서</h3>
@@ -146,7 +174,8 @@ export async function render(root, store) {
         ${info ? `<p class="hint" style="margin:0 0 8px">${esc(info)}</p>` : ""}
         <div id="wkCands">${loading ? `<p class="hint">읽는 중…</p>` : candTable()}</div></div>
       <div class="card"><h3>④ 주간 보고서 만들기</h3><p class="hint" style="margin-top:8px">파일 이름 <b>${esc(String(((idx.cal || {}).weeklyName) || "{날짜}_주간 모니터링 보고서").replace("{날짜}", week ? dk(week.end).slice(2).replace(/-/g, "") : "YYMMDD"))}.pptx</b> · 고른 글의 지금 조회수·댓글을 다시 읽어 양식 표에 채워요.</p>
-        <button class="btn primary" disabled title="업무를 웹으로 옮길 때 열려요">📄 주간 보고서 만들기 (전환 후)</button></div>
+        ${store.isEditor() ? `<button class="btn primary" id="wkBuild" ${loading || !n || job.wait || job.on ? "disabled" : ""}>📄 주간 보고서 만들기 (수집 PC · 조회수·댓글 새로 읽기)</button>` : ""}
+        <div id="wkJob">${jobHtml()}</div></div>
       <div class="card"><h3>주간 보고서 보관함 (주간 DB) <span class="sub">${fmtNum(weeks.length)}주</span></h3>
         ${weeks.length ? `<div class="dd-wrap"><table class="tbl dd-tbl"><thead><tr><th>만든 일시</th><th>주간 기간</th><th>최종본</th><th>파일 이름</th><th>건수</th><th></th></tr></thead><tbody>
           ${weeks.slice(histPage * per, histPage * per + per).map((h) => { const fin = h.final && h.final.file ? h.final : null; const f = fin || h; return `<tr><td>${dtm(h.at)}</td><td>${esc(md(h.start || ""))} ~ ${esc(md(h.end || ""))}</td><td>${fin ? `<span class="badge b-daily">담당자 수정본</span>` : `<span class="badge b-neu">시스템 작성본</span>`}</td><td>${esc(f.name || h.name || "")}</td><td>${fmtNum(h.count || 0)}</td><td>${f.file ? `<button class="btn sm" data-file="${esc(f.file)}" data-name="${esc(f.name || h.name)}">⬇ 받기</button>` : ""}${fin && h.file ? ` <button class="btn sm ghost" data-file="${esc(h.file)}" data-name="${esc(h.name)}">시스템본</button>` : ""}</td></tr>`; }).join("")}
@@ -162,7 +191,7 @@ export async function render(root, store) {
     }
     return `<div class="dd-wrap"><table class="tbl dd-tbl cl-tbl wk-tbl"><thead><tr><th></th><th>보고일</th><th>No</th><th>구분</th><th>차종</th><th>현상</th><th>단계</th><th>조회 / 댓글 (일일 보고 때)</th><th>신규/중복</th></tr></thead><tbody class="wk-grp">${rows}</tbody></table></div>`;
   }
-  const redrawCands = () => { const el = body.querySelector("#wkCands"); if (el) el.innerHTML = candTable(); const n = cands.filter((c) => c.picked).length; const sub = body.querySelector(".card .pr-bar .sub"); if (sub) sub.textContent = `${n}건 선택${n !== TOTAL ? ` (보통 ${TOTAL}건)` : ""}`; };
+  const redrawCands = () => { const el = body.querySelector("#wkCands"); if (el) el.innerHTML = candTable(); const n = cands.filter((c) => c.picked).length; const sub = body.querySelector(".card .pr-bar .sub"); if (sub) sub.textContent = `${n}건 선택${n !== TOTAL ? ` (보통 ${TOTAL}건)` : ""}`; jobDraw(); };
   const shift = (days) => { const d = new Date(week.start); d.setDate(d.getDate() + days); base = d; loadWeek(); };
 
   body.addEventListener("click", (e) => {
@@ -172,6 +201,22 @@ export async function render(root, store) {
     if (t.closest("#wkPrev")) return shift(-7);
     if (t.closest("#wkNext")) return shift(7);
     if (t.closest("#wkToday")) { base = new Date(); excluded.clear(); return loadWeek(); }
+    const wb = t.closest("#wkBuild");
+    if (wb) {
+      const keys = cands.filter((c) => c.picked).map((c) => c.key);
+      if (!keys.length || !week) return;
+      if (!confirm(`${dk(week.start)} 주 주간 보고서를 고른 ${keys.length}건으로 만들까요?\n(수집 PC 가 네이버에서 조회수·댓글을 새로 읽어 만들어요 · 주간 보고서 저장 폴더에 저장)`)) return;
+      busy(wb, async () => {
+        try {
+          const r = await store.be.dailyCollect({ op: "act", kind: "weekly", week: dk(week.start), keys, off: [...excluded] });
+          job.wait = { id: r.cmd.id, at: Date.now() }; sessionStorage.setItem("wkWait", JSON.stringify(job.wait));
+          toast("수집 PC 에 주간 보고서 만들기를 보냈어요 — 곧 시작해요", "ok"); jobPoll();
+        } catch (err) { toast(err.message, "err"); }
+      });
+      return;
+    }
+    const ws = t.closest("#wkStop");
+    if (ws) { busy(ws, async () => { try { await store.be.dailyCollect({ op: "stop" }); toast("중지를 보냈어요", "ok"); } catch (err) { toast(err.message, "err"); } }); return; }
     if (t.closest("#wkRe")) { recommend(); info = "추천대로 다시 체크했어요"; redrawCands(); return; }
     if (t.closest("#wkClear")) { for (const c of cands) c.picked = false; redrawCands(); return; }
     const hp = t.closest("[data-hp]");
@@ -182,8 +227,9 @@ export async function render(root, store) {
   body.addEventListener("change", (e) => {
     if (e.target.id === "wkDate" && e.target.value) { excluded.clear(); loadWeek(e.target.value); return; }
     const cb = e.target.closest("input[data-key]");
-    if (cb) { const c = cands.find((x) => x.key === cb.dataset.key); if (c) c.picked = cb.checked; redrawCands(); }
+    if (cb) { const c = cands.find((x) => x.key === cb.dataset.key); if (c) c.picked = cb.checked; redrawCands(); jobDraw(); }
   });
   await load();
-  return { cleanup: () => {} };
+  jobPoll();
+  return { cleanup: () => { job.gone = true; clearTimeout(job.t); } };
 }

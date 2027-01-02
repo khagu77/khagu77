@@ -395,18 +395,24 @@ export async function collectCmd(req = {}, by = "") {
   }
   if (req.op === "act") {
     // 보고 필요 다시 고르기 · 글 주소로 추가 (수집 PC 확장이 AI·네이버로 함, 1.10.195~)
-    const kind = req.kind === "pick" ? "pick" : req.kind === "add" ? "addUrl" : req.kind === "ppt" ? "ppt" : "";
+    const kind = req.kind === "pick" ? "pick" : req.kind === "add" ? "addUrl" : req.kind === "ppt" ? "ppt" : req.kind === "weekly" ? "weekly" : "";
     if (!kind) throw new Error("알 수 없는 요청");
-    const runId = String(req.runId || "");
-    if (!/^[\w.:-]{1,60}$/.test(runId) || !(await readJson(`local/dailyDb/${keyPath(runId)}.json`))) throw new Error("그 수집 기록을 찾지 못했어요");
+    const runId = kind === "weekly" ? "" : String(req.runId || "");
+    if (kind !== "weekly" && (!/^[\w.:-]{1,60}$/.test(runId) || !(await readJson(`local/dailyDb/${keyPath(runId)}.json`)))) throw new Error("그 수집 기록을 찾지 못했어요");
+    // 주간 보고서 (확장 1.10.199~): 그 주 기준일 · 고른 글(날짜#번호) · 뺀 날
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    const week = kind === "weekly" ? String(req.week || "") : "";
+    const keys = kind === "weekly" ? (Array.isArray(req.keys) ? req.keys : []).map(String).filter((k) => /^\d{4}-\d{2}-\d{2}#\d{1,3}$/.test(k)).slice(0, 30) : [];
+    const off = kind === "weekly" ? (Array.isArray(req.off) ? req.off : []).map(String).filter((k) => DAY.test(k)).slice(0, 7) : [];
+    if (kind === "weekly" && (!DAY.test(week) || !keys.length)) throw new Error("주와 고른 게시글을 확인해 주세요");
     const url = String(req.url || "").trim();
     if (kind === "addUrl" && (!/^https?:\/\/\S+$/.test(url) || url.length > 500)) throw new Error("글 주소(https://…)를 넣어 주세요");
     const [pc, live, old] = await Promise.all([readJson(PC), readJson(LIVE), readJson(CMD)]);
     if (live && live.running && Date.now() - live.at < 10 * 60e3) throw new Error("지금 수집 중이에요. 끝난 뒤에 해 주세요");
     if (old && Date.now() - old.at < 10 * 60e3) throw new Error("앞서 보낸 요청을 수집 PC 가 아직 처리 중이에요");
-    if (await pptRunning()) throw new Error("수집 PC 가 지금 PPT 를 작성 중이에요");
+    if (await pptRunning()) throw new Error("수집 PC 가 지금 보고서를 작성 중이에요");
     if (!pc || Date.now() - pc.at > 5 * 60e3) throw new Error("수집 PC 가 연결돼 있지 않아요");
-    const cmd = { id: `c${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: kind, runId, url: kind === "addUrl" ? url : "", at: Date.now(), by: clip(by, 40) };
+    const cmd = { id: `c${Date.now()}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`, op: kind, runId, url: kind === "addUrl" ? url : "", ...(kind === "weekly" ? { week, keys, off } : {}), at: Date.now(), by: clip(by, 40) };
     await putJson(CMD, cmd);
     return { ok: true, cmd };
   }
@@ -417,7 +423,7 @@ export async function collectCmd(req = {}, by = "") {
   if (end - start > 10 * 86400e3) throw new Error("수집 기간은 10일까지예요");
   const [pc, live] = await Promise.all([readJson(PC), readJson(LIVE)]);
   if (live && live.running && now - live.at < 10 * 60e3) throw new Error("수집 PC 가 지금 수집 중이에요");
-  if (await pptRunning()) throw new Error("수집 PC 가 지금 PPT 를 작성 중이에요");
+  if (await pptRunning()) throw new Error("수집 PC 가 지금 보고서를 작성 중이에요");
   // 이어서 작성할 데일리 DB 기록 · AI 판정 켜기/끄기 (확장 수집 화면과 같게 · 담당자 요청 2027-01-02)
   const base = String(req.base || "");
   if (base && (!/^[\w.:-]{1,60}$/.test(base) || !(await readJson(`local/dailyDb/${keyPath(base)}.json`)))) throw new Error("이어서 작성할 기록을 찾지 못했어요");
@@ -463,7 +469,7 @@ export function cleanLiveRun(r = {}) {
   const str = (v, n) => clip(v == null ? "" : String(v), n);
   const num = (v) => (Number.isFinite(+v) ? +v : 0);
   return {
-    id: str(r.id, 40), kind: r.kind === "ppt" ? "ppt" : "collect", msg: str(r.msg, 160), at: num(r.at) || Date.now(), running: !!r.running, done: num(r.done), total: num(r.total),
+    id: str(r.id, 40), kind: ["ppt", "weekly"].includes(r.kind) ? r.kind : "collect", msg: str(r.msg, 160), at: num(r.at) || Date.now(), running: !!r.running, done: num(r.done), total: num(r.total),
     // PPT 작성 진행 (웹 'PPT·RAW 작성 시작', 확장 1.10.197~): 글마다 번호·제목·상태
     items: (Array.isArray(r.items) ? r.items : []).slice(0, 60).map((x) => ({ no: num(x && x.no), title: str(x && x.title, 120), cafe: str(x && x.cafe, 40), car: str(x && x.car, 40), url: /^https?:\/\//.test(String((x && x.url) || "")) ? str(x.url, 300) : "", status: str(x && x.status, 60), cls: ["ok", "err"].includes(x && x.cls) ? x.cls : "" })),
     range: r.range && Number.isFinite(+r.range.start) ? { start: +r.range.start, end: +r.range.end } : null,
@@ -478,7 +484,7 @@ export function cleanLiveRun(r = {}) {
 }
 async function pptRunning() {
   const r = await readJson(LIVE_RUN);
-  return !!(r && r.kind === "ppt" && r.running && Date.now() - r.at < 2 * 60e3);
+  return !!(r && (r.kind === "ppt" || r.kind === "weekly") && r.running && Date.now() - r.at < 2 * 60e3);
 }
 export async function liveRunGet() {
   return (await readJson(LIVE_RUN)) || null;
