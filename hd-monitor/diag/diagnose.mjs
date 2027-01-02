@@ -8,7 +8,7 @@ const top = dts[0];
 const [bytes] = await b.file(`idb/dtFile:${encodeURIComponent(top.id).replace(/%3A/gi, ":")}`).download();
 const res = await fetch("https://raw.githubusercontent.com/khagu77/khagu77/claude/determined-pascal-9tkcwj/hd-monitor/public/js/daily/zip.js").then((r) => r.text());
 const res2 = await fetch("https://raw.githubusercontent.com/khagu77/khagu77/claude/determined-pascal-9tkcwj/hd-monitor/public/js/daily/dtrendxlsx.js").then((r) => r.text());
-const g = { TextEncoder, TextDecoder, DecompressionStream, CompressionStream, Blob, Response, Uint8Array, console }; g.globalThis = g; vm.createContext(g);
+const g = { self: null, TextEncoder, TextDecoder, DecompressionStream, CompressionStream, Blob, Response, Uint8Array, console }; g.globalThis = g; g.self = g; g.window = g; vm.createContext(g);
 vm.runInContext(res, g); vm.runInContext(res2, g);
 const t = Date.now(); const rows = await g.DailyTrend.readRows(new Uint8Array(bytes));
 const cnt = (k) => rows.filter((r) => r.level === k).length;
