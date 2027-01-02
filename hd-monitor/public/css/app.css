@@ -3772,3 +3772,7 @@ body > .sf-tip .sf-tip-it svg.sf-ic .sf-icg, body > .sf-tip .sf-tip-it svg.sf-ic
 .cl-auto.warn > b { color: #fbbf24; }
 .cl-auto.run { background: rgba(59, 130, 246, .15); border-color: rgba(96, 165, 250, .65); }
 .cl-auto.run > b { color: #93c5fd; }
+/* 글자만 보이던 버튼도 버튼답게: 옅은 둥근 상자 (담당자 요청 2027-01-02) */
+.btn.ghost { background: rgba(255, 255, 255, .05); border-color: var(--line-2); }
+.btn.ghost:hover { background: rgba(125, 160, 255, .14); border-color: var(--brand); }
+.btn.ghost.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, .12); }

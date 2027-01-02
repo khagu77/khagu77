@@ -45,7 +45,7 @@ export async function render(root, store) {
       <div class="page-head"><div><h1><span class="dt-ico"></span>일일동향 엑셀 리스트 <span class="cl-day">· 누적 ${fmtNum(rows.length)}건</span></h1>
         <p>보고 날짜의 최종 PPT 내용을 누적 일일동향 엑셀에 이어 쓴 파일이에요. 확장 프로그램이 만들 때마다 웹 보관함에 같이 올라와요.</p></div>
         <div class="actions">${latest ? `<button class="btn primary" id="dtGet">📗 최신 파일 받기</button><span class="hint">${esc(latest.name)}</span>` : ""}<button class="btn" id="dtReload">↻ 다시 읽기</button></div></div>
-      ${SaveDir.canPick() ? `<p class="hint" style="margin:-4px 0 12px">📁 저장 위치: <b id="dtDirName">${esc(dirName || "처음 받을 때 한 번 골라요")}</b> <button class="btn sm ghost" id="dtDirPick">폴더 바꾸기</button> · 같은 이름이면 덮어써요</p>` : ""}
+      ${SaveDir.canPick() ? `<p class="hint" style="margin:-4px 0 12px">📁 저장 위치: <b id="dtDirName">${esc(dirName || "처음 받을 때 한 번 골라요")}</b> <button class="btn sm ghost" id="dtDirPick">📁 폴더 바꾸기</button> · 같은 이름이면 덮어써요</p>` : ""}
       <div class="card cl-note">🧩 <b>PPT 보고서 작성이 끝나면</b> 수집 PC 확장이 그날 PPT 내용으로 지난 파일에 이어 <b>그날 날짜 파일로 자동 저장</b>해요 (확장 1.10.199~). 여기서는 받기만 하면 돼요.</div>
       <div class="cl-stats">
         <div class="card cl-stat"><span>누적 건수</span><b>${fmtNum(rows.length)}건</b></div>

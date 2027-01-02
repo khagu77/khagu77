@@ -79,7 +79,7 @@ export function renderPending(parent, store) {
     <div style="font-size:48px;animation:float 3s ease-in-out infinite">${st === "disabled" ? "⛔" : "⏳"}</div>
     <h2>${st === "disabled" ? "사용이 중지된 계정입니다" : "관리자 승인을 기다리고 있어요"}</h2>
     <p class="hint">${esc(store.me?.email || "")}<br>${st === "disabled" ? "관리자에게 문의해 주세요." : "승인되면 이 화면을 새로고침해 주세요."}</p>
-    <button class="btn" id="re">새로고침</button><button class="btn ghost" id="out">로그아웃</button>
+    <button class="btn" id="re">새로고침</button><button class="btn ghost" id="out">🚪 로그아웃</button>
   </div></section></div>`);
   parent.append(el);
   el.querySelector("#re").onclick = () => location.reload();

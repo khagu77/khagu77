@@ -334,7 +334,7 @@ export async function render(root, store, { arg, qs }) {
       <button class="btn sm" data-a="star">⭐ 중요</button><button class="btn sm" data-a="hide">🙈 숨김/해제</button>
       <button class="btn sm" data-a="garbage" title="이슈가 아닌 글로 옮김 (다시 분류해도 가비지로 남음)">🗑 가비지로 이동(이슈 제외)</button>
       <button class="btn sm" data-a="toissue" title="이슈 등록 — 가비지 글을 이슈 글로 옮김 · 채널 카테고리(예: 인스타그램)로 이동 · 다시 분류해도 이슈로 남음">✅ 가비지에서 제외 (이슈 등록)</button>` : ""}
-      <button class="btn sm ghost" data-a="clear">선택 해제</button></div>`;
+      <button class="btn sm ghost" data-a="clear">✕ 선택 해제</button></div>`;
   const $q = (s) => root.querySelector(s);
   const bulk = $q("#bulk");
   document.body.append(bulk); // 화면 아래 고정

@@ -143,7 +143,7 @@ export async function render(root, store, { arg }) {
       </div>
       <div class="hint" style="margin-bottom:10px">문법: <b>+</b> 또는 <b>,</b> 또는 줄바꿈 = 또는 · <b>*</b> = 그리고 (예: <code>팰리세이드*끼임</code>) · <b>!</b> = 이 단어 있으면 제외 (예: <code>급발진*!감정</code>) · <b>~</b> = 20글자 안에 붙어 있을 때 (예: <code>차량~화재</code>) · 띄어쓰기·대소문자는 무시하고 비교 · <span id="qcount"></span></div>
       <div class="form-grid" id="groups" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))"></div>
-      <div style="margin-top:14px"><button class="btn" id="addG">＋ 키워드 그룹 추가</button> <button class="btn ghost" id="resetG">기본값으로</button></div>`;
+      <div style="margin-top:14px"><button class="btn" id="addG">＋ 키워드 그룹 추가</button> <button class="btn ghost" id="resetG">↺ 기본값으로</button></div>`;
     // ── 자동 고도화 기록 · 설정 변경 기록 ──
     // 어디에 바꿨는지: 현대차 기본어 · 성향 사전 · 학습된 이슈어 · 그룹 예외어
     const kwWhere = (e) => {
@@ -172,7 +172,7 @@ export async function render(root, store, { arg }) {
         el.innerHTML = list.length ? list.map((e) => `<div class="kl-row${strongSug(e) ? " kl-strong" : ""}">
           <div class="kl-top"><span class="badge ${ACT[e.action]?.[1] || "b-neu"}">${ACT[e.action]?.[0] || esc(e.action)}</span><b>${esc(e.word)}</b>${whereBadge(e)}<span class="hint">${esc(fmtTime(e.at, true))}</span>
             <span class="kl-act">${e.undone ? `<span class="hint">되돌림${e.undoneBy ? ` · ${esc(e.undoneBy)}` : ""}</span>` : e.applied ? `<span class="hint">적용함${e.appliedBy ? ` · ${esc(e.appliedBy)}` : ""}</span>`
-              : e.action === "suggest_remove" ? `${strongSug(e) ? `<span class="kl-hot" title="담당자·AI가 정한 성향과 이 사전 단어가 거의 늘 어긋납니다 — 빼는 것을 강력히 추천">🔥 강추! 👉🏻</span>` : ""}<button class="btn sm${strongSug(e) ? " primary kl-hot-btn" : ""}" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">되돌리기</button>`}</span></div>
+              : e.action === "suggest_remove" ? `${strongSug(e) ? `<span class="kl-hot" title="담당자·AI가 정한 성향과 이 사전 단어가 거의 늘 어긋납니다 — 빼는 것을 강력히 추천">🔥 강추! 👉🏻</span>` : ""}<button class="btn sm${strongSug(e) ? " primary kl-hot-btn" : ""}" data-kl="${esc(e.id)}" data-op="apply">삭제 적용</button>` : `<button class="btn sm ghost" data-kl="${esc(e.id)}" data-op="undo">↩ 되돌리기</button>`}</span></div>
           <div class="hint">${tintSent(e.reason || "")}</div>
           ${(e.samples || []).length ? `<div class="kl-sm">${e.samples.map((t) => `<div>· ${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
           : `<div class="hint">아직 자동으로 바꾼 키워드가 없습니다. 새 차명·코드명이 여러 매체에서 반복되면 여기에 기록됩니다.</div>`;
@@ -190,7 +190,7 @@ export async function render(root, store, { arg }) {
         const list = await store.be.listSettingsHistory();
         el.innerHTML = list.length ? list.map((h, i) => `<div class="kl-row">
           <div class="kl-top"><b>${esc((h.names || []).join(" · ") || "설정")}</b><span class="hint">${esc(fmtTime(h.at, true))}${h.by ? ` · ${esc(h.by)}` : ""}</span>
-            <span class="kl-act">${h.restoredAt ? `<span class="hint">되돌림 · ${esc(h.restoredBy || "")}</span>` : `<button class="btn sm ghost" data-rs="${esc(h.id)}" title="이 변경이 있기 전 상태로">이 변경 전으로</button>`}</span></div>
+            <span class="kl-act">${h.restoredAt ? `<span class="hint">되돌림 · ${esc(h.restoredBy || "")}</span>` : `<button class="btn sm ghost" data-rs="${esc(h.id)}" title="이 변경이 있기 전 상태로">↩ 이 변경 전으로</button>`}</span></div>
           ${(h.diff || []).length ? `<div class="kl-sm">${h.diff.map((t) => `<div>${esc(t)}</div>`).join("")}</div>` : ""}</div>`).join("")
           : `<div class="hint">아직 기록이 없습니다. 키워드·카테고리·관심 채널을 저장하면 바뀌기 전 상태가 여기에 남습니다.</div>`;
       } catch (err) { el.innerHTML = `<div class="hint err">${esc(err.message)}</div>`; }
@@ -310,7 +310,7 @@ export async function render(root, store, { arg }) {
           <td class="ct-fl" data-l="조건"><select class="input" data-f="filter"><option value="all" ${c.filter === "all" ? "selected" : ""}>모든 글</option><option value="issue" ${c.filter === "issue" ? "selected" : ""}>이슈 글</option><option value="garbage" ${c.filter === "garbage" ? "selected" : ""}>가비지</option></select></td>
           <td class="ct-fav" data-l="관심 목록만"><select class="input" data-f="fav"><option value="">아니오</option><option value="cafe" ${c.fav === "cafe" ? "selected" : ""}>관심 동호회</option><option value="youtube" ${c.fav === "youtube" ? "selected" : ""}>관심 유튜브</option></select></td>
           <td class="ct-del">${c.id === "all" ? "" : `<button class="btn sm ghost danger" data-del title="삭제 (저장해야 반영)">✕</button>`}</td></tr>`).join("")}
-        </tbody></table></div><div style="margin-top:12px"><button class="btn" id="addC">＋ 카테고리 추가</button> <button class="btn ghost" id="resetC">기본값으로</button></div></div>`;
+        </tbody></table></div><div style="margin-top:12px"><button class="btn" id="addC">＋ 카테고리 추가</button> <button class="btn ghost" id="resetC">↺ 기본값으로</button></div></div>`;
       v.querySelector("#addC").onclick = () => { draft.categories.splice(draft.categories.length - 1, 0, { id: `c${uid()}`, name: "새 카테고리", parent: null, channels: ["*"], filter: "issue", fav: null }); mark("categories"); draw2(); };
       v.querySelector("#resetC").onclick = async () => { if (await confirmBox("카테고리를 기본값으로 되돌릴까요?")) { await store.be.resetSettings("categories"); draft.categories = structuredClone((await store.be.getSettings()).categories); draw2(); } };
     };
@@ -355,7 +355,7 @@ export async function render(root, store, { arg }) {
           <td class="fl-act le-op"><a class="fl-open" href="${esc(link(c.id))}" target="_blank" rel="noopener" title="${esc(c.name || c.id)} 새 창으로 열기">${chIcon(key === "favCafes" ? "cafe" : "youtube", true)}<span class="fl-arr">↗</span></a></td><td class="fl-act le-del"><button class="btn sm fl-del" data-del title="이 줄 삭제 (저장해야 반영)"><span class="fl-bin">🗑</span>삭제</button></td></tr>`).join("")}</tbody></table></div>
         <button class="btn" id="addL" style="margin-top:10px">＋ 추가</button></div>
         <div class="card span-4"><h3>📋 한꺼번에 넣기</h3><p class="hint">한 줄에 <b>이름:${idLabel}</b> 형식으로 붙여 넣으세요. 같은 ${idLabel}는 이름만 바뀝니다.</p>
-        <textarea class="input" id="bulkTxt" rows="12" placeholder="LX3 클럽:gamewinds"></textarea><div class="frow" style="margin-top:8px"><button class="btn" id="bulkAdd">추가</button><button class="btn ghost" id="bulkReplace">목록 전체 바꾸기</button></div>
+        <textarea class="input" id="bulkTxt" rows="12" placeholder="LX3 클럽:gamewinds"></textarea><div class="frow" style="margin-top:8px"><button class="btn" id="bulkAdd">추가</button><button class="btn ghost" id="bulkReplace">📝 목록 전체 바꾸기</button></div>
         <p class="hint" style="margin-top:12px">${flagHint}</p></div></div>`;
       v.querySelector("#xlsL").onclick = () => (key === "favCafes" ? exportCafes : exportYoutubeList)(draft[key]);
       v.querySelector("#addL").onclick = () => { draft[key].push({ name: "", id: "", [flag]: false }); mark(key); drawL(); };

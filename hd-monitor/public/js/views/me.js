@@ -23,14 +23,14 @@ export async function render(root, store) {
         </div>
         <button class="btn ghost" id="pw">🔑 비밀번호 재설정 메일 받기</button>
       </div>
-        <div class="ins-row me-ins" id="insRow"><img src="/img/app-192.png?v=5" alt=""><span><b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 브라우저 탭 없이 앱처럼 바로 열려요 · 기기마다 한 번씩</small></span><button class="btn ghost sm" id="howShort">만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button><div class="me-ins-pic" role="img" aria-label="노트북 바탕화면과 휴대폰 홈 화면에 바로가기 아이콘이 생긴 모습 (예시 그림)"></div></div>
+        <div class="ins-row me-ins" id="insRow"><img src="/img/app-192.png?v=5" alt=""><span><b>바탕화면·홈 화면 바로가기</b><small>아이콘으로 브라우저 탭 없이 앱처럼 바로 열려요 · 기기마다 한 번씩</small></span><button class="btn ghost sm" id="howShort">❓ 만드는 법</button><button class="btn" id="mkShort">바로가기 만들기</button><div class="me-ins-pic" role="img" aria-label="노트북 바탕화면과 휴대폰 홈 화면에 바로가기 아이콘이 생긴 모습 (예시 그림)"></div></div>
       </div>
       <div class="card span-7 me-kkcard" style="--i:1"><h3>💬 카카오톡 알림</h3>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
           <div style="width:64px;height:64px;border-radius:18px;background:#fee500;display:grid;place-items:center;font-size:32px;box-shadow:0 10px 30px rgba(254,229,0,.25);animation:float 3s ease-in-out infinite" title="카카오톡"><svg viewBox="0 0 64 64" width="50" height="50" aria-hidden="true"><path fill="#3c1e1e" d="M32 12C18.7 12 8 20.5 8 31c0 6.8 4.5 12.7 11.2 16.1l-2.3 8.4c-.2.7.6 1.3 1.2.9l9.9-6.6c1.3.2 2.6.2 4 .2 13.3 0 24-8.5 24-19S45.3 12 32 12z"/><text x="32" y="35.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="12.5" letter-spacing=".4" fill="#fee500">TALK</text></svg></div>
           <div style="flex:1;min-width:200px"><b>${me.kakaoConnected ? "카카오톡이 연결되어 있어요" : "카카오톡을 연결해 주세요"}</b>
             <div class="hint">주요 키워드가 걸린 새 게시물을 내 카카오톡 '나와의 채팅'으로 보내 드립니다. 언론 기사는 제목이 80% 이상 비슷하면 대표 1건만 보냅니다.</div></div>
-          <div class="kk-act" style="display:flex;gap:8px">${me.kakaoConnected ? `<button class="btn" id="test">📨 테스트 발송</button><button class="btn ghost" id="unlink">연결 끊기</button>` : `<button class="btn primary" id="connect" ${kakaoId ? "" : "disabled"}>카카오톡 연결</button>`}</div>
+          <div class="kk-act" style="display:flex;gap:8px">${me.kakaoConnected ? `<button class="btn" id="test">📨 테스트 발송</button><button class="btn ghost" id="unlink">🔌 연결 끊기</button>` : `<button class="btn primary" id="connect" ${kakaoId ? "" : "disabled"}>카카오톡 연결</button>`}</div>
         </div>
         ${kakaoId ? "" : `<p class="hint err">관리자가 아직 카카오 앱 키를 넣지 않았습니다 (설정 → API 키).</p>`}
         ${me.kakaoError ? `<p class="hint err">${esc(me.kakaoError)}</p>` : ""}
@@ -223,7 +223,7 @@ async function drawPush(box, store) {
   }
   box.innerHTML = `
     <div class="push-state ${sub ? "on" : ""}"><span class="dot"></span>${sub ? "이 기기에서 알림을 받고 있어요" : perm === "denied" ? `이 기기는 알림이 <span class="blk-word">차단</span>되어 있어요` : "이 기기는 아직 알림을 받지 않아요"}</div>
-    <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn" id="pTestSpike">🚨 이슈 급증 알림 시험</button><button class="btn ghost" id="pOff">이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
+    <div class="push-btns">${sub ? `<button class="btn" id="pTest">🔔 시험 알림 보내기</button><button class="btn" id="pTestSpike">🚨 이슈 급증 알림 시험</button><button class="btn ghost" id="pOff">🔕 이 기기 알림 끄기</button>` : `<button class="btn primary" id="pOn" ${perm === "denied" ? "disabled" : ""}>📱 이 기기에서 알림 받기</button>`}</div>
     ${perm === "denied" ? `<p class="hint err">브라우저가 <b>${location.hostname}</b> 알림을 '차단'으로 저장해 둔 상태예요. 컴퓨터·폰 설정에서 알림을 허용해도 이건 따로 풀어야 해요.<br>${/Safari/.test(navigator.userAgent) && !/Chrome|CriOS|Edg/.test(navigator.userAgent) && !ios ? "사파리 → <b>설정 → 웹사이트 → 알림</b> → 이 사이트를 <b>허용</b>" : ios ? "아이폰 <b>설정 → 알림 → 현대차 이슈 모니터링 → 알림 허용</b>" : /Android/.test(navigator.userAgent) ? "크롬 <b>⋮ → 설정 → 사이트 설정 → 알림</b> → 이 사이트를 <b>허용</b>" : "주소창 왼쪽 <b>⚙(자물쇠) 아이콘 → 사이트 설정 → 알림: 허용</b>"} → <b>새로고침</b> 뒤 다시 눌러 주세요.${phone ? "" : ` <a href="#" class="blk-go" id="blkGo">그림으로 보기 ↓</a>`}</p>` : ""}
     <p class="hint">휴대폰·컴퓨터마다 따로 켜야 합니다. ${ios ? "아이폰 무음 모드에서는 소리 없이 화면에만 뜹니다." : "폰이 무음·방해금지 모드면 소리 없이 뜹니다."}</p>`;
   // 컴퓨터에서 차단 상태면 아래 '차단 풀기' 안내 칸을 번쩍여 그쪽으로 유도

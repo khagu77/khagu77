@@ -184,7 +184,7 @@ export async function render(root, store) {
         <div class="actions"><label class="btn sm primary">📤 수정본 PPT 올려 보기<input type="file" id="prLearnFile" accept=".pptx" hidden></label></div></div>
         <div id="prLearnOut">${learnHtml()}</div></div>
       <div class="pr-bar"><h3>PPT 미리보기 <span class="sub">${loading ? "읽는 중…" : `${details.length}장${details.some((x) => x.vis) ? ` · 캡처 골라 보기 가능: ${details.filter((x) => x.vis).map((x) => `No.${x.no}`).join(", ")}` : " · 캡처 보관 없음"}`}</span></h3><span class="hint">글마다 카드 한 장 = 슬라이드 한 장</span>
-        <div class="actions"><button class="btn sm" id="prOpenAll">모두 펼치기</button><button class="btn sm ghost" id="prCloseAll">모두 접기</button></div></div>
+        <div class="actions"><button class="btn sm" id="prOpenAll">모두 펼치기</button><button class="btn sm ghost" id="prCloseAll">▴ 모두 접기</button></div></div>
       ${err ? `<div class="card"><p class="hint">${esc(err)}</p></div>` : ""}
       <div id="prCards">${loading ? `<div class="card"><p class="hint">PPT 를 여는 중…</p></div>` : details.map(card).join("")}</div>`;
   }
@@ -421,7 +421,7 @@ export async function render(root, store) {
   }
   let dirName = null;
   const dirHtml = () => (SaveDir.canPick()
-    ? `<span class="hint">📁 저장 위치: <b>${dirName ? esc(dirName) : "처음 만들 때 한 번 골라요"}</b></span>${dirName ? ` <button class="btn sm ghost" id="prDirPick">바꾸기</button>` : ""}`
+    ? `<span class="hint">📁 저장 위치: <b>${dirName ? esc(dirName) : "처음 만들 때 한 번 골라요"}</b></span>${dirName ? ` <button class="btn sm ghost" id="prDirPick">📁 바꾸기</button>` : ""}`
     : `<span class="hint">📁 저장 위치: 다운로드 폴더 (폴더에 바로 저장은 크롬·엣지에서만 돼요)</span>`);
   const drawDir = () => { const el = body.querySelector("#prDir"); if (el) el.innerHTML = dirHtml(); };
   SaveDir.where("ppt").then((n) => { dirName = n; drawDir(); }).catch(() => {});

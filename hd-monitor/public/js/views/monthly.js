@@ -172,7 +172,7 @@ export async function render(root, store) {
       <div class="card cl-note">🧩 지금은 <b>일일동향 확장 프로그램</b>이 만든 자료를 그대로 보여 줘요. 숫자·개요·주요 이슈는 확장에서 써 둔 이 달 초안이고, 여기서는 고칠 수 없어요. 만들기는 업무를 웹으로 옮길 때 열려요 (두 곳에서 따로 만들면 최종본이 갈라져서).</div>
       <div class="pr-top">
         <div class="card"><h3>① 보고 월 · 보고일</h3>
-          <div class="wk-when"><input type="month" class="input" id="moMonth" value="${ymKey(y, m)}"><button class="btn sm" id="moPrev">◀ 지난달</button><button class="btn sm" id="moNext">다음 달 ▶</button><button class="btn sm ghost" id="moNow">지금 보고 월</button></div>
+          <div class="wk-when"><input type="month" class="input" id="moMonth" value="${ymKey(y, m)}"><button class="btn sm" id="moPrev">◀ 지난달</button><button class="btn sm" id="moNext">다음 달 ▶</button><button class="btn sm ghost" id="moNow">📍 지금 보고 월</button></div>
           <p style="margin:10px 0 4px">보고일 <span class="mo-rdate${late ? " late" : ""}">${fmt(end)} ${dlab}</span>${(idx.moOverride || {})[ymKey(y, m)] ? ` <span class="hint">(특정일 기준 요청)</span>` : ""}${isDone ? ` <span class="badge b-daily">작성함</span>` : ""}</p>
           <p class="hint">기간 ${fmt(start)} ~ ${fmt(end)} · 매월 25일(주말·휴일이면 바로 전 근무일)</p></div>
         <div class="card"><h3>틀 · 집계 자료</h3><p class="hint" style="margin-top:8px;line-height:1.7">

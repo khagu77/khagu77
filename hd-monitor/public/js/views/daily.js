@@ -79,7 +79,7 @@ export async function render(root, store) {
     const kinds = ["collect", "ppt", "dtrend", "weekly", "monthly"];
     const names = await Promise.all(kinds.map((k) => SaveDir.where(k).catch(() => null)));
     dirsEl.innerHTML = `<div class="dd-dirs-in"><b>📁 이 PC 저장 폴더</b><span class="hint">받기를 누르면 종류별로 이 폴더에 같은 이름으로 덮어써요 (처음 받을 때 한 번 고름)</span>
-      <div class="dd-dirs-list">${kinds.map((k, i) => `<span class="dd-dir">${esc(SaveDir.KIND_LABEL[k])}: <b>${esc(names[i] || "아직 안 고름")}</b> <button class="btn sm ghost" data-dirpick="${k}">바꾸기</button></span>`).join("")}</div></div>`;
+      <div class="dd-dirs-list">${kinds.map((k, i) => `<span class="dd-dir">${esc(SaveDir.KIND_LABEL[k])}: <b>${esc(names[i] || "아직 안 고름")}</b> <button class="btn sm ghost" data-dirpick="${k}">📁 바꾸기</button></span>`).join("")}</div></div>`;
   };
   drawDirs();
   dirsEl?.addEventListener("click", (e) => {
@@ -145,7 +145,7 @@ export async function render(root, store) {
     const runRow = (e) => `<tr><td>${dt(e.finishedAt)}</td><td>${e.range ? `${dt(e.range.start)} ~ ${dt(e.range.end)}` : "-"}</td>
       <td><b class="dd-red">${fmtNum(e.count)}건</b></td><td>${fmtNum(e.report)}건</td><td>${dur(e.finishedAt - e.startedAt)}</td><td>${cost(e)}</td>
       <td class="hint">${[e.base ? `합본(${esc(e.base)})` : "", e.auto ? "자동" : "", e.stopped ? "중지됨" : "", e.blocked ? "네이버 중단" : "", e.recovered ? "복구" : ""].filter(Boolean).join(" · ")}</td>
-      <td class="dd-acts"><button class="btn sm primary" data-xlsx="${esc(e.id)}">⬇ 엑셀 받기</button><button class="btn sm ghost" data-run="${esc(e.id)}">결과 보기</button></td></tr>`;
+      <td class="dd-acts"><button class="btn sm primary" data-xlsx="${esc(e.id)}">⬇ 엑셀 받기</button><button class="btn sm ghost" data-run="${esc(e.id)}">🔍 결과 보기</button></td></tr>`;
     // ── 💰 섹션별 AI 비용 (이번 실적 기간 · 누적) ──
     const now = new Date();
     let cur = periodOf(now.getFullYear(), now.getMonth() + 1, d);

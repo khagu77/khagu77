@@ -70,7 +70,7 @@ export async function render(root, store) {
     if (!pc && !dset && !idx) return "";
     const time = st.autoRunTime || "";
     const cond = [`수집 기간 전일 ${esc(st.rangeStartTime || "-")} ~ 금일 ${esc(st.cutoffTime || "-")}`, st.workdayReport ? "주말·휴일 것은 다음 근무일 보고에 합침" : ""].filter(Boolean).join(" · ");
-    const setLink = `<a class="btn sm ghost" href="#/dset">설정 바꾸기</a>`;
+    const setLink = `<a class="btn sm ghost" href="#/dset">⚙ 설정 바꾸기</a>`;
     if (!st.autoRun || !/^\d{2}:\d{2}$/.test(time)) return `<div class="cl-auto off"><b>⚠ 자동 수집 꺼짐 · 수동 수집</b><span>매일 자동으로 모으지 않아요 — 오른쪽 🖥 수집 PC 에서 <b>▶ 수집 시작</b>으로 직접 수집해 주세요</span>${setLink}</div>`;
     // 다음 자동 수집 때: 휴일에 쉬면 다음 근무일 시각으로
     const wd = String(st.workdays || "1,2,3,4,5").split(",").map((x) => +x);

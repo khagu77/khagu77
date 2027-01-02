@@ -26,7 +26,7 @@ export async function render(root, store) {
         <button class="btn sm ghost" data-chs title="받을 채널">채널 ${u.alertChannels?.length ? `${u.alertChannels.length}개` : "전체"}</button>
       </td>
       <td class="hint"><span class="seen">${seenDot(u)}${esc(fmtTime(u.lastLoginAt) || "-")}</span></td>
-      <td>${u.uid === store.me.uid ? `<span class="hint">나</span>` : `<button class="btn sm ghost danger" data-del>삭제</button>`}</td></tr>`).join("");
+      <td>${u.uid === store.me.uid ? `<span class="hint">나</span>` : `<button class="btn sm ghost danger" data-del>🗑 삭제</button>`}</td></tr>`).join("");
   }
   // 칩 누르면 켜고 끄기 (채널 고르기 창)
   if (!window.__chPick) { window.__chPick = true; document.addEventListener("click", (e) => { const c = e.target.closest("#chPick .chip"); if (c) c.classList.toggle("on"); }); }
