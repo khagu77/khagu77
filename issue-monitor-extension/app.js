@@ -4192,7 +4192,7 @@ function renderPrompt() {
   const s = state.settings;
   $("#customPrompt").value = s.customPrompt || "";
   $("#promptUpdated").textContent = s.customPromptUpdatedAt ? `최종 업데이트: ${fmtDateTime(new Date(s.customPromptUpdatedAt))}` : "아직 추가 지시사항 없음";
-  $("#promptBuilt").textContent = `(기본 규칙 업데이트: ${PROMPT_BUILT_AT})`;
+  $("#promptBuilt").textContent = `(기본 규칙 업데이트: ${PROMPT_BUILT_AT}${typeof PromptPack !== "undefined" && PromptPack.active() ? ` · 서버에서 받은 최신 묶음 ${PromptPack.active()}` : ""})`;
   $("#collectRules").textContent = COLLECT_RULES.map((r, i) => `${i + 1}. ${r}`).join("\n");
   $("#promptTriage").textContent = triageSystem(s);
   $("#promptClassify").textContent = classifySystem(s);
@@ -4625,6 +4625,18 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
   for (const r of state.rows) { const n = byUrl.get(r.url); if (n) { r.highlight = n.highlight; r.report = n.report; if (n.highlightOff) r.highlightOff = true; else delete r.highlightOff; } }
   renderResults();
   $("#autoSaved").textContent = `✓ 웹에서 고친 노란색·보고 필요 반영 ${new Date().toTimeString().slice(0, 8)}`;
+});
+
+// 다른 PC·웹에서 더 최근에 고친 추가 지시사항 · 학습 메모가 들어오면 (hdbackup.js) 이 화면의 기억도 바꿈 (예전 것으로 덮어쓰지 않게)
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== "local" || !state.settings) return;
+  const ns = ch.settings && ch.settings.newValue;
+  if (ns && ns.customPromptUpdatedAt && ns.customPromptUpdatedAt !== state.settings.customPromptUpdatedAt) {
+    Object.assign(state.settings, { customPrompt: ns.customPrompt, customPromptUpdatedAt: ns.customPromptUpdatedAt, promptHistory: ns.promptHistory });
+    if (typeof draft !== "undefined" && draft) Object.assign(draft, { customPrompt: ns.customPrompt, customPromptUpdatedAt: ns.customPromptUpdatedAt, promptHistory: ns.promptHistory });
+    if (!$("#tab-prompt").hidden) renderPrompt();
+  }
+  if (ch.learned) loadLearned().then(() => { if (!$("#tab-prompt").hidden) renderPrompt(); });
 });
 
 (async function init() {

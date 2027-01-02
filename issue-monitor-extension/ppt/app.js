@@ -1166,7 +1166,7 @@ loadLayoutPrefs().catch(() => {});
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local") return;
   if (ch.layoutPrefs) loadLayoutPrefs().catch(() => {});
-  if (ch.pptLearnedUpdatedAt) { loadPptLearned().catch(() => {}); loadPptExamples().catch(() => {}); }
+  if (ch.pptLearnedUpdatedAt) { loadPptLearned().catch(() => {}); loadPptExamples().catch(() => {}); if (typeof loadPptRules === "function") loadPptRules().catch(() => {}); if (typeof PickLearn !== "undefined" && PickLearn.load) PickLearn.load().catch?.(() => {}); }
 });
 const median = (a) => {
   const s = [...a].sort((x, y) => x - y);

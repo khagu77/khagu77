@@ -8,7 +8,7 @@
 //  설정은 '모니터링 시스템 맞춤'(hdSync) 의 켜기·주소·전용 토큰을 같이 씀
 const HdBackup = (() => {
   const STATE = "hdBackupState";
-  const SKIP = new Set(["hdSync", STATE, "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt"]);
+  const SKIP = new Set(["hdSync", STATE, "promptPack", "promptPackAt", "kakaoAuth", "runHeartbeat", "runCheckpoint", "watchdogNudgedAt", "webEditsAt"]);
   const SECRET_FIELDS = ["apiKey", "kakaoRestKey", "kakaoSecret"]; // settings 안의 키·비밀값은 올리지 않음
   const CHUNK = 8 * 1024 * 1024;
   const ALARM = "hd-backup";
@@ -424,12 +424,12 @@ const HdBackup = (() => {
     chrome.alarms.get(ALARM).then((a) => { if (!a) chrome.alarms.create(ALARM, { periodInMinutes: 10 }); });
     chrome.alarms.get(EDITS).then((a) => { if (!a) chrome.alarms.create(EDITS, { periodInMinutes: 1 }); });
     chrome.alarms.onAlarm.addListener((a) => {
-      if (a.name === ALARM) run().catch(() => { running = false; });
+      if (a.name === ALARM) { run().catch(() => { running = false; }); pullPack(); pullShared(); }
       if (a.name === NOW) fire();
       if (a.name === EDITS) { pullEdits(); pullSaves(); pullCmd(); }
     });
   }
-  chrome.runtime.onInstalled.addListener(() => schedule(0)); // 설치·업데이트하면 30초 뒤 처음부터
+  chrome.runtime.onInstalled.addListener(() => { schedule(0); pullPack(true); }); // 설치·업데이트하면 30초 뒤 처음부터 · 프롬프트 묶음도 바로
   chrome.runtime.onStartup.addListener(() => schedule(0)); // 크롬을 켤 때
 
 
@@ -547,6 +547,59 @@ const HdBackup = (() => {
     return { runs: runs.length, files: total };
   }
 
+
+  // 서버 프롬프트 묶음 (1.10.190~): 한 시간마다 최신 기본 프롬프트 글을 받아 'promptPack' 에 둠 (화면의 promptpack.js 가 씀)
+  async function pullPack(force) {
+    const c = await conf();
+    if (!c.on || !c.token) return;
+    const { promptPack: have, promptPackAt = 0 } = await chrome.storage.local.get(["promptPack", "promptPackAt"]);
+    if (!force && Date.now() - promptPackAt < 3600 * 1000) return;
+    await chrome.storage.local.set({ promptPackAt: Date.now() });
+    try {
+      const r = await api(c, { op: "promptPack", have: have ? have.at || 0 : 0 });
+      if (r.pack && r.pack.texts) await chrome.storage.local.set({ promptPack: r.pack });
+    } catch (e) {
+      console.warn("프롬프트 묶음 받기 실패", e);
+    }
+  }
+
+
+  // 담당자 내용 맞추기 (1.10.190~): 추가 지시사항 · 자동 학습 메모 · PPT 학습·규칙을 다른 PC(또는 웹)가 더 최근에 고쳤으면 10분 안에 이 PC 에도
+  //  (웹 보관함의 '최종 업데이트 시각'이 이 PC 것보다 늦을 때만 가져옴 · 이 PC 에서 고친 것은 평소처럼 올라감)
+  let pullingShared = false;
+  async function remoteJson(c, key) {
+    try { return unpack(JSON.parse(dec.decode(await fetchFile(c, `local/${keyPath(key)}.json`)))); } catch { return undefined; }
+  }
+  async function pullShared() {
+    if (pullingShared) return;
+    const c = await conf();
+    if (!c.on || !c.token || (await busyCollecting()) || (await needRestore(c).catch(() => true))) return;
+    pullingShared = true;
+    try {
+      const mine = await chrome.storage.local.get(["settings", "learnedUpdatedAt", "pptLearnedUpdatedAt"]);
+      const rs = await remoteJson(c, "settings");
+      const ms = mine.settings || {};
+      if (rs && (rs.customPromptUpdatedAt || 0) > (ms.customPromptUpdatedAt || 0)) {
+        await chrome.storage.local.set({ settings: { ...ms, customPrompt: rs.customPrompt || "", customPromptUpdatedAt: rs.customPromptUpdatedAt, promptHistory: rs.promptHistory || ms.promptHistory || [] } });
+      }
+      const rl = await remoteJson(c, "learnedUpdatedAt");
+      if ((rl || 0) > (mine.learnedUpdatedAt || 0)) {
+        const v = await remoteJson(c, "learned");
+        if (Array.isArray(v)) await chrome.storage.local.set({ learned: v, learnedUpdatedAt: rl });
+      }
+      const rp = await remoteJson(c, "pptLearnedUpdatedAt");
+      if ((rp || 0) > (mine.pptLearnedUpdatedAt || 0)) {
+        const o = { pptLearnedUpdatedAt: rp };
+        for (const k of ["pptLearned", "pptPickLearned", "pptExamples", "pptRules"]) { const v = await remoteJson(c, k); if (Array.isArray(v)) o[k] = v; }
+        await chrome.storage.local.set(o);
+      }
+    } catch (e) {
+      console.warn("담당자 내용 맞추기 실패", e);
+    } finally {
+      pullingShared = false;
+    }
+  }
+
   // 설정 화면에 보일 한 줄
   async function statusText() {
     const s = (await chrome.storage.local.get(STATE))[STATE];
@@ -555,5 +608,5 @@ const HdBackup = (() => {
     return `${s.okAt ? `마지막 완료 ${new Date(s.okAt).toLocaleString("ko-KR")}` : "아직 완료 전"} · 보관 파일 ${n.toLocaleString()}개${s.err ? ` · 지난 시도 실패(다시 올리는 중): ${s.err}` : ""}`;
   }
 
-  return { start, run, statusText, pack, pullEdits, pullSaves, restore };
+  return { start, run, statusText, pack, pullEdits, pullSaves, restore, pullShared, pullPack };
 })();

@@ -4,7 +4,7 @@ const TRIAGE_BATCH = 150; // 제목 선별 한 번에 보낼 글 수
 const CLASSIFY_BATCH = 6; // 본문 판정 한 번에 보낼 글 수
 const BODY_CHARS = 3000; // 본문은 앞부분만 보낸다 (비용 절약)
 
-const ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 기준 품질이 약 93%, 응대 약 6%, 결품 약 1%)
+let ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 기준 품질이 약 93%, 응대 약 6%, 결품 약 1%)
 1) 품질: 차량 고장·불량·결함, 소음·진동, 누수·누유, 경고등·점검 메시지, 화면·소프트웨어·인포테인먼트 오류, 부식·도장·단차·마감, 신차 검수 불량 등 품질 불만.
    고장 처리 방법 문의, 같은 증상 유경험자 문의, 증상 공유, 무상수리·리콜 정보 공유/문의, 업데이트 관련 의견(불만·문의·후기)도 포함.
    안전사고 경고성 글도 품질로 포함: 실제 사고는 나지 않았지만 차량 때문에 사고가 날 뻔했다·위험했다·아찔했다, 이런 증상이 있으니 조심하라는
@@ -16,7 +16,12 @@ const ISSUE_DEFINITION = `부정 이슈는 다음 3가지다. (지난 보고서 
 3) 결품: 입고했는데 부품 재고 부족·부품 수급 문제로 정비가 지연되는 불만. (고장으로 입고했더라도 불만의 무게가 부품 결품·정비 지연에 있으면 결품)`;
 
 // 기본 프롬프트(아래 규칙)를 마지막으로 고친 때 - '명령 프롬프트' 화면에 표시
-const PROMPT_BUILT_AT = "2027-01-02 (v1.10.163)";
+let PROMPT_BUILT_AT = "2027-01-02 (v1.10.163)";
+
+// {{이름}} 자리 채우기 (없는 이름은 빈칸)
+function fillPrompt(tpl, vars) {
+  return String(tpl).replace(/\{\{([A-Z0-9_]+)\}\}/g, (_, k) => (vars[k] == null ? "" : String(vars[k])));
+}
 
 // '명령 프롬프트' 화면에서 사용자가 추가한 지시사항 (모든 AI 단계에 붙고, 기본 규칙보다 우선)
 function customInstructions(settings) {
@@ -32,7 +37,7 @@ function keywordReference(settings) {
   return `참고 키워드 (커뮤니티 은어 포함, 이 말이 없어도 부정 이슈일 수 있음):\n${settings.keywords || ""}`;
 }
 
-const TRIAGE_SYSTEM = `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
+let TRIAGE_SYSTEM = `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
 게시물 제목 목록을 보고, 현대차·제네시스 차량의 부정 이슈일 가능성이 있는 글을 고른다.
 
 ${ISSUE_DEFINITION}
@@ -55,10 +60,21 @@ function classifySystem(settings) {
     .filter((h) => h.car || h.topic)
     .map((h, i) => `${i + 1}. 차종 ${h.car || "(전체)"}: ${h.topic}`)
     .join("\n");
-  return `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
+  return fillPrompt(CLASSIFY_TPL, {
+    ISSUE_DEFINITION,
+    TERMS: settings.terms || "",
+    HIGHLIGHTS: highlights || "(없음)",
+    KEYWORDS: keywordReference(settings),
+    PENDING_CARS: pendingCarsSection(settings),
+    CAR_CODES: settings.carCodes,
+    TAIL: `${typeof learnedSection === "function" ? learnedSection("classify") : ""}${customInstructions(settings)}`,
+  });
+}
+// 본문 판정 프롬프트 ({{…}} 자리는 fillPrompt 가 채움 · 서버 프롬프트 묶음으로 바뀔 수 있음)
+let CLASSIFY_TPL = `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
 게시물(제목+본문)을 읽고 일일 부정 이슈 보고서에 넣을지 판정하고, 넣을 글은 구분·차종 코드·주요 내용을 정한다.
 
-${ISSUE_DEFINITION}
+{{ISSUE_DEFINITION}}
 
 판정(relevant):
 - 현대차·제네시스 차량의 위 3가지 부정 이슈면 true. 아니면 false.
@@ -121,7 +137,7 @@ ${ISSUE_DEFINITION}
 
 용어 통일 (주요 내용에 반드시 이 표현을 쓴다):
 - "계기판"이라고 쓰지 않고 반드시 "계기반"으로 쓴다 (작성자가 계기판이라고 썼어도). "내비"·"네비"는 "내비게이션"으로 쓴다.
-${settings.terms || ""}
+{{TERMS}}
 
 주요 내용(summary): 보고서에 들어갈 짧은 한국어 명사구(보통 6~20자, 복합 사안만 길게). 존칭·문장부호 없이, 아래 지난 보고서의 표준 표현을 최대한 그대로 쓴다.
 - 품질 예: "도장 불량", "시트 불량", "배터리 방전", "엔진 경고등 점등", "카메라 화면 표시 오류", "하이브리드 시스템 점검 메시지 표시", "전기차 시스템 점검 메시지 표시", "하부 소음", "각종 불량", "계기반 화면 표시 불가", "주행 중 소음", "무상 수리 정보 공유", "각종 경고등 점등", "브레이크 소음", "스티어링 휠 소음", "가속 불가", "시트 작동 오류", "AVN 화면 표시 오류", "주행 중 우측 쏠림", "공조기 소음", "엔진 부조", "에어컨 작동 불량", "빌트인캠 작동 오류", "오일 누유", "도어 개폐 오류", "완속 충전 불가", "냉각수 누수", "시동 불가", "고주파음 발생", "업데이트 관련 의견", "무상 수리 정보 문의"
@@ -153,14 +169,13 @@ ${settings.terms || ""}
   · 원인이 분명하지 않으면 본문·댓글에서 작성자가 차량 결함을 주장하는지로 판단하고, 단순 하소연·자책이면 넣지 않는다.
   예) "지하주차장 천장에 테일게이트가 닿아 까졌어요, 높이 설정을 깜빡했네요" → 제외
   예) "열림 높이를 낮게 설정했는데 끝까지 열려 벽에 찍힘" → 수집, 주요 내용 "전동 테일게이트 열림 높이 설정 미작동으로 파손 발생 불만"
-${highlights || "(없음)"}
+{{HIGHLIGHTS}}
 
-${keywordReference(settings)}
+{{KEYWORDS}}
 
-${pendingCarsSection(settings)}
+{{PENDING_CARS}}
 차종 코드표:
-${settings.carCodes}${typeof learnedSection === "function" ? learnedSection("classify") : ""}${customInstructions(settings)}`;
-}
+{{CAR_CODES}}{{TAIL}}`;
 
 // 출고 전 신차 안내 (담당자 요청 2027-01-02): 출고 시작 전·후 차종 판단, 실제 출고 글 표시(new_delivery)
 function pendingCarsSection(settings) {
@@ -214,25 +229,32 @@ const CLASSIFY_SCHEMA = {
 const REPORT_SCHEMA = TRIAGE_SCHEMA;
 
 function reportSystem(priorityCars, settings, range = [4, 6]) {
-  return `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
+  return fillPrompt(REPORT_TPL, {
+    RANGE_RULE: fillPrompt(range[0] === range[1] ? REPORT_RANGE_EXACT : REPORT_RANGE_SPAN, { N: range[0], A: range[0], B: range[1], B1: range[1] + 1 }),
+    PRIORITY_CARS: priorityCars || "(없음)",
+    TAIL: `${typeof learnedSection === "function" ? learnedSection("report") : ""}${customInstructions(settings)}`,
+  });
+}
+let REPORT_RANGE_EXACT = `- 정확히 {{N}}개를 고른다 (담당자가 이번 수집에 정한 개수, 2027-01-02). 후보가 그보다 적을 때만 적게 고른다. 심각도·새 이슈 순으로 채운다.`;
+let REPORT_RANGE_SPAN = `- 보통 {{A}}~{{B}}개를 고른다 (담당자 지정 2026-12-16: 1인용 수집은 4~7개, 전체 수집은 8~14개 — 2026-12-28 변경). 정말 심각한 것이 그보다 적으면 적게 고른다. {{B1}}개 이상은 고르지 않는다.`;
+let REPORT_TPL = `너는 현대자동차·제네시스 고객 커뮤니티 모니터링 담당자다.
 오늘 수집된 네이버 카페 부정 이슈 목록에서, 경영진에게 꼭 보고해야 할 심각한 이슈를 고른다.
 
 규칙:
-${range[0] === range[1] ? `- 정확히 ${range[0]}개를 고른다 (담당자가 이번 수집에 정한 개수, 2027-01-02). 후보가 그보다 적을 때만 적게 고른다. 심각도·새 이슈 순으로 채운다.` : `- 보통 ${range[0]}~${range[1]}개를 고른다 (담당자 지정 2026-12-16: 1인용 수집은 4~7개, 전체 수집은 8~14개 — 2026-12-28 변경). 정말 심각한 것이 그보다 적으면 적게 고른다. ${range[1] + 1}개 이상은 고르지 않는다.`}
+{{RANGE_RULE}}
 - [새 이슈 우선] (담당자 지정 2026-12-16) 지금까지 오전 보고서(PPT)에 작성되지 않은 새로운 이슈를 위주로 고른다.
   user 메시지 끝의 [기존 PPT 작성 이슈] 목록(최근 90일, 차종 | 요약 | 작성 횟수)과 같은 차종·같은 증상이면 이미 다룬 이슈다.
   각 글에 붙은 "[PPT 기존 이슈 N회]" 는 시스템이 미리 비교해 본 같은 이슈의 작성 횟수다. 많이 작성된 이슈일수록 뒤로 미루고, 비슷하게 심각하면 처음 나오는 이슈를 고른다.
   단 같은 이슈라도 다음 글은 반드시 후보로 본다: 불만 강도가 높은 글([강한 비판]), 조회수·댓글 수가 많은 글(반응이 큰 글),
   언론·방송 제보, 공론화, 국민청원, 소비자원·리콜센터·국토부 신고, 소송, 집단 행동처럼 이슈가 커지는 글, 화재·급발진·사고처럼 매우 심각한 글.
-- 우선순위 1: 신규 출시 차종(${priorityCars || "(없음)"})의 심각한 결함·안전 이슈.
+- 우선순위 1: 신규 출시 차종({{PRIORITY_CARS}})의 심각한 결함·안전 이슈.
 - 심각함의 기준: 주행 중 시동 꺼짐·출력 제한·가속 불가, 제동·조향 이상, 화재·연기·과열, 고전압 배터리·ICCU·연료전지 이상, 누수(실내 유입), 주행 중 도어 열림, 에어백·안전벨트 등 안전 관련, 여러 차주가 같은 증상을 호소하는 경우, 반복 수리에도 해결 안 됨, 장기 정비 지연(결품 등)으로 큰 불편.
 - 같은 정도로 심각하면 다음을 더 우선한다: 심한 욕설·강한 비판이 담긴 글([강한 비판] 표시), 조회수·댓글 수가 많은 글(반응이 큰 글).
 - 고르지 않는 것: 단순 정보 공유(무상 수리 정보 공유, 업데이트 내용 공유, 뉴스 공유 등), 단순 문의, 가벼운 소음·마감 불만, 개인 의견. 신차라도 단순 정보 공유면 고르지 않는다.
 - 고르지 않는 것: 신차 이미지 유출 글 (예: "광고 촬영 이미지 유출 관련 내용 공유" — 보고 필요 대상 아님, 담당자 지정 2026-11-03).
 - 고르지 않는 것: 운전자 보조 시스템(ADAS) 점검·전방 안전 시스템 점검 메시지, 여러 경고등이 한 번에 잠깐 켜졌다 꺼진 일시적 점등 같은 글.
 - 전동 테일게이트·전동 도어 등의 작동 불량으로 실제 끼임 사고·부상이 난 글은 전동 시트 이슈가 아니어도 심각한 품질 이슈이므로 우선 후보로 본다. 단, 본인 부주의로 벽·천장에 닿은 사고는 고르지 않는다.
-- 결과는 고른 글의 번호(id)만 돌려준다.${typeof learnedSection === "function" ? learnedSection("report") : ""}${customInstructions(settings)}`;
-}
+- 결과는 고른 글의 번호(id)만 돌려준다.{{TAIL}}`;
 
 class AiClassifier {
   constructor(settings, log) {
