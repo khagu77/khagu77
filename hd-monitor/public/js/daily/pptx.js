@@ -395,6 +395,19 @@
       if (name.startsWith("ppt/media/") && !referenced.has(name)) files.delete(name);
     }
 
+    // 템플릿의 안내선(점선)은 빼고 저장 (담당자 요청 2027-01-02: PPT 저장할 땐 안내선 없애고)
+    //  발표 파일의 안내선 목록(p15:sldGuideLst)과 보기 설정의 안내선(p:guideLst) · 슬라이드·레이아웃에 든 것도
+    const noGuides = (x) => x.replace(/<p:ext\b[^>]*>\s*<p15:sldGuideLst\b[\s\S]*?<\/p15:sldGuideLst>\s*<\/p:ext>/g, "").replace(/<p15:sldGuideLst\b[\s\S]*?<\/p15:sldGuideLst>/g, "").replace(/<p:extLst>\s*<\/p:extLst>/g, "");
+    for (const name of [...files.keys()]) {
+      if (!/^ppt\/(presentation|slides\/slide\d+|slideLayouts\/slideLayout\d+|slideMasters\/slideMaster\d+)\.xml$/.test(name)) continue;
+      const x = typeof files.get(name) === "string" ? files.get(name) : Zip.text(files.get(name));
+      if (/sldGuideLst/.test(x)) files.set(name, noGuides(x));
+    }
+    if (files.has("ppt/viewProps.xml")) {
+      const v = Zip.text(files.get("ppt/viewProps.xml"));
+      if (/<p:guideLst/.test(v)) files.set("ppt/viewProps.xml", v.replace(/<p:guideLst\b[\s\S]*?<\/p:guideLst>|<p:guideLst\/>/g, ""));
+    }
+
     // 문서 속성의 슬라이드 수
     if (files.has("docProps/app.xml")) {
       const app = Zip.text(files.get("docProps/app.xml")).replace(/<Slides>\d+<\/Slides>/, `<Slides>${3 + items.length}</Slides>`);

@@ -305,11 +305,14 @@ export async function render(root, store) {
   SaveDir.where("ppt").then((n) => { dirName = n; drawDir(); }).catch(() => {});
   // 버튼 누른 그 순간: 폴더 허락 확인 · 처음이면 폴더 고르기 (확장에서 쓰던 저장 폴더를 고르면 됨)
   const prep = () => { const first = !dirName && SaveDir.canPick(); if (first) toast("처음 한 번만: 확장 프로그램에서 쓰던 저장 폴더를 골라 주세요 (다음부터는 자동)"); return SaveDir.prepare("ppt").then((h) => { if (h) { dirName = h.name; drawDir(); } }); };
-  let pending = [];
+  let pending = [], pendTimer = 0;
   async function loadPending() {
     pending = await store.be.dailyWebSave({ op: "pending" }).then((r) => r.saves || []).catch(() => []);
     const el = body.querySelector("#prPending");
     if (el) el.innerHTML = pendingHtml();
+    // 확장이 가져갈 때까지 20초마다 다시 확인 (다 가져가면 표시가 사라짐 · 이 화면을 떠나면 멈춤)
+    clearTimeout(pendTimer);
+    if (pending.length && el && el.isConnected) pendTimer = setTimeout(() => { if (el.isConnected) loadPending(); }, 20000);
   }
   const pendingHtml = () => (pending.length ? `⏳ 확장이 아직 가져가지 않은 웹 저장 ${pending.length}건: ${pending.map((p) => `${esc(p.date)} ${[p.ppt && "PPT", p.raw && "RAW"].filter(Boolean).join("·")} (${dtm(p.at)}${p.by ? ` · ${esc(p.by)}` : ""})`).join(" / ")} — 수집용 PC 크롬이 켜져 있으면 1분 안에 가져가요` : "");
 
